@@ -8,8 +8,6 @@
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 cd "$root"
-# No-op under CI, where setup-java owns the JDK.
-. .claude/hooks/java-home.sh
 
 LYCHEE_IMAGE=lycheeverse/lychee:0.24.2
 SHELLCHECK_IMAGE=koalaman/shellcheck:v0.12.0
@@ -135,7 +133,6 @@ docs() {
   scripts/actionlint.sh
   step "docs: hook and script tests"
   bash .githooks/test/test-hooks.sh
-  bash .claude/hooks/test/test-java-home.sh
   bash .claude/hooks/test/test-verify-on-stop.sh
   bash scripts/test/test-gradleq.sh
   node_tools

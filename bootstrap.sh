@@ -41,10 +41,11 @@ else line "upstream develop" MISSING "git fetch upstream develop"; fi
 if [ -n "${ANDROID_HOME:-}" ] || grep -qs '^sdk.dir=' local.properties; then line "android sdk" OK
 else line "android sdk" MISSING "install Android Studio, then set ANDROID_HOME or sdk.dir in local.properties"; fi
 
-major=$(tr -dc '0-9' < .java-version)
-set +u; . .claude/hooks/java-home.sh 2>/dev/null; set -u
-if [ -n "${JAVA_HOME_MATCHED:-}" ]; then line "jdk $major" OK "$JAVA_HOME"
-else line "jdk $major" MISSING "winget install EclipseAdoptium.Temurin.$major.JDK | brew install --cask temurin@$major | sdk install java $major-tem; or set PROJECT_JAVA_HOME"; fi
+# Gradle picks its own JDK (gradle/gradle-daemon-jvm.properties) but needs Java 17+ to start.
+java=${JAVA_HOME:+$JAVA_HOME/bin/}java
+major=$("$java" -version 2>&1 | sed -nE '1s/.*version "([0-9]+).*/\1/p') || true
+if [ "${major:-0}" -ge 17 ]; then line java OK "$java ($major)"
+else line java MISSING "set JAVA_HOME to a JDK 17 or newer"; fi
 
 install_tool gitleaks Gitleaks.Gitleaks gitleaks "apt install gitleaks, or a binary from github.com/gitleaks/gitleaks/releases"
 install_tool age FiloSottile.age age "age >= 1.3 from github.com/FiloSottile/age/releases (distro packages may be older)"

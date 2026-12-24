@@ -4,7 +4,6 @@
 set -uo pipefail
 top=$(git rev-parse --show-toplevel) || exit 2
 cd "$top" || exit 2
-set +u; . .claude/hooks/java-home.sh; set -u
 
 GRADLE=${GRADLE:-./gradlew}
 mkdir -p .logs

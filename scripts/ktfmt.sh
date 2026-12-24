@@ -6,7 +6,6 @@
 #   --staged: files in the index (pre-commit)
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-. .claude/hooks/java-home.sh
 . scripts/lib/base-ref.sh
 
 version=0.64
@@ -48,7 +47,9 @@ command -v cygpath >/dev/null && jar=$(cygpath -m "$jar")
 args=$(mktemp); trap 'rm -f "$args"' EXIT
 printf '%s\n' "${flags[@]}" "$files" > "$args"
 command -v cygpath >/dev/null && argfile=$(cygpath -m "$args") || argfile=$args
-if ! java -jar "$jar" "@$argfile"; then
+# JAVA_HOME first, like gradlew: the java on PATH may be too old.
+java=${JAVA_HOME:+$JAVA_HOME/bin/}java
+if ! "$java" -jar "$jar" "@$argfile"; then
   [ "$mode" = check ] && echo "ktfmt: the files above are not formatted. Run scripts/ktfmt.sh apply and stage the result." >&2
   exit 1
 fi

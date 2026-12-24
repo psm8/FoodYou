@@ -3,8 +3,8 @@
 set -euo pipefail
 src=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
-cd "$work" && git init -q . && mkdir -p scripts .claude/hooks "bin dir"
-cp "$src/gradleq" scripts/ && echo ':' > .claude/hooks/java-home.sh
+cd "$work" && git init -q . && mkdir -p scripts "bin dir"
+cp "$src/gradleq" scripts/
 cat > "bin dir/gradle" <<'G'
 #!/usr/bin/env bash
 echo "args: $*"

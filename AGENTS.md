@@ -3,7 +3,6 @@
 - Prefer new files and never reformat upstream code you are not changing, so upstream fixes still merge. Never drop or weaken a feature for that.
 - Build with `scripts/gradleq <args>`: summary, real exit code, full log in `.logs/`. Never pipe `./gradlew` into `tail` or `grep`.
 - Format with `scripts/ktfmt.sh apply` (changed files only). Do not run `just format-all`.
-- `JAVA_HOME` comes from `.java-version` via `.claude/hooks/java-home.sh`; never prefix commands with `JAVA_HOME=`.
 - Pass `--repo psm8/FoodYou` to every `gh` command: the default is upstream's repo.
 - Start implementing an OpenSpec change only when the owner runs `/ps-autoloop`.
 - Issue tracker: `docs/agents/issue-tracker.md`. Domain docs: `docs/agents/domain.md`. Workflow and setup: `docs/agents/workflow.md`.
