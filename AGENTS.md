@@ -1,5 +1,6 @@
 - This is a personal fork of `maksimowiczm/FoodYou`. Base branch for all work is `main` (version 4). It follows `upstream/develop`, not `upstream/main`, which is the deprecated version 3.
-- Keep changes in new files where possible, and never reformat or tidy upstream code you are not changing: it has to merge with upstream.
+- Goal: food logging that takes a few photos a day (README, Goals). Judge features by logging time saved; upstream's privacy and simplicity goals do not apply.
+- Prefer new files and never reformat upstream code you are not changing, so upstream fixes still merge. Never drop or weaken a feature for that.
 - Build with `scripts/gradleq <args>`: summary, real exit code, full log in `.logs/`. Never pipe `./gradlew` into `tail` or `grep`.
 - Format with `scripts/ktfmt.sh apply` (changed files only). Do not run `just format-all`.
 - `JAVA_HOME` comes from `.java-version` via `.claude/hooks/java-home.sh`; never prefix commands with `JAVA_HOME=`.
