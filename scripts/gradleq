@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# One Gradle entry point: full log to .logs/, short summary to stdout, real exit code.
+# Usage: scripts/gradleq <gradle args>   e.g. scripts/gradleq :core:jvmTest --tests '*AccountTest'
+set -uo pipefail
+top=$(git rev-parse --show-toplevel) || exit 2
+cd "$top" || exit 2
+set +u; . .claude/hooks/java-home.sh; set -u
+
+GRADLE=${GRADLE:-./gradlew}
+mkdir -p .logs
+log=.logs/gradle-$(date +%Y%m%d-%H%M%S-%N).log
+start=$(date +%s%3N)
+touch .logs/.gradleq-start
+echo "gradleq: $GRADLE $* > $log"
+
+"$GRADLE" --console=plain --parallel "$@" >"$log" 2>&1
+rc=$?
+end=$(date +%s%3N)
+
+if [ "$rc" != 0 ]; then
+  summary=$(
+    # Compiler errors, then each "What went wrong" block without the generic advice under it.
+    grep -E '^e: ' "$log" | head -20
+    awk '/^\* What went wrong:/ {on = 1; if (++b > 3) exit} /^\* Try:/ {on = 0} on && NF' "$log" | head -45
+  )
+  # A failure Gradle never reported (missing wrapper, bad JAVA_HOME) would otherwise print nothing.
+  [ -n "$summary" ] || summary=$(tail -n 20 "$log")
+  printf '%s\n' "$summary"
+fi
+grep -E '^BUILD (SUCCESSFUL|FAILED)' "$log"
+
+# Only reports written by this run: an up-to-date test task keeps its old XML and is not counted.
+if command -v node >/dev/null; then
+  find . \( -name node_modules -o -name .git -o -name .gradle \) -prune -o -newer .logs/.gradleq-start \
+    -path '*/build/test-results/*/TEST-*.xml' -print | node -e '
+const fs = require("fs");
+const [exitCode, start, end, cwd, log, ...args] = process.argv.slice(1);
+const attr = (s, k) => (s.match(new RegExp(`\\b${k}="([^"]*)"`)) || [, ""])[1]
+  .replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => String.fromCodePoint(parseInt(n, x ? 16 : 10)))
+  .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&apos;/g, "\x27").replace(/&amp;/g, "&");
+let tests = 0, skipped = 0;
+const failedTests = [];
+for (const f of fs.readFileSync(0, "utf8").split("\n").filter(Boolean)) {
+  for (const [, tc, body = ""] of fs.readFileSync(f, "utf8").matchAll(/<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g)) {
+    tests++;
+    if (/<skipped\b/.test(body)) skipped++;
+    const bad = body.match(/<(?:failure|error)\b([^>]*)>/);
+    if (bad) failedTests.push(`${attr(tc, "classname")}#${attr(tc, "name")}: ${attr(bad[1], "message").replace(/\s+/g, " ").trim().slice(0, 200)}`);
+  }
+}
+failedTests.forEach(t => console.log(t));
+console.log(`tests run: ${tests}, failed: ${failedTests.length}, skipped: ${skipped}`);
+fs.writeFileSync(".logs/last-build.json", JSON.stringify({ tool: "gradleq", args, cwd, startedAt: new Date(+start).toISOString(),
+  durationMs: end - start, exitCode: +exitCode, log, tests, skipped, failedTests }, null, 2));
+' -- "$rc" "$start" "$end" "$top" "$log" "$@"
+else
+  rm -f .logs/last-build.json
+  echo 'gradleq: node not on PATH, test counts skipped' >&2
+fi
+
+find .logs -maxdepth 1 -name 'gradle-*.log' | sort -r | tail -n +21 | xargs -r rm -f
+echo "EXIT=$rc log=$log"
+exit "$rc"

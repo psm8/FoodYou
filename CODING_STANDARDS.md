@@ -1,0 +1,10 @@
+- Follow the code around you: upstream's conventions win over personal preference. Kotlin specifics: `.claude/rules/kotlin.md`.
+- Names come from `GLOSSARY.md`. A missing term gets added, or the name reconsidered.
+- `core` holds domain and application logic and does not know about UI; `app` holds features and Compose UI; `androidApp` is the Android shell.
+- An interface needs a second implementation or a test fake for something slow or nondeterministic (HTTP, database, files, clock).
+- A type two features share is a contract: its package is named for that contract.
+- Every failure path is explicit. No silent catch.
+- A setting that differs from the library default carries a comment saying why.
+- A bug fix starts with a failing test. A test that cannot fail for a real bug is deleted.
+- Comments say why, only when it is not obvious. No history words (`previously`, `now`, dates).
+- A new dependency gets one line of justification in the PR.

@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Fast local gate on staged content: personal hook, gitleaks, ktfmt. Tests run in the Claude Stop hook and in CI.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+staged="$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR)"
+[ -n "$staged" ] || exit 0
+
+# core.hooksPath replaces .git/hooks, so a guard this clone already had there still runs.
+clone_hook="$(git rev-parse --git-common-dir)/hooks/pre-commit"
+[ ! -x "$clone_hook" ] || "$clone_hook"
+
+personal="${XDG_CONFIG_HOME:-$HOME/.config}/git/hooks/pre-commit"
+[ ! -x "$personal" ] || "$personal"
+
+command -v gitleaks >/dev/null || {
+  echo "pre-commit: gitleaks not found. Install: bash bootstrap.sh (or winget install Gitleaks.Gitleaks | brew install gitleaks)" >&2
+  exit 1
+}
+gitleaks git --pre-commit --staged --redact --no-banner --log-level warn --verbose || {
+  echo "pre-commit: gitleaks found a secret in the staged changes (above). Remove it; never commit it, even to delete later." >&2
+  exit 1
+}
+
+if grep -qE '\.kts?$' <<<"$staged"; then
+  echo "pre-commit: ktfmt"
+  scripts/ktfmt.sh check --staged
+fi

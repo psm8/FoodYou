@@ -43,3 +43,10 @@ devenv.local.yaml
 .pre-commit-config.yaml
 
 .artifacts
+# Development workflow (docs/agents/workflow.md)
+node_modules/
+.logs/
+.tmp/
+.code-review-graph/
+.claude/settings.local.json
+ai-reports/
