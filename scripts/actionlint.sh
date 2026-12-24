@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Lint .github/workflows with a pinned actionlint binary, downloaded once and checked against its sha256.
-# Usage: scripts/actionlint.sh [actionlint args...]
+# Usage: scripts/actionlint.sh [actionlint args...]   (no args: every workflow except upstream's own)
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 cd "$root"
@@ -25,6 +25,13 @@ if [ ! -x "$bin" ]; then
   echo "$sha  $archive" | sha256sum -c --quiet - || { rm -f "$archive"; echo "actionlint.sh: checksum mismatch" >&2; exit 1; }
   if [[ $asset == *.zip ]]; then unzip -oq "$archive" actionlint.exe -d "$dir"; else tar -xzf "$archive" -C "$dir" actionlint; fi
   rm -f "$archive"
+fi
+
+if [ $# -eq 0 ]; then
+  for f in .github/workflows/*.yml; do
+    # Upstream's own workflows are not ours to fix.
+    case "$f" in */docs.yml | */release-apk.yml) ;; *) set -- "$@" "$f" ;; esac
+  done
 fi
 
 # actionlint lints run: blocks with shellcheck only when it is on PATH (it is on GitHub runners).
