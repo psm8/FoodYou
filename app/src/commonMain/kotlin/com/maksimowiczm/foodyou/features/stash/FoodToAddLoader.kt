@@ -1,5 +1,6 @@
 package com.maksimowiczm.foodyou.features.stash
 
+import com.maksimowiczm.foodyou.capabilities.foodbrowsing.userfood.SearchDao
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.getOrNull
@@ -23,6 +24,7 @@ internal class FoodToAddLoader(
     private val openFoodFactsService: OpenFoodFactsService,
     private val foodDataCentralService: FoodDataCentralService,
     private val swissFoodCompositionRepository: SwissFoodCompositionRepository,
+    private val searchDao: SearchDao,
 ) {
     /** Null when the food cannot be loaded, and for recipes, which cannot be added yet. */
     suspend fun load(id: FoodSnapshotId.Tracked): FoodToAdd? =
@@ -50,6 +52,9 @@ internal class FoodToAddLoader(
 
             is FoodSnapshotId.UserRecipe -> null
         }
+
+    suspend fun findUserProduct(barcode: String): FoodSnapshotId.UserProduct? =
+        searchDao.findProductIdByBarcode(barcode)?.let(FoodSnapshotId::UserProduct)
 
     private suspend fun <T> Flow<RemoteData<T>>.loaded(): T? = first {
         it !is RemoteData.Loading

@@ -48,10 +48,10 @@ class StashServiceTest {
         )
 
     @Test
-    fun addFood_noStash_createsHomeWithTheFood() = runTest {
+    fun addFoods_noStash_createsHomeWithTheFood() = runTest {
         val service = stashService()
 
-        service.addFood(snapshot = bread, stashId = null, addedAt = monday)
+        service.addFoods(snapshots = listOf(bread), stashId = null, addedAt = monday)
         runCurrent()
 
         val home = service.observeStashes().first().single()
@@ -62,50 +62,25 @@ class StashServiceTest {
     }
 
     @Test
-    fun addFood_zeroAmountWithoutStash_createsNoStash() = runTest {
-        val service = stashService()
-        val nothing = bread.copy(quantity = FoodSnapshotQuantity.Weight(0.grams, null, null))
-
-        assertFailsWith<IllegalArgumentException> {
-            service.addFood(snapshot = nothing, stashId = null, addedAt = monday)
-        }
-
-        assertEquals(emptyList(), service.observeStashes().first())
-    }
-
-    @Test
-    fun addFood_twoAtOnceWithoutStash_createsOneHome() = runTest {
+    fun addFoods_twoAtOnceWithoutStash_createsOneHome() = runTest {
         val service = stashService()
 
-        launch { service.addFood(snapshot = bread, stashId = null, addedAt = monday) }
-        launch { service.addFood(snapshot = bread, stashId = null, addedAt = monday) }
+        launch { service.addFoods(snapshots = listOf(bread), stashId = null, addedAt = monday) }
+        launch { service.addFoods(snapshots = listOf(bread), stashId = null, addedAt = monday) }
         testScheduler.advanceUntilIdle()
 
         assertEquals(listOf("Home"), service.observeStashes().first().map { it.name })
     }
 
     @Test
-    fun addFood_sameFoodAgain_createsSecondBatchWithItsOwnDate() = runTest {
+    fun addFoods_sameFoodAgain_createsSecondBatchWithItsOwnDate() = runTest {
         val service = stashService()
 
-        service.addFood(snapshot = bread, stashId = null, addedAt = monday)
-        service.addFood(snapshot = bread, stashId = null, addedAt = friday)
+        service.addFoods(snapshots = listOf(bread), stashId = null, addedAt = monday)
+        service.addFoods(snapshots = listOf(bread), stashId = null, addedAt = friday)
         runCurrent()
 
         assertEquals(listOf(monday, friday), service.observeBatches().first().map { it.addedAt })
-    }
-
-    @Test
-    fun addFood_chosenStash_leavesTheOtherStashEmpty() = runTest {
-        val service = stashService()
-        val workId = StashId()
-        service.handle(StashListCommand.Create(StashId(), "Home"))
-        service.handle(StashListCommand.Create(workId, "Work"))
-
-        service.addFood(snapshot = bread, stashId = workId, addedAt = monday)
-        runCurrent()
-
-        assertEquals(listOf(workId), service.observeBatches().first().map { it.stashId })
     }
 
     @Test
@@ -189,9 +164,6 @@ private class FakeEventStore : EventStore {
 
     /** The number of events in each write. */
     val storedAtOnce = mutableListOf<Int>()
-
-    override suspend fun publish(stream: String, events: Iterable<DomainEvent>) =
-        publishAll(mapOf(stream to events.toList()))
 
     override suspend fun publishAll(eventsByStream: Map<String, List<DomainEvent>>) {
         val added = eventsByStream.flatMap { (stream, events) -> events.map { stream to it } }

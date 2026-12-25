@@ -29,8 +29,8 @@ class AddToStashViewModel(private val stashService: StashService) : ViewModel() 
 
     fun add(snapshot: MeasuredFoodSnapshot, stashId: StashId?) {
         viewModelScope.launch {
-            stashService.addFood(
-                snapshot = snapshot,
+            stashService.addFoods(
+                snapshots = listOf(snapshot),
                 stashId = stashId,
                 addedAt = Clock.System.now(),
             )

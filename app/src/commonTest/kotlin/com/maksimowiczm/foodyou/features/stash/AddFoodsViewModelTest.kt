@@ -21,6 +21,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -37,6 +38,12 @@ class AddFoodsViewModelTest {
     private val bread = FoodSnapshotId.OpenFoodFacts("2")
     private val cheese = FoodSnapshotId.OpenFoodFacts("3")
 
+    private val ownProduct = FoodSnapshotId.UserProduct(Uuid.random())
+
+    /** Holds back foods loaded from then on until it is completed. */
+    private var loading = CompletableDeferred(Unit)
+    private var unavailable: FoodSnapshotId.Tracked? = null
+
     private val eventStore = FakeEventStore()
     private val savedState = SavedStateHandle()
 
@@ -45,11 +52,11 @@ class AddFoodsViewModelTest {
     @AfterTest fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun save_changedAndRemovedFoods_storesTheListAsShown() = runTest {
+    fun save_changedAndRemovedFoods_storesTheFoodsAsShown() = runTest {
         val viewModel = viewModel()
         listOf(milk, bread, cheese).forEach { viewModel.add(it, grams = 100) }
 
-        viewModel.openListed(1)
+        viewModel.openAdded(1)
         viewModel.confirm(measured(bread, 250))
         viewModel.remove(0)
         viewModel.save(stashId)
@@ -59,7 +66,7 @@ class AddFoodsViewModelTest {
     }
 
     @Test
-    fun save_tappedTwice_storesTheListOnce() = runTest {
+    fun save_tappedTwice_storesTheFoodsOnce() = runTest {
         val viewModel = viewModel()
         viewModel.add(milk, grams = 100)
         eventStore.gate = CompletableDeferred()
@@ -72,7 +79,7 @@ class AddFoodsViewModelTest {
     }
 
     @Test
-    fun foods_appRestored_areStillOnTheList() = runTest {
+    fun foods_appRestored_areKept() = runTest {
         viewModel().add(milk, grams = 100)
 
         assertEquals(listOf(measured(milk, 100)), viewModel().foods.value.map { it.snapshot })
@@ -91,7 +98,8 @@ class AddFoodsViewModelTest {
     @Test
     fun open_foodThatCannotBeLoaded_isReported() = runTest {
         val recipe = FoodSnapshotId.UserRecipe(stashId.value)
-        val viewModel = viewModel(loadFood = { null })
+        val viewModel = viewModel()
+        unavailable = recipe
 
         viewModel.open(recipe)
 
@@ -99,15 +107,104 @@ class AddFoodsViewModelTest {
         assertNull(viewModel.openFood.value)
     }
 
-    private fun viewModel(
-        loadFood: suspend (FoodSnapshotId.Tracked) -> FoodToAdd? = {
-            FoodToAdd(measured(it, 1), isLiquid = false)
-        }
-    ) =
+    @Test
+    fun openAdded_whileAFoodIsLoading_staysOpen() = runTest {
+        val viewModel = viewModel()
+        viewModel.add(milk, grams = 100)
+        loading = CompletableDeferred()
+
+        viewModel.openScanned("2")
+        viewModel.openAdded(0)
+        loading.complete(Unit)
+
+        assertEquals(milk, viewModel.openFood.value?.food?.snapshot?.id)
+    }
+
+    @Test
+    fun openScanned_loadedAfterAProductWasCreated_keepsTheProductOpen() = runTest {
+        val viewModel = viewModel()
+        val slowScan = CompletableDeferred<Unit>()
+        loading = slowScan
+        viewModel.openScanned("2")
+
+        loading = CompletableDeferred(Unit)
+        viewModel.open(ownProduct)
+        slowScan.complete(Unit)
+
+        assertEquals(ownProduct, viewModel.openFood.value?.food?.snapshot?.id)
+    }
+
+    @Test
+    fun close_whileAFoodIsLoading_keepsItClosed() = runTest {
+        val viewModel = viewModel()
+        loading = CompletableDeferred()
+
+        viewModel.openScanned("2")
+        viewModel.close()
+        loading.complete(Unit)
+
+        assertNull(viewModel.openFood.value)
+    }
+
+    @Test
+    fun openScanned_anotherFoodIsOpen_keepsItOpen() = runTest {
+        val viewModel = viewModel()
+        viewModel.open(milk)
+
+        viewModel.openScanned("2")
+
+        assertEquals(milk, viewModel.openFood.value?.food?.snapshot?.id)
+    }
+
+    @Test
+    fun openScanned_sameBarcodeAfterDismissing_opensAgain() = runTest {
+        val viewModel = viewModel()
+        viewModel.openScanned("2")
+        viewModel.close()
+
+        viewModel.openScanned("2")
+
+        assertEquals(bread, viewModel.openFood.value?.food?.snapshot?.id)
+    }
+
+    @Test
+    fun openScanned_sameBarcodeAfterAFailedLoad_opensIt() = runTest {
+        val viewModel = viewModel()
+        unavailable = bread
+        viewModel.openScanned("2")
+        unavailable = null
+
+        viewModel.openScanned("2")
+
+        assertEquals(bread, viewModel.openFood.value?.food?.snapshot?.id)
+    }
+
+    @Test
+    fun openScanned_barcodeOfOwnProduct_opensOwnProduct() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.openScanned("9")
+
+        assertEquals(ownProduct, viewModel.openFood.value?.food?.snapshot?.id)
+    }
+
+    @Test
+    fun openFood_appRestored_isStillOpen() = runTest {
+        viewModel().open(milk)
+
+        assertEquals(milk, viewModel().openFood.value?.food?.snapshot?.id)
+    }
+
+    private fun viewModel() =
         AddFoodsViewModel(
-            StashService(eventStore, InMemoryEventNotifier(), NoBatches),
-            loadFood,
-            savedState,
+            stashService = StashService(eventStore, InMemoryEventNotifier(), NoBatches),
+            loadFood = { id ->
+                val food = FoodToAdd(measured(id, 1), isLiquid = false).takeIf { id != unavailable }
+                loading.await()
+                food
+            },
+            findUserProduct = { barcode -> ownProduct.takeIf { barcode == "9" } },
+            savedStateHandle = savedState,
         )
 
     private fun AddFoodsViewModel.add(id: FoodSnapshotId.Tracked, grams: Int) {
@@ -146,9 +243,6 @@ private class FakeEventStore : EventStore {
     override suspend fun load(stream: String): Iterable<DomainEvent> = emptyList()
 
     override fun observe(stream: String): Flow<Iterable<DomainEvent>> = emptyFlow()
-
-    override suspend fun publish(stream: String, events: Iterable<DomainEvent>) =
-        publishAll(mapOf(stream to events.toList()))
 
     override suspend fun publishAll(eventsByStream: Map<String, List<DomainEvent>>) {
         gate.await()

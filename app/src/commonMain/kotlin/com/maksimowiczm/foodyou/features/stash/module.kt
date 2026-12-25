@@ -7,7 +7,10 @@ import org.koin.core.module.dsl.viewModelOf
 
 internal fun Module.stash() {
     factoryOf(::FoodToAddLoader)
-    viewModel { AddFoodsViewModel(get(), get<FoodToAddLoader>()::load, get()) }
+    viewModel {
+        val loader = get<FoodToAddLoader>()
+        AddFoodsViewModel(get(), loader::load, loader::findUserProduct, get())
+    }
     viewModelOf(::AddToStashViewModel)
     viewModelOf(::StashListViewModel)
 }
