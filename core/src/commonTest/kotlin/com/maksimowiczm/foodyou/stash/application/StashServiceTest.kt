@@ -108,12 +108,58 @@ class StashServiceTest {
         assertEquals(listOf(workId), service.observeBatches().first().map { it.stashId })
     }
 
-    private fun TestScope.stashService(): StashService {
+    @Test
+    fun addFoods_threeFoods_createsThreeBatchesInTheChosenStash() = runTest {
+        val service = stashService()
+        val workId = StashId()
+        service.handle(StashListCommand.Create(StashId(), "Home"))
+        service.handle(StashListCommand.Create(workId, "Work"))
+        val foods = listOf(100, 200, 300).map { bread.weighing(it) }
+
+        service.addFoods(snapshots = foods, stashId = workId, addedAt = monday)
+        runCurrent()
+
+        val batches = service.observeBatches().first()
+        assertEquals(foods, batches.map { it.snapshot })
+        assertEquals(setOf(workId), batches.map { it.stashId }.toSet())
+    }
+
+    @Test
+    fun addFoods_lastFoodRejected_savesNothing() = runTest {
+        val service = stashService()
+
+        assertFailsWith<IllegalArgumentException> {
+            service.addFoods(
+                snapshots = listOf(bread, bread.weighing(0)),
+                stashId = null,
+                addedAt = monday,
+            )
+        }
+        runCurrent()
+
+        assertEquals(emptyList(), service.observeBatches().first())
+        assertEquals(emptyList(), service.observeStashes().first())
+    }
+
+    @Test
+    fun addFoods_withoutStash_storesHomeAndBatchesInOneGo() = runTest {
+        val store = FakeEventStore()
+
+        stashService(store)
+            .addFoods(snapshots = listOf(bread, bread), stashId = null, addedAt = monday)
+
+        assertEquals(listOf(3), store.storedAtOnce)
+    }
+
+    private fun MeasuredFoodSnapshot.weighing(grams: Int) =
+        copy(quantity = FoodSnapshotQuantity.Weight(grams.grams, null, null))
+
+    private fun TestScope.stashService(store: EventStore = FakeEventStore()): StashService {
         val notifier = InMemoryEventNotifier()
         val batches = FakeBatchRepository()
         val _ = notifier.subscribe(backgroundScope, BatchProjection(batches))
         runCurrent()
-        return StashService(FakeEventStore(), notifier, batches)
+        return StashService(store, notifier, batches)
     }
 }
 
@@ -141,8 +187,17 @@ private class FakeEventStore : EventStore {
         it.ofStream(stream)
     }
 
+    /** The number of events in each write. */
+    val storedAtOnce = mutableListOf<Int>()
+
     override suspend fun publish(stream: String, events: Iterable<DomainEvent>) =
-        this.events.update { all -> all + events.map { stream to it } }
+        publishAll(mapOf(stream to events.toList()))
+
+    override suspend fun publishAll(eventsByStream: Map<String, List<DomainEvent>>) {
+        val added = eventsByStream.flatMap { (stream, events) -> events.map { stream to it } }
+        storedAtOnce += added.size
+        events.update { it + added }
+    }
 
     private fun List<Pair<String, DomainEvent>>.ofStream(stream: String) = filter {
         it.first == stream

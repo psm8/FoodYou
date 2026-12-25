@@ -21,15 +21,19 @@ internal class RoomEventStore(private val eventStoreDao: EventStoreDao) : EventS
     override suspend fun publish(
         stream: String,
         events: Iterable<DomainEvent>,
-    ) {
+    ) = publishAll(mapOf(stream to events.toList()))
+
+    override suspend fun publishAll(eventsByStream: Map<String, List<DomainEvent>>) {
         val now = Clock.System.now()
-        val roomEvents = events.map {
-            mapper.toRoomStoredEventEntity(
-                event = it,
-                stream = stream,
-                dbId = Uuid.random(),
-                persistedAtTimestamp = now,
-            )
+        val roomEvents = eventsByStream.flatMap { (stream, events) ->
+            events.map {
+                mapper.toRoomStoredEventEntity(
+                    event = it,
+                    stream = stream,
+                    dbId = Uuid.random(),
+                    persistedAtTimestamp = now,
+                )
+            }
         }
         eventStoreDao.insertAll(roomEvents)
     }

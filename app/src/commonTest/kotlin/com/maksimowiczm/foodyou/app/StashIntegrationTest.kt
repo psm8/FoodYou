@@ -14,6 +14,8 @@ import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.stash.application.StashService
+import com.maksimowiczm.foodyou.stash.domain.StashId
+import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.databasesDir
 import io.github.vinceglb.filekit.div
@@ -58,6 +60,21 @@ class StashIntegrationTest {
             assertEquals(home.id, batch.stashId)
             assertEquals(bread, batch.snapshot)
             assertEquals(addedAt, batch.addedAt)
+        }
+    }
+
+    @Test
+    fun adding_three_foods_at_once_lists_three_batches_in_the_chosen_stash() = runTest {
+        runKoin {
+            val stashService: StashService = get()
+            val workId = StashId()
+            stashService.handle(StashListCommand.Create(StashId(), "Home"))
+            stashService.handle(StashListCommand.Create(workId, "Work"))
+
+            stashService.addFoods(List(3) { bread }, stashId = workId, addedAt = addedAt)
+
+            val batches = stashService.observeBatches().first { it.size == 3 }
+            assertEquals(List(3) { workId }, batches.map { it.stashId })
         }
     }
 
