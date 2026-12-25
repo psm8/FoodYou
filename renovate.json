@@ -4,7 +4,7 @@
     "config:best-practices",
     ":semanticCommits"
   ],
-  "description": "Development tooling only, not the app's Gradle dependencies.",
+  "description": "Development tooling only: the app's Gradle dependencies are updated by merging upstream.",
   "enabledManagers": [
     "npm",
     "github-actions",

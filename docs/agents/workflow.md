@@ -8,6 +8,8 @@
 
 All work branches from `main` and merges back by squash.
 
+To take in updates from the original app, run `git fetch upstream && git merge upstream/develop` on a branch and merge its pull request with a merge commit: a squash would bring the same conflicts back next time. Contributing back is not a goal, so never limit a change to keep it mergeable.
+
 ## From idea to merge
 
 1. **Issue.** Every piece of work starts as a GitHub issue ([issue tracker](issue-tracker.md)).

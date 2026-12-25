@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# One-shot GitHub settings: squash merges only, titled by the PR title (checked by pr-title.yml), branches deleted on merge, secret scanning with push protection, and branch
+# One-shot GitHub settings: squash merges titled by the PR title (checked by pr-title.yml), merge commits
+# for updates from upstream, branches deleted on merge, secret scanning with push protection, and branch
 # protection on main that requires the CI jobs. Then lists the secrets the workflows use that the repo lacks.
 # Usage: scripts/gh-repo-settings.sh [--dry-run]   (dry run prints the requests, no network)
 set -euo pipefail
@@ -13,7 +14,7 @@ dry_run=false
 checks='["build", "checks", "gitleaks", "semantic"]'
 merge='{
   "allow_squash_merge": true,
-  "allow_merge_commit": false,
+  "allow_merge_commit": true,
   "allow_rebase_merge": false,
   "squash_merge_commit_title": "PR_TITLE",
   "squash_merge_commit_message": "COMMIT_MESSAGES",

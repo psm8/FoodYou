@@ -33,6 +33,9 @@ else
     line "git hooks" FIXED "core.hooksPath=.githooks (this worktree)"
 fi
 
+if git remote get-url upstream >/dev/null 2>&1; then line upstream OK "$(git remote get-url upstream)"
+else git remote add upstream https://github.com/maksimowiczm/FoodYou.git && line upstream FIXED "remote upstream added"; fi
+
 if [ -n "${ANDROID_HOME:-}" ] || grep -qs '^sdk.dir=' local.properties; then line "android sdk" OK
 else line "android sdk" MISSING "install Android Studio, then set ANDROID_HOME or sdk.dir in local.properties"; fi
 
