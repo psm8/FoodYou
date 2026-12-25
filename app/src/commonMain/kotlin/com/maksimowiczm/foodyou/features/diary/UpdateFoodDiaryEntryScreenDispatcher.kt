@@ -53,7 +53,7 @@ fun UpdateFoodDiaryEntryScreenDispatcher(
                     food = food,
                     profileIds = uiState.selectedProfileIds,
                     dateTime = uiState.selectedDateTime,
-                    savedEntryId = uiState.entry.id,
+                    savedEntry = uiState.entry,
                     chosen = uiState.chosenStashSource,
                     onChoose = viewModel::chooseStashSource,
                     modifier = Modifier.padding(horizontal = 16.dp),

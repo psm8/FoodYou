@@ -9,14 +9,9 @@ import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.grams
-import com.maksimowiczm.foodyou.common.event.DomainEvent
-import com.maksimowiczm.foodyou.common.event.EventStore
 import com.maksimowiczm.foodyou.common.event.InMemoryEventNotifier
-import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.application.StashService
-import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchAddedEvent
-import com.maksimowiczm.foodyou.stash.domain.BatchRepository
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -26,10 +21,7 @@ import kotlin.test.assertNull
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -211,7 +203,7 @@ class AddFoodsViewModelTest {
 
     private fun viewModel() =
         AddFoodsViewModel(
-            stashService = StashService(eventStore, InMemoryEventNotifier(), NoBatches),
+            stashService = StashService(eventStore, InMemoryEventNotifier(), FakeBatchRepository()),
             loadFood = { id ->
                 loading.await()
                 failure ?: RemoteData.Success(FoodToAdd(measured(id, 1), isLiquid = false))
@@ -239,28 +231,7 @@ class AddFoodsViewModelTest {
         )
 }
 
-private object NoBatches : BatchRepository {
-    override fun observeOpen(): Flow<List<Batch>> = flowOf(emptyList())
-
-    override suspend fun findUsedBy(diaryEntryId: FoodDiaryEntryId): List<Batch> = emptyList()
-
-    override suspend fun save(batch: Batch) = Unit
-}
-
-private class FakeEventStore : EventStore {
-    private val stored = mutableListOf<DomainEvent>()
-
-    /** Holds back writes until it is completed. */
-    var gate = CompletableDeferred(Unit)
-
-    fun addedFoods() = stored.filterIsInstance<BatchAddedEvent>().map { it.snapshot }
-
-    override suspend fun load(stream: String): Iterable<DomainEvent> = emptyList()
-
-    override fun observe(stream: String): Flow<Iterable<DomainEvent>> = emptyFlow()
-
-    override suspend fun publishAll(eventsByStream: Map<String, List<DomainEvent>>) {
-        gate.await()
-        stored += eventsByStream.values.flatten()
+private fun FakeEventStore.addedFoods() =
+    stored.filterIsInstance<BatchAddedEvent>().map {
+        it.snapshot
     }
-}

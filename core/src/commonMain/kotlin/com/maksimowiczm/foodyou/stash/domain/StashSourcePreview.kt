@@ -2,6 +2,7 @@
 
 package com.maksimowiczm.foodyou.stash.domain
 
+import com.maksimowiczm.foodyou.common.domain.Weight
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.TrackedFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.grams
@@ -19,53 +20,77 @@ data class EntryStashes(
 /**
  * What saving a diary entry would do to the stashes.
  *
- * @property stashes the stashes to choose from, empty when no stash has the food.
- * @property current what a saved entry uses, null for a new one.
- * @property selected the chosen source, or the one used without a choice.
+ * @property stashes the stashes that can feed the entry, empty when no stash has the food.
+ * @property current what a saved entry follows before this edit, null for a new one.
+ * @property selected where the food is really taken from. "Not from stash" when the picked or
+ *   current stash cannot feed the entry, for example after its date changed.
+ * @property toStore the source to store with the entry, null when nothing changes.
  * @property isShort whether the stash has less than the entry takes.
- * @property notReturned the food the entry no longer takes but that stays gone, because its batch
- *   is used up.
+ * @property notReturned the food this edit frees but that stays gone, because its batch is used up.
  */
 data class StashSourcePreview(
     val stashes: List<Stash>,
     val current: StashSource?,
     val selected: StashSource,
+    val toStore: StashSource?,
     val isShort: Boolean,
     val notReturned: MeasuredFoodSnapshot?,
 )
 
-/** Previews saving [entry] with the [chosen] source, or without a choice when it is null. */
+/**
+ * Previews saving [entry] with the [chosen] source, or without a choice when it is null. [saved] is
+ * the entry before this edit, null for a new one.
+ */
 fun EntryStashes.preview(
     entry: FoodDiaryEntry,
-    isNew: Boolean,
+    saved: FoodDiaryEntry?,
     chosen: StashSource?,
     timeZone: TimeZone,
 ): StashSourcePreview {
     val ofFood = batches.filter { it.hasFoodOf(entry) }
-    val used = ofFood.filter { entry.id in it.taken && it.id !in released }
-    val current = if (isNew) null else used.sourceOf(entry)
+    val followed = ofFood.followedBy(entry.id, released)
+    val usable = stashesFor(entry, ofFood, timeZone)
+
+    val current = if (saved == null) null else followed.sourceOf(entry)
+    val wanted = chosen ?: current ?: automaticSource(entry, timeZone)
+    val selected =
+        wanted.takeIf { source -> usable.any { StashSource.FromStash(it.id) == source } }
+            ?: StashSource.NotFromStash
+
+    // Nothing is stored that the form does not show.
+    val isAutomatic = saved == null && chosen == null
+    val toStore = selected.takeIf { usable.isNotEmpty() && !isAutomatic && it != current }
 
     val scope =
-        if (isNew || chosen != null) BatchScope.FromSource(chosen)
+        if (saved == null || toStore != null) BatchScope.FromSource(toStore)
         else BatchScope.OnlyUsed(released)
-    val allocation = allocate(entry, scope, stashes, batches, timeZone)
-    val automatic = ofFood.filter { it.id in allocation.taken }.sourceOf(entry)
-
-    val hasFood = ofFood.any { it.canFeed(entry, timeZone) }
     return StashSourcePreview(
-        stashes =
-            stashes.filter { stash ->
-                hasFood &&
-                    ofFood.any {
-                        it.stashId == stash.id &&
-                            (entry.id in it.taken || it.canFeed(entry, timeZone))
-                    }
-            },
+        stashes = usable,
         current = current,
-        selected = chosen ?: current ?: automatic,
-        isShort = allocation.missing > 0.grams,
-        notReturned = notReturned(entry, used, chosen),
+        selected = selected,
+        toStore = toStore,
+        isShort = allocate(entry, scope, stashes, batches, timeZone).missing > 0.grams,
+        notReturned = saved?.let { notReturned(entry, it, followed, toStore) },
     )
+}
+
+/** Stashes that have the food, and those whose used-up batch already fed the entry. */
+private fun EntryStashes.stashesFor(
+    entry: FoodDiaryEntry,
+    ofFood: List<Batch>,
+    timeZone: TimeZone,
+): List<Stash> {
+    val open = ofFood.filter { it.canFeed(entry, timeZone) }
+    if (open.isEmpty()) return emptyList()
+
+    val usedUp = ofFood.filter { it.isArchived && listOf(it).takenBy(entry) > 0.grams }
+    val ids = (open + usedUp).map { it.stashId }.toSet()
+    return stashes.filter { it.id in ids }
+}
+
+private fun EntryStashes.automaticSource(entry: FoodDiaryEntry, timeZone: TimeZone): StashSource {
+    val taken = allocate(entry, BatchScope.FromSource(null), stashes, batches, timeZone).taken
+    return batches.filter { it.id in taken }.sourceOf(entry)
 }
 
 /** The stash that gave the most, because batches of one entry can end up in several stashes. */
@@ -73,27 +98,26 @@ private fun List<Batch>.sourceOf(entry: FoodDiaryEntry): StashSource =
     maxByOrNull { it.taken[entry.id]?.amount ?: 0.grams }?.let { StashSource.FromStash(it.stashId) }
         ?: StashSource.NotFromStash
 
+/** Compares with the [saved] entry: food an earlier edit freed was offered at that time. */
 private fun notReturned(
     entry: FoodDiaryEntry,
-    used: List<Batch>,
-    chosen: StashSource?,
+    saved: FoodDiaryEntry,
+    followed: List<Batch>,
+    newSource: StashSource?,
 ): MeasuredFoodSnapshot? {
-    val usedUp = used.filter { it.isArchived }
-    val given = usedUp.takenBy(entry)
-    val kept =
-        minOf(
-            usedUp.filter { chosen == null || it.isIn(chosen) }.takenBy(entry),
-            entry.eatenWeight,
-        )
-    val rest = (given.grams - kept.grams).grams
-    if (rest <= negligibleWeight || !entry.snapshot.quantity.isAddable) return null
+    val usedUp = followed.filter { it.isArchived }
+    val stillFollowed = usedUp.filter { newSource == null || it.isIn(newSource) }
+    val before = minOf(usedUp.takenBy(entry), saved.eatenWeight)
+    val after = minOf(stillFollowed.takenBy(entry), entry.eatenWeight)
+    if (before.grams - after.grams <= negligibleWeight.grams) return null
+    if (!entry.snapshot.quantity.isAddable) return null
 
     // An untracked copy would not follow later changes to the food, so the batch's own is used.
     val food = entry.snapshot.snapshot as? TrackedFoodSnapshot ?: usedUp.last().snapshot.snapshot
-    return MeasuredFoodSnapshot(food, entry.snapshot.quantity.withWeight(rest))
+    return MeasuredFoodSnapshot(food, entry.snapshot.quantity.withWeight(before - after))
 }
 
-private fun List<Batch>.takenBy(entry: FoodDiaryEntry) = mapNotNull {
+private fun List<Batch>.takenBy(entry: FoodDiaryEntry): Weight = mapNotNull {
     it.taken[entry.id]?.amount
 }
     .sum()

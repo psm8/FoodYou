@@ -31,7 +31,9 @@ import com.maksimowiczm.foodyou.stash.domain.StashSourceEvent
 import com.maksimowiczm.foodyou.stash.domain.TakenFood
 import com.maksimowiczm.foodyou.stash.domain.allocate
 import com.maksimowiczm.foodyou.stash.domain.batchDecider
+import com.maksimowiczm.foodyou.stash.domain.followedBy
 import com.maksimowiczm.foodyou.stash.domain.isIn
+import com.maksimowiczm.foodyou.stash.domain.preview
 import com.maksimowiczm.foodyou.stash.domain.stashListDecider
 import com.maksimowiczm.foodyou.stash.domain.stashSourceDecider
 import com.maksimowiczm.foodyou.stash.domain.toChosenSource
@@ -57,6 +59,8 @@ class StashService(
     // The next command decides from the read model, so it is updated before this one ends.
     private val afterStore = projection + eventNotifier.asEventSink()
     private val stashListHandler = stashListDecider.asHandler(eventStore, eventStore + afterStore)
+    private val stashSourceHandler =
+        stashSourceDecider.asHandler(eventStore, eventStore + afterStore)
 
     // Loading, deciding and storing are separate steps, so commands run one at a time.
     private val mutex = Mutex()
@@ -124,11 +128,8 @@ class StashService(
      */
     suspend fun chooseSource(diaryEntryId: FoodDiaryEntryId, source: StashSource) {
         runCommand {
-            handleTogether(
-                commands = listOf(choose(diaryEntryId, source, released = emptySet())),
-                store = eventStore,
-                afterStore = afterStore,
-            )
+            val command = StashSourceCommand.Choose(diaryEntryId, source, released = emptySet())
+            val _ = stashSourceHandler(stashSourceStream(diaryEntryId), command)
         }
     }
 
@@ -142,12 +143,12 @@ class StashService(
         runCommand {
             val used = batchRepository.findUsedBy(entry.id)
             val released = used.filterNot { it.isIn(source) }.map { it.id }.toSet()
-            followEntry(
-                entry = entry,
-                used = used,
-                scope = BatchScope.FromSource(source),
-                choice = choose(entry.id, source, released),
-            )
+            val choice =
+                stashSourceDecider.forStream(
+                    stashSourceStream(entry.id),
+                    StashSourceCommand.Choose(entry.id, source, released),
+                )
+            followEntry(entry, used, BatchScope.FromSource(source), choice)
         }
     }
 
@@ -155,11 +156,10 @@ class StashService(
     suspend fun takeFood(entry: FoodDiaryEntry) {
         runCommand {
             val used = batchRepository.findUsedBy(entry.id)
-            val chosen = loadChosenSource(entry.id)
             // The same entry can be announced twice, and has its batches the second time.
             val scope =
-                if (used.isEmpty()) BatchScope.FromSource(chosen?.source)
-                else BatchScope.OnlyUsed(chosen?.released.orEmpty())
+                if (used.isEmpty()) BatchScope.FromSource(loadChosenSource(entry.id)?.source)
+                else BatchScope.OnlyUsed(loadReleased(entry.id))
             followEntry(entry, used, scope)
         }
     }
@@ -167,9 +167,8 @@ class StashService(
     /** Makes the batches an edited diary entry uses follow it. No other batch changes. */
     suspend fun adjustTakenFood(entry: FoodDiaryEntry) {
         runCommand {
-            val released = loadChosenSource(entry.id)?.released.orEmpty()
-            val used = batchRepository.findUsedBy(entry.id).filterNot { it.id in released }
-            followEntry(entry, used, BatchScope.OnlyUsed(released))
+            val used = batchRepository.findUsedBy(entry.id)
+            followEntry(entry, used, BatchScope.OnlyUsed(loadReleased(entry.id)))
         }
     }
 
@@ -193,7 +192,8 @@ class StashService(
         val batches = (used + batchRepository.observeOpen().first()).distinctBy { it.id }
         val timeZone = TimeZone.currentSystemDefault()
         val allocated = allocate(entry, scope, loadStashes(), batches, timeZone).taken
-        val changed = allocated.keys + used.filterNot { it.isArchived }.map { it.id }
+        val followed = used.followedBy(entry.id, loadReleased(entry.id))
+        val changed = allocated.keys + followed.filterNot { it.isArchived }.map { it.id }
         setTaken(
             entry.id,
             changed.associateWith { TakenFood(allocated[it] ?: 0.grams, entry.timestamp) },
@@ -220,14 +220,28 @@ class StashService(
             afterStore = afterStore,
         )
 
-    private fun choose(id: FoodDiaryEntryId, source: StashSource, released: Set<BatchId>) =
-        stashSourceDecider.forStream(
-            stashSourceStream(id),
-            StashSourceCommand.Choose(id, source, released),
-        )
-
     private suspend fun loadChosenSource(id: FoodDiaryEntryId): ChosenSource? =
         eventStore.load<StashSourceEvent>(stashSourceStream(id)).toChosenSource()
+
+    private suspend fun loadReleased(id: FoodDiaryEntryId): Set<BatchId> =
+        loadChosenSource(id)?.released.orEmpty()
+
+    /**
+     * The source to store when [entry] is saved, the same one the entry form shows. Null when there
+     * is nothing to store.
+     *
+     * @param saved the entry before this edit, null for a new one.
+     * @param chosen the source picked in the form, null when the user picked none.
+     */
+    suspend fun sourceToStore(
+        entry: FoodDiaryEntry,
+        saved: FoodDiaryEntry?,
+        chosen: StashSource?,
+    ): StashSource? =
+        observeStashesFor(entry.id)
+            .first()
+            .preview(entry, saved, chosen, TimeZone.currentSystemDefault())
+            .toStore
 
     /** Observes what the entry form needs to preview the source of a diary entry. */
     fun observeStashesFor(diaryEntryId: FoodDiaryEntryId): Flow<EntryStashes> =

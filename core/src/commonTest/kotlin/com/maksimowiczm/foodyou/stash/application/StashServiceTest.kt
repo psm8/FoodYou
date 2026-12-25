@@ -13,11 +13,13 @@ import com.maksimowiczm.foodyou.stash.bread
 import com.maksimowiczm.foodyou.stash.domain.BatchRepository
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
+import com.maksimowiczm.foodyou.stash.domain.StashSource
 import com.maksimowiczm.foodyou.stash.profile
 import com.maksimowiczm.foodyou.stash.weight
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -146,6 +148,24 @@ class StashServiceTest {
         stashService(store, batches).takeFood(breadEntry(100.0))
 
         assertEquals(listOf(weight(400.0)), batches.observeOpen().first().map { it.amountLeft })
+    }
+
+    @Test
+    fun takeFood_announcedAgainAfterTheSourceChanged_leavesTheReleasedBatchAlone() = runTest {
+        val store = FakeEventStore()
+        val service = stashService(store)
+        val work = StashId()
+        service.addFoods(listOf(bread), stashId = null, addedAt = monday)
+        service.handle(StashListCommand.Create(work, "Work"))
+        service.addFoods(listOf(bread), stashId = work, addedAt = monday)
+        val entry = breadEntry(200.0)
+        service.takeFood(entry)
+        service.changeSource(entry, StashSource.FromStash(work))
+
+        service.takeFood(entry.copy(timestamp = friday + 1.hours))
+
+        // Only the batch at work, whose entry was eaten at another time.
+        assertEquals(1, store.storedAtOnce.last())
     }
 
     private fun breadEntry(grams: Double) =

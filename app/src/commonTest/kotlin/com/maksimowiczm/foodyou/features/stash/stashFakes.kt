@@ -1,0 +1,57 @@
+package com.maksimowiczm.foodyou.features.stash
+
+import com.maksimowiczm.foodyou.common.event.DomainEvent
+import com.maksimowiczm.foodyou.common.event.EventStore
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
+import com.maksimowiczm.foodyou.stash.domain.Batch
+import com.maksimowiczm.foodyou.stash.domain.BatchId
+import com.maksimowiczm.foodyou.stash.domain.BatchRepository
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.yield
+
+internal class FakeEventStore(vararg initial: Pair<String, DomainEvent>) : EventStore {
+    private val events = MutableStateFlow(initial.toList())
+
+    /** Holds back writes until it is completed. */
+    var gate = CompletableDeferred(Unit)
+
+    val stored: List<DomainEvent>
+        get() = events.value.map { it.second }
+
+    override suspend fun load(stream: String): Iterable<DomainEvent> {
+        // Suspends like the real store, so cancelled work stops here.
+        yield()
+        return events.value.ofStream(stream)
+    }
+
+    override fun observe(stream: String): Flow<Iterable<DomainEvent>> = events.map {
+        it.ofStream(stream)
+    }
+
+    override suspend fun publishAll(eventsByStream: Map<String, List<DomainEvent>>) {
+        gate.await()
+        events.update { it + eventsByStream.flatMap { (stream, new) -> new.map { stream to it } } }
+    }
+
+    private fun List<Pair<String, DomainEvent>>.ofStream(stream: String) = filter {
+        it.first == stream
+    }
+        .map { it.second }
+}
+
+internal class FakeBatchRepository : BatchRepository {
+    private val batches = MutableStateFlow(emptyMap<BatchId, Batch>())
+
+    override fun observeOpen(): Flow<List<Batch>> = batches.map { all ->
+        all.values.filterNot { it.isArchived }.sortedBy { it.addedAt }
+    }
+
+    override suspend fun findUsedBy(diaryEntryId: FoodDiaryEntryId): List<Batch> =
+        batches.value.values.filter { diaryEntryId in it.taken }
+
+    override suspend fun save(batch: Batch) = batches.update { it + (batch.id to batch) }
+}
