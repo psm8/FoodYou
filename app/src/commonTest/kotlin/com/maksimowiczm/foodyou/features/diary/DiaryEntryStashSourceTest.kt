@@ -158,7 +158,7 @@ class DiaryEntryStashSourceTest {
     }
 
     @Test
-    fun update_dateMovedBeforeItsBatch_storesNotFromStash() = runTest {
+    fun update_dateMovedBeforeItsBatch_storesNoSource() = runTest {
         addBread(home, friday)
         addBread(work, monday)
         val id = logBread()
@@ -169,7 +169,7 @@ class DiaryEntryStashSourceTest {
         viewModel.update(AbsoluteQuantity.Weight(100.grams), isTracked = true)
         viewModel.updatedEvent.first()
 
-        assertEquals(StashSource.NotFromStash, chosenSources().single())
+        assertEquals(emptyList(), chosenSources())
     }
 
     @Test

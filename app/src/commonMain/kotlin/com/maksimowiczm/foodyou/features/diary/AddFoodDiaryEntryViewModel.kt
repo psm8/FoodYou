@@ -166,9 +166,7 @@ class AddFoodDiaryEntryViewModel(
         viewModelScope.launch {
             // Leaving the form must not store the source without the entry.
             withContext(NonCancellable) {
-                stashService
-                    .sourceToStore(entry, saved = null, chosen = state.chosenStashSource)
-                    ?.let { stashService.chooseSource(entry.id, it) }
+                stashService.chooseSource(entry, state.chosenStashSource)
                 foodDiaryService.handle(
                     id = entry.id,
                     command =

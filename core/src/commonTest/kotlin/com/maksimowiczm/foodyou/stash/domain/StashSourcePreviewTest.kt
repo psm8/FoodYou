@@ -173,18 +173,18 @@ class StashSourcePreviewTest {
 
         assertEquals(listOf(work), preview.stashes)
         assertEquals(NotFromStash, preview.selected)
-        assertEquals(NotFromStash, preview.toStore)
+        assertNull(preview.toStore)
     }
 
     @Test
-    fun preview_noStashCanFeedTheEntry_storesNothing() {
+    fun preview_noStashCanFeedTheEntry_storesNotFromStashOnlyWhenPicked() {
         val saved = entry(200.0)
         val stashes = stashes(batch(bread(500.0), home, friday).takenBy(saved, 200.0))
+        val moved = saved.copy(timestamp = friday - 2.days)
 
-        val preview = stashes.previewSaved(saved, fromWork, saved.copy(timestamp = friday - 2.days))
-
-        assertEquals(emptyList(), preview.stashes)
-        assertNull(preview.toStore)
+        assertEquals(emptyList(), stashes.previewSaved(saved, edited = moved).stashes)
+        assertNull(stashes.previewSaved(saved, edited = moved).toStore)
+        assertEquals(NotFromStash, stashes.previewSaved(saved, NotFromStash, moved).toStore)
     }
 
     @Test

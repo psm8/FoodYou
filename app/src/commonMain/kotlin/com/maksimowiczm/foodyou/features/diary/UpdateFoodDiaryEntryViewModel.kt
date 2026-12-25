@@ -154,9 +154,7 @@ class UpdateFoodDiaryEntryViewModel(
             val entry = edited(state.entry)
             // Leaving the form must not change the stash without the entry.
             withContext(NonCancellable) {
-                stashService
-                    .sourceToStore(entry, saved = state.entry, chosen = state.chosenStashSource)
-                    ?.let { stashService.changeSource(entry, it) }
+                stashService.changeSource(entry, saved = state.entry, state.chosenStashSource)
                 foodDiaryService.handle(entryId, FoodDiaryEntryCommand.Update(::edited))
             }
             eventBus.send(FoodDiaryEntryUpdatedUiEvent)

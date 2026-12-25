@@ -31,7 +31,6 @@ import com.maksimowiczm.foodyou.stash.domain.StashSourceEvent
 import com.maksimowiczm.foodyou.stash.domain.TakenFood
 import com.maksimowiczm.foodyou.stash.domain.allocate
 import com.maksimowiczm.foodyou.stash.domain.batchDecider
-import com.maksimowiczm.foodyou.stash.domain.followedBy
 import com.maksimowiczm.foodyou.stash.domain.isIn
 import com.maksimowiczm.foodyou.stash.domain.preview
 import com.maksimowiczm.foodyou.stash.domain.stashListDecider
@@ -123,33 +122,42 @@ class StashService(
     }
 
     /**
-     * Remembers where a diary entry that is about to be created takes its food from. Without a
-     * choice, the first stash that has the food is used.
+     * Remembers where [entry], which is about to be created, takes its food from. Without a
+     * [chosen] source, the first stash that has the food is used.
      */
-    suspend fun chooseSource(diaryEntryId: FoodDiaryEntryId, source: StashSource) {
+    suspend fun chooseSource(entry: FoodDiaryEntry, chosen: StashSource?) {
         runCommand {
-            val command = StashSourceCommand.Choose(diaryEntryId, source, released = emptySet())
-            val _ = stashSourceHandler(stashSourceStream(diaryEntryId), command)
+            val source = sourceToStore(entry, saved = null, chosen)
+            if (source != null) {
+                val command = StashSourceCommand.Choose(entry.id, source, released = emptySet())
+                val _ = stashSourceHandler(stashSourceStream(entry.id), command)
+            }
         }
     }
 
     /**
-     * Makes a saved diary entry take its food from [source] and gives back what it took elsewhere.
+     * Makes a [saved] diary entry take its food from the [chosen] source and gives back what it
+     * took elsewhere. Changes nothing without a choice.
      *
-     * When the entry is edited at the same time, call this with the edited [entry] before saving
-     * it. Otherwise the edit would first be taken from the old source and could use it up.
+     * Call this with the edited [entry] before saving it. Otherwise the edit would first be taken
+     * from the old source and could use it up.
      */
-    suspend fun changeSource(entry: FoodDiaryEntry, source: StashSource) {
+    suspend fun changeSource(entry: FoodDiaryEntry, saved: FoodDiaryEntry, chosen: StashSource?) {
         runCommand {
-            val used = batchRepository.findUsedBy(entry.id)
-            val released = used.filterNot { it.isIn(source) }.map { it.id }.toSet()
-            val choice =
-                stashSourceDecider.forStream(
-                    stashSourceStream(entry.id),
-                    StashSourceCommand.Choose(entry.id, source, released),
-                )
-            followEntry(entry, used, BatchScope.FromSource(source), choice)
+            val source = sourceToStore(entry, saved, chosen)
+            if (source != null) followNewSource(entry, source)
         }
+    }
+
+    private suspend fun followNewSource(entry: FoodDiaryEntry, source: StashSource) {
+        val used = batchRepository.findUsedBy(entry.id)
+        val released = used.filterNot { it.isIn(source) }.map { it.id }.toSet()
+        val choice =
+            stashSourceDecider.forStream(
+                stashSourceStream(entry.id),
+                StashSourceCommand.Choose(entry.id, source, released),
+            )
+        followEntry(entry, used, BatchScope.FromSource(source), choice)
     }
 
     /** Takes the food of a new diary entry from the chosen source. */
@@ -192,8 +200,7 @@ class StashService(
         val batches = (used + batchRepository.observeOpen().first()).distinctBy { it.id }
         val timeZone = TimeZone.currentSystemDefault()
         val allocated = allocate(entry, scope, loadStashes(), batches, timeZone).taken
-        val followed = used.followedBy(entry.id, loadReleased(entry.id))
-        val changed = allocated.keys + followed.filterNot { it.isArchived }.map { it.id }
+        val changed = allocated.keys + used.filterNot { it.isArchived }.map { it.id }
         setTaken(
             entry.id,
             changed.associateWith { TakenFood(allocated[it] ?: 0.grams, entry.timestamp) },
@@ -226,14 +233,8 @@ class StashService(
     private suspend fun loadReleased(id: FoodDiaryEntryId): Set<BatchId> =
         loadChosenSource(id)?.released.orEmpty()
 
-    /**
-     * The source to store when [entry] is saved, the same one the entry form shows. Null when there
-     * is nothing to store.
-     *
-     * @param saved the entry before this edit, null for a new one.
-     * @param chosen the source picked in the form, null when the user picked none.
-     */
-    suspend fun sourceToStore(
+    /** Decides from the same preview the entry form shows, so the two agree. */
+    private suspend fun sourceToStore(
         entry: FoodDiaryEntry,
         saved: FoodDiaryEntry?,
         chosen: StashSource?,
