@@ -50,12 +50,14 @@ enum class CorrectionReason(val label: StringResource, val stored: StashCorrecti
 }
 
 /**
+ * @property isEating whether the user logs food from the batch instead of correcting it.
  * @property firstDate the day the batch was added. Food eaten before it would not be taken from the
  *   batch, so no earlier day can be chosen.
  */
 @Immutable
 data class CorrectAmountUiState(
     val batch: Batch,
+    val isEating: Boolean,
     val reason: CorrectionReason,
     val profileId: ProfileId,
     val meals: List<Meal>,
@@ -74,6 +76,7 @@ class CorrectAmountViewModel(
     private data class Correction(
         val batchId: BatchId,
         val dateTime: LocalDateTime,
+        val isEating: Boolean = false,
         val reason: CorrectionReason = CorrectionReason.Eaten,
         val mealId: MealId? = null,
     )
@@ -101,6 +104,7 @@ class CorrectAmountViewModel(
     private fun Correction.toUiState(batch: Batch, mealPlan: MealPlan, profileId: ProfileId) =
         CorrectAmountUiState(
             batch = batch,
+            isEating = isEating,
             reason = reason,
             profileId = profileId,
             meals = mealPlan.meals,
@@ -112,6 +116,10 @@ class CorrectAmountViewModel(
 
     fun open(batchId: BatchId) {
         correction.value = Correction(batchId, now())
+    }
+
+    fun openToEat(batchId: BatchId) {
+        correction.value = Correction(batchId, now(), isEating = true)
     }
 
     fun close() {
@@ -144,6 +152,16 @@ class CorrectAmountViewModel(
                 logEaten(gone, state)
             }
         }
+    }
+
+    /** Logs [food] from the open batch. It follows later changes to the food if [isTracked]. */
+    fun eat(food: MeasuredFoodSnapshot, isTracked: Boolean) {
+        val state = uiState.value ?: return
+        // Closes at once, so a second tap cannot log the food again.
+        if (correction.getAndUpdate { null } == null) return
+
+        val eaten = state.batch.eatenFood(food)
+        viewModelScope.launch { logEaten(if (isTracked) eaten else eaten.anonymize(), state) }
     }
 
     /**

@@ -30,7 +30,9 @@ import foodyou.app.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Asks for the amount of [food]. [onConfirm] gets the food only with an amount that can be added.
+ * Asks for the amount of [food]. [onConfirm] gets the food only with an amount that can be used.
+ *
+ * @param moreInput shown below the amount. Gets the food as [onConfirm] would, or null.
  */
 @Composable
 internal fun FoodAmountDialog(
@@ -44,7 +46,7 @@ internal fun FoodAmountDialog(
     initialQuantity: Quantity,
     onDismissRequest: () -> Unit,
     onConfirm: (MeasuredFoodSnapshot) -> Unit,
-    stashPicker: @Composable () -> Unit = {},
+    moreInput: @Composable (MeasuredFoodSnapshot?) -> Unit = {},
 ) {
     val startQuantity = remember {
         supportedQuantity(initialQuantity, types, servingQuantity, packageQuantity)
@@ -107,7 +109,7 @@ internal fun FoodAmountDialog(
                     onSelectType = { type = it },
                     onKeyboardAction = confirm,
                 )
-                stashPicker()
+                moreInput(snapshot)
             }
         },
     )

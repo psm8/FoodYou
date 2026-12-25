@@ -77,8 +77,16 @@ fun Batch.goneWhenLeft(left: FoodSnapshotQuantity): MeasuredFoodSnapshot? {
     return snapshot.copy(quantity = snapshot.quantity.withWeight(before - after))
 }
 
+/** Whether [quantity] is more than what is left. */
+fun Batch.hasLessThan(quantity: FoodSnapshotQuantity): Boolean {
+    val missing =
+        quantity.absoluteQuantity.forceWeight().grams -
+            amountLeft.absoluteQuantity.forceWeight().grams
+    return missing > negligibleWeight.grams
+}
+
 /** This much weight, in the same unit. */
-internal fun FoodSnapshotQuantity.withWeight(weight: Weight): FoodSnapshotQuantity =
+fun FoodSnapshotQuantity.withWeight(weight: Weight): FoodSnapshotQuantity =
     when (this) {
         is FoodSnapshotQuantity.Weight -> copy(absoluteWeight = weight.inUnit(absoluteWeight.unit))
         is FoodSnapshotQuantity.Volume ->

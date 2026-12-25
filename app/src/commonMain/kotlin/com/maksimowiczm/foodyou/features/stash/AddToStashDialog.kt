@@ -49,7 +49,7 @@ internal fun AddToStashDialog(
                 viewModel.add(it, stashId)
             }
         },
-        stashPicker = {
+        moreInput = {
             StashPicker(
                 stashes = stashes,
                 selectedId = stashId,

@@ -118,14 +118,16 @@ private fun ReasonPicker(selected: CorrectionReason, onSelect: (CorrectionReason
     }
 }
 
+/** What is added to the diary, and when. [food] is null while the amount cannot be used. */
 @Composable
-private fun EatenFood(
-    food: MeasuredFoodSnapshot,
+internal fun EatenFood(
+    food: MeasuredFoodSnapshot?,
     state: CorrectAmountUiState,
     onSelectMeal: (MealId) -> Unit,
     onSelectDateTime: (LocalDateTime) -> Unit,
 ) {
-    Text(stringResource(Res.string.description_added_to_diary, food.quantity.stringResource()))
+    if (food != null)
+        Text(stringResource(Res.string.description_added_to_diary, food.quantity.stringResource()))
     DiaryDateTimePicker(
         meals = state.meals,
         selectedMeal = state.selectedMeal,
