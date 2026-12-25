@@ -43,7 +43,7 @@ data class BatchAmountCorrectedEvent(
     val reason: StashCorrectionReason?,
 ) : BatchEvent
 
-/** Why food is gone without having been eaten. */
+/** Why the amount left went down without a diary entry. A wrong count means no food may be gone. */
 @Serializable
 enum class StashCorrectionReason {
     ThrownAway,

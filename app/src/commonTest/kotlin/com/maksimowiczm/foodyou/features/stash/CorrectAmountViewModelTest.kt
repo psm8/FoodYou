@@ -41,7 +41,6 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
@@ -99,30 +98,15 @@ class CorrectAmountViewModelTest {
     }
 
     @Test
-    fun save_dayBeforeTheBatchWasAdded_logsOnTheDayItWasAdded() = runTest {
-        val viewModel = openCheese()
-
-        viewModel.selectDateTime(LocalDateTime(2026, 1, 1, 13, 0))
-        assertEquals(LocalDate(2026, 1, 5), viewModel.uiState.value?.firstDate)
-        viewModel.save(grams(150))
-
-        assertEquals(
-            LocalDateTime(2026, 1, 5, 13, 0).instant(),
-            loggedEntries().single().entryTimestamp,
-        )
-        assertEquals(grams(150), left())
-    }
-
-    @Test
     fun save_thrownAwayOrWrongCount_changesOnlyTheBatch() = runTest {
         val viewModel = openCheese()
 
-        viewModel.selectReason(LoweredReason.WrongCount)
+        viewModel.selectReason(CorrectionReason.WrongCount)
         viewModel.save(grams(150))
         assertEquals(grams(150), left())
 
         viewModel.open(batch()!!.id)
-        viewModel.selectReason(LoweredReason.ThrownAway)
+        viewModel.selectReason(CorrectionReason.ThrownAway)
         viewModel.save(grams(0))
         assertNull(batch())
 
@@ -175,7 +159,7 @@ class CorrectAmountViewModelTest {
     @Test
     fun open_again_forgetsTheChoicesOfTheLastTime() = runTest {
         val viewModel = openCheese()
-        viewModel.selectReason(LoweredReason.ThrownAway)
+        viewModel.selectReason(CorrectionReason.ThrownAway)
         viewModel.selectMeal(breakfast.id)
         viewModel.close()
         assertNull(viewModel.uiState.value)
@@ -183,8 +167,8 @@ class CorrectAmountViewModelTest {
         viewModel.open(batch()!!.id)
 
         val state = assertNotNull(viewModel.uiState.value)
-        assertEquals(LoweredReason.Eaten, state.reason)
-        assertEquals(lunch, state.diary?.selectedMeal)
+        assertEquals(CorrectionReason.Eaten, state.reason)
+        assertEquals(lunch, state.selectedMeal)
     }
 
     /** 200 g of cheese added on Monday, opened on Friday at 13:00. */

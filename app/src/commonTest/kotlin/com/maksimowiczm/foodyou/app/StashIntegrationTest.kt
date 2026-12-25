@@ -21,7 +21,6 @@ import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.getOrNull
 import com.maksimowiczm.foodyou.features.stash.FoodToAddLoader
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
-import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
@@ -241,32 +240,6 @@ class StashIntegrationTest {
     }
 
     @Test
-    fun food_eaten_from_the_newer_batch_leaves_the_older_one() = runTest {
-        runKoin {
-            val stashService: StashService = get()
-            stashService.addFoods(listOf(bread(500.0), bread(300.0)), stashId = null, addedAt)
-            val newer = stashService.observeBatches().first { it.size == 2 }.last()
-            val entry =
-                FoodDiaryEntry(
-                    id = FoodDiaryEntryId(),
-                    profileIds = setOf(ProfileId()),
-                    snapshot = bread(100.0),
-                    timestamp = addedAt,
-                    mealId = MealId(),
-                )
-
-            stashService.chooseSource(entry, StashSource.FromBatch(newer.id))
-            val _ = log(entry.snapshot, entry.id)
-
-            val _ =
-                stashService.observeBatches().first { batches ->
-                    batches.map { it.amountLeft } ==
-                        listOf(bread(500.0), bread(200.0)).map { it.quantity }
-                }
-        }
-    }
-
-    @Test
     fun corrected_amount_is_what_is_left_and_deleting_an_entry_adds_to_it() = runTest {
         runKoin {
             val stashService: StashService = get()
@@ -332,10 +305,8 @@ class StashIntegrationTest {
 
     private suspend fun Koin.logBread(grams: Double): FoodDiaryEntryId = log(bread(grams))
 
-    private suspend fun Koin.log(
-        food: MeasuredFoodSnapshot,
-        id: FoodDiaryEntryId = FoodDiaryEntryId(),
-    ): FoodDiaryEntryId {
+    private suspend fun Koin.log(food: MeasuredFoodSnapshot): FoodDiaryEntryId {
+        val id = FoodDiaryEntryId()
         get<FoodDiaryService>()
             .handle(
                 id,

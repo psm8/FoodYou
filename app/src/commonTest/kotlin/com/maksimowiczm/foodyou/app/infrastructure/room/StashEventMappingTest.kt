@@ -75,8 +75,6 @@ class StashEventMappingTest {
                 addedAt = Instant.parse("2026-01-10T12:00:00Z"),
             )
 
-        val json = stored(event)
-
         assertEquals(
             Json.parseToJsonElement(
                 """
@@ -84,11 +82,30 @@ class StashEventMappingTest {
                     "type": "com.maksimowiczm.foodyou.stash.domain.BatchAddedEvent",
                     "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
                     "stashId": {"value": "11111111-1111-1111-1111-111111111111"},
+                    "snapshot": {
+                        "snapshot": {
+                            "type": "com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot",
+                            "id": {
+                                "type": "com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId.OpenFoodFacts",
+                                "barcode": "123"
+                            },
+                            "name": {"fallback": "Bread"},
+                            "nutritionFacts": {}
+                        },
+                        "quantity": {
+                            "type": "com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity.Package",
+                            "packages": 2.0,
+                            "packageQuantity": {
+                                "type": "com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity.Weight",
+                                "weight": {"grams": 500.0, "unit": "Grams"}
+                            }
+                        }
+                    },
                     "addedAt": {"epochSeconds": 1768046400}
                 }
                 """
             ),
-            JsonObject(json - "snapshot"),
+            stored(event),
         )
         assertEquals(event, DomainEventMapper.toDomainEvent(entity(event)))
     }
@@ -140,15 +157,24 @@ class StashEventMappingTest {
                 {
                     "type": "com.maksimowiczm.foodyou.stash.domain.BatchAmountCorrectedEvent",
                     "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
+                    "amountLeft": {
+                        "type": "com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity.Package",
+                        "packages": 0.5,
+                        "packageQuantity": {
+                            "type": "com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity.Weight",
+                            "weight": {"grams": 500.0, "unit": "Grams"}
+                        }
+                    },
                     "reason": "ThrownAway"
                 }
                 """
             ),
-            JsonObject(stored(event) - "amountLeft"),
+            stored(event),
         )
         assertEquals("WrongCount", StashCorrectionReason.WrongCount.name)
         assertEquals(event, DomainEventMapper.toDomainEvent(entity(event)))
         val raised = event.copy(reason = null)
+        assertEquals(JsonObject(stored(event) - "reason"), stored(raised))
         assertEquals(raised, DomainEventMapper.toDomainEvent(entity(raised)))
     }
 

@@ -2,24 +2,19 @@ package com.maksimowiczm.foodyou.features.stash
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.maksimowiczm.foodyou.capabilities.fooddetails.QuantityInput
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
@@ -43,7 +38,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun CorrectAmountDialog(
     state: CorrectAmountUiState,
     onDismissRequest: () -> Unit,
-    onSelectReason: (LoweredReason) -> Unit,
+    onSelectReason: (CorrectionReason) -> Unit,
     onSelectMeal: (MealId) -> Unit,
     onSelectDateTime: (LocalDateTime) -> Unit,
     onSave: (FoodSnapshotQuantity) -> Unit,
@@ -51,19 +46,23 @@ internal fun CorrectAmountDialog(
     val batch = state.batch
     val invalidNumber = stringResource(Res.string.error_invalid_number)
     val negativeNumber = stringResource(Res.string.error_value_cannot_be_negative)
+    var prefilled by rememberSaveable { mutableStateOf(batch.shownAmountLeft) }
     val formField =
-        rememberFormField(defaultValue = rememberSaveable { batch.shownAmountLeft }) {
+        rememberFormField(defaultValue = prefilled) {
             validateDouble {
                 constrain(invalidNumber) { it != null }
                 constrain(negativeNumber) { it == null || it >= 0 }
             }
         }
-    val amountLeft = batch.correctedAmountOrNull(formField.textFieldState.text.toString())
+    val text = batch.amountText(formField.textFieldState.text.toString(), prefilled)
+    LaunchedEffect(batch.shownAmountLeft) {
+        if (text != formField.textFieldState.text.toString())
+            formField.textFieldState.setTextAndPlaceCursorAtEnd(text)
+        prefilled = batch.shownAmountLeft
+    }
+    val amountLeft = batch.correctedAmountOrNull(text)
     val gone = amountLeft?.let(batch::goneWhenLeft)
-    val canSave =
-        amountLeft != null &&
-            (gone == null || state.reason != LoweredReason.Eaten || state.diary != null)
-    val save = { if (canSave) onSave(amountLeft) }
+    val save = { if (amountLeft != null) onSave(amountLeft) }
     val type = batch.amountLeft.toQuantity().type
 
     AlertDialog(
@@ -72,7 +71,7 @@ internal fun CorrectAmountDialog(
             FilledTonalButton(
                 onClick = save,
                 shapes = ButtonDefaults.shapes(),
-                enabled = canSave,
+                enabled = amountLeft != null,
             ) {
                 Text(stringResource(Res.string.action_save))
             }
@@ -98,7 +97,7 @@ internal fun CorrectAmountDialog(
                 )
                 if (gone != null) {
                     ReasonPicker(selected = state.reason, onSelect = onSelectReason)
-                    if (state.reason == LoweredReason.Eaten)
+                    if (state.reason == CorrectionReason.Eaten)
                         EatenFood(gone, state, onSelectMeal, onSelectDateTime)
                 }
             }
@@ -107,24 +106,14 @@ internal fun CorrectAmountDialog(
 }
 
 @Composable
-private fun ReasonPicker(selected: LoweredReason, onSelect: (LoweredReason) -> Unit) {
-    Column(Modifier.selectableGroup()) {
-        LoweredReason.entries.forEach { reason ->
-            Row(
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .selectable(
-                            selected = reason == selected,
-                            role = Role.RadioButton,
-                            onClick = { onSelect(reason) },
-                        ),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = reason == selected, onClick = null)
-                Text(stringResource(reason.label))
-            }
+private fun ReasonPicker(selected: CorrectionReason, onSelect: (CorrectionReason) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CorrectionReason.entries.forEach { reason ->
+            FilterChip(
+                selected = reason == selected,
+                onClick = { onSelect(reason) },
+                label = { Text(stringResource(reason.label)) },
+            )
         }
     }
 }
@@ -136,12 +125,10 @@ private fun EatenFood(
     onSelectMeal: (MealId) -> Unit,
     onSelectDateTime: (LocalDateTime) -> Unit,
 ) {
-    val diary = state.diary ?: return
-
     Text(stringResource(Res.string.description_added_to_diary, food.quantity.stringResource()))
     DiaryDateTimePicker(
-        meals = diary.meals,
-        selectedMeal = diary.selectedMeal,
+        meals = state.meals,
+        selectedMeal = state.selectedMeal,
         selectedDateTime = state.dateTime,
         onMealChange = { onSelectMeal(it.id) },
         onDateChange = { onSelectDateTime(LocalDateTime(it, state.dateTime.time)) },

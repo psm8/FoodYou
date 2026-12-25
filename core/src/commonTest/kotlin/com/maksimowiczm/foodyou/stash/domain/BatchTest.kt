@@ -128,7 +128,7 @@ class BatchTest {
     fun correct_afterAnEntryTook_leavesTheTypedAmountAndFollowsLaterEdits() {
         val batch = breadBatch(500.0).handle(take(100.0))
         val lowered = batch.handle(correct(150.0))
-        val raised = batch.handle(correct(700.0))
+        val raised = batch.handle(correct(700.0, reason = null))
 
         assertEquals(weight(150.0), lowered.amountLeft)
         assertEquals(weight(210.0), lowered.handle(take(40.0)).amountLeft)
@@ -139,7 +139,7 @@ class BatchTest {
 
     @Test
     fun correct_twice_leavesTheLastAmount() {
-        val batch = breadBatch(500.0).handle(correct(100.0)).handle(correct(300.0))
+        val batch = breadBatch(500.0).handle(correct(100.0)).handle(correct(300.0, reason = null))
 
         assertEquals(weight(300.0), batch.amountLeft)
     }
@@ -168,6 +168,23 @@ class BatchTest {
     }
 
     @Test
+    fun correct_raisedWithAReason_storesNoReason() {
+        val batch = breadBatch(500.0)
+
+        assertEquals(
+            listOf<BatchEvent>(BatchAmountCorrectedEvent(batch.id, weight(700.0), reason = null)),
+            batch.decide(correct(700.0, StashCorrectionReason.WrongCount)),
+        )
+    }
+
+    @Test
+    fun correct_loweredWithoutAReason_fails() {
+        assertFailsWith<IllegalArgumentException> {
+            breadBatch(500.0).decide(correct(300.0, reason = null))
+        }
+    }
+
+    @Test
     fun correct_amountAlreadyLeft_producesNoEvents() {
         val batch = breadBatch(500.0).handle(take(100.0))
 
@@ -190,8 +207,10 @@ class BatchTest {
         assertNull(gone(packages(2.0), left = packages(3.0)))
     }
 
-    private fun correct(grams: Double) =
-        BatchCommand.Correct(weight(grams), StashCorrectionReason.ThrownAway)
+    private fun correct(
+        grams: Double,
+        reason: StashCorrectionReason? = StashCorrectionReason.ThrownAway,
+    ) = BatchCommand.Correct(weight(grams), reason)
 
     private val entryId = FoodDiaryEntryId()
 

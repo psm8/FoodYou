@@ -14,6 +14,13 @@ internal val Batch.shownAmountLeft: String
     get() = amountLeft.toQuantity().amount.formatCompact()
 
 /**
+ * The [text] in the amount field, which started as [prefilled]. Text the user has not edited
+ * follows the batch, because an entry can change it while the field is open.
+ */
+internal fun Batch.amountText(text: String, prefilled: String): String =
+    if (text == prefilled) shownAmountLeft else text
+
+/**
  * The [typed] amount in the unit of the batch, or null when it is no amount or the one already
  * shown.
  */

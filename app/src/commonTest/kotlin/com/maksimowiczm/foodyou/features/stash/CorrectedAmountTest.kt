@@ -58,6 +58,17 @@ class CorrectedAmountTest {
         assertEquals(packages(0.0), almostNothing.correctedAmountOrNull("0"))
     }
 
+    @Test
+    fun amountText_batchDroppedFrom200To150_followsItUnlessEdited() {
+        val batch = batch(FoodSnapshotQuantity.Weight(150.grams, null, null))
+
+        val untouched = batch.amountText("200", prefilled = "200")
+
+        assertEquals("150", untouched)
+        assertNull(batch.correctedAmountOrNull(untouched))
+        assertEquals("180", batch.amountText("180", prefilled = "200"))
+    }
+
     private fun packages(count: Double) =
         FoodSnapshotQuantity.Package(count, null, 500.grams.toAbsoluteQuantity())
 
