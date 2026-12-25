@@ -177,7 +177,7 @@ class StashIntegrationTest {
             waitForPackagesLeft(mapOf(homeId to 1.5, workId to 2.0))
 
             val entry = get<FoodDiaryService>().observe(entryId).first()!!
-            stashService.changeSource(entry, StashSource.FromStash(workId))
+            stashService.changeSource(entry, saved = entry, StashSource.FromStash(workId))
             waitForPackagesLeft(mapOf(homeId to 2.0, workId to 1.5))
 
             get<FoodDiaryService>()
