@@ -14,6 +14,7 @@ The diary, products and recipes are event-sourced, and features react to each ot
 - Amounts are compared by weight, with 1 ml counted as 1 g, as recipes already do.
 - The source chosen by the user (automatic, a stash, a batch or none) is stored by the stash before the diary entry is created. No choice means automatic.
 - One allocation function decides which batches are used. The entry form uses it for the source and the warning before saving, and the event handler uses it to subtract.
+- A correction stores the amount that is really left, and the reason unless the amount went up. For food that was eaten only a diary entry is created, with the batch as its source: the entry lowers the batch, so the difference is never subtracted twice. A day before the batch was added cannot be chosen, because such an entry would not be subtracted.
 - An untracked copy of a food counts as the food it was copied from.
 - Stash commands run one at a time, because loading, deciding and storing are separate steps.
 - Batches keep a snapshot of the food for display, updated by the same product and recipe events as the diary.

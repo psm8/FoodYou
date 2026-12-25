@@ -244,7 +244,7 @@ class DiaryEntryStashSourceTest {
         )
 }
 
-private object NoReferences : FoodDiaryEntryCompositionRepository, FoodDiaryEntryMealRepository {
+internal object NoReferences : FoodDiaryEntryCompositionRepository, FoodDiaryEntryMealRepository {
     override suspend fun findEntriesUsing(id: FoodSnapshotId.Tracked) =
         emptyList<FoodDiaryEntryId>()
 
@@ -262,7 +262,7 @@ private object NoReferences : FoodDiaryEntryCompositionRepository, FoodDiaryEntr
     override suspend fun removeReference(entryId: FoodDiaryEntryId) = Unit
 }
 
-private class ActiveProfile(profile: Profile) : DataStore<Preferences> {
+internal class ActiveProfile(profile: Profile) : DataStore<Preferences> {
     override val data =
         flowOf(preferencesOf(stringPreferencesKey("profileId") to profile.id.value.toString()))
 

@@ -5,6 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.minutes
 import kotlin.uuid.Uuid
 import kotlinx.datetime.LocalTime
@@ -382,6 +383,29 @@ class MealPlanTest {
         val plan = MealPlan(listOf(breakfast))
 
         assertEquals(breakfast, plan.activeMeal(LocalTime.parse("15:00"), 10.minutes))
+    }
+
+    @Test
+    fun `mealAt returns the range containing the time before an all day meal`() {
+        val allDay = Meal(name = "Snacks", timeWindow = Meal.TimeWindow.AllDay)
+        val lunch = Meal(name = "Lunch", timeWindow = range("12:00", "14:00"))
+        val late = Meal(name = "Late", timeWindow = range("22:00", "02:00"))
+        val plan = MealPlan(listOf(allDay, lunch, late))
+
+        assertEquals(lunch, plan.mealAt(LocalTime.parse("13:00")))
+        assertEquals(late, plan.mealAt(LocalTime.parse("01:00")))
+        assertEquals(allDay, plan.mealAt(LocalTime.parse("14:05")))
+    }
+
+    @Test
+    fun `mealAt returns the nearest range when no meal contains the time`() {
+        val lunch = Meal(name = "Lunch", timeWindow = range("12:00", "14:00"))
+        val late = Meal(name = "Late", timeWindow = range("22:00", "02:00"))
+        val plan = MealPlan(listOf(lunch, late))
+
+        assertEquals(lunch, plan.mealAt(LocalTime.parse("17:00")))
+        assertEquals(late, plan.mealAt(LocalTime.parse("06:00")))
+        assertNull(MealPlan().mealAt(LocalTime.parse("13:00")))
     }
 
     private fun range(start: String, end: String) =

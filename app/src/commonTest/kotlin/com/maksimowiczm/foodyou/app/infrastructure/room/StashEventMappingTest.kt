@@ -11,9 +11,11 @@ import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.event.DomainEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.domain.BatchAddedEvent
+import com.maksimowiczm.foodyou.stash.domain.BatchAmountCorrectedEvent
 import com.maksimowiczm.foodyou.stash.domain.BatchAmountTakenEvent
 import com.maksimowiczm.foodyou.stash.domain.BatchArchivedEvent
 import com.maksimowiczm.foodyou.stash.domain.BatchId
+import com.maksimowiczm.foodyou.stash.domain.StashCorrectionReason
 import com.maksimowiczm.foodyou.stash.domain.StashCreatedEvent
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashSource
@@ -114,6 +116,57 @@ class StashEventMappingTest {
                 """
             ),
             stored(event),
+        )
+        assertEquals(event, DomainEventMapper.toDomainEvent(entity(event)))
+    }
+
+    @Test
+    fun batchAmountCorrected_keepsStoredFormat() {
+        val event =
+            BatchAmountCorrectedEvent(
+                batchId = batchId,
+                amountLeft =
+                    FoodSnapshotQuantity.Package(
+                        packages = 0.5,
+                        servingQuantity = null,
+                        packageQuantity = 500.grams.toAbsoluteQuantity(),
+                    ),
+                reason = StashCorrectionReason.ThrownAway,
+            )
+
+        assertEquals(
+            Json.parseToJsonElement(
+                """
+                {
+                    "type": "com.maksimowiczm.foodyou.stash.domain.BatchAmountCorrectedEvent",
+                    "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
+                    "reason": "ThrownAway"
+                }
+                """
+            ),
+            JsonObject(stored(event) - "amountLeft"),
+        )
+        assertEquals("WrongCount", StashCorrectionReason.WrongCount.name)
+        assertEquals(event, DomainEventMapper.toDomainEvent(entity(event)))
+        val raised = event.copy(reason = null)
+        assertEquals(raised, DomainEventMapper.toDomainEvent(entity(raised)))
+    }
+
+    @Test
+    fun stashSourceChosen_fromBatch_keepsStoredFormat() {
+        val event =
+            StashSourceChosenEvent(FoodDiaryEntryId(), StashSource.FromBatch(batchId), emptySet())
+
+        assertEquals(
+            Json.parseToJsonElement(
+                """
+                {
+                    "type": "com.maksimowiczm.foodyou.stash.domain.StashSource.FromBatch",
+                    "batchId": {"value": "22222222-2222-2222-2222-222222222222"}
+                }
+                """
+            ),
+            stored(event)["source"],
         )
         assertEquals(event, DomainEventMapper.toDomainEvent(entity(event)))
     }

@@ -70,6 +70,7 @@ internal abstract class ReadModelDatabase :
                             `stashId` TEXT NOT NULL,
                             `snapshot` TEXT NOT NULL,
                             `addedAtEpochMs` INTEGER NOT NULL,
+                            `correctedGrams` REAL NOT NULL,
                             `isArchived` INTEGER NOT NULL,
                             PRIMARY KEY(`batchId`)
                         )
