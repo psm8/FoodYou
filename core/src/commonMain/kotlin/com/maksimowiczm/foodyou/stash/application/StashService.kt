@@ -5,6 +5,8 @@ import com.maksimowiczm.foodyou.common.event.EventNotifier
 import com.maksimowiczm.foodyou.common.event.EventStore
 import com.maksimowiczm.foodyou.common.event.asEventSink
 import com.maksimowiczm.foodyou.common.event.asHandler
+import com.maksimowiczm.foodyou.common.event.forStream
+import com.maksimowiczm.foodyou.common.event.handleTogether
 import com.maksimowiczm.foodyou.common.load
 import com.maksimowiczm.foodyou.common.observe
 import com.maksimowiczm.foodyou.common.plus
@@ -14,10 +16,9 @@ import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.BatchRepository
 import com.maksimowiczm.foodyou.stash.domain.Stash
 import com.maksimowiczm.foodyou.stash.domain.StashId
-import com.maksimowiczm.foodyou.stash.domain.StashList
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import com.maksimowiczm.foodyou.stash.domain.StashListEvent
-import com.maksimowiczm.foodyou.stash.domain.decide
+import com.maksimowiczm.foodyou.stash.domain.batchDecider
 import com.maksimowiczm.foodyou.stash.domain.stashListDecider
 import com.maksimowiczm.foodyou.stash.domain.toStashList
 import kotlin.time.Instant
@@ -43,9 +44,6 @@ class StashService(
         }
     }
 
-    suspend fun addFood(snapshot: MeasuredFoodSnapshot, stashId: StashId?, addedAt: Instant) =
-        addFoods(listOf(snapshot), stashId, addedAt)
-
     /**
      * Adds each food as a new batch to the stash with [stashId], or to the first stash when it is
      * null. Creates a stash named "Home" when there is none. Adds nothing when one is rejected.
@@ -59,19 +57,22 @@ class StashService(
             val existingStashId = stashId ?: firstStashId()
             val targetStashId = existingStashId ?: StashId()
 
-            val events = buildMap {
-                if (existingStashId == null) {
-                    val home = StashListCommand.Create(targetStashId, "Home")
-                    put(STASH_LIST_STREAM, StashList().decide(home))
-                }
-                snapshots.forEach {
-                    val command = BatchCommand.Add(BatchId(), targetStashId, it, addedAt)
-                    put("Batch-${command.id.value}", null.decide(command))
-                }
+            val createHome =
+                stashListDecider.forStream(
+                    STASH_LIST_STREAM,
+                    StashListCommand.Create(targetStashId, "Home"),
+                )
+            val addBatches = snapshots.map {
+                val command = BatchCommand.Add(BatchId(), targetStashId, it, addedAt)
+                batchDecider.forStream("Batch-${command.id.value}", command)
             }
 
-            eventStore.publishAll(events)
-            eventNotifier.notify(events.values.flatten())
+            handleTogether(
+                commands =
+                    if (existingStashId == null) listOf(createHome) + addBatches else addBatches,
+                store = eventStore,
+                notifier = eventNotifier,
+            )
         }
     }
 

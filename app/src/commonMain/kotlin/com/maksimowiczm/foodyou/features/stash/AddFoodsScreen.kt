@@ -45,17 +45,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import androidx.paging.LoadState
-import androidx.paging.compose.collectAsLazyPagingItems
 import com.maksimowiczm.foodyou.capabilities.foodbrowsing.SearchViewModel
-import com.maksimowiczm.foodyou.capabilities.foodbrowsing.openfoodfacts.OpenFoodFactsSearchExtension
-import com.maksimowiczm.foodyou.capabilities.foodbrowsing.userfood.UserFoodSearchExtension
 import com.maksimowiczm.foodyou.common.domain.food.AvailableQuantityTypesService
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.QuantitySuggestionsCalculator
 import com.maksimowiczm.foodyou.common.domain.food.toQuantity
-import com.maksimowiczm.foodyou.common.domain.search.SearchQuery
 import com.maksimowiczm.foodyou.features.userrecipe.IngredientSearchScreen
 import com.maksimowiczm.foodyou.shared.ui.component.DiscardChangesDialog
 import com.maksimowiczm.foodyou.shared.ui.extension.LaunchedCollectWithLifecycle
@@ -73,7 +68,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 /**
- * Adds several foods to one stash: each food found is put on a list, which is saved all at once.
+ * Adds several foods to one stash: the foods found are collected and saved all at once.
  *
  * @param createdProductId a product made with [onCreateProduct], opened as if it had been found.
  */
@@ -91,7 +86,6 @@ fun AddFoodsScreen(
     val openFood by viewModel.openFood.collectAsStateWithLifecycle()
     val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
 
-    // The instance that IngredientSearchScreen uses, since both belong to this screen.
     val searchViewModel: SearchViewModel = koinViewModel { parametersOf(null) }
     val searchText = rememberTextFieldState()
 
@@ -101,7 +95,6 @@ fun AddFoodsScreen(
             onCreatedProductOpened()
         }
     }
-    OpenFoodWithSearchedBarcode(searchViewModel, viewModel::open)
 
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -135,31 +128,33 @@ fun AddFoodsScreen(
         onBackCompleted = onBlockedBack,
     )
 
-    var showList by rememberSaveable { mutableStateOf(false) }
-    if (showList)
+    var showFoods by rememberSaveable { mutableStateOf(false) }
+    if (showFoods)
         FoodsToAddSheet(
             foods = foods,
-            onDismissRequest = { showList = false },
-            onClick = viewModel::openListed,
+            onDismissRequest = { showFoods = false },
+            onClick = viewModel::openAdded,
             onRemove = {
-                if (foods.size == 1) showList = false
+                if (foods.size == 1) showFoods = false
                 viewModel.remove(it)
             },
         )
 
     // After the sheet, so that the dialog opens on top of it.
     openFood?.let { open ->
-        OpenFoodDialog(
-            open = open,
-            onDismissRequest = viewModel::close,
-            onConfirm = {
-                viewModel.confirm(it)
-                if (open.index == null) {
-                    searchText.clearText()
-                    searchViewModel.search(null)
-                }
-            },
-        )
+        key(open) {
+            OpenFoodDialog(
+                open = open,
+                onDismissRequest = viewModel::close,
+                onConfirm = {
+                    viewModel.confirm(it)
+                    if (open.index == null) {
+                        searchText.clearText()
+                        searchViewModel.search(null)
+                    }
+                },
+            )
+        }
     }
 
     Scaffold(
@@ -169,8 +164,12 @@ fun AddFoodsScreen(
                 foodCount = foods.size,
                 stashes = stashes,
                 isSaving = isSaving,
-                onShowList = { showList = true },
-                onCreateProduct = onCreateProduct,
+                onShowFoods = { showFoods = true },
+                onCreateProduct = {
+                    // A food still loading would open in place of the created product.
+                    viewModel.close()
+                    onCreateProduct()
+                },
                 onSave = viewModel::save,
             )
         },
@@ -194,41 +193,10 @@ fun AddFoodsScreen(
             },
             placeholder = stringResource(Res.string.action_search_foods),
             textFieldState = searchText,
+            searchViewModel = searchViewModel,
+            onBarcodeScan = viewModel::openScanned,
             modifier = Modifier.padding(contentPadding).consumeWindowInsets(contentPadding),
         )
-    }
-}
-
-/** Saves a tap after a scan: opens the food with exactly the barcode searched for. */
-@Composable
-private fun OpenFoodWithSearchedBarcode(
-    searchViewModel: SearchViewModel,
-    onOpen: (FoodSnapshotId.Tracked) -> Unit,
-) {
-    val query by searchViewModel.searchQuery.collectAsStateWithLifecycle()
-    val barcode = (query as? SearchQuery.Barcode)?.barcode
-    val userFood =
-        searchViewModel.extension<UserFoodSearchExtension>().pages.collectAsLazyPagingItems()
-    val openFoodFacts =
-        searchViewModel.extension<OpenFoodFactsSearchExtension>().pages.collectAsLazyPagingItems()
-
-    val found =
-        if (barcode == null || userFood.loadState.refresh is LoadState.Loading) null
-        else
-            findByBarcode(
-                barcode = barcode,
-                userFood = userFood.itemSnapshotList.items,
-                openFoodFacts = openFoodFacts.itemSnapshotList.items,
-            )
-
-    // Remembered, so that a cancelled food does not open again after a rotation.
-    var openedBarcode by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(barcode, found) {
-        if (barcode == null) openedBarcode = null
-        else if (found != null && openedBarcode != barcode) {
-            openedBarcode = barcode
-            onOpen(found)
-        }
     }
 }
 
@@ -274,7 +242,7 @@ private fun AddFoodsBar(
     foodCount: Int,
     stashes: List<Stash>?,
     isSaving: Boolean,
-    onShowList: () -> Unit,
+    onShowFoods: () -> Unit,
     onCreateProduct: () -> Unit,
     onSave: (StashId?) -> Unit,
 ) {
@@ -305,10 +273,10 @@ private fun AddFoodsBar(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = onShowList, shapes = ButtonDefaults.shapes()) {
+                    TextButton(onClick = onShowFoods, shapes = ButtonDefaults.shapes()) {
                         Text(
                             pluralStringResource(
-                                Res.plurals.neutral_foods_on_list,
+                                Res.plurals.neutral_foods_to_add,
                                 foodCount,
                                 foodCount,
                             )
@@ -354,7 +322,7 @@ private fun FoodsToAddSheet(
                         ) {
                             Icon(
                                 Icons.Outlined.Delete,
-                                stringResource(Res.string.action_remove_from_list),
+                                stringResource(Res.string.action_remove),
                             )
                         }
                     },

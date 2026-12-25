@@ -95,10 +95,10 @@ fun IngredientSearchScreen(
     onSwissFoodCompositionProduct: (SwissFoodCompositionProductId, Quantity) -> Unit,
     placeholder: String = stringResource(Res.string.headline_search_ingredients),
     textFieldState: TextFieldState = rememberTextFieldState(),
+    searchViewModel: SearchViewModel = koinViewModel { parametersOf(recipeId) },
+    onBarcodeScan: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val searchViewModel: SearchViewModel = koinViewModel { parametersOf(recipeId) }
-
     val density = LocalDensity.current
 
     val shimmer = rememberShimmer(ShimmerBounds.View)
@@ -150,6 +150,7 @@ fun IngredientSearchScreen(
             showBarcodeScanner.value = false
             searchViewModel.search(it)
             textFieldState.setTextAndPlaceCursorAtEnd(it)
+            onBarcodeScan(it)
         },
     )
 
