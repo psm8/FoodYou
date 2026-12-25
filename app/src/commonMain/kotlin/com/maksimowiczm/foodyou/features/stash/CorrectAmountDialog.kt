@@ -22,6 +22,7 @@ import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.toQuantity
 import com.maksimowiczm.foodyou.common.domain.food.type
 import com.maksimowiczm.foodyou.features.diary.DiaryDateTimePicker
+import com.maksimowiczm.foodyou.features.diary.rememberIsTracked
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.shared.ui.form.rememberFormField
 import com.maksimowiczm.foodyou.shared.ui.form.validateDouble
@@ -36,14 +37,17 @@ import org.jetbrains.compose.resources.stringResource
 /** Asks what is really left in a batch, and why when it is less. */
 @Composable
 internal fun CorrectAmountDialog(
-    state: CorrectAmountUiState,
+    state: BatchDialogUiState,
+    reason: CorrectionReason,
     onDismissRequest: () -> Unit,
     onSelectReason: (CorrectionReason) -> Unit,
     onSelectMeal: (MealId) -> Unit,
     onSelectDateTime: (LocalDateTime) -> Unit,
-    onSave: (FoodSnapshotQuantity) -> Unit,
+    onSave: (amountLeft: FoodSnapshotQuantity, isTracked: Boolean) -> Unit,
 ) {
     val batch = state.batch
+    // The choice made on the form of a new diary entry.
+    val isTracked by rememberIsTracked()
     val invalidNumber = stringResource(Res.string.error_invalid_number)
     val negativeNumber = stringResource(Res.string.error_value_cannot_be_negative)
     var prefilled by rememberSaveable { mutableStateOf(batch.shownAmountLeft) }
@@ -62,7 +66,7 @@ internal fun CorrectAmountDialog(
     }
     val amountLeft = batch.correctedAmountOrNull(text)
     val gone = amountLeft?.let(batch::goneWhenLeft)
-    val save = { if (amountLeft != null) onSave(amountLeft) }
+    val save = { if (amountLeft != null) onSave(amountLeft, isTracked) }
     val type = batch.amountLeft.toQuantity().type
 
     AlertDialog(
@@ -96,8 +100,8 @@ internal fun CorrectAmountDialog(
                     onKeyboardAction = save,
                 )
                 if (gone != null) {
-                    ReasonPicker(selected = state.reason, onSelect = onSelectReason)
-                    if (state.reason == CorrectionReason.Eaten)
+                    ReasonPicker(selected = reason, onSelect = onSelectReason)
+                    if (reason == CorrectionReason.Eaten)
                         EatenFood(gone, state, onSelectMeal, onSelectDateTime)
                 }
             }
@@ -122,7 +126,7 @@ private fun ReasonPicker(selected: CorrectionReason, onSelect: (CorrectionReason
 @Composable
 internal fun EatenFood(
     food: MeasuredFoodSnapshot?,
-    state: CorrectAmountUiState,
+    state: BatchDialogUiState,
     onSelectMeal: (MealId) -> Unit,
     onSelectDateTime: (LocalDateTime) -> Unit,
 ) {

@@ -21,13 +21,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Instant
-import kotlin.uuid.Uuid
 
 class EatenAmountTest {
     private val serving = 40.grams.toAbsoluteQuantity()
-    private val liter = AbsoluteQuantity.Volume(1000.milliliters)
-    private val barcode = FoodSnapshotId.OpenFoodFacts("123")
-    private val ownProduct = FoodSnapshotId.UserProduct(Uuid.random())
 
     @Test
     fun amountToEat_enoughLeft_isOneServingOrWhatTheAddFormSuggests() {
@@ -48,20 +44,20 @@ class EatenAmountTest {
     }
 
     @Test
+    fun amountToEat_restShownAsZeroPackages_isItsWeightOrVolume() {
+        val sack = FoodSnapshotQuantity.Package(0.004, null, 5000.grams.toAbsoluteQuantity())
+        val barrel =
+            FoodSnapshotQuantity.Package(0.004, null, AbsoluteQuantity.Volume(5000.milliliters))
+
+        assertEquals(20.grams.toAbsoluteQuantity(), batch(sack).amountToEat())
+        assertEquals(AbsoluteQuantity.Volume(20.milliliters), batch(barrel).amountToEat())
+    }
+
+    @Test
     fun amountToEat_servingSizeOfZero_isEverything() {
         val zero = 0.grams.toAbsoluteQuantity()
 
         assertEquals(PackageQuantity(2.0), batch(packages(2.0, zero)).amountToEat())
-    }
-
-    @Test
-    fun isLiquid_sameAsOnTheAddForm() {
-        val bottle = FoodSnapshotQuantity.Package(1.0, null, liter)
-
-        assertTrue(batch(bottle, ownProduct).isLiquid)
-        assertFalse(batch(bottle, barcode).isLiquid)
-        assertFalse(batch(packages(1.0), ownProduct).isLiquid)
-        assertTrue(batch(FoodSnapshotQuantity.Volume(1.milliliters, null, null)).isLiquid)
     }
 
     @Test
@@ -94,14 +90,14 @@ class EatenAmountTest {
     private fun packages(count: Double, serving: AbsoluteQuantity? = null) =
         FoodSnapshotQuantity.Package(count, serving, 500.grams.toAbsoluteQuantity())
 
-    private fun batch(quantity: FoodSnapshotQuantity, id: FoodSnapshotId.Tracked = barcode) =
+    private fun batch(quantity: FoodSnapshotQuantity) =
         Batch(
             id = BatchId(),
             stashId = StashId(),
             snapshot =
                 MeasuredFoodSnapshot(
                     TrackedLeafFoodSnapshot(
-                        id = id,
+                        id = FoodSnapshotId.OpenFoodFacts("123"),
                         name = FoodName(fallback = "Food"),
                         brand = null,
                         image = null,

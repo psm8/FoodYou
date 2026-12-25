@@ -29,7 +29,7 @@ internal fun supportedQuantity(
             isLiquid = QuantityType.Milliliter in types,
         )
 
-/** This food in another amount, or null when that amount cannot be added to a stash. */
+/** This food in another amount, or null when that amount cannot be used. */
 internal fun MeasuredFoodSnapshot.withQuantityOrNull(quantity: Quantity): MeasuredFoodSnapshot? =
     measuredFoodOrNull(
         food = snapshot,
@@ -39,7 +39,7 @@ internal fun MeasuredFoodSnapshot.withQuantityOrNull(quantity: Quantity): Measur
         packageQuantity = this.quantity.packageQuantity,
     )
 
-/** The food with the typed amount, or null when that amount cannot be added to a stash. */
+/** The food with the typed amount, or null when that amount cannot be used. */
 internal fun measuredFoodOrNull(
     food: FoodSnapshot,
     amount: Double?,

@@ -53,26 +53,30 @@ import org.koin.compose.viewmodel.koinViewModel
 fun StashListScreen(onBack: () -> Unit, onAddFood: () -> Unit, modifier: Modifier = Modifier) {
     val viewModel: StashListViewModel = koinViewModel()
     val stashes = viewModel.stashes.collectAsStateWithLifecycle().value
-    val correctAmountViewModel: CorrectAmountViewModel = koinViewModel()
-    val correction = correctAmountViewModel.uiState.collectAsStateWithLifecycle().value
+    val batchDialogViewModel: BatchDialogViewModel = koinViewModel()
+    val openBatch = batchDialogViewModel.uiState.collectAsStateWithLifecycle().value
 
-    if (correction != null && correction.isEating)
-        EatDialog(
-            state = correction,
-            onDismissRequest = correctAmountViewModel::close,
-            onSelectMeal = correctAmountViewModel::selectMeal,
-            onSelectDateTime = correctAmountViewModel::selectDateTime,
-            onEat = correctAmountViewModel::eat,
-        )
-    else if (correction != null)
-        CorrectAmountDialog(
-            state = correction,
-            onDismissRequest = correctAmountViewModel::close,
-            onSelectReason = correctAmountViewModel::selectReason,
-            onSelectMeal = correctAmountViewModel::selectMeal,
-            onSelectDateTime = correctAmountViewModel::selectDateTime,
-            onSave = correctAmountViewModel::save,
-        )
+    when (val mode = openBatch?.mode) {
+        null -> Unit
+        BatchDialogMode.Eating ->
+            EatDialog(
+                state = openBatch,
+                onDismissRequest = batchDialogViewModel::close,
+                onSelectMeal = batchDialogViewModel::selectMeal,
+                onSelectDateTime = batchDialogViewModel::selectDateTime,
+                onEat = batchDialogViewModel::eat,
+            )
+        is BatchDialogMode.Correcting ->
+            CorrectAmountDialog(
+                state = openBatch,
+                reason = mode.reason,
+                onDismissRequest = batchDialogViewModel::close,
+                onSelectReason = batchDialogViewModel::selectReason,
+                onSelectMeal = batchDialogViewModel::selectMeal,
+                onSelectDateTime = batchDialogViewModel::selectDateTime,
+                onSave = batchDialogViewModel::save,
+            )
+    }
 
     if (stashes == null) LoadingScreen(onBack, modifier)
     else
@@ -81,8 +85,8 @@ fun StashListScreen(onBack: () -> Unit, onAddFood: () -> Unit, modifier: Modifie
             onBack = onBack,
             onAddFood = onAddFood,
             onCreate = viewModel::create,
-            onEat = correctAmountViewModel::openToEat,
-            onCorrectAmount = correctAmountViewModel::open,
+            onEat = batchDialogViewModel::openToEat,
+            onCorrectAmount = batchDialogViewModel::open,
             modifier = modifier,
         )
 }

@@ -21,6 +21,9 @@ import kotlinx.serialization.Serializable
 /** Thirds of a package do not add up exactly. Less than this counts as nothing. */
 internal val negligibleWeight = 1.milligrams
 
+/** Whether this many grams more than there are is a real shortage. */
+internal fun isShortage(grams: Double): Boolean = grams > negligibleWeight.grams
+
 /** What a diary entry took from a batch, and when that entry was eaten. */
 data class TakenFood(val amount: Weight, val entryTimestamp: Instant)
 
@@ -82,7 +85,7 @@ fun Batch.hasLessThan(quantity: FoodSnapshotQuantity): Boolean {
     val missing =
         quantity.absoluteQuantity.forceWeight().grams -
             amountLeft.absoluteQuantity.forceWeight().grams
-    return missing > negligibleWeight.grams
+    return isShortage(missing)
 }
 
 /** This much weight, in the same unit. */
