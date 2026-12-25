@@ -481,8 +481,20 @@ fun HomeScreenContent(
                     contentKey = { it != null }
                 ) {
                     if (it == null) LoadingScreenContent(Modifier.fillMaxSize())
-                    else
+                    else {
+                        val homeListState = rememberLazyListState()
+                        // With keys the list stays at its first card, hiding a card placed above
+                        // it.
+                        DisposableEffect(uiState.visibleHomeCards) {
+                            if (
+                                homeListState.firstVisibleItemIndex == 0 &&
+                                    homeListState.firstVisibleItemScrollOffset == 0
+                            )
+                                homeListState.requestScrollToItem(0)
+                            onDispose {}
+                        }
                         LazyColumn(
+                            state = homeListState,
                             modifier =
                                 Modifier.fillMaxSize().graphicsLayer {
                                     alpha =
@@ -540,6 +552,7 @@ fun HomeScreenContent(
                                 }
                             }
                         }
+                    }
                 }
         }
     }
