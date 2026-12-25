@@ -1,0 +1,124 @@
+## Purpose
+Keeps track of the food a person has but has not eaten yet, in one or more named places, so that it matches the real food with little effort.
+
+## ADDED Requirements
+
+### Requirement: Several stashes in priority order
+As a person who keeps food at home and at work, I want separate stashes in an order I choose, so that food is taken from the right place without asking.
+The system SHALL let the user create, rename, reorder and delete stashes. The order is the stash priority. All profiles SHALL share the stashes.
+
+#### Scenario: priority changes
+- **WHEN** the user moves "Work" above "Home"
+- **THEN** eaten food is looked for in "Work" first
+
+#### Scenario: stash is deleted
+- **WHEN** the user confirms deleting a stash that holds food
+- **THEN** the stash and its batches are removed and diary entries stay unchanged
+
+### Requirement: Stay out of the way until used
+As a person who does not use a stash, I want the app to work as before, so that the feature costs me nothing.
+The system SHALL show nothing about stashes on diary entries and Home until a stash exists.
+
+#### Scenario: no stash exists
+- **WHEN** the user logs a food and has no stash
+- **THEN** the entry form shows no stash source and no warning
+
+#### Scenario: first food without a stash
+- **WHEN** the user adds food to the stash and none exists
+- **THEN** a stash named "Home" is created and the food is added to it
+
+### Requirement: Add food as a batch
+As a person back from shopping, I want to add what I bought, so that it can be subtracted when I eat it.
+The system SHALL add each purchase as its own batch with the date it was added, in any unit the food supports. Adding food SHALL NOT change the diary.
+
+#### Scenario: food added in packages
+- **WHEN** the user adds 2 packages of a 500 g bread
+- **THEN** the stash holds a batch of 1000 g, shown as 2 packages
+
+#### Scenario: same food bought again
+- **WHEN** the user adds a food that already has a batch in the stash
+- **THEN** a second batch with its own date is created
+
+### Requirement: Add several foods in a row
+As a person unpacking groceries, I want to add many foods without leaving the screen, so that it takes little time.
+The system SHALL let the user search or scan foods one after another into the same stash, and change or remove any of them before saving all at once.
+
+#### Scenario: shopping is saved
+- **WHEN** the user scans three foods and saves
+- **THEN** the chosen stash has three new batches
+
+#### Scenario: shopping is abandoned
+- **WHEN** the user leaves without saving and confirms
+- **THEN** no batch is created
+
+### Requirement: Add a dish
+As a person who cooked more than one meal, I want to put the dish in a stash, so that I can log it later without entering it again.
+The system SHALL let the user add a recipe as a batch by weight, servings or whole recipe. The ingredients SHALL stay in the stash unchanged.
+
+#### Scenario: dish added in servings
+- **WHEN** the user adds 3 servings of a recipe with 300 g servings
+- **THEN** the stash holds a 900 g batch of that recipe
+
+### Requirement: See what is left
+As a person deciding what to eat, I want to see what each stash holds, so that I know what I have.
+The system SHALL list the batches that have food left, per stash, with name, amount left and date added. A batch added in packages or servings SHALL be shown in that unit. Archived batches SHALL NOT be listed.
+
+#### Scenario: batch is used up
+- **WHEN** the last of a batch is eaten
+- **THEN** it disappears from the list
+
+### Requirement: Correct an amount
+As a person whose stash does not match the fridge, I want to enter what is really left, so that the stash is right again.
+The system SHALL let the user set the amount left in a batch. When the amount goes down it SHALL ask for the reason, with "eaten" selected and "thrown away" and "wrong count" as the other choices.
+
+#### Scenario: food was thrown away
+- **WHEN** the user lowers a batch from 300 g to 0 g as "thrown away"
+- **THEN** the batch is archived and the diary is unchanged
+
+#### Scenario: amount goes up
+- **WHEN** the user raises the amount left
+- **THEN** the new amount is saved without asking for a reason
+
+### Requirement: Log forgotten food from a correction
+As a person who forgot to log a meal, I want the missing amount logged as eaten, so that one correction fixes both the stash and the diary.
+The system SHALL create one diary entry for the difference when the reason is "eaten", for today and the meal that fits the current time. The user SHALL be able to change the day and the meal before saving. The amount SHALL be taken from the corrected batch only.
+
+#### Scenario: forgotten snack
+- **WHEN** at 13:00 the user lowers cheese from 200 g to 150 g as "eaten"
+- **THEN** 50 g of cheese is logged for today in the meal covering 13:00, and the batch holds 150 g
+
+### Requirement: Move a batch to another stash
+As a person taking food to work, I want to move it between stashes, so that each stash shows what is there.
+The system SHALL move a whole batch to another stash and keep its date and its links to diary entries.
+
+#### Scenario: entry is edited after a move
+- **WHEN** a batch is moved to "Work" and an entry that used it is lowered by 50 g
+- **THEN** the batch in "Work" gains 50 g
+
+### Requirement: Follow a corrected package size
+As a person who had the wrong package size, I want the open batch to follow the fix, so that the stash is right without recounting.
+The system SHALL recalculate a batch added in packages or servings when that size changes. Batches added by weight or volume, and archived batches, SHALL stay unchanged.
+
+#### Scenario: open batch
+- **WHEN** one package of bread was added, half a package was eaten, and the size changes from 500 g to 400 g
+- **THEN** the batch holds 200 g
+
+#### Scenario: used-up batches
+- **WHEN** the size changes for bread eaten months ago
+- **THEN** the old diary entries follow the new size and no food is added to any stash
+
+### Requirement: Remove a deleted food
+As a person who deletes a product or recipe, I want it gone from my stashes, so that they hold no unknown food.
+The system SHALL remove the batches of a deleted food from all stashes and say so before the food is deleted.
+
+#### Scenario: product in the stash is deleted
+- **WHEN** the user deletes a product that has a batch
+- **THEN** the batch is removed and no diary entry is created
+
+### Requirement: Stash card on Home
+As a person who opens the app to log food, I want my stash on Home, so that I reach it in one tap.
+The system SHALL show a card with the stashes and the most recent batches, and let the user order it with the other Home cards. The card SHALL stay visible while a stash exists, even if it is empty.
+
+#### Scenario: stash is empty
+- **WHEN** a stash exists without food
+- **THEN** the card shows an empty state with a way to add food
