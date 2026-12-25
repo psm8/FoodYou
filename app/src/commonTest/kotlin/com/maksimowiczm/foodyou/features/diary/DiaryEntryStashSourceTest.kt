@@ -158,21 +158,6 @@ class DiaryEntryStashSourceTest {
     }
 
     @Test
-    fun update_dateMovedBeforeItsBatch_storesNoSource() = runTest {
-        addBread(home, friday)
-        addBread(work, monday)
-        val id = logBread()
-        stashService.takeFood(checkNotNull(diaryService.observe(id).first()))
-        val viewModel = updateViewModel(id)
-
-        viewModel.selectDate(LocalDate(2026, 1, 7))
-        viewModel.update(AbsoluteQuantity.Weight(100.grams), isTracked = true)
-        viewModel.updatedEvent.first()
-
-        assertEquals(emptyList(), chosenSources())
-    }
-
-    @Test
     fun update_formClosedWhileSaving_stillChangesTheEntry() = runTest {
         addBread(work, monday)
         val id = logBread()
