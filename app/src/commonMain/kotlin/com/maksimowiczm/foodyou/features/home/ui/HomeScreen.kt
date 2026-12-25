@@ -484,8 +484,8 @@ fun HomeScreenContent(
                     else {
                         val homeListState = rememberLazyListState()
                         // With keys the list stays at its first card, hiding a card placed above
-                        // it.
-                        DisposableEffect(uiState.visibleHomeCards) {
+                        // it. Not a LaunchedEffect: this must run before the list is measured.
+                        DisposableEffect(uiState.homeCardsOrder, uiState.stashCard == null) {
                             if (
                                 homeListState.firstVisibleItemIndex == 0 &&
                                     homeListState.firstVisibleItemScrollOffset == 0

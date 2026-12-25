@@ -24,7 +24,6 @@ data class HomeUiState(
     val homeCardsOrder: List<HomeCard> = HomeCard.defaultOrder,
     val stashCard: StashCardUiState? = null,
 ) {
-    val visibleHomeCards = homeCardsOrder.filter { it != HomeCard.Stash || stashCard != null }
     val selectedProfile = profiles.singleOrNull { it.id == selectedProfileId }
     val activeMeal =
         meals.filterIsInstance<HomeMealState.Linked>().singleOrNull { it.id == activeMealId }
