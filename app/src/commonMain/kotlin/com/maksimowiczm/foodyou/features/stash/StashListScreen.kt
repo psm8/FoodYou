@@ -43,7 +43,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-fun StashListScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun StashListScreen(onBack: () -> Unit, onAddFood: () -> Unit, modifier: Modifier = Modifier) {
     val viewModel: StashListViewModel = koinViewModel()
     val stashes = viewModel.stashes.collectAsStateWithLifecycle().value
 
@@ -52,6 +52,7 @@ fun StashListScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         StashListScreen(
             stashes = stashes,
             onBack = onBack,
+            onAddFood = onAddFood,
             onCreate = viewModel::create,
             modifier = modifier,
         )
@@ -61,6 +62,7 @@ fun StashListScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 private fun StashListScreen(
     stashes: List<StashUiState>,
     onBack: () -> Unit,
+    onAddFood: () -> Unit,
     onCreate: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -82,14 +84,22 @@ private fun StashListScreen(
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(Res.string.headline_stashes)) },
                 navigationIcon = { ArrowBackIconButton(onBack) },
+                actions = {
+                    TextButton(
+                        onClick = { showCreateDialog = true },
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
+                        Text(stringResource(Res.string.action_create_stash))
+                    }
+                },
                 scrollBehavior = scrollBehavior,
             )
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { showCreateDialog = true },
+                onClick = onAddFood,
                 icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                text = { Text(stringResource(Res.string.action_create_stash)) },
+                text = { Text(stringResource(Res.string.action_add_food)) },
             )
         },
     ) { contentPadding ->

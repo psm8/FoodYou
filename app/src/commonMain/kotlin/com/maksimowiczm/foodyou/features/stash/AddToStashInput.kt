@@ -7,7 +7,7 @@ import com.maksimowiczm.foodyou.common.domain.food.InitialQuantityCalculator
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
-import com.maksimowiczm.foodyou.common.domain.food.toQuantity
+import com.maksimowiczm.foodyou.common.domain.food.toQuantityOrNull
 import com.maksimowiczm.foodyou.common.domain.food.type
 import com.maksimowiczm.foodyou.stash.domain.isAddable
 
@@ -36,16 +36,15 @@ internal fun measuredFoodOrNull(
     servingQuantity: AbsoluteQuantity?,
     packageQuantity: AbsoluteQuantity?,
 ): MeasuredFoodSnapshot? {
-    // Weight and Volume cannot be created from these.
-    if (amount == null || amount < 0 || !amount.isFinite()) return null
+    val typed = type.toQuantityOrNull(amount) ?: return null
     if (type == QuantityType.Serving && servingQuantity == null) return null
     if (type == QuantityType.Package && packageQuantity == null) return null
 
-    val quantity =
+    val measured =
         FoodSnapshotQuantityUpdateService.map(
-            quantity = type.toQuantity(amount),
+            quantity = typed,
             servingQuantity = servingQuantity,
             packageQuantity = packageQuantity,
         )
-    return if (quantity.isAddable) MeasuredFoodSnapshot(food, quantity) else null
+    return if (measured.isAddable) MeasuredFoodSnapshot(food, measured) else null
 }

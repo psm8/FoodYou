@@ -24,7 +24,10 @@ data class Batch(
         get() = snapshot.quantity
 }
 
-/** Whether this amount can be added as a batch: nothing at all is not a batch. */
+/**
+ * False for an amount of zero, and for a package or serving size of zero, which remote products can
+ * have.
+ */
 val FoodSnapshotQuantity.isAddable: Boolean
     get() = absoluteQuantity.forceWeight() > 0.grams
 

@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.filter
 import com.maksimowiczm.foodyou.capabilities.foodbrowsing.FoodSearchList
 import com.maksimowiczm.foodyou.capabilities.foodbrowsing.SearchCollection
 import com.maksimowiczm.foodyou.capabilities.foodbrowsing.SearchFilters
@@ -59,9 +60,11 @@ import com.maksimowiczm.foodyou.capabilities.foodbrowsing.fooddatacentral.FoodDa
 import com.maksimowiczm.foodyou.capabilities.foodbrowsing.openfoodfacts.OpenFoodFactsSearchExtension
 import com.maksimowiczm.foodyou.capabilities.foodbrowsing.rememberCollectionFilters
 import com.maksimowiczm.foodyou.capabilities.foodbrowsing.swissfoodcomposition.SwissFoodCompositionSearchExtension
+import com.maksimowiczm.foodyou.capabilities.foodbrowsing.userfood.SearchResult
 import com.maksimowiczm.foodyou.capabilities.foodbrowsing.userfood.UserFoodSearchExtension
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
 import com.maksimowiczm.foodyou.common.domain.search.SearchQuery
+import com.maksimowiczm.foodyou.common.getOrNull
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralProductId
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsProductId
 import com.maksimowiczm.foodyou.shared.ui.barcodescanner.FullScreenCameraBarcodeScanner
@@ -73,17 +76,20 @@ import com.maksimowiczm.foodyou.shared.ui.extension.plus
 import com.maksimowiczm.foodyou.shared.ui.saveable.jsonSaver
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.SwissFoodCompositionProductId
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
+import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipe
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import com.valentinilk.shimmer.ShimmerBounds
 import com.valentinilk.shimmer.rememberShimmer
 import foodyou.app.generated.resources.*
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
+/** @param onUserRecipe null leaves recipes out of the results. */
 @Composable
 fun IngredientSearchScreen(
     recipeId: UserRecipeId?,
@@ -91,8 +97,9 @@ fun IngredientSearchScreen(
     onFoodDataCentralProduct: (FoodDataCentralProductId, Quantity) -> Unit,
     onOpenFoodFactsProduct: (OpenFoodFactsProductId, Quantity) -> Unit,
     onUserProduct: (UserProductId, Quantity) -> Unit,
-    onUserRecipe: (UserRecipeId, Quantity) -> Unit,
+    onUserRecipe: ((UserRecipeId, Quantity) -> Unit)?,
     onSwissFoodCompositionProduct: (SwissFoodCompositionProductId, Quantity) -> Unit,
+    placeholder: String = stringResource(Res.string.headline_search_ingredients),
     modifier: Modifier = Modifier,
 ) {
     val searchViewModel: SearchViewModel = koinViewModel { parametersOf(recipeId) }
@@ -131,6 +138,20 @@ fun IngredientSearchScreen(
     val swissFoodCompositionExtension =
         searchViewModel.extension<SwissFoodCompositionSearchExtension>()
 
+    val showRecipes = onUserRecipe != null
+    val userFood =
+        remember(userFoodExtension, showRecipes) {
+            userFoodExtension.pages.map { page ->
+                page.filter { showRecipes || it !is SearchResult.UserRecipe }
+            }
+        }
+    val favoriteFood =
+        remember(favoriteFoodExtension, showRecipes) {
+            favoriteFoodExtension.pages.map { page ->
+                page.filter { showRecipes || it.getOrNull() !is UserRecipe }
+            }
+        }
+
     LaunchedEffect(selectedCollection) {
         when (val collection = selectedCollection) {
             is SearchCollection.FoodDataCentral ->
@@ -165,6 +186,7 @@ fun IngredientSearchScreen(
             ) {
                 SearchBarContent(
                     textFieldState = textFieldState,
+                    placeholder = placeholder,
                     onBack = onBack,
                     onSearch = {
                         searchViewModel.search(it)
@@ -184,10 +206,10 @@ fun IngredientSearchScreen(
     ) { contentPadding ->
         FoodSearchList(
             selectedCollection = selectedCollection,
-            userFood = userFoodExtension.pages.collectAsLazyPagingItems(),
+            userFood = userFood.collectAsLazyPagingItems(),
             openFoodFacts = openFoodFactsExtension.pages.collectAsLazyPagingItems(),
             foodDataCentral = foodDataCentralExtension.pages.collectAsLazyPagingItems(),
-            favoriteFood = favoriteFoodExtension.pages.collectAsLazyPagingItems(),
+            favoriteFood = favoriteFood.collectAsLazyPagingItems(),
             swissFoodComposition = swissFoodCompositionExtension.pages.collectAsLazyPagingItems(),
             searchQuery = searchQuery,
             contentPadding =
@@ -196,7 +218,7 @@ fun IngredientSearchScreen(
             onFoodDataCentralProduct = onFoodDataCentralProduct,
             onOpenFoodFactsProduct = onOpenFoodFactsProduct,
             onUserProduct = onUserProduct,
-            onUserRecipe = onUserRecipe,
+            onUserRecipe = onUserRecipe ?: { _, _ -> },
             onSwissFoodCompositionProduct = onSwissFoodCompositionProduct,
             shimmer = shimmer,
             history = searchViewModel.searchHistory.collectAsStateWithLifecycle().value,
@@ -234,6 +256,7 @@ fun IngredientSearchScreen(
 @Composable
 private fun SearchBarContent(
     textFieldState: TextFieldState,
+    placeholder: String,
     onBack: () -> Unit,
     onSearch: (String) -> Unit,
     onClear: () -> Unit,
@@ -293,7 +316,7 @@ private fun SearchBarContent(
             }
             if (textFieldState.text.isEmpty()) {
                 Text(
-                    text = stringResource(Res.string.headline_search_ingredients),
+                    text = placeholder,
                     modifier = Modifier.wrapContentSize().align(Alignment.Center),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
