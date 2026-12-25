@@ -94,6 +94,7 @@ fun IngredientSearchScreen(
     onUserRecipe: (UserRecipeId, Quantity) -> Unit,
     onSwissFoodCompositionProduct: (SwissFoodCompositionProductId, Quantity) -> Unit,
     placeholder: String = stringResource(Res.string.headline_search_ingredients),
+    textFieldState: TextFieldState = rememberTextFieldState(),
     modifier: Modifier = Modifier,
 ) {
     val searchViewModel: SearchViewModel = koinViewModel { parametersOf(recipeId) }
@@ -105,8 +106,6 @@ fun IngredientSearchScreen(
     val offset = rememberSaveable { mutableFloatStateOf(0f) }
     val topBarHeight = density.run { 64.dp.toPx() }
     val scrollConnection = rememberScrollConnection { offset.floatValue -= it.y }
-
-    val textFieldState = rememberTextFieldState()
 
     val filterChipsHeight = remember { mutableFloatStateOf(0f) }
     val collections = rememberCollectionFilters()

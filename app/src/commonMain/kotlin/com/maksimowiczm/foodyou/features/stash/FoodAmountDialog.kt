@@ -1,0 +1,114 @@
+package com.maksimowiczm.foodyou.features.stash
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.maksimowiczm.foodyou.capabilities.fooddetails.QuantityInput
+import com.maksimowiczm.foodyou.capabilities.fooddetails.QuantitySuggestions
+import com.maksimowiczm.foodyou.capabilities.fooddetails.rememberQuantityFormField
+import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.Quantity
+import com.maksimowiczm.foodyou.common.domain.food.QuantityType
+import com.maksimowiczm.foodyou.common.domain.food.amount
+import com.maksimowiczm.foodyou.common.domain.food.type
+import com.maksimowiczm.foodyou.shared.ui.utility.formatCompact
+import foodyou.app.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * Asks for the amount of [food]. [onConfirm] gets the food only with an amount that can be added.
+ */
+@Composable
+internal fun FoodAmountDialog(
+    title: String,
+    confirmLabel: String,
+    food: FoodSnapshot,
+    servingQuantity: AbsoluteQuantity?,
+    packageQuantity: AbsoluteQuantity?,
+    types: List<QuantityType>,
+    suggestions: List<Quantity>,
+    initialQuantity: Quantity,
+    onDismissRequest: () -> Unit,
+    onConfirm: (MeasuredFoodSnapshot) -> Unit,
+    stashPicker: @Composable () -> Unit = {},
+) {
+    val startQuantity = remember {
+        supportedQuantity(initialQuantity, types, servingQuantity, packageQuantity)
+    }
+    var type by rememberSaveable { mutableStateOf(startQuantity.type) }
+    val formField =
+        rememberQuantityFormField(
+            defaultValue = rememberSaveable { startQuantity.amount.formatCompact() }
+        )
+    val snapshot =
+        measuredFoodOrNull(
+            food = food,
+            amount = formField.textFieldState.text.toString().toDoubleOrNull(),
+            type = type,
+            servingQuantity = servingQuantity,
+            packageQuantity = packageQuantity,
+        )
+    val confirm = { if (snapshot != null) onConfirm(snapshot) }
+
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = {
+            FilledTonalButton(
+                onClick = confirm,
+                shapes = ButtonDefaults.shapes(),
+                enabled = snapshot != null,
+            ) {
+                Text(confirmLabel)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) {
+                Text(stringResource(Res.string.action_cancel))
+            }
+        },
+        title = { Text(title) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                QuantitySuggestions(
+                    suggestions = suggestions,
+                    selectedType = type,
+                    formField = formField,
+                    packageQuantity = packageQuantity,
+                    servingQuantity = servingQuantity,
+                    onSelectQuantity = {
+                        type = it.type
+                        formField.textFieldState.setTextAndPlaceCursorAtEnd(
+                            it.amount.formatCompact()
+                        )
+                    },
+                    contentPadding = PaddingValues(),
+                )
+                QuantityInput(
+                    selectedType = type,
+                    types = types,
+                    formField = formField,
+                    onSelectType = { type = it },
+                    onKeyboardAction = confirm,
+                )
+                stashPicker()
+            }
+        },
+    )
+}
