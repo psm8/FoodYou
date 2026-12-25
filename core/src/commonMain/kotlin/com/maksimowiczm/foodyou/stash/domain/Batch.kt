@@ -21,6 +21,9 @@ import kotlinx.serialization.Serializable
 /** Thirds of a package do not add up exactly. Less than this counts as nothing. */
 internal val negligibleWeight = 1.milligrams
 
+/** What a diary entry took from a batch, and when that entry was eaten. */
+data class TakenFood(val amount: Weight, val entryTimestamp: Instant)
+
 /**
  * [snapshot] holds the food and the amount added, in the unit the user typed. [taken] holds what
  * each diary entry took. An entry that gave everything back stays in it with zero.
@@ -30,7 +33,7 @@ data class Batch(
     val stashId: StashId,
     val snapshot: MeasuredFoodSnapshot,
     val addedAt: Instant,
-    val taken: Map<FoodDiaryEntryId, Weight> = emptyMap(),
+    val taken: Map<FoodDiaryEntryId, TakenFood> = emptyMap(),
     val isArchived: Boolean = false,
 ) {
     private val weightAdded: Weight
@@ -62,8 +65,8 @@ data class Batch(
     /** What is left, plus what the entry already took. */
     fun availableTo(diaryEntryId: FoodDiaryEntryId): Weight = weightLeftAfter(taken - diaryEntryId)
 
-    private fun weightLeftAfter(taken: Map<FoodDiaryEntryId, Weight>): Weight =
-        (weightAdded.grams - taken.values.sum().grams).coerceAtLeast(0.0).grams
+    private fun weightLeftAfter(taken: Map<FoodDiaryEntryId, TakenFood>): Weight =
+        (weightAdded.grams - taken.values.map { it.amount }.sum().grams).coerceAtLeast(0.0).grams
 }
 
 /**
@@ -92,14 +95,14 @@ fun Batch?.decide(command: BatchCommand): List<BatchEvent> =
 
         is BatchCommand.SetTaken ->
             if (this == null || isArchived) emptyList()
-            else setTaken(command.diaryEntryId, command.amount)
+            else setTaken(command.diaryEntryId, command.taken)
     }
 
-private fun Batch.setTaken(diaryEntryId: FoodDiaryEntryId, amount: Weight): List<BatchEvent> {
-    val possible = minOf(amount, availableTo(diaryEntryId))
-    if (possible == (taken[diaryEntryId] ?: 0.grams)) return emptyList()
+private fun Batch.setTaken(diaryEntryId: FoodDiaryEntryId, wanted: TakenFood): List<BatchEvent> {
+    val possible = wanted.copy(amount = minOf(wanted.amount, availableTo(diaryEntryId)))
+    if (possible == taken[diaryEntryId]) return emptyList()
 
-    val event = BatchAmountTakenEvent(id, diaryEntryId, possible)
+    val event = BatchAmountTakenEvent(id, diaryEntryId, possible.amount, possible.entryTimestamp)
     val isUsedUp = checkNotNull(apply(event)).isUsedUp
     return if (isUsedUp) listOf(event, BatchArchivedEvent(id)) else listOf(event)
 }
@@ -114,7 +117,11 @@ fun Batch?.apply(event: BatchEvent): Batch? =
                 addedAt = event.addedAt,
             )
 
-        is BatchAmountTakenEvent -> this?.copy(taken = taken + (event.diaryEntryId to event.amount))
+        is BatchAmountTakenEvent ->
+            this?.copy(
+                taken =
+                    taken + (event.diaryEntryId to TakenFood(event.amount, event.entryTimestamp))
+            )
 
         is BatchArchivedEvent -> this?.copy(isArchived = true)
     }

@@ -24,13 +24,14 @@ data class BatchAddedEvent(
 
 /**
  * [amount] is everything the diary entry has taken from the batch so far, not a difference. Zero
- * means it gave all of it back.
+ * means it gave all of it back. [entryTimestamp] is when the entry was eaten.
  */
 @Serializable
 data class BatchAmountTakenEvent(
     override val batchId: BatchId,
     val diaryEntryId: FoodDiaryEntryId,
     val amount: Weight,
+    @Serializable(with = InstantComponentSerializer::class) val entryTimestamp: Instant,
 ) : BatchEvent
 
 /** The batch is used up and never changes again. */

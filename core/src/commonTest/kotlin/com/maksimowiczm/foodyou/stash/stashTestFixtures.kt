@@ -25,8 +25,6 @@ internal val profile = ProfileId()
 
 internal val breadFood = food("123", "Bread")
 
-internal val cheeseFood = food("456", "Cheese")
-
 private fun food(barcode: String, name: String) =
     TrackedLeafFoodSnapshot(
         id = FoodSnapshotId.OpenFoodFacts(barcode),
@@ -38,14 +36,15 @@ private fun food(barcode: String, name: String) =
 
 internal fun weight(grams: Double) = FoodSnapshotQuantity.Weight(grams.grams, null, null)
 
-internal fun packages(count: Double, size: Double = 500.0) =
-    FoodSnapshotQuantity.Package(count, null, size.grams.toAbsoluteQuantity())
+/** Packages of 500 g. */
+internal fun packages(count: Double) =
+    FoodSnapshotQuantity.Package(count, null, 500.grams.toAbsoluteQuantity())
 
 internal fun bread(quantity: FoodSnapshotQuantity) = MeasuredFoodSnapshot(breadFood, quantity)
 
 internal fun bread(grams: Double) = bread(weight(grams))
 
-internal fun cheese(grams: Double) = MeasuredFoodSnapshot(cheeseFood, weight(grams))
+internal fun cheese(grams: Double) = MeasuredFoodSnapshot(food("456", "Cheese"), weight(grams))
 
 internal class FakeBatchRepository : BatchRepository {
     private val batches = MutableStateFlow(emptyMap<BatchId, Batch>())
@@ -53,8 +52,6 @@ internal class FakeBatchRepository : BatchRepository {
     override fun observeOpen(): Flow<List<Batch>> = batches.map { all ->
         all.values.filterNot { it.isArchived }.sortedBy { it.addedAt }
     }
-
-    override suspend fun find(id: BatchId): Batch? = batches.value[id]
 
     override suspend fun findUsedBy(diaryEntryId: FoodDiaryEntryId): List<Batch> =
         batches.value.values.filter { diaryEntryId in it.taken }

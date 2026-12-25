@@ -12,6 +12,7 @@ import com.maksimowiczm.foodyou.stash.packages
 import com.maksimowiczm.foodyou.stash.profile
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 
@@ -83,11 +84,36 @@ class AllocationTest {
         val batch = batch(bread(500.0), home, addedAt = Instant.parse("2026-01-06T22:30:00Z"))
         val entry = entry(bread(200.0), timestamp = eatenAt)
 
-        val inWarsaw = allocate(entry, listOf(home), listOf(batch), TimeZone.of("Europe/Warsaw"))
-        val inUtc = allocate(entry, listOf(home), listOf(batch), TimeZone.UTC)
+        val inWarsaw =
+            allocate(entry, isNew = true, listOf(home), listOf(batch), TimeZone.of("Europe/Warsaw"))
+        val inUtc = allocate(entry, isNew = true, listOf(home), listOf(batch), TimeZone.UTC)
 
         assertEquals(mapOf(batch.id to 200.grams), inWarsaw.taken)
         assertEquals(Allocation(emptyMap(), missing = 0.grams), inUtc)
+    }
+
+    @Test
+    fun allocate_usedBatchInAnotherTimeZone_rechecksTheDateOnlyWhenTheEntryMoved() {
+        // 12:00 and 22:00 on 6 January in Warsaw. In Tokyo the batch was added on 7 January.
+        val eatenAt = Instant.parse("2026-01-06T11:00:00Z")
+        val entry = entry(bread(200.0), timestamp = eatenAt)
+        val batch =
+            batch(bread(500.0), home, addedAt = Instant.parse("2026-01-06T21:00:00Z"))
+                .copy(taken = mapOf(entry.id to TakenFood(200.grams, eatenAt)))
+        fun inTokyo(edited: FoodDiaryEntry) =
+            allocate(
+                edited,
+                isNew = false,
+                listOf(home),
+                listOf(batch),
+                TimeZone.of("Asia/Tokyo"),
+            )
+
+        val lowered = inTokyo(entry.copy(snapshot = bread(100.0)))
+        val moved = inTokyo(entry.copy(timestamp = eatenAt - 1.hours))
+
+        assertEquals(mapOf(batch.id to 100.grams), lowered.taken)
+        assertEquals(emptyMap(), moved.taken)
     }
 
     @Test
@@ -121,7 +147,7 @@ class AllocationTest {
     }
 
     private fun allocate(entry: FoodDiaryEntry, stashes: List<Stash>, batches: List<Batch>) =
-        allocate(entry, stashes, batches, TimeZone.UTC)
+        allocate(entry, isNew = true, stashes, batches, TimeZone.UTC)
 
     private fun entry(snapshot: MeasuredFoodSnapshot, timestamp: Instant = friday) =
         FoodDiaryEntry(FoodDiaryEntryId(), setOf(profile), snapshot, timestamp, mealId = null)

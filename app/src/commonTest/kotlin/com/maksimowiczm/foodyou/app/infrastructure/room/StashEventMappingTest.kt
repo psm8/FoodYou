@@ -96,6 +96,7 @@ class StashEventMappingTest {
                 batchId = batchId,
                 diaryEntryId = FoodDiaryEntryId(Uuid.parse("33333333-3333-3333-3333-333333333333")),
                 amount = 200.grams,
+                entryTimestamp = Instant.parse("2026-01-10T12:00:00Z"),
             )
 
         assertEquals(
@@ -105,7 +106,8 @@ class StashEventMappingTest {
                     "type": "com.maksimowiczm.foodyou.stash.domain.BatchAmountTakenEvent",
                     "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
                     "diaryEntryId": {"id": "33333333-3333-3333-3333-333333333333"},
-                    "amount": {"grams": 200.0, "unit": "Grams"}
+                    "amount": {"grams": 200.0, "unit": "Grams"},
+                    "entryTimestamp": {"epochSeconds": 1768046400}
                 }
                 """
             ),

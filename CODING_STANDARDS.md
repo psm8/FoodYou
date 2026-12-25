@@ -16,6 +16,7 @@
 - Events are stored as JSON tagged with the class name. Never rename, move, remove or retype an event class or field that has shipped; add a new event or an optional field.
 - Register a new event family in `DomainEventMapper` (`subclassesOfSealed`), or storing it fails at run time.
 - Room tables other than the event store are read models, kept up to date by `*Synchronizer` and `*Projection` event handlers registered with `eventHandlerOf`. Never write to them from a service or a view model.
+- Exception: when a service's next command decides from its own read model, the service updates it in its sink, under its lock. See `StashService`.
 - A handler for one feature may listen to another feature's events; that is how features react to each other.
 
 ## Persistence

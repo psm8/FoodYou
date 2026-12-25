@@ -10,6 +10,7 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.FakeBatchRepository
 import com.maksimowiczm.foodyou.stash.FakeEventStore
 import com.maksimowiczm.foodyou.stash.bread
+import com.maksimowiczm.foodyou.stash.domain.BatchRepository
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import com.maksimowiczm.foodyou.stash.profile
@@ -120,6 +121,49 @@ class StashServiceTest {
     private fun MeasuredFoodSnapshot.weighing(grams: Int) =
         copy(quantity = FoodSnapshotQuantity.Weight(grams.grams, null, null))
 
+    @Test
+    fun takeFood_twoBatches_storesEverythingInOneGo() = runTest {
+        val store = FakeEventStore()
+        val service = stashService(store)
+        service.addFoods(listOf(bread(100.0), bread(500.0)), stashId = null, addedAt = monday)
+
+        service.takeFood(breadEntry(150.0))
+
+        // Taken and archived for the first batch, taken for the second.
+        assertEquals(3, store.storedAtOnce.last())
+    }
+
+    @Test
+    fun takeFood_readModelMissedAnArchivedBatch_takesFromTheNextBatch() = runTest {
+        val store = FakeEventStore()
+        val batches = FakeBatchRepository()
+        val service = stashService(store, batches)
+        service.addFoods(listOf(bread(100.0), bread(500.0)), stashId = null, addedAt = monday)
+        val staleBatch = service.observeBatches().first().first()
+        service.takeFood(breadEntry(100.0))
+        batches.save(staleBatch)
+
+        stashService(store, batches).takeFood(breadEntry(100.0))
+
+        assertEquals(listOf(weight(400.0)), batches.observeOpen().first().map { it.amountLeft })
+    }
+
+    @Test
+    fun adjustTakenFood_readModelMissedWhatTheEntryTook_followsTheEdit() = runTest {
+        val store = FakeEventStore()
+        val batches = FakeBatchRepository()
+        val service = stashService(store, batches)
+        service.addFoods(listOf(bread), stashId = null, addedAt = monday)
+        val staleBatch = service.observeBatches().first().single()
+        val entry = breadEntry(200.0)
+        service.takeFood(entry)
+        batches.save(staleBatch)
+
+        stashService(store, batches).adjustTakenFood(entry.copy(snapshot = bread(50.0)))
+
+        assertEquals(listOf(weight(450.0)), batches.observeOpen().first().map { it.amountLeft })
+    }
+
     private fun breadEntry(grams: Double) =
         FoodDiaryEntry(
             id = FoodDiaryEntryId(),
@@ -129,13 +173,8 @@ class StashServiceTest {
             mealId = null,
         )
 
-    private fun stashService(store: EventStore = FakeEventStore()): StashService {
-        val batches = FakeBatchRepository()
-        return StashService(
-            store,
-            InMemoryEventNotifier(),
-            batches,
-            BatchProjection(batches),
-        )
-    }
+    private fun stashService(
+        store: EventStore = FakeEventStore(),
+        batches: BatchRepository = FakeBatchRepository(),
+    ) = StashService(store, InMemoryEventNotifier(), batches)
 }

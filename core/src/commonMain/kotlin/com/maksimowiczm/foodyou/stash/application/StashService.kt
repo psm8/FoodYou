@@ -1,10 +1,7 @@
 package com.maksimowiczm.foodyou.stash.application
 
-import com.maksimowiczm.foodyou.common.EventSink
-import com.maksimowiczm.foodyou.common.domain.Weight
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.grams
-import com.maksimowiczm.foodyou.common.event.DomainEvent
 import com.maksimowiczm.foodyou.common.event.EventNotifier
 import com.maksimowiczm.foodyou.common.event.EventStore
 import com.maksimowiczm.foodyou.common.event.asEventSink
@@ -18,13 +15,13 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchCommand
-import com.maksimowiczm.foodyou.stash.domain.BatchEvent
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.BatchRepository
 import com.maksimowiczm.foodyou.stash.domain.Stash
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import com.maksimowiczm.foodyou.stash.domain.StashListEvent
+import com.maksimowiczm.foodyou.stash.domain.TakenFood
 import com.maksimowiczm.foodyou.stash.domain.allocate
 import com.maksimowiczm.foodyou.stash.domain.batchDecider
 import com.maksimowiczm.foodyou.stash.domain.stashListDecider
@@ -43,23 +40,32 @@ class StashService(
     private val eventStore: EventStore,
     eventNotifier: EventNotifier,
     private val batchRepository: BatchRepository,
-    batchProjection: BatchProjection,
 ) {
+    private val projection = BatchProjection(eventStore, batchRepository)
+
     // The next command decides from the read model, so it is updated before this one ends.
-    private val readModel =
-        EventSink<DomainEvent> { _, events ->
-            events.filterIsInstance<BatchEvent>().forEach { batchProjection.handle(it) }
-        }
-    private val followUp = readModel + eventNotifier.asEventSink()
+    private val followUp = projection + eventNotifier.asEventSink()
     private val stashListHandler = stashListDecider.asHandler(eventStore, eventStore + followUp)
-    private val batchHandler = batchDecider.asHandler(eventStore, eventStore + followUp)
 
     // Loading, deciding and storing are separate steps, so commands run one at a time.
     private val mutex = Mutex()
 
+    private var isReadModelChecked = false
+
     // Not cancellable: a stored event that misses the read model would stay invisible.
     private suspend fun runCommand(command: suspend () -> Unit) = mutex.withLock {
-        withContext(NonCancellable) { command() }
+        withContext(NonCancellable) {
+            if (!isReadModelChecked) refreshOpenBatches()
+            command()
+        }
+    }
+
+    /**
+     * Repairs what an app killed between storing events and updating the read model left behind.
+     */
+    private suspend fun refreshOpenBatches() {
+        batchRepository.observeOpen().first().forEach { projection.refresh(batchStream(it.id)) }
+        isReadModelChecked = true
     }
 
     suspend fun handle(command: StashListCommand) {
@@ -102,35 +108,50 @@ class StashService(
 
     /** Takes the food of a new diary entry from the first stash that has it. */
     suspend fun takeFood(entry: FoodDiaryEntry) {
-        runCommand {
-            val used = batchRepository.findUsedBy(entry.id)
-            takeFrom(used.ifEmpty { batchRepository.observeOpen().first() }, entry)
-        }
+        runCommand { followEntry(entry, isNew = true) }
     }
 
     /** Makes the batches an edited diary entry used follow it. No other batch changes. */
     suspend fun adjustTakenFood(entry: FoodDiaryEntry) {
-        runCommand { takeFrom(batchRepository.findUsedBy(entry.id), entry) }
+        runCommand { followEntry(entry, isNew = false) }
     }
 
     /** Gives back what a deleted diary entry took. */
     suspend fun returnFood(diaryEntryId: FoodDiaryEntryId) {
         runCommand {
-            batchRepository.findUsedBy(diaryEntryId).forEach {
-                setTaken(it, diaryEntryId, 0.grams)
+            val open = batchRepository.findUsedBy(diaryEntryId).filterNot { it.isArchived }
+            val nothing = open.associate {
+                it.id to it.taken.getValue(diaryEntryId).copy(amount = 0.grams)
             }
+            setTaken(diaryEntryId, nothing)
         }
     }
 
-    private suspend fun takeFrom(batches: List<Batch>, entry: FoodDiaryEntry) {
-        val taken = allocate(entry, loadStashes(), batches, TimeZone.currentSystemDefault()).taken
-        batches.forEach { setTaken(it, entry.id, taken[it.id] ?: 0.grams) }
+    private suspend fun followEntry(entry: FoodDiaryEntry, isNew: Boolean) {
+        val used = batchRepository.findUsedBy(entry.id)
+        val batches = (used + batchRepository.observeOpen().first()).distinctBy { it.id }
+        val timeZone = TimeZone.currentSystemDefault()
+        val allocated = allocate(entry, isNew, loadStashes(), batches, timeZone).taken
+        val changed = allocated.keys + used.filterNot { it.isArchived }.map { it.id }
+        setTaken(
+            entry.id,
+            changed.associateWith { TakenFood(allocated[it] ?: 0.grams, entry.timestamp) },
+        )
     }
 
-    private suspend fun setTaken(batch: Batch, diaryEntryId: FoodDiaryEntryId, amount: Weight) {
-        if (batch.isArchived || amount == (batch.taken[diaryEntryId] ?: 0.grams)) return
-        val _ = batchHandler(batchStream(batch.id), BatchCommand.SetTaken(diaryEntryId, amount))
-    }
+    /** One write for all batches, so an entry is never followed halfway. */
+    private suspend fun setTaken(diaryEntryId: FoodDiaryEntryId, taken: Map<BatchId, TakenFood>) =
+        handleTogether(
+            commands =
+                taken.map { (batchId, food) ->
+                    batchDecider.forStream(
+                        batchStream(batchId),
+                        BatchCommand.SetTaken(diaryEntryId, food),
+                    )
+                },
+            store = eventStore,
+            sink = followUp,
+        )
 
     fun observeStashes(): Flow<List<Stash>> =
         eventStore.observe<StashListEvent>(STASH_LIST_STREAM).map { it.toStashList().stashes }

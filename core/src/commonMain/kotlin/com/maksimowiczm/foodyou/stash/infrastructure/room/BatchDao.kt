@@ -11,10 +11,6 @@ interface BatchDao {
     fun observeOpen(): Flow<List<BatchWithTaken>>
 
     @Transaction
-    @Query("SELECT * FROM StashBatch WHERE batchId = :batchId")
-    suspend fun find(batchId: Uuid): BatchWithTaken?
-
-    @Transaction
     @Query(
         """
         SELECT *

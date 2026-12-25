@@ -6,6 +6,7 @@ import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.BatchRepository
 import com.maksimowiczm.foodyou.stash.domain.StashId
+import com.maksimowiczm.foodyou.stash.domain.TakenFood
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -13,8 +14,6 @@ import kotlinx.coroutines.flow.map
 internal class RoomBatchRepository(private val dao: BatchDao) : BatchRepository {
     override fun observeOpen(): Flow<List<Batch>> =
         dao.observeOpen().map { batches -> batches.map { it.toBatch() } }
-
-    override suspend fun find(id: BatchId): Batch? = dao.find(id.value)?.toBatch()
 
     override suspend fun findUsedBy(diaryEntryId: FoodDiaryEntryId): List<Batch> =
         dao.findUsedBy(diaryEntryId.id).map { it.toBatch() }
@@ -30,8 +29,13 @@ internal class RoomBatchRepository(private val dao: BatchDao) : BatchRepository 
                     isArchived = batch.isArchived,
                 ),
             taken =
-                batch.taken.map { (diaryEntryId, amount) ->
-                    BatchTakenEntity(batch.id.value, diaryEntryId.id, amount.grams)
+                batch.taken.map { (diaryEntryId, food) ->
+                    BatchTakenEntity(
+                        batchId = batch.id.value,
+                        diaryEntryId = diaryEntryId.id,
+                        grams = food.amount.grams,
+                        entryTimestamp = food.entryTimestamp.toString(),
+                    )
                 },
         )
     }
@@ -42,7 +46,11 @@ internal class RoomBatchRepository(private val dao: BatchDao) : BatchRepository 
             stashId = StashId(batch.stashId),
             snapshot = batch.snapshot,
             addedAt = Instant.fromEpochMilliseconds(batch.addedAtEpochMs),
-            taken = taken.associate { FoodDiaryEntryId(it.diaryEntryId) to it.grams.grams },
+            taken =
+                taken.associate {
+                    FoodDiaryEntryId(it.diaryEntryId) to
+                        TakenFood(it.grams.grams, Instant.parse(it.entryTimestamp))
+                },
             isArchived = batch.isArchived,
         )
 }

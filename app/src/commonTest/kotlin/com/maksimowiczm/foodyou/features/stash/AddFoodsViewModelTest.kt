@@ -13,11 +13,9 @@ import com.maksimowiczm.foodyou.common.event.DomainEvent
 import com.maksimowiczm.foodyou.common.event.EventStore
 import com.maksimowiczm.foodyou.common.event.InMemoryEventNotifier
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
-import com.maksimowiczm.foodyou.stash.application.BatchProjection
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchAddedEvent
-import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.BatchRepository
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import kotlin.test.AfterTest
@@ -31,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -212,13 +211,7 @@ class AddFoodsViewModelTest {
 
     private fun viewModel() =
         AddFoodsViewModel(
-            stashService =
-                StashService(
-                    eventStore,
-                    InMemoryEventNotifier(),
-                    NoBatches,
-                    BatchProjection(NoBatches),
-                ),
+            stashService = StashService(eventStore, InMemoryEventNotifier(), NoBatches),
             loadFood = { id ->
                 loading.await()
                 failure ?: RemoteData.Success(FoodToAdd(measured(id, 1), isLiquid = false))
@@ -247,9 +240,7 @@ class AddFoodsViewModelTest {
 }
 
 private object NoBatches : BatchRepository {
-    override fun observeOpen(): Flow<List<Batch>> = emptyFlow()
-
-    override suspend fun find(id: BatchId): Batch? = null
+    override fun observeOpen(): Flow<List<Batch>> = flowOf(emptyList())
 
     override suspend fun findUsedBy(diaryEntryId: FoodDiaryEntryId): List<Batch> = emptyList()
 

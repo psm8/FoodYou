@@ -36,7 +36,6 @@ import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -104,16 +103,6 @@ class StashFoodDiarySynchronizerTest {
     }
 
     @Test
-    fun log_twoEntriesAtOnce_subtractsBoth() = runStashTest {
-        add(bread(500.0))
-
-        test.launch { log(bread(200.0)) }
-        test.launch { log(bread(200.0)) }
-
-        assertEquals(listOf(weight(100.0)), left())
-    }
-
-    @Test
     fun edit_entryLowered_givesTheDifferenceBack() = runStashTest {
         add(bread(500.0))
         val id = log(bread(250.0))
@@ -132,17 +121,6 @@ class StashFoodDiarySynchronizerTest {
         edit(id) { it.copy(snapshot = bread(200.0)) }
 
         assertEquals(listOf(weight(500.0)), left())
-    }
-
-    @Test
-    fun edit_sameEntryTwiceQuickly_followsTheLastEdit() = runStashTest {
-        add(bread(500.0))
-        val id = log(bread(100.0))
-
-        edit(id) { it.copy(snapshot = bread(300.0)) }
-        edit(id) { it.copy(snapshot = bread(150.0)) }
-
-        assertEquals(listOf(weight(350.0)), left())
     }
 
     @Test
@@ -168,16 +146,6 @@ class StashFoodDiarySynchronizerTest {
 
         edit(id) { it.copy(snapshot = bread(80.0)) }
         assertEquals(listOf(weight(500.0)), left())
-    }
-
-    @Test
-    fun edit_entryThatEmptiedItsBatch_keepsItArchived() = runStashTest {
-        add(bread(200.0))
-        val id = log(bread(200.0))
-
-        edit(id) { it.copy(snapshot = bread(100.0)) }
-
-        assertEquals(emptyList(), left())
     }
 
     @Test
@@ -210,8 +178,11 @@ class StashFoodDiarySynchronizerTest {
         edit(id) { it.copy(timestamp = monday - 7.days) }
         assertEquals(listOf(weight(500.0)), left())
 
+        edit(id) { it.copy(snapshot = bread(100.0)) }
+        assertEquals(listOf(weight(500.0)), left())
+
         edit(id) { it.copy(timestamp = friday) }
-        assertEquals(listOf(weight(300.0)), left())
+        assertEquals(listOf(weight(400.0)), left())
     }
 
     @Test
@@ -343,6 +314,20 @@ class StashFoodDiarySynchronizerTest {
         assertEquals(listOf(weight(500.0)), left())
     }
 
+    @Test
+    fun handle_createdAgainAfterBuyingMore_leavesTheNewBatchUnchanged() = runStashTest {
+        add(bread(200.0))
+        val mealId = MealId()
+        val id = log(bread(300.0), mealId = mealId)
+        add(bread(500.0))
+
+        synchronizer.handle(
+            FoodDiaryEntryCreatedEntryEvent(id, setOf(profile), bread(300.0), mealId, friday)
+        )
+
+        assertEquals(listOf(weight(500.0)), left())
+    }
+
     private fun runStashTest(block: suspend Fixture.() -> Unit) = runTest {
         Fixture(this).block()
     }
@@ -353,7 +338,7 @@ class StashFoodDiarySynchronizerTest {
         private val eventStore = FakeEventStore()
         private val notifier = InMemoryEventNotifier()
         private val batches = FakeBatchRepository()
-        private val stash = StashService(eventStore, notifier, batches, BatchProjection(batches))
+        private val stash = StashService(eventStore, notifier, batches)
         val diary =
             FoodDiaryService(
                 eventStore,

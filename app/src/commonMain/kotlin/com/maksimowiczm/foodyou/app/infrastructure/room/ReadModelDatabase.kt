@@ -81,6 +81,7 @@ internal abstract class ReadModelDatabase :
                             `batchId` TEXT NOT NULL,
                             `diaryEntryId` TEXT NOT NULL,
                             `grams` REAL NOT NULL,
+                            `entryTimestamp` TEXT NOT NULL,
                             PRIMARY KEY(`batchId`, `diaryEntryId`)
                         )
                         """

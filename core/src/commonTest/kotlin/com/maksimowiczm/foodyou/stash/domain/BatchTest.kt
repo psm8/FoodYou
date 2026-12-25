@@ -1,13 +1,8 @@
 package com.maksimowiczm.foodyou.stash.domain
 
-import com.maksimowiczm.foodyou.common.domain.food.FoodName
-import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
-import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
-import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.PackageQuantity
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
-import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.amount
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.toQuantity
@@ -32,23 +27,7 @@ class BatchTest {
         BatchCommand.Add(
             id = BatchId(),
             stashId = StashId(),
-            snapshot =
-                MeasuredFoodSnapshot(
-                    snapshot =
-                        TrackedLeafFoodSnapshot(
-                            id = FoodSnapshotId.OpenFoodFacts("123"),
-                            name = FoodName(fallback = "Bread"),
-                            brand = null,
-                            image = null,
-                            nutritionFacts = NutritionFacts(),
-                        ),
-                    quantity =
-                        FoodSnapshotQuantity.Package(
-                            packages = packages,
-                            servingQuantity = null,
-                            packageQuantity = 500.grams.toAbsoluteQuantity(),
-                        ),
-                ),
+            snapshot = bread(packages(packages)),
             addedAt = addedAt,
         )
 
@@ -86,9 +65,7 @@ class BatchTest {
     @Test
     fun setTaken_partOfTheBatch_leavesTheRestInTheUnitItWasAddedIn() {
         fun leftOf(quantity: FoodSnapshotQuantity) =
-            Batch(BatchId(), StashId(), bread(quantity), addedAt)
-                .handle(BatchCommand.SetTaken(entryId, 100.grams))
-                .amountLeft
+            Batch(BatchId(), StashId(), bread(quantity), addedAt).handle(take(100.0)).amountLeft
 
         assertEquals(packages(1.8), leftOf(packages(2.0)))
         assertEquals(
@@ -106,7 +83,7 @@ class BatchTest {
 
     @Test
     fun setTaken_sameAmountTwice_producesNoEvents() {
-        val command = BatchCommand.SetTaken(entryId, 200.grams)
+        val command = take(200.0)
 
         assertEquals(emptyList(), breadBatch(500.0).handle(command).decide(command))
     }
@@ -115,11 +92,11 @@ class BatchTest {
     fun setTaken_moreThanIsLeft_takesWhatIsLeftAndArchives() {
         val batch = breadBatch(200.0)
 
-        val events = batch.decide(BatchCommand.SetTaken(entryId, 300.grams))
+        val events = batch.decide(take(300.0))
 
         assertEquals(
             listOf(
-                BatchAmountTakenEvent(batch.id, entryId, 200.grams),
+                BatchAmountTakenEvent(batch.id, entryId, 200.grams, addedAt),
                 BatchArchivedEvent(batch.id),
             ),
             events,
@@ -128,27 +105,26 @@ class BatchTest {
 
     @Test
     fun setTaken_archivedBatch_producesNoEvents() {
-        val archived = breadBatch(200.0).handle(BatchCommand.SetTaken(entryId, 200.grams))
+        val archived = breadBatch(200.0).handle(take(200.0))
 
-        assertEquals(emptyList(), archived.decide(BatchCommand.SetTaken(entryId, 100.grams)))
-        assertEquals(
-            emptyList(),
-            archived.decide(BatchCommand.SetTaken(FoodDiaryEntryId(), 100.grams)),
-        )
+        assertEquals(emptyList(), archived.decide(take(100.0)))
     }
 
     @Test
     fun setTaken_thirdsOfAPackage_archivesDespiteRounding() {
         val batch =
             Batch(BatchId(), StashId(), bread(packages(1.0)), addedAt)
-                .handle(BatchCommand.SetTaken(FoodDiaryEntryId(), 166.6666.grams))
-                .handle(BatchCommand.SetTaken(FoodDiaryEntryId(), 166.6666.grams))
-                .handle(BatchCommand.SetTaken(FoodDiaryEntryId(), 166.6666.grams))
+                .handle(take(166.6666, FoodDiaryEntryId()))
+                .handle(take(166.6666, FoodDiaryEntryId()))
+                .handle(take(166.6666, FoodDiaryEntryId()))
 
         assertTrue(batch.isArchived)
     }
 
     private val entryId = FoodDiaryEntryId()
+
+    private fun take(grams: Double, id: FoodDiaryEntryId = entryId) =
+        BatchCommand.SetTaken(id, TakenFood(grams.grams, addedAt))
 
     private fun breadBatch(grams: Double) = Batch(BatchId(), StashId(), bread(grams), addedAt)
 
