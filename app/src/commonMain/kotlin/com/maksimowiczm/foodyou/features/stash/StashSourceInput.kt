@@ -41,7 +41,7 @@ import org.koin.core.parameter.parametersOf
  * @param food the food with the amount in the form, null when that amount cannot be used.
  * @param savedEntry the entry before this edit, null for a new one.
  * @param chosen the source picked in this form, null when the user picked none.
- * @param onChoose gets null when the user picks the source a saved entry already has.
+ * @param onChoose gets null to go back to what happens without a pick.
  */
 @Composable
 internal fun StashSourceInput(
@@ -96,6 +96,12 @@ internal fun StashSourceInput(
                         selected = preview.selected == null,
                         onClick = { onChoose(null) },
                         label = { Text(preview.withoutPick.joinToString(" + ") { it.name }) },
+                    )
+                if (preview.automatic.isNotEmpty())
+                    FilterChip(
+                        selected = preview.selected == StashSource.Automatic,
+                        onClick = { onChoose(StashSource.Automatic) },
+                        label = { Text(preview.automatic.joinToString(" + ") { it.name }) },
                     )
                 val names = preview.stashes.map { StashSource.FromStash(it.id) to it.name }
                 val none =

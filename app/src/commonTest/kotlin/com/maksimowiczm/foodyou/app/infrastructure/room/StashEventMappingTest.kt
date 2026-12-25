@@ -176,6 +176,21 @@ class StashEventMappingTest {
         assertEquals(event, DomainEventMapper.toDomainEvent(entity(event)))
     }
 
+    @Test
+    fun stashSourceChosen_automatic_keepsStoredFormat() {
+        val event = StashSourceChosenEvent(FoodDiaryEntryId(), StashSource.Automatic, emptySet())
+
+        assertEquals(
+            Json.parseToJsonElement(
+                """
+                {"type": "com.maksimowiczm.foodyou.stash.domain.StashSource.Automatic"}
+                """
+            ),
+            stored(event)["source"],
+        )
+        assertEquals(event, DomainEventMapper.toDomainEvent(entity(event)))
+    }
+
     private fun stored(event: DomainEvent): JsonObject =
         Json.parseToJsonElement(entity(event).payloadJson).jsonObject
 

@@ -48,7 +48,7 @@ _Avoid_: Leftovers, prepared meal
 The order in which **Stashes** are searched when eaten food is subtracted.
 
 **Stash source**:
-Where a diary entry takes its food from: a **Stash**, one **Batch**, or not from a stash. Follows the **Stash priority** unless the user chooses.
+Where a diary entry takes its food from: a **Stash**, one **Batch**, not from a stash, or automatic: every food from the first **Stash** in **Stash priority** that has it. Automatic unless the user chooses.
 _Avoid_: Origin, food source
 
 **Stash list**:

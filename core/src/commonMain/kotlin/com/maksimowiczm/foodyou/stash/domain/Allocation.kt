@@ -25,8 +25,7 @@ data class Allocation(val taken: Map<BatchId, Weight>, val missing: Weight)
 
 /** Which batches a diary entry may take its food from. */
 sealed interface BatchScope {
-    /** The batches of the chosen [source], or of the first stash that has the food when null. */
-    data class FromSource(val source: StashSource?) : BatchScope
+    data class FromSource(val source: StashSource) : BatchScope
 
     /** Only the batches the entry already used, without the [released] ones. */
     data class OnlyUsed(val released: Set<BatchId>) : BatchScope
@@ -75,26 +74,20 @@ internal fun needsOf(
     batches: List<Batch>,
     timeZone: TimeZone,
 ): Map<FoodSnapshotId, FoodNeed> {
-    val inScope =
-        batches
-            .withFoodOf(entry)
-            .groupBy { it.snapshot.id.food }
-            .mapValues { (_, ofFood) -> ofFood.inScope(entry, scope, stashes, timeZone) }
+    fun batchesOf(food: FoodSnapshotId) =
+        batches.filter { it.snapshot.id.food == food }.inScope(entry, scope, stashes, timeZone)
 
-    // A used-up dish that fed the entry still counts, or the ingredients would complete it.
-    fun hasDish(recipe: FoodSnapshotId) =
-        inScope[recipe].orEmpty().any {
-            it.canFeed(entry, timeZone) || (it.isArchived && it.takenBy(entry) > 0.grams)
-        }
+    // Every profile on the entry ate the whole amount.
+    val eaten = entry.snapshot.weight * entry.profileIds.size
 
     return entry.snapshot
-        .split(entry.eatenWeight, ::hasDish)
+        .split(eaten) { recipe -> batchesOf(recipe).any { it.feeds(entry, timeZone) } }
         .groupBy { (food, _) -> food.id.food }
         .mapValues { (id, uses) ->
             FoodNeed(
                 food = uses.first().first,
                 weight = uses.map { (_, weight) -> weight }.sum(),
-                batches = inScope[id].orEmpty(),
+                batches = batchesOf(id),
             )
         }
 }
@@ -108,13 +101,20 @@ private fun List<Batch>.inScope(
     when (scope) {
         is BatchScope.OnlyUsed -> followedBy(entry.id, scope.released)
         is BatchScope.FromSource ->
-            if (scope.source != null) filter { it.isIn(scope.source) }
-            else
-                stashes
-                    .map { stash -> filter { it.stashId == stash.id } }
-                    .firstOrNull { inStash -> inStash.any { it.canFeed(entry, timeZone) } }
-                    .orEmpty()
+            when (scope.source) {
+                is StashSource.FromStash -> filter { it.stashId == scope.source.stashId }
+                StashSource.Automatic ->
+                    stashes
+                        .map { stash -> filter { it.stashId == stash.id } }
+                        .firstOrNull { inStash -> inStash.any { it.feeds(entry, timeZone) } }
+                        .orEmpty()
+                StashSource.NotFromStash -> emptyList()
+            }
     }
+
+/** A used-up batch that fed the entry still counts, or other food would be taken in its place. */
+private fun Batch.feeds(entry: FoodDiaryEntry, timeZone: TimeZone): Boolean =
+    canFeed(entry, timeZone) || isUsedUpBy(entry)
 
 /** Splits [weight] of this food into ingredients, down to the ones that are no recipe or a dish. */
 private fun MeasuredFoodSnapshot.split(
@@ -127,7 +127,7 @@ private fun MeasuredFoodSnapshot.split(
     return ingredients.flatMap { it.split(it.weight * (weight / wholeWeight), hasDish) }
 }
 
-private fun FoodNeed.allocate(entry: FoodDiaryEntry, timeZone: TimeZone): Allocation {
+internal fun FoodNeed.allocate(entry: FoodDiaryEntry, timeZone: TimeZone): Allocation {
     val sources = batches.filter { it.canFeed(entry, timeZone) }.sortedBy { it.addedAt }
 
     // An archived batch keeps what it gave, so only the rest is spread over the open ones.
@@ -151,10 +151,6 @@ internal fun List<Batch>.followedBy(
     released: Set<BatchId>,
 ): List<Batch> = filter { diaryEntryId in it.taken && it.id !in released }
 
-/** Every profile on the entry ate the whole amount. */
-internal val FoodDiaryEntry.eatenWeight: Weight
-    get() = snapshot.weight * profileIds.size
-
 /** The batches of the food on the entry or, for a recipe, of anything in it. */
 internal fun List<Batch>.withFoodOf(entry: FoodDiaryEntry): List<Batch> {
     val foods = entry.snapshot.allFoods().toSet()
@@ -172,6 +168,9 @@ private val MeasuredFoodSnapshot.weight: Weight
     get() = quantity.absoluteQuantity.forceWeight()
 
 internal fun Batch.takenBy(entry: FoodDiaryEntry): Weight = taken[entry.id]?.amount ?: 0.grams
+
+internal fun Batch.isUsedUpBy(entry: FoodDiaryEntry): Boolean =
+    isArchived && takenBy(entry) > 0.grams
 
 internal fun List<Batch>.takenBy(entry: FoodDiaryEntry): Weight = map { it.takenBy(entry) }.sum()
 
