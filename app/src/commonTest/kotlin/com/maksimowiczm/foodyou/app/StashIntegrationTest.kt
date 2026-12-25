@@ -14,9 +14,12 @@ import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.PackageQuantity
 import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.forceWeight
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.toQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
+import com.maksimowiczm.foodyou.common.getOrNull
+import com.maksimowiczm.foodyou.features.stash.FoodToAddLoader
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
@@ -30,10 +33,15 @@ import com.maksimowiczm.foodyou.userproduct.domain.UserProduct
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductBarcode
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductCommand
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
+import com.maksimowiczm.foodyou.userrecipe.application.UserRecipeService
+import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipe
+import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeCommand
+import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.databasesDir
 import io.github.vinceglb.filekit.div
 import io.github.vinceglb.filekit.path
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -189,6 +197,78 @@ class StashIntegrationTest {
         }
     }
 
+    @Test
+    fun logging_a_recipe_takes_the_dish_and_leaves_the_ingredients() = runTest {
+        runKoin {
+            addBread()
+            val dish = get<FoodToAddLoader>().load(createToast()).getOrNull()!!.snapshot
+            get<StashService>().addFoods(listOf(dish), stashId = null, addedAt = addedAt)
+
+            log(dish.copy(quantity = FoodSnapshotQuantity.Weight(300.grams, null, null)))
+
+            // The whole recipe weighs 900 g.
+            waitForLeft(dish.id to 600.0, bread.id to 1000.0)
+        }
+    }
+
+    @Test
+    fun recipe_without_a_dish_takes_its_ingredients_and_gives_them_back() = runTest {
+        runKoin {
+            addBread()
+            val toast = get<FoodToAddLoader>().load(createToast()).getOrNull()!!.snapshot
+            val entryId = log(toast)
+            waitForLeft(bread.id to 100.0)
+
+            get<FoodDiaryService>()
+                .handle(
+                    entryId,
+                    FoodDiaryEntryCommand.Update {
+                        it.copy(
+                            snapshot =
+                                toast.copy(
+                                    quantity = FoodSnapshotQuantity.Weight(300.grams, null, null)
+                                )
+                        )
+                    },
+                )
+            waitForLeft(bread.id to 700.0)
+
+            get<FoodDiaryService>().handle(entryId, FoodDiaryEntryCommand.Update { null })
+            waitForLeft(bread.id to 1000.0)
+        }
+    }
+
+    /** Three servings of 300 g, all bread. */
+    private suspend fun Koin.createToast(): FoodSnapshotId.UserRecipe {
+        val id = UserRecipeId()
+        get<UserRecipeService>()
+            .handle(
+                id,
+                UserRecipeCommand.Create(
+                    UserRecipe(
+                        id = id,
+                        name = FoodName(fallback = "Toast"),
+                        note = null,
+                        image = null,
+                        servings = 3.0,
+                        components = listOf(bread(900.0)),
+                    )
+                ),
+            )
+        return FoodSnapshotId.UserRecipe(id.value)
+    }
+
+    private suspend fun Koin.waitForLeft(vararg grams: Pair<FoodSnapshotId, Double>) {
+        val _ =
+            get<StashService>().observeBatches().first { batches ->
+                val left = batches.associate {
+                    it.snapshot.id to it.amountLeft.absoluteQuantity.forceWeight().grams
+                }
+                left.keys == grams.toMap().keys &&
+                    grams.all { (id, amount) -> abs(left.getValue(id) - amount) < 0.001 }
+            }
+    }
+
     private suspend fun Koin.waitForPackagesLeft(packages: Map<StashId, Double>) {
         val expected = packages.mapValues { PackageQuantity(it.value) }
         val _ =
@@ -200,7 +280,9 @@ class StashIntegrationTest {
     private suspend fun Koin.addBread() =
         get<StashService>().addFoods(snapshots = listOf(bread), stashId = null, addedAt = addedAt)
 
-    private suspend fun Koin.logBread(grams: Double): FoodDiaryEntryId {
+    private suspend fun Koin.logBread(grams: Double): FoodDiaryEntryId = log(bread(grams))
+
+    private suspend fun Koin.log(food: MeasuredFoodSnapshot): FoodDiaryEntryId {
         val id = FoodDiaryEntryId()
         get<FoodDiaryService>()
             .handle(
@@ -208,7 +290,7 @@ class StashIntegrationTest {
                 FoodDiaryEntryCommand.Create(
                     id = id,
                     profileIds = setOf(ProfileId()),
-                    snapshot = bread(grams),
+                    snapshot = food,
                     mealId = MealId(),
                     entryTimestamp = addedAt,
                 ),
