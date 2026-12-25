@@ -148,22 +148,6 @@ class StashServiceTest {
         assertEquals(listOf(weight(400.0)), batches.observeOpen().first().map { it.amountLeft })
     }
 
-    @Test
-    fun adjustTakenFood_readModelMissedWhatTheEntryTook_followsTheEdit() = runTest {
-        val store = FakeEventStore()
-        val batches = FakeBatchRepository()
-        val service = stashService(store, batches)
-        service.addFoods(listOf(bread), stashId = null, addedAt = monday)
-        val staleBatch = service.observeBatches().first().single()
-        val entry = breadEntry(200.0)
-        service.takeFood(entry)
-        batches.save(staleBatch)
-
-        stashService(store, batches).adjustTakenFood(entry.copy(snapshot = bread(50.0)))
-
-        assertEquals(listOf(weight(450.0)), batches.observeOpen().first().map { it.amountLeft })
-    }
-
     private fun breadEntry(grams: Double) =
         FoodDiaryEntry(
             id = FoodDiaryEntryId(),

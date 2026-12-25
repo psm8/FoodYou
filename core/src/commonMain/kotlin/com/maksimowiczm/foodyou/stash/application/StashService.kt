@@ -61,7 +61,8 @@ class StashService(
     }
 
     /**
-     * Repairs what an app killed between storing events and updating the read model left behind.
+     * Repairs open batches that missed later events because the app was killed before the read
+     * model was updated. A new batch that never reached the read model is not found.
      */
     private suspend fun refreshOpenBatches() {
         batchRepository.observeOpen().first().forEach { projection.refresh(batchStream(it.id)) }

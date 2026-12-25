@@ -23,17 +23,17 @@ import kotlin.time.Instant
 class BatchTest {
     private val addedAt = Instant.parse("2026-01-10T12:00:00Z")
 
-    private fun add(packages: Double) =
+    private fun add(count: Double) =
         BatchCommand.Add(
             id = BatchId(),
             stashId = StashId(),
-            snapshot = bread(packages(packages)),
+            snapshot = bread(packages(count)),
             addedAt = addedAt,
         )
 
     @Test
     fun add_twoPackagesOf500g_leaves1000gShownAsTwoPackages() {
-        val command = add(packages = 2.0)
+        val command = add(count = 2.0)
 
         val events = null.decide(command)
 
@@ -51,7 +51,7 @@ class BatchTest {
 
     @Test
     fun add_existingBatch_producesNoEvents() {
-        val command = add(packages = 2.0)
+        val command = add(count = 2.0)
         val batch = null.decide(command).toBatch()
 
         assertEquals(emptyList(), batch.decide(command))
@@ -59,7 +59,7 @@ class BatchTest {
 
     @Test
     fun add_zeroPackages_fails() {
-        assertFailsWith<IllegalArgumentException> { null.decide(add(packages = 0.0)) }
+        assertFailsWith<IllegalArgumentException> { null.decide(add(count = 0.0)) }
     }
 
     @Test

@@ -8,15 +8,12 @@ import kotlin.time.Instant
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.InstantComponentSerializer
 
-@Serializable
-sealed interface BatchEvent : DomainEvent {
-    val batchId: BatchId
-}
+@Serializable sealed interface BatchEvent : DomainEvent
 
 /** [snapshot] holds the food and the amount added, in the unit the user typed. */
 @Serializable
 data class BatchAddedEvent(
-    override val batchId: BatchId,
+    val batchId: BatchId,
     val stashId: StashId,
     val snapshot: MeasuredFoodSnapshot,
     @Serializable(with = InstantComponentSerializer::class) val addedAt: Instant,
@@ -28,11 +25,11 @@ data class BatchAddedEvent(
  */
 @Serializable
 data class BatchAmountTakenEvent(
-    override val batchId: BatchId,
+    val batchId: BatchId,
     val diaryEntryId: FoodDiaryEntryId,
     val amount: Weight,
     @Serializable(with = InstantComponentSerializer::class) val entryTimestamp: Instant,
 ) : BatchEvent
 
 /** The batch is used up and never changes again. */
-@Serializable data class BatchArchivedEvent(override val batchId: BatchId) : BatchEvent
+@Serializable data class BatchArchivedEvent(val batchId: BatchId) : BatchEvent
