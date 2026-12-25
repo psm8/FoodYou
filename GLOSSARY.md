@@ -17,6 +17,9 @@ _Avoid_: Stash item, stash entry
 **Stash priority**:
 The order in which **Stashes** are searched when eaten food is subtracted.
 
+**Stash list**:
+All **Stashes**, ordered by **Stash priority**.
+
 **Archived batch**:
 A **Batch** that has been used up. Correcting old diary entries never puts food back into it.
 _Avoid_: Empty batch, zero row

@@ -48,7 +48,6 @@ fun UserProductDetailsScreen(
     id: UserProductId,
     initialQuantity: Quantity?,
     onBack: () -> Unit,
-    onAddedToStash: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
@@ -90,7 +89,6 @@ fun UserProductDetailsScreen(
                         types = uiState.quantityTypes,
                         suggestions = uiState.suggestions,
                         initialQuantity = uiState.selectedQuantity,
-                        onAdded = onAddedToStash,
                     )
                 },
                 modifier = modifier,

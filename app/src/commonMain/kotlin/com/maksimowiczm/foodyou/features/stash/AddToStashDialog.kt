@@ -23,15 +23,10 @@ import com.maksimowiczm.foodyou.capabilities.fooddetails.QuantitySuggestions
 import com.maksimowiczm.foodyou.capabilities.fooddetails.rememberQuantityFormField
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshot
-import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantityUpdateService
-import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
 import com.maksimowiczm.foodyou.common.domain.food.amount
-import com.maksimowiczm.foodyou.common.domain.food.forceWeight
-import com.maksimowiczm.foodyou.common.domain.food.toQuantity
 import com.maksimowiczm.foodyou.common.domain.food.type
-import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.shared.ui.extension.LaunchedCollectWithLifecycle
 import com.maksimowiczm.foodyou.shared.ui.utility.formatCompact
 import foodyou.app.generated.resources.*
@@ -47,10 +42,9 @@ internal fun AddToStashDialog(
     suggestions: List<Quantity>,
     initialQuantity: Quantity,
     onDismissRequest: () -> Unit,
-    onAdded: () -> Unit,
 ) {
     val viewModel: AddToStashViewModel = koinViewModel()
-    LaunchedCollectWithLifecycle(viewModel.addedUiEvent) { onAdded() }
+    LaunchedCollectWithLifecycle(viewModel.addedUiEvent) { onDismissRequest() }
 
     val stashes = viewModel.stashes.collectAsStateWithLifecycle().value ?: return
 
@@ -58,29 +52,22 @@ internal fun AddToStashDialog(
     val stashId =
         (stashes.find { it.id.value.toString() == chosenStashId } ?: stashes.firstOrNull())?.id
 
-    var type by rememberSaveable { mutableStateOf(initialQuantity.type) }
+    val startQuantity = remember {
+        supportedQuantity(initialQuantity, types, servingQuantity, packageQuantity)
+    }
+    var type by rememberSaveable { mutableStateOf(startQuantity.type) }
     val formField =
         rememberQuantityFormField(
-            defaultValue = rememberSaveable { initialQuantity.amount.formatCompact() }
+            defaultValue = rememberSaveable { startQuantity.amount.formatCompact() }
         )
     val snapshot =
-        formField.textFieldState.text
-            .toString()
-            .toDoubleOrNull()
-            ?.takeIf { it > 0 }
-            ?.let { amount ->
-                MeasuredFoodSnapshot(
-                    snapshot = food,
-                    quantity =
-                        FoodSnapshotQuantityUpdateService.map(
-                            quantity = type.toQuantity(amount),
-                            servingQuantity = servingQuantity,
-                            packageQuantity = packageQuantity,
-                        ),
-                )
-            }
-            // A remote product can have a package or serving size of zero.
-            ?.takeIf { it.quantity.absoluteQuantity.forceWeight() > 0.grams }
+        measuredFoodOrNull(
+            food = food,
+            amount = formField.textFieldState.text.toString().toDoubleOrNull(),
+            type = type,
+            servingQuantity = servingQuantity,
+            packageQuantity = packageQuantity,
+        )
 
     var isSaving by remember { mutableStateOf(false) }
     val onSave = {

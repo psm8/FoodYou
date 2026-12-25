@@ -24,7 +24,6 @@ fun AddToStashIconButton(
     types: List<QuantityType>,
     suggestions: List<Quantity>,
     initialQuantity: Quantity,
-    onAdded: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
@@ -49,9 +48,5 @@ fun AddToStashIconButton(
             suggestions = suggestions,
             initialQuantity = initialQuantity,
             onDismissRequest = { showDialog = false },
-            onAdded = {
-                showDialog = false
-                onAdded()
-            },
         )
 }

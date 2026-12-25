@@ -55,19 +55,16 @@ internal class FoodNameSelectorImpl(private val preferencesRepository: UserPrefe
         preferencesRepository.observe<LanguagePreference>().map { it.language ?: Language.English }
 }
 
-fun FoodSnapshot.headline(nameSelector: FoodNameSelector) = buildString {
-    append(nameSelector.select(name))
-    if (brand != null) append(brand.let { " ($it)" })
-}
+fun FoodSnapshot.headline(nameSelector: FoodNameSelector) = headline(name, brand, nameSelector)
 
-fun OpenFoodFactsProduct.headline(nameSelector: FoodNameSelector) = buildString {
-    append(nameSelector.select(name))
-    if (brand != null) append(brand.let { " ($it)" })
-}
+fun OpenFoodFactsProduct.headline(nameSelector: FoodNameSelector) =
+    headline(name, brand, nameSelector)
 
-fun UserProduct.headline(nameSelector: FoodNameSelector) = buildString {
+fun UserProduct.headline(nameSelector: FoodNameSelector) = headline(name, brand, nameSelector)
+
+private fun headline(name: FoodName, brand: String?, nameSelector: FoodNameSelector) = buildString {
     append(nameSelector.select(name))
-    if (brand != null) append(brand.let { " ($it)" })
+    if (brand != null) append(" ($brand)")
 }
 
 fun UserRecipe.headline(nameSelector: FoodNameSelector) = nameSelector.select(name)

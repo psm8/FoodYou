@@ -44,7 +44,6 @@ fun FoodDataCentralDetailsScreen(
     id: FoodDataCentralProductId,
     initialQuantity: Quantity?,
     onBack: () -> Unit,
-    onAddedToStash: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: FoodDataCentralDetailsViewModel = koinViewModel {
@@ -78,7 +77,6 @@ fun FoodDataCentralDetailsScreen(
                     types = details.quantityTypes,
                     suggestions = details.suggestions,
                     initialQuantity = details.selectedQuantity,
-                    onAdded = onAddedToStash,
                 )
             },
             modifier = modifier,

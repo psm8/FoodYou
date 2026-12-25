@@ -17,6 +17,7 @@ import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,6 +59,18 @@ class StashServiceTest {
         val batch = service.observeBatches().first().single()
         assertEquals(home.id, batch.stashId)
         assertEquals(bread, batch.snapshot)
+    }
+
+    @Test
+    fun addFood_zeroAmountWithoutStash_createsNoStash() = runTest {
+        val service = stashService()
+        val nothing = bread.copy(quantity = FoodSnapshotQuantity.Weight(0.grams, null, null))
+
+        assertFailsWith<IllegalArgumentException> {
+            service.addFood(snapshot = nothing, stashId = null, addedAt = monday)
+        }
+
+        assertEquals(emptyList(), service.observeStashes().first())
     }
 
     @Test

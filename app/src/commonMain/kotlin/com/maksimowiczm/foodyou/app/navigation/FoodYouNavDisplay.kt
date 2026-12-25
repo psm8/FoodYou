@@ -186,7 +186,6 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         initialQuantity = it.quantity,
                         onEdit = { backStack.add(EditUserProduct(it.id)) },
                         onBack = { backStack.removeLastIf<UserProductDetails>() },
-                        onAddedToStash = { backStack.add(StashList) },
                         onDelete = { backStack.removeLastIf<UserProductDetails>() },
                     )
                 }
@@ -238,7 +237,6 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         id = it.id,
                         initialQuantity = it.quantity,
                         onBack = { backStack.removeLastIf<OpenFoodFactsProductDetails>() },
-                        onAddedToStash = { backStack.add(StashList) },
                     )
                 }
                 entry<FoodDataCentralProductDetails> {
@@ -246,7 +244,6 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         id = it.id,
                         initialQuantity = it.quantity,
                         onBack = { backStack.removeLastIf<FoodDataCentralProductDetails>() },
-                        onAddedToStash = { backStack.add(StashList) },
                     )
                 }
                 entry<SwissFoodCompositionProductDetails> {
@@ -254,7 +251,6 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         id = it.id,
                         initialQuantity = it.quantity,
                         onBack = { backStack.removeLastIf<SwissFoodCompositionProductDetails>() },
-                        onAddedToStash = { backStack.add(StashList) },
                     )
                 }
                 entry<Home> {

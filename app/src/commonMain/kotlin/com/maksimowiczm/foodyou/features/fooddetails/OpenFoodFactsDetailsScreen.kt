@@ -48,7 +48,6 @@ fun OpenFoodFactsDetailsScreen(
     id: OpenFoodFactsProductId,
     initialQuantity: Quantity?,
     onBack: () -> Unit,
-    onAddedToStash: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: OpenFoodFactsDetailsViewModel = koinViewModel {
@@ -85,7 +84,6 @@ fun OpenFoodFactsDetailsScreen(
                     types = details.quantityTypes,
                     suggestions = details.suggestions,
                     initialQuantity = details.selectedQuantity,
-                    onAdded = onAddedToStash,
                 )
             },
             modifier = modifier,

@@ -44,7 +44,6 @@ fun SwissFoodCompositionDetailsScreen(
     id: SwissFoodCompositionProductId,
     initialQuantity: Quantity?,
     onBack: () -> Unit,
-    onAddedToStash: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: SwissFoodCompositionDetailsViewModel = koinViewModel {
@@ -73,7 +72,6 @@ fun SwissFoodCompositionDetailsScreen(
                             types = details.quantityTypes,
                             suggestions = details.suggestions,
                             initialQuantity = details.selectedQuantity,
-                            onAdded = onAddedToStash,
                         )
                     },
                     modifier = modifier,

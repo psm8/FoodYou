@@ -17,6 +17,7 @@ import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import com.maksimowiczm.foodyou.stash.domain.StashListEvent
 import com.maksimowiczm.foodyou.stash.domain.batchDecider
+import com.maksimowiczm.foodyou.stash.domain.decide
 import com.maksimowiczm.foodyou.stash.domain.stashListDecider
 import com.maksimowiczm.foodyou.stash.domain.toStashList
 import kotlin.time.Instant
@@ -49,17 +50,21 @@ class StashService(
      */
     suspend fun addFood(snapshot: MeasuredFoodSnapshot, stashId: StashId?, addedAt: Instant) {
         mutex.withLock {
-            val batchId = BatchId()
-            val _ =
-                batchHandler(
-                    "Batch-${batchId.value}",
-                    BatchCommand.Add(
-                        id = batchId,
-                        stashId = stashId ?: firstStashId() ?: createHome(),
-                        snapshot = snapshot,
-                        addedAt = addedAt,
-                    ),
+            val existingStashId = stashId ?: firstStashId()
+            val command =
+                BatchCommand.Add(
+                    id = BatchId(),
+                    stashId = existingStashId ?: StashId(),
+                    snapshot = snapshot,
+                    addedAt = addedAt,
                 )
+            // Decided before Home is created, so a rejected amount leaves no empty stash behind.
+            val _ = null.decide(command)
+            if (existingStashId == null) {
+                val home = StashListCommand.Create(command.stashId, "Home")
+                val _ = stashListHandler(STASH_LIST_STREAM, home)
+            }
+            val _ = batchHandler("Batch-${command.id.value}", command)
         }
     }
 
@@ -70,12 +75,6 @@ class StashService(
 
     private suspend fun firstStashId(): StashId? =
         eventStore.load<StashListEvent>(STASH_LIST_STREAM).toStashList().stashes.firstOrNull()?.id
-
-    private suspend fun createHome(): StashId {
-        val id = StashId()
-        val _ = stashListHandler(STASH_LIST_STREAM, StashListCommand.Create(id, "Home"))
-        return id
-    }
 
     private companion object {
         private const val STASH_LIST_STREAM = "StashList"

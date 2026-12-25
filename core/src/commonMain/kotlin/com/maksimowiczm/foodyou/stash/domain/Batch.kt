@@ -24,13 +24,15 @@ data class Batch(
         get() = snapshot.quantity
 }
 
+/** Whether this amount can be added as a batch: nothing at all is not a batch. */
+val FoodSnapshotQuantity.isAddable: Boolean
+    get() = absoluteQuantity.forceWeight() > 0.grams
+
 fun Batch?.decide(command: BatchCommand): List<BatchEvent> =
     when (command) {
         is BatchCommand.Add ->
             if (this == null) {
-                require(command.snapshot.quantity.absoluteQuantity.forceWeight() > 0.grams) {
-                    "Amount added must be positive"
-                }
+                require(command.snapshot.quantity.isAddable) { "Amount added must be positive" }
                 listOf(
                     BatchAddedEvent(
                         batchId = command.id,
