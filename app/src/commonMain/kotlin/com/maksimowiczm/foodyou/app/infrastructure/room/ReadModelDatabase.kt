@@ -20,6 +20,7 @@ import com.maksimowiczm.foodyou.fooddiary.infrastructure.room.FoodDiaryEntryMeal
 import com.maksimowiczm.foodyou.fooddiary.infrastructure.room.FoodDiaryEntryReferenceEntity
 import com.maksimowiczm.foodyou.fooddiary.infrastructure.room.QuickFoodDiaryEntryMealEntity
 import com.maksimowiczm.foodyou.stash.infrastructure.room.BatchEntity
+import com.maksimowiczm.foodyou.stash.infrastructure.room.BatchTakenEntity
 import com.maksimowiczm.foodyou.stash.infrastructure.room.StashDatabase
 import com.maksimowiczm.foodyou.userrecipe.infrastructure.room.UserRecipeCompositionReferenceEntity
 import com.maksimowiczm.foodyou.userrecipe.infrastructure.room.UserRecipeDatabase
@@ -36,6 +37,7 @@ import com.maksimowiczm.foodyou.userrecipe.infrastructure.room.UserRecipeFlatten
             QuickFoodDiaryEntryMealEntity::class,
             HomeEntryEntity::class,
             BatchEntity::class,
+            BatchTakenEntity::class,
         ],
     views = [UserRecipeFlattenedCompositionView::class],
     version = ReadModelDatabase.VERSION,
@@ -68,7 +70,18 @@ internal abstract class ReadModelDatabase :
                             `stashId` TEXT NOT NULL,
                             `snapshot` TEXT NOT NULL,
                             `addedAtEpochMs` INTEGER NOT NULL,
+                            `isArchived` INTEGER NOT NULL,
                             PRIMARY KEY(`batchId`)
+                        )
+                        """
+                    )
+                    connection.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `StashBatchTaken` (
+                            `batchId` TEXT NOT NULL,
+                            `diaryEntryId` TEXT NOT NULL,
+                            `grams` REAL NOT NULL,
+                            PRIMARY KEY(`batchId`, `diaryEntryId`)
                         )
                         """
                     )

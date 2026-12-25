@@ -9,7 +9,10 @@ import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.event.DomainEvent
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.domain.BatchAddedEvent
+import com.maksimowiczm.foodyou.stash.domain.BatchAmountTakenEvent
+import com.maksimowiczm.foodyou.stash.domain.BatchArchivedEvent
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashCreatedEvent
 import com.maksimowiczm.foodyou.stash.domain.StashId
@@ -84,6 +87,46 @@ class StashEventMappingTest {
             JsonObject(json - "snapshot"),
         )
         assertEquals(event, DomainEventMapper.toDomainEvent(entity(event)))
+    }
+
+    @Test
+    fun batchAmountTaken_keepsStoredFormat() {
+        val event =
+            BatchAmountTakenEvent(
+                batchId = batchId,
+                diaryEntryId = FoodDiaryEntryId(Uuid.parse("33333333-3333-3333-3333-333333333333")),
+                amount = 200.grams,
+            )
+
+        assertEquals(
+            Json.parseToJsonElement(
+                """
+                {
+                    "type": "com.maksimowiczm.foodyou.stash.domain.BatchAmountTakenEvent",
+                    "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
+                    "diaryEntryId": {"id": "33333333-3333-3333-3333-333333333333"},
+                    "amount": {"grams": 200.0, "unit": "Grams"}
+                }
+                """
+            ),
+            stored(event),
+        )
+        assertEquals(event, DomainEventMapper.toDomainEvent(entity(event)))
+    }
+
+    @Test
+    fun batchArchived_keepsStoredFormat() {
+        assertEquals(
+            Json.parseToJsonElement(
+                """
+                {
+                    "type": "com.maksimowiczm.foodyou.stash.domain.BatchArchivedEvent",
+                    "batchId": {"value": "22222222-2222-2222-2222-222222222222"}
+                }
+                """
+            ),
+            stored(BatchArchivedEvent(batchId)),
+        )
     }
 
     private fun stored(event: DomainEvent): JsonObject =
