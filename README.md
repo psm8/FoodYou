@@ -45,7 +45,7 @@ Logging food by hand can take over an hour a day. This fork aims to make it near
 
 If you forget a photo, you correct the stash to match the fridge.
 
-None of this is in version 4 yet. The stash comes first, then photos. Features are judged by how much
+None of this is built yet. The stash comes first, then photos. Features are judged by how much
 logging time they save.
 
 ## Contributing

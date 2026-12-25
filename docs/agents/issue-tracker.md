@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Issues live in GitHub Issues on `psm8/FoodYou`. Use the `gh` CLI for every operation, always with `--repo psm8/FoodYou`: without it `gh` resolves this fork to upstream (`maksimowiczm/FoodYou`).
+Issues live in GitHub Issues on `psm8/FoodYou`. Use the `gh` CLI for every operation, always with `--repo psm8/FoodYou`: without it `gh` picks `maksimowiczm/FoodYou`.
 
 ## Conventions
 

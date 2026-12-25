@@ -28,15 +28,10 @@ install_tool() {
 
 if [ "$(git config core.hooksPath)" = .githooks ]; then line "git hooks" OK .githooks
 else
-  # Per worktree: a checkout of a version 3 branch has no .githooks and keeps the hooks in .git/hooks.
+  # Per worktree: a branch without .githooks keeps using the hooks in .git/hooks.
   git config extensions.worktreeConfig true && git config --worktree core.hooksPath .githooks &&
     line "git hooks" FIXED "core.hooksPath=.githooks (this worktree)"
 fi
-
-if git remote get-url upstream >/dev/null 2>&1; then line upstream OK "$(git remote get-url upstream)"
-else git remote add upstream https://github.com/maksimowiczm/FoodYou.git && line upstream FIXED "remote upstream added"; fi
-if git fetch -q upstream develop 2>/dev/null; then line "upstream develop" OK "$(git log -1 --format='%h %s' upstream/develop)"
-else line "upstream develop" MISSING "git fetch upstream develop"; fi
 
 if [ -n "${ANDROID_HOME:-}" ] || grep -qs '^sdk.dir=' local.properties; then line "android sdk" OK
 else line "android sdk" MISSING "install Android Studio, then set ANDROID_HOME or sdk.dir in local.properties"; fi
@@ -59,7 +54,7 @@ else
   else line "node tools" MISSING "npm ci failed; run it to see why"; fi
 
   if npx --no -- skills install --frozen-lockfile -a claude-code >/dev/null 2>&1; then
-    # The restore also fills .agents/skills, which Claude Code does not read. Upstream tracks its own skills there,
+    # The restore also fills .agents/skills, which Claude Code does not read. This repo tracks some skills there,
     # so only the untracked copies of locked skills go.
     for s in $(node -p 'Object.keys(require("./skills-lock.json").skills).join(" ")'); do
       [ -n "$(git ls-files -- ".agents/skills/$s")" ] || rm -rf ".agents/skills/$s"

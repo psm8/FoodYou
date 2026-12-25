@@ -11,8 +11,8 @@ const tool = /(^|[;&|("']\s*|\s)(\.\/)?(gradlew|gradle|npm|npx|lychee|shellcheck
 const toolAction = /^\s*(?:-\s+)?uses:\s*\S*(lychee|shellcheck|zizmor)/i;
 const runKey = /^(\s*)(?:-\s+)?run:\s*(.*)$/;
 const violations = [];
-// Upstream's own workflows stay as they are, so upstream merges stay clean.
-const upstream = new Set(["docs.yml", "release-apk.yml"]);
+// Outside the shared checks (also in actionlint.sh and ci-local.sh).
+const skipped = new Set(["docs.yml", "release-apk.yml"]);
 
 if (!existsSync(dir)) {
   console.error(`no such directory: ${dir}`);
@@ -23,7 +23,7 @@ const report = (file, n, text) => {
   if (!text.includes("# ci-local-exempt")) violations.push(`${file}:${n + 1}: ${text.trim()}`);
 };
 
-for (const name of readdirSync(dir).filter((f) => /\.ya?ml$/.test(f) && !upstream.has(f)).sort()) {
+for (const name of readdirSync(dir).filter((f) => /\.ya?ml$/.test(f) && !skipped.has(f)).sort()) {
   const file = join(dir, name);
   const lines = readFileSync(file, "utf8").split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {

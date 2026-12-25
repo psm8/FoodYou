@@ -4,7 +4,7 @@
     "config:best-practices",
     ":semanticCommits"
   ],
-  "description": "Only this fork's own tooling. Upstream updates the app's dependencies; doing it here too would conflict on every merge.",
+  "description": "Development tooling only, not the app's Gradle dependencies.",
   "enabledManagers": [
     "npm",
     "github-actions",

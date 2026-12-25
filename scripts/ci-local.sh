@@ -66,7 +66,7 @@ node_tools() {
 }
 
 build() {
-  step "build: ktfmt on the Kotlin files this fork changed"
+  step "build: ktfmt on the changed Kotlin files"
   scripts/ktfmt.sh check
   step "build: unit tests (core on the JVM and Android host, app on the Android host) and the debug APK"
   ./gradlew --console=plain --parallel --continue \
@@ -111,14 +111,14 @@ links() {
   step "links: lychee (repo-internal links, offline)"
   run_tool lychee "$LYCHEE_IMAGE" --offline --no-progress --include-fragments \
     --exclude-path node_modules --exclude-path .tmp --exclude-path .claude/skills \
-    AGENTS.md CLAUDE.md CODING_STANDARDS.md GLOSSARY.md docs/adr docs/agents docs/specs openspec .claude/rules
+    AGENTS.md CLAUDE.md CODING_STANDARDS.md GLOSSARY.md docs/adr docs/agents docs/specs openspec
 }
 
 audit() {
   step "audit: zizmor workflow security audit (offline)"
   local files=() f
   for f in .github/workflows/*.yml; do
-    # Upstream's own workflows are not ours to fix.
+    # These two are outside the shared checks (also in actionlint.sh and check-workflows-call-ci-local.mjs).
     case "$f" in */docs.yml | */release-apk.yml) ;; *) files+=("$f") ;; esac
   done
   run_tool zizmor "$ZIZMOR_IMAGE" --offline "${files[@]}"

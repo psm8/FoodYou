@@ -1,4 +1,4 @@
-# Upstream has no .gitattributes; only the files that must be LF on Windows are listed.
+# Files that must be LF on Windows.
 gradlew text eol=lf
 *.sh text eol=lf
 justfile text eol=lf

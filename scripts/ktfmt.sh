@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-# Formats or checks Kotlin files with the ktfmt version pinned in flake.nix. Only files this fork changed are
-# touched: reformatting upstream's files would turn every upstream merge into conflicts.
+# Formats or checks Kotlin files with the ktfmt version pinned in flake.nix. Only changed
+# files are touched, so a commit holds no unrelated formatting.
 # Usage: scripts/ktfmt.sh apply|check [--staged]
 #   default: files changed since the merge base with main, plus uncommitted and untracked ones
 #   --staged: files in the index (pre-commit)
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-. scripts/lib/base-ref.sh
 
 version=0.64
 sha=b8fbb814808d8da33f74a7bbacb6d1748cef81c0202a7f829b87139520b51273
@@ -23,9 +22,8 @@ list() {
     git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR -- '*.kt' '*.kts'
     return
   fi
-  local ref base
-  ref=$(base_ref) || { echo "ktfmt.sh: no origin/main or upstream/develop; run bash bootstrap.sh" >&2; return 1; }
-  base=$(git merge-base HEAD "$ref")
+  local base
+  base=$(git merge-base HEAD origin/main) || { echo "ktfmt.sh: no merge base with origin/main; run git fetch origin main" >&2; return 1; }
   git -c core.quotePath=false diff --name-only --diff-filter=ACMR "$base" -- '*.kt' '*.kts'
   git -c core.quotePath=false ls-files -o --exclude-standard -- '*.kt' '*.kts'
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Lint .github/workflows with a pinned actionlint binary, downloaded once and checked against its sha256.
-# Usage: scripts/actionlint.sh [actionlint args...]   (no args: every workflow except upstream's own)
+# Usage: scripts/actionlint.sh [actionlint args...]   (no args: every workflow except docs.yml and release-apk.yml)
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 cd "$root"
@@ -29,7 +29,7 @@ fi
 
 if [ $# -eq 0 ]; then
   for f in .github/workflows/*.yml; do
-    # Upstream's own workflows are not ours to fix.
+    # These two are outside the shared checks (also in ci-local.sh and check-workflows-call-ci-local.mjs).
     case "$f" in */docs.yml | */release-apk.yml) ;; *) set -- "$@" "$f" ;; esac
   done
 fi

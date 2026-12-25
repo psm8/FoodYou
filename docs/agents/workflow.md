@@ -1,16 +1,12 @@
 # Development workflow
 
-How this fork is developed. The files come from `psm8/dev-template`, with the Maven parts replaced by Gradle ones.
-
 ## Set up a clone
 
 `bash bootstrap.sh`. It prints one line per item (OK, FIXED or MISSING) and is safe to rerun.
 
 ## Branches
 
-- `main`: version 4 plus this fork's changes. All work branches from it and merges back by squash.
-- `upstream/main`: version 3, deprecated by upstream. Never merge it.
-- `upstream/develop`: upstream's version 4. Bring it in with a merge commit, never a squash or a rebase: `git fetch upstream && git merge upstream/develop`.
+All work branches from `main` and merges back by squash.
 
 ## From idea to merge
 
@@ -34,4 +30,4 @@ How this fork is developed. The files come from `psm8/dev-template`, with the Ma
 
 ## Hindsight memory export
 
-Off until `.hindsight/recipient.txt` holds an age public key. This fork is public, so an export would be public too, although encrypted.
+Off until `.hindsight/recipient.txt` holds an age public key. This repo is public, so an export would be public too, although encrypted.
