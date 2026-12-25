@@ -31,7 +31,7 @@ import com.maksimowiczm.foodyou.stash.domain.StashSourceEvent
 import com.maksimowiczm.foodyou.stash.domain.TakenFood
 import com.maksimowiczm.foodyou.stash.domain.allocate
 import com.maksimowiczm.foodyou.stash.domain.batchDecider
-import com.maksimowiczm.foodyou.stash.domain.isIn
+import com.maksimowiczm.foodyou.stash.domain.needsOf
 import com.maksimowiczm.foodyou.stash.domain.preview
 import com.maksimowiczm.foodyou.stash.domain.stashListDecider
 import com.maksimowiczm.foodyou.stash.domain.stashSourceDecider
@@ -151,13 +151,18 @@ class StashService(
 
     private suspend fun followNewSource(entry: FoodDiaryEntry, source: StashSource) {
         val used = batchRepository.findUsedBy(entry.id)
-        val released = used.filterNot { it.isIn(source) }.map { it.id }.toSet()
+        val scope = BatchScope.FromSource(source)
+        val kept =
+            needsOf(entry, scope, loadStashes(), withOpen(used), TimeZone.currentSystemDefault())
+                .values
+                .flatMap { it.batches }
+                .map { it.id }
         val choice =
             stashSourceDecider.forStream(
                 stashSourceStream(entry.id),
-                StashSourceCommand.Choose(entry.id, source, released),
+                StashSourceCommand.Choose(entry.id, source, used.map { it.id }.toSet() - kept),
             )
-        followEntry(entry, used, BatchScope.FromSource(source), choice)
+        followEntry(entry, used, scope, choice)
     }
 
     /** Takes the food of a new diary entry from the chosen source. */
@@ -166,7 +171,10 @@ class StashService(
             val used = batchRepository.findUsedBy(entry.id)
             // The same entry can be announced twice, and has its batches the second time.
             val scope =
-                if (used.isEmpty()) BatchScope.FromSource(loadChosenSource(entry.id)?.source)
+                if (used.isEmpty())
+                    BatchScope.FromSource(
+                        loadChosenSource(entry.id)?.source ?: StashSource.Automatic
+                    )
                 else BatchScope.OnlyUsed(loadReleased(entry.id))
             followEntry(entry, used, scope)
         }
@@ -197,9 +205,8 @@ class StashService(
         scope: BatchScope,
         choice: StreamCommand? = null,
     ) {
-        val batches = (used + batchRepository.observeOpen().first()).distinctBy { it.id }
         val timeZone = TimeZone.currentSystemDefault()
-        val allocated = allocate(entry, scope, loadStashes(), batches, timeZone).taken
+        val allocated = allocate(entry, scope, loadStashes(), withOpen(used), timeZone).taken
         val changed = allocated.keys + used.filterNot { it.isArchived }.map { it.id }
         setTaken(
             entry.id,
@@ -207,6 +214,9 @@ class StashService(
             choice,
         )
     }
+
+    private suspend fun withOpen(used: List<Batch>): List<Batch> =
+        (used + batchRepository.observeOpen().first()).distinctBy { it.id }
 
     /** One write for all batches and the [choice], so an entry is never followed halfway. */
     private suspend fun setTaken(

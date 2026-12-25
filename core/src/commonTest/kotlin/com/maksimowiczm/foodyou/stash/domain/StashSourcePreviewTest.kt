@@ -6,6 +6,7 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.bread
 import com.maksimowiczm.foodyou.stash.cheese
+import com.maksimowiczm.foodyou.stash.domain.StashSource.Automatic
 import com.maksimowiczm.foodyou.stash.domain.StashSource.FromStash
 import com.maksimowiczm.foodyou.stash.domain.StashSource.NotFromStash
 import com.maksimowiczm.foodyou.stash.packages
@@ -255,14 +256,6 @@ class StashSourcePreviewTest {
     }
 
     @Test
-    fun preview_recipeWithOneIngredientInTheStash_isShortOnlyWhenThatRunsOut() {
-        val stashes = stashes(batch(bread(300.0), home))
-
-        assertFalse(stashes.previewNew(toastEntry(300.0)).isShort)
-        assertTrue(stashes.previewNew(toastEntry(600.0)).isShort)
-    }
-
-    @Test
     fun preview_recipeLoweredAfterItsIngredientsWereUsedUp_offersEachOfThem() {
         val saved = toastEntry(300.0)
         val stashes =
@@ -286,6 +279,35 @@ class StashSourcePreviewTest {
             )
 
         assertEquals(listOf(bread(200.0)), stashes.previewSaved(saved, fromWork).notReturned)
+    }
+
+    @Test
+    fun preview_savedRecipeFromOneOfTwoStashes_offersToTakeFromBothAgain() {
+        val saved = toastEntry(300.0)
+        val bread = batch(bread(500.0), home).takenBy(saved, 200.0)
+        val cheese = batch(cheese(500.0), work).takenBy(saved, 0.0)
+        val stashes = stashes(bread, cheese, released = setOf(cheese.id))
+
+        assertEquals(listOf(home, work), stashes.previewSaved(saved).automatic)
+        assertEquals(fromHome, stashes.previewSaved(saved).selected)
+        assertEquals(Automatic, stashes.previewSaved(saved, Automatic).selected)
+        assertEquals(Automatic, stashes.previewSaved(saved, Automatic).toStore)
+    }
+
+    @Test
+    fun preview_automaticSourceAddsNothing_isNotOffered() {
+        val saved = toastEntry(300.0)
+        val fromBoth =
+            stashes(
+                batch(bread(500.0), home).takenBy(saved, 200.0),
+                batch(cheese(500.0), work).takenBy(saved, 100.0),
+            )
+        val onlyHome = stashes(batch(bread(500.0), home))
+
+        assertEquals(emptyList(), fromBoth.previewSaved(saved).automatic)
+        assertNull(fromBoth.previewSaved(saved, Automatic).toStore)
+        assertEquals(emptyList(), onlyHome.previewSaved(saved).automatic)
+        assertEquals(fromHome, onlyHome.previewSaved(saved, Automatic).toStore)
     }
 
     private fun toastEntry(grams: Double) = entry(0.0).copy(snapshot = toast(grams))

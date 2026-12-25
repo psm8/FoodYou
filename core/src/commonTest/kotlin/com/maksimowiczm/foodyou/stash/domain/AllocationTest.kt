@@ -91,13 +91,19 @@ class AllocationTest {
         val inWarsaw =
             allocate(
                 entry,
-                BatchScope.FromSource(null),
+                BatchScope.FromSource(StashSource.Automatic),
                 listOf(home),
                 listOf(batch),
                 TimeZone.of("Europe/Warsaw"),
             )
         val inUtc =
-            allocate(entry, BatchScope.FromSource(null), listOf(home), listOf(batch), TimeZone.UTC)
+            allocate(
+                entry,
+                BatchScope.FromSource(StashSource.Automatic),
+                listOf(home),
+                listOf(batch),
+                TimeZone.UTC,
+            )
 
         assertEquals(mapOf(batch.id to 200.grams), inWarsaw.taken)
         assertEquals(Allocation(emptyMap(), missing = 0.grams), inUtc)
@@ -277,7 +283,8 @@ class AllocationTest {
 
     @Test
     fun allocate_twiceTheRecipeWithALiquid_scalesEveryIngredient() {
-        val milk = cheese(500.0).copy(quantity = milliliters(100))
+        val milk =
+            cheese(500.0).copy(quantity = FoodSnapshotQuantity.Volume(100.milliliters, null, null))
         val batch = batch(milk, home)
         val drink = recipe("Drink", weight(400.0), bread(100.0), milk)
 
@@ -307,11 +314,14 @@ class AllocationTest {
         assertEquals(Allocation(emptyMap(), missing = 0.grams), allocation)
     }
 
-    private fun milliliters(amount: Int) =
-        FoodSnapshotQuantity.Volume(amount.milliliters, null, null)
-
     private fun allocate(entry: FoodDiaryEntry, stashes: List<Stash>, batches: List<Batch>) =
-        allocate(entry, BatchScope.FromSource(null), stashes, batches, TimeZone.UTC)
+        allocate(
+            entry,
+            BatchScope.FromSource(StashSource.Automatic),
+            stashes,
+            batches,
+            TimeZone.UTC,
+        )
 
     private fun entry(snapshot: MeasuredFoodSnapshot, timestamp: Instant = friday) =
         FoodDiaryEntry(FoodDiaryEntryId(), setOf(profile), snapshot, timestamp, mealId = null)

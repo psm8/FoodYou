@@ -22,6 +22,8 @@ data class EntryStashes(
  *   whose used-up batch fed the entry. Empty when no stash has the food.
  * @property withoutPick the stashes the food is taken from when the user picks none. More than one
  *   when the ingredients of a recipe come from different stashes.
+ * @property automatic the stashes [StashSource.Automatic] would use. Empty unless it is worth a
+ *   choice of its own: it uses more than one, and other ones than [withoutPick].
  * @property current the source a saved entry follows already, so picking it changes nothing. Null
  *   for a new entry and when there is no such single source.
  * @property selected where the food is really taken from, null for all stashes in [withoutPick].
@@ -35,6 +37,7 @@ data class EntryStashes(
 data class StashSourcePreview(
     val stashes: List<Stash>,
     val withoutPick: List<Stash>,
+    val automatic: List<Stash>,
     val current: StashSource?,
     val selected: StashSource?,
     val toStore: StashSource?,
@@ -55,28 +58,36 @@ fun EntryStashes.preview(
     val ofFood = batches.withFoodOf(entry)
     val usable = stashesFor(entry, ofFood, timeZone)
 
-    val scopeWithoutPick =
-        if (saved == null) BatchScope.FromSource(null) else BatchScope.OnlyUsed(released)
+    val automaticScope = BatchScope.FromSource(StashSource.Automatic)
+    val scopeWithoutPick = if (saved == null) automaticScope else BatchScope.OnlyUsed(released)
     val feeding = stashesFeeding(entry, scopeWithoutPick, timeZone)
     val withoutPick = usable.filter { it.id in feeding }
+    val feedingAutomatically = stashesFeeding(entry, automaticScope, timeZone)
+    val automatic = usable.filter { it.id in feedingAutomatically }
 
     val followed = ofFood.followedBy(entry.id, released).map { it.stashId }.toSet()
     val current = if (saved != null && followed == feeding) withoutPick.singleSource() else null
-    val selected =
-        if (chosen == null) withoutPick.singleSource()
-        else
-            chosen.takeIf { source -> usable.any { StashSource.FromStash(it.id) == source } }
-                ?: StashSource.NotFromStash
+    val picked =
+        when (chosen) {
+            null -> null
+            StashSource.Automatic ->
+                if (automatic == withoutPick) null
+                else automatic.singleSource() ?: StashSource.Automatic
+            else ->
+                chosen.takeIf { source -> usable.any { StashSource.FromStash(it.id) == source } }
+                    ?: StashSource.NotFromStash
+        }
 
     // Only a pick is stored, so an entry moved to another day and back takes its food again.
-    val toStore = if (chosen == null) null else selected.takeIf { it != current }
+    val toStore = picked.takeIf { it != current }
 
     val scope = if (toStore != null) BatchScope.FromSource(toStore) else scopeWithoutPick
     return StashSourcePreview(
         stashes = usable,
         withoutPick = withoutPick,
+        automatic = automatic.takeIf { it.size > 1 && it != withoutPick }.orEmpty(),
         current = current,
-        selected = selected,
+        selected = picked ?: withoutPick.singleSource(),
         toStore = toStore,
         isShort = allocate(entry, scope, stashes, batches, timeZone).missing > 0.grams,
         notReturned =
@@ -93,7 +104,7 @@ private fun EntryStashes.stashesFor(
     val open = ofFood.filter { it.canFeed(entry, timeZone) }
     if (open.isEmpty()) return emptyList()
 
-    val usedUp = ofFood.filter { it.isArchived && it.takenBy(entry) > 0.grams }
+    val usedUp = ofFood.filter { it.isUsedUpBy(entry) }
     val ids = (open + usedUp).map { it.stashId }.toSet()
     return stashes.filter { it.id in ids }
 }
@@ -103,15 +114,15 @@ private fun EntryStashes.stashesFeeding(
     entry: FoodDiaryEntry,
     scope: BatchScope,
     timeZone: TimeZone,
-): Set<StashId> {
-    val taken = allocate(entry, scope, stashes, batches, timeZone).taken
-    return needsOf(entry, scope, stashes, batches, timeZone)
+): Set<StashId> =
+    needsOf(entry, scope, stashes, batches, timeZone)
         .values
-        .flatMap { it.batches }
-        .filter { it.id in taken || (it.isArchived && it.takenBy(entry) > 0.grams) }
+        .flatMap { need ->
+            val taken = need.allocate(entry, timeZone).taken
+            need.batches.filter { it.id in taken || it.isUsedUpBy(entry) }
+        }
         .map { it.stashId }
         .toSet()
-}
 
 /** Null when there are several. */
 private fun List<Stash>.singleSource(): StashSource? =
