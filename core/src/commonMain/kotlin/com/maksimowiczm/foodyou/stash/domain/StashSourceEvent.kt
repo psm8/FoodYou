@@ -10,6 +10,9 @@ import kotlinx.serialization.Serializable
  * The user chose where the whole diary entry takes its food from. [releasedBatchIds] are all the
  * batches the entry had used before and does not follow any more. An entry without this event takes
  * its food automatically.
+ *
+ * [StashSource.NotFromStash] is also stored when the stash the user picked cannot feed the entry on
+ * its day.
  */
 @Serializable
 data class StashSourceChosenEvent(
