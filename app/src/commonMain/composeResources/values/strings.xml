@@ -384,6 +384,10 @@
     <string name="headline_swiss_food_composition" translatable="false">Swiss Food Composition Database</string>
 
     <string name="headline_stashes" description="Places where food not eaten yet is kept, such as home or work">Stashes</string>
+    <string name="headline_home_cards" description="Cards shown on the home screen">Home cards</string>
+    <string name="description_home_cards">Change the order of the cards on Home</string>
+    <string name="headline_calendar">Calendar</string>
+    <string name="description_stash_home_card">Shown when you have a stash</string>
     <string name="action_add_food">Add food</string>
     <string name="action_add_to_stash">Add to stash</string>
     <string name="action_create_stash">Create stash</string>

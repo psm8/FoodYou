@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Palette
@@ -69,6 +70,7 @@ fun PersonalizationScreen(
     onBack: () -> Unit,
     onNutritionFacts: () -> Unit,
     onMeals: () -> Unit,
+    onHomeCards: () -> Unit,
     onColors: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -89,6 +91,7 @@ fun PersonalizationScreen(
         onBack = onBack,
         onNutritionFacts = onNutritionFacts,
         onMeals = onMeals,
+        onHomeCards = onHomeCards,
         onColors = onColors,
         onUpdateEnergyUnit = viewModel::updateEnergyUnit,
         onUpdateSecureScreen = viewModel::updateSecureScreen,
@@ -108,6 +111,7 @@ fun PersonalizationScreen(
     onBack: () -> Unit,
     onNutritionFacts: () -> Unit,
     onMeals: () -> Unit,
+    onHomeCards: () -> Unit,
     onColors: () -> Unit,
     onUpdateEnergyUnit: (EnergyUnit) -> Unit,
     onUpdateSingleProfileMode: (Boolean) -> Unit,
@@ -194,6 +198,18 @@ fun PersonalizationScreen(
                             Text(stringResource(Res.string.neutral_set_your_meal_schedule))
                         },
                         content = { Text(stringResource(Res.string.headline_meals)) },
+                    )
+                    SegmentedListItem(
+                        onClick = onHomeCards,
+                        shapes = ListItemDefaults.shapes(),
+                        colors = colors,
+                        leadingContent = {
+                            Icon(imageVector = Icons.Outlined.Home, contentDescription = null)
+                        },
+                        supportingContent = {
+                            Text(stringResource(Res.string.description_home_cards))
+                        },
+                        content = { Text(stringResource(Res.string.headline_home_cards)) },
                     )
                 }
             }
@@ -432,6 +448,7 @@ private fun PersonalizationScreenPreview() {
             onBack = {},
             onNutritionFacts = {},
             onMeals = {},
+            onHomeCards = {},
             onColors = {},
             onUpdateEnergyUnit = {},
             onUpdateSingleProfileMode = {},

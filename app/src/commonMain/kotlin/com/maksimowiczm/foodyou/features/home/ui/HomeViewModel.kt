@@ -19,6 +19,9 @@ import com.maksimowiczm.foodyou.fooddiary.domain.QuickFoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.mealplan.domain.activeMeal
+import com.maksimowiczm.foodyou.preferences.domain.HomeCardsOrderPreference
+import com.maksimowiczm.foodyou.preferences.domain.UserPreferencesRepository
+import com.maksimowiczm.foodyou.preferences.domain.observe
 import com.maksimowiczm.foodyou.stash.application.StashService
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -45,6 +48,7 @@ class HomeViewModel(
     private val foodDiaryService: FoodDiaryService,
     private val quickFoodDiaryService: QuickFoodDiaryService,
     stashService: StashService,
+    preferencesRepository: UserPreferencesRepository,
 ) : ViewModel() {
     private val profiles =
         accountService.observe().filterNotNull().map { account -> account.profiles }
@@ -149,6 +153,9 @@ class HomeViewModel(
                 }
             }
             .flatMapLatest { it }
+            .combine(preferencesRepository.observe<HomeCardsOrderPreference>()) { state, order ->
+                state.copy(homeCardsOrder = order.homeCardsOrder)
+            }
             .combine(stashCard) { state, stashCard -> state.copy(stashCard = stashCard) }
             .stateIn(
                 scope = viewModelScope,
