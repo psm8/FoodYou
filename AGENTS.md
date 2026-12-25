@@ -1,0 +1,9 @@
+- Base branch for all work is `main`.
+- Goal: food logging that takes a few photos a day (README, Goals). Judge features by logging time saved.
+- Build with `scripts/gradleq <args>`: summary, real exit code, full log in `.logs/`. Never pipe `./gradlew` into `tail` or `grep`.
+- Format with `scripts/ktfmt.sh apply` (changed files only). Do not run `just format-all`.
+- Pass `--repo psm8/FoodYou` to every `gh` command: the default is `maksimowiczm/FoodYou`.
+- Start implementing an OpenSpec change only when the owner runs `/ps-autoloop`.
+- Read `CODING_STANDARDS.md` before writing or reviewing code, and use the terms in `GLOSSARY.md`. Decisions are in `docs/adr/`; say so when your work contradicts one.
+- Issue tracker: `docs/agents/issue-tracker.md`. Workflow and setup: `docs/agents/workflow.md`.
+- Tests are not the spec: they are reviewed with the code, and trivial tests (defaults, constants, pass-through) are not written. Every new test goes red on a deliberately broken line before it is committed.

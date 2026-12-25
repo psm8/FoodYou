@@ -7,8 +7,10 @@
   <img src="./metadata/en-US/images/featureGraphic.png" alt="Food You feature graphic" />
 </div>
 
-**Food You** is a free, open-source, and privacy-focused food diary and nutrition tracker built
-with [Material Design](https://m3.material.io/) principles.
+A food diary that takes a few photos a day instead of an hour of typing.
+
+This is a modified fork of [Food You](https://github.com/maksimowiczm/FoodYou) by Mateusz
+Maksimowicz. The badges, downloads and screenshots below are for the original app.
 
 ## Installation
 
@@ -35,22 +37,16 @@ to [reproducible builds](https://f-droid.org/docs/Reproducible_Builds/)
 
 ## Goals
 
-Many nutrition apps are built around ads, subscriptions, engagement metrics, or opaque data
-collection. They keep adding features to capture more of your attention and turn a simple need into
-an increasingly bloated product.
+Logging food by hand can take over an hour a day. This fork aims to make it nearly automatic:
 
-Food You takes the opposite approach. It is a privacy-focused **food diary app** whose primary
-purpose is simply to help you keep track of what you eat.
+1. Put the food on a scale and take a photo.
+2. The app recognizes the food and reads the weight.
+3. It logs the meal and subtracts it from your stash, the food you have at home.
 
-Its core values are:
+If you forget a photo, you correct the stash to match the fridge.
 
-- **Privacy** — keep personal data local by default and avoid mandatory accounts
-- **Modern experience** — fast, clean, and built with Material Design principles
-- **Simplicity** — prioritize clarity over feature bloat
-
-Food You is not opposed to new features. However, every addition should have a clear purpose and fit
-naturally within the app. Features that add complexity and distract from the core food diary
-experience should be carefully evaluated.
+None of this is built yet. The stash comes first, then photos. Features are judged by how much
+logging time they save.
 
 ## Contributing
 
