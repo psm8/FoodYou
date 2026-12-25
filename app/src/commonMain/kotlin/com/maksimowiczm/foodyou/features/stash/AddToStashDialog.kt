@@ -21,9 +21,10 @@ internal fun AddToStashDialog(
     suggestions: List<Quantity>,
     initialQuantity: Quantity,
     onDismissRequest: () -> Unit,
+    onAdded: () -> Unit = onDismissRequest,
 ) {
     val viewModel: AddToStashViewModel = koinViewModel()
-    LaunchedCollectWithLifecycle(viewModel.addedUiEvent) { onDismissRequest() }
+    LaunchedCollectWithLifecycle(viewModel.addedUiEvent) { onAdded() }
 
     val stashes = viewModel.stashes.collectAsStateWithLifecycle().value ?: return
 

@@ -48,9 +48,6 @@ import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
 import com.maksimowiczm.foodyou.common.domain.food.amount
-import com.maksimowiczm.foodyou.common.domain.food.type
-import com.maksimowiczm.foodyou.features.stash.StashSourceInput
-import com.maksimowiczm.foodyou.features.stash.measuredFoodOrNull
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.shared.ui.component.FavoriteIconButton
@@ -154,21 +151,13 @@ fun AddSwissFoodCompositionDiaryEntryScreen(
                 onSelectDate = addFoodDiaryEntryViewModel::selectDate,
                 onSelectTime = addFoodDiaryEntryViewModel::selectTime,
                 stashSource = {
-                    StashSourceInput(
-                        food =
-                            measuredFoodOrNull(
-                                food = details.food.toSnapshot(),
-                                amount = details.selectedQuantity.amount,
-                                type = details.selectedQuantity.type,
-                                servingQuantity = null,
-                                packageQuantity = null,
-                            ),
-                        profileIds = diaryState.selectedProfileIds,
-                        dateTime = diaryState.selectedDateTime,
-                        savedEntryId = null,
-                        chosen = diaryState.chosenStashSource,
+                    AddDiaryEntryStashSource(
+                        food = details.food.toSnapshot(),
+                        quantity = details.selectedQuantity,
+                        servingQuantity = null,
+                        packageQuantity = null,
+                        diaryState = diaryState,
                         onChoose = addFoodDiaryEntryViewModel::chooseStashSource,
-                        modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 },
                 modifier = modifier,

@@ -44,7 +44,7 @@ _Avoid_: Stash item, stash entry
 The order in which **Stashes** are searched when eaten food is subtracted.
 
 **Stash source**:
-Where a diary entry takes its food from: a **Stash**, or not from a stash. Follows the **Stash priority** unless the user chooses.
+Where a diary entry takes its food from: a **Stash**, one **Batch**, or not from a stash. Follows the **Stash priority** unless the user chooses.
 _Avoid_: Origin, food source
 
 **Stash list**:
@@ -53,6 +53,10 @@ All **Stashes**, ordered by **Stash priority**.
 **Archived batch**:
 A **Batch** that has been used up. Correcting old diary entries never puts food back into it.
 _Avoid_: Empty batch, zero row
+
+**Released batch**:
+A **Batch** a diary entry used before its **Stash source** was changed to another one. Later edits of the entry leave it alone.
+_Avoid_: Old batch, unlinked batch
 
 **Stash correction**:
 A change to the amount left in a **Batch** so that it matches the real food, with a reason: eaten, thrown away or wrong count.

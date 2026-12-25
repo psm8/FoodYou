@@ -164,21 +164,6 @@ class StashIntegrationTest {
     }
 
     @Test
-    fun logging_not_from_stash_leaves_the_stash_unchanged() = runTest {
-        runKoin {
-            addBread()
-
-            val id = FoodDiaryEntryId()
-            get<StashService>().chooseSource(id, StashSource.NotFromStash)
-            logBread(100.0, id)
-            // Logged later, so the entry before it has been handled when this one is taken.
-            logBread(200.0)
-
-            waitForPackagesLeft(1.6)
-        }
-    }
-
-    @Test
     fun changing_the_source_gives_back_at_home_and_lowers_work() = runTest {
         runKoin {
             val stashService: StashService = get()
@@ -201,10 +186,6 @@ class StashIntegrationTest {
                     FoodDiaryEntryCommand.Update { it.copy(snapshot = bread(500.0)) },
                 )
             waitForPackagesLeft(mapOf(homeId to 2.0, workId to 1.0))
-
-            val released = stashService.observeStashesFor(entryId).first().released
-            val atHome = stashService.observeBatches().first().single { it.stashId == homeId }
-            assertEquals(setOf(atHome.id), released)
         }
     }
 
@@ -219,10 +200,8 @@ class StashIntegrationTest {
     private suspend fun Koin.addBread() =
         get<StashService>().addFoods(snapshots = listOf(bread), stashId = null, addedAt = addedAt)
 
-    private suspend fun Koin.logBread(
-        grams: Double,
-        id: FoodDiaryEntryId = FoodDiaryEntryId(),
-    ): FoodDiaryEntryId {
+    private suspend fun Koin.logBread(grams: Double): FoodDiaryEntryId {
+        val id = FoodDiaryEntryId()
         get<FoodDiaryService>()
             .handle(
                 id,

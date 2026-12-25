@@ -44,9 +44,6 @@ import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
 import com.maksimowiczm.foodyou.common.domain.food.amount
-import com.maksimowiczm.foodyou.common.domain.food.type
-import com.maksimowiczm.foodyou.features.stash.StashSourceInput
-import com.maksimowiczm.foodyou.features.stash.measuredFoodOrNull
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralProductId
 import com.maksimowiczm.foodyou.fooddatacentral.domain.toSnapshot
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
@@ -153,21 +150,13 @@ fun AddFoodDataCentralDiaryEntryScreen(
                 onSelectDate = addFoodDiaryEntryViewModel::selectDate,
                 onSelectTime = addFoodDiaryEntryViewModel::selectTime,
                 stashSource = {
-                    StashSourceInput(
-                        food =
-                            measuredFoodOrNull(
-                                food = details.food.toSnapshot(),
-                                amount = details.selectedQuantity.amount,
-                                type = details.selectedQuantity.type,
-                                servingQuantity = details.food.servingQuantity,
-                                packageQuantity = details.food.packageQuantity,
-                            ),
-                        profileIds = diaryState.selectedProfileIds,
-                        dateTime = diaryState.selectedDateTime,
-                        savedEntryId = null,
-                        chosen = diaryState.chosenStashSource,
+                    AddDiaryEntryStashSource(
+                        food = details.food.toSnapshot(),
+                        quantity = details.selectedQuantity,
+                        servingQuantity = details.food.servingQuantity,
+                        packageQuantity = details.food.packageQuantity,
+                        diaryState = diaryState,
                         onChoose = addFoodDiaryEntryViewModel::chooseStashSource,
-                        modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 },
                 modifier = modifier,

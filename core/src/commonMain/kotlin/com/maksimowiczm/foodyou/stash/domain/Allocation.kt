@@ -8,6 +8,7 @@ import com.maksimowiczm.foodyou.common.domain.food.forceWeight
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.domain.sum
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -43,8 +44,7 @@ fun allocate(
     fun List<Batch>.open() = filter { it.canFeed(entry, timeZone) }.sortedBy { it.addedAt }
     val inScope =
         when (scope) {
-            is BatchScope.OnlyUsed ->
-                ofFood.filter { entry.id in it.taken && it.id !in scope.released }
+            is BatchScope.OnlyUsed -> ofFood.followedBy(entry.id, scope.released)
             is BatchScope.FromSource ->
                 if (scope.source != null) ofFood.filter { it.isIn(scope.source) }
                 else
@@ -70,6 +70,12 @@ fun allocate(
     val isShort = sources.isNotEmpty() && needed > negligibleWeight.grams
     return Allocation(taken = taken, missing = if (isShort) needed.grams else 0.grams)
 }
+
+/** The batches the entry has used and not [released]. Only these follow its edits. */
+internal fun List<Batch>.followedBy(
+    diaryEntryId: FoodDiaryEntryId,
+    released: Set<BatchId>,
+): List<Batch> = filter { diaryEntryId in it.taken && it.id !in released }
 
 /** Every profile on the entry ate the whole amount. */
 internal val FoodDiaryEntry.eatenWeight: Weight

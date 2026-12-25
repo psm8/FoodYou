@@ -35,7 +35,7 @@ import org.koin.core.parameter.parametersOf
  * food.
  *
  * @param food the food with the amount in the form, null when that amount cannot be used.
- * @param savedEntryId null for a new entry.
+ * @param savedEntry the entry before this edit, null for a new one.
  * @param chosen the source picked in this form, null when the user picked none.
  * @param onChoose gets null when the user picks the source a saved entry already has.
  */
@@ -44,19 +44,22 @@ internal fun StashSourceInput(
     food: MeasuredFoodSnapshot?,
     profileIds: List<ProfileId>,
     dateTime: LocalDateTime,
-    savedEntryId: FoodDiaryEntryId?,
+    savedEntry: FoodDiaryEntry?,
     chosen: StashSource?,
     onChoose: (StashSource?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val entryId = remember(savedEntryId) { savedEntryId ?: FoodDiaryEntryId() }
+    val entryId = remember(savedEntry?.id) { savedEntry?.id ?: FoodDiaryEntryId() }
     val viewModel: StashSourceViewModel = koinViewModel { parametersOf(entryId) }
     val entryStashes = viewModel.entryStashes.collectAsStateWithLifecycle().value
+
+    // Offering the food again after it was added would add it twice.
+    var isAddedAgain by rememberSaveable { mutableStateOf(false) }
 
     if (food == null || entryStashes == null) return
 
     val preview =
-        remember(entryStashes, food, profileIds, dateTime, chosen) {
+        remember(entryStashes, savedEntry, food, profileIds, dateTime, chosen) {
             val timeZone = TimeZone.currentSystemDefault()
             entryStashes.preview(
                 entry =
@@ -67,12 +70,13 @@ internal fun StashSourceInput(
                         timestamp = dateTime.toInstant(timeZone),
                         mealId = null,
                     ),
-                isNew = savedEntryId == null,
+                saved = savedEntry,
                 chosen = chosen,
                 timeZone = timeZone,
             )
         }
-    if (preview.stashes.isEmpty() && preview.notReturned == null) return
+    val notReturned = preview.notReturned.takeUnless { isAddedAgain }
+    if (preview.stashes.isEmpty() && notReturned == null) return
 
     Column(modifier) {
         if (preview.stashes.isNotEmpty()) {
@@ -99,12 +103,12 @@ internal fun StashSourceInput(
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium,
             )
-        preview.notReturned?.let { AddAgain(it) }
+        if (notReturned != null) AddAgain(notReturned, onAdded = { isAddedAgain = true })
     }
 }
 
 @Composable
-private fun AddAgain(food: MeasuredFoodSnapshot) {
+private fun AddAgain(food: MeasuredFoodSnapshot, onAdded: () -> Unit) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
 
     Text(
@@ -131,6 +135,7 @@ private fun AddAgain(food: MeasuredFoodSnapshot) {
             suggestions = emptyList(),
             initialQuantity = food.quantity.toQuantity(),
             onDismissRequest = { showDialog = false },
+            onAdded = onAdded,
         )
     }
 }

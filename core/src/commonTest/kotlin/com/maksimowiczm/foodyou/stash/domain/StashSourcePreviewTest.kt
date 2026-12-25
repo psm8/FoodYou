@@ -15,6 +15,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 
@@ -67,8 +68,12 @@ class StashSourcePreviewTest {
         val stashes =
             stashes(batch(bread(300.0), home).takenBy(entry, 200.0), batch(bread(500.0), home))
 
-        assertFalse(stashes.previewSaved(entry.copy(snapshot = bread(300.0))).isShort)
-        assertTrue(stashes.previewSaved(entry.copy(snapshot = bread(400.0))).isShort)
+        assertFalse(
+            stashes.previewSaved(entry, edited = entry.copy(snapshot = bread(300.0))).isShort
+        )
+        assertTrue(
+            stashes.previewSaved(entry, edited = entry.copy(snapshot = bread(400.0))).isShort
+        )
     }
 
     @Test
@@ -102,11 +107,13 @@ class StashSourcePreviewTest {
         assertNull(stashes.previewSaved(entry).notReturned)
         assertEquals(
             bread(100.0),
-            stashes.previewSaved(entry.copy(snapshot = bread(100.0))).notReturned,
+            stashes.previewSaved(entry, edited = entry.copy(snapshot = bread(100.0))).notReturned,
         )
         assertEquals(
             bread(packages(0.2)),
-            stashes.previewSaved(entry.copy(snapshot = bread(packages(0.2)))).notReturned,
+            stashes
+                .previewSaved(entry, edited = entry.copy(snapshot = bread(packages(0.2))))
+                .notReturned,
         )
     }
 
@@ -127,7 +134,8 @@ class StashSourcePreviewTest {
         val entry = entry(200.0)
         val stashes = stashes(batch(bread(200.0), home).takenBy(entry, 200.0, isArchived = true))
 
-        val preview = stashes.previewSaved(entry.copy(snapshot = bread(100.0).anonymize()))
+        val preview =
+            stashes.previewSaved(entry, edited = entry.copy(snapshot = bread(100.0).anonymize()))
 
         assertEquals(bread(100.0), preview.notReturned)
     }
@@ -143,11 +151,73 @@ class StashSourcePreviewTest {
         assertNull(stashes.copy(released = setOf(usedUp.id)).previewSaved(entry).notReturned)
     }
 
-    private fun EntryStashes.previewNew(entry: FoodDiaryEntry, chosen: StashSource? = null) =
-        preview(entry, isNew = true, chosen, TimeZone.UTC)
+    @Test
+    fun preview_chosenStashBoughtAfterTheEntry_takesNothingAndSaysSo() {
+        val stashes = stashes(batch(bread(500.0), home), batch(bread(500.0), work, friday))
+        val yesterday = entry(200.0, timestamp = friday - 1.days)
 
-    private fun EntryStashes.previewSaved(entry: FoodDiaryEntry, chosen: StashSource? = null) =
-        preview(entry, isNew = false, chosen, TimeZone.UTC)
+        val preview = stashes.previewNew(yesterday, fromWork)
+
+        assertEquals(listOf(home), preview.stashes)
+        assertEquals(NotFromStash, preview.selected)
+        assertEquals(NotFromStash, preview.toStore)
+    }
+
+    @Test
+    fun preview_entryMovedBeforeItsBatch_takesNothingAndSaysSo() {
+        val saved = entry(200.0)
+        val atHome = batch(bread(500.0), home, friday).takenBy(saved, 200.0)
+        val stashes = stashes(atHome, batch(bread(500.0), work, monday))
+
+        val preview = stashes.previewSaved(saved, edited = saved.copy(timestamp = friday - 2.days))
+
+        assertEquals(listOf(work), preview.stashes)
+        assertEquals(NotFromStash, preview.selected)
+        assertEquals(NotFromStash, preview.toStore)
+    }
+
+    @Test
+    fun preview_noStashCanFeedTheEntry_storesNothing() {
+        val saved = entry(200.0)
+        val stashes = stashes(batch(bread(500.0), home, friday).takenBy(saved, 200.0))
+
+        val preview = stashes.previewSaved(saved, fromWork, saved.copy(timestamp = friday - 2.days))
+
+        assertEquals(emptyList(), preview.stashes)
+        assertNull(preview.toStore)
+    }
+
+    @Test
+    fun preview_sourceUnchanged_storesNothing() {
+        val saved = entry(200.0)
+        val stashes = stashes(batch(bread(500.0), home).takenBy(saved, 200.0))
+
+        assertNull(stashes.previewSaved(saved).toStore)
+        assertNull(stashes.previewSaved(saved, fromHome).toStore)
+        assertNull(stashes.previewNew(entry(200.0)).toStore)
+        assertEquals(fromHome, stashes.previewNew(entry(200.0), fromHome).toStore)
+    }
+
+    @Test
+    fun preview_usedUpBatchGaveMoreThanTheSavedEntry_offersOnlyWhatThisEditLowers() {
+        val saved = entry(150.0)
+        val stashes = stashes(batch(bread(200.0), home).takenBy(saved, 200.0, isArchived = true))
+
+        assertNull(stashes.previewSaved(saved).notReturned)
+        assertEquals(
+            bread(50.0),
+            stashes.previewSaved(saved, edited = saved.copy(snapshot = bread(100.0))).notReturned,
+        )
+    }
+
+    private fun EntryStashes.previewNew(entry: FoodDiaryEntry, chosen: StashSource? = null) =
+        preview(entry, saved = null, chosen, TimeZone.UTC)
+
+    private fun EntryStashes.previewSaved(
+        saved: FoodDiaryEntry,
+        chosen: StashSource? = null,
+        edited: FoodDiaryEntry = saved,
+    ) = preview(edited, saved, chosen, TimeZone.UTC)
 
     private fun stashes(vararg batches: Batch, released: Set<BatchId> = emptySet()) =
         EntryStashes(listOf(home, work), batches.toList(), released)
