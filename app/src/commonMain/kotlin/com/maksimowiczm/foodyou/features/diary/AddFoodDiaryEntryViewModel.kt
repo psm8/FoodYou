@@ -21,6 +21,7 @@ import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsProduct
 import com.maksimowiczm.foodyou.openfoodfacts.domain.toSnapshot
 import com.maksimowiczm.foodyou.shared.ui.extension.now
 import com.maksimowiczm.foodyou.stash.application.StashService
+import com.maksimowiczm.foodyou.stash.application.createDiaryEntry
 import com.maksimowiczm.foodyou.stash.domain.StashSource
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.SwissFoodCompositionProduct
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.toSnapshot

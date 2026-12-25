@@ -16,9 +16,9 @@ sealed interface BatchCommand {
     /** Sets everything the diary entry has taken from the batch to [taken]. */
     data class SetTaken(val diaryEntryId: FoodDiaryEntryId, val taken: TakenFood) : BatchCommand
 
-    /** Makes [amountLeft] what is left. Lowering it needs a [reason]. */
+    /** Makes [amountLeft] what is left. [reason] is stored only when the amount goes down. */
     data class Correct(
         val amountLeft: FoodSnapshotQuantity,
-        val reason: StashCorrectionReason?,
+        val reason: StashCorrectionReason,
     ) : BatchCommand
 }
