@@ -16,10 +16,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.AvailableQuantityTypesService
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.toQuantity
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
+import com.maksimowiczm.foodyou.shared.ui.saveable.jsonSaver
+import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
+import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import com.maksimowiczm.foodyou.stash.domain.StashSource
 import com.maksimowiczm.foodyou.stash.domain.preview
 import foodyou.app.generated.resources.*
@@ -54,7 +58,8 @@ internal fun StashSourceInput(
     val entryStashes = viewModel.entryStashes.collectAsStateWithLifecycle().value
 
     // Offering the food again after it was added would add it twice.
-    var isAddedAgain by rememberSaveable { mutableStateOf(false) }
+    var addedAgain by
+        rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf(emptySet<FoodSnapshotId>()) }
 
     if (food == null || entryStashes == null) return
 
@@ -75,8 +80,8 @@ internal fun StashSourceInput(
                 timeZone = timeZone,
             )
         }
-    val notReturned = preview.notReturned.takeUnless { isAddedAgain }
-    if (preview.stashes.isEmpty() && notReturned == null) return
+    val notReturned = preview.notReturned.filterNot { it.id in addedAgain }
+    if (preview.stashes.isEmpty() && notReturned.isEmpty()) return
 
     Column(modifier) {
         if (preview.stashes.isNotEmpty()) {
@@ -85,6 +90,13 @@ internal fun StashSourceInput(
                 style = MaterialTheme.typography.labelLarge,
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // The ingredients of a recipe can come from several stashes at once.
+                if (preview.withoutPick.size > 1)
+                    FilterChip(
+                        selected = preview.selected == null,
+                        onClick = { onChoose(null) },
+                        label = { Text(preview.withoutPick.joinToString(" + ") { it.name }) },
+                    )
                 val names = preview.stashes.map { StashSource.FromStash(it.id) to it.name }
                 val none =
                     StashSource.NotFromStash to stringResource(Res.string.action_not_from_stash)
@@ -103,7 +115,12 @@ internal fun StashSourceInput(
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium,
             )
-        if (notReturned != null) AddAgain(notReturned, onAdded = { isAddedAgain = true })
+        if (notReturned.isNotEmpty())
+            Text(
+                text = stringResource(Res.string.description_used_up_food),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        notReturned.forEach { key(it.id) { AddAgain(it, onAdded = { addedAgain += it.id }) } }
     }
 }
 
@@ -111,12 +128,13 @@ internal fun StashSourceInput(
 private fun AddAgain(food: MeasuredFoodSnapshot, onAdded: () -> Unit) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
 
-    Text(
-        text = stringResource(Res.string.description_used_up_food),
-        style = MaterialTheme.typography.bodyMedium,
-    )
     TextButton(onClick = { showDialog = true }, shapes = ButtonDefaults.shapes()) {
-        Text(stringResource(Res.string.action_add_to_stash))
+        Text(
+            stringResource(
+                Res.string.action_add_named_food_to_stash,
+                food.snapshot.headline(LocalFoodNameSelector.current),
+            )
+        )
     }
 
     if (showDialog) {

@@ -40,6 +40,10 @@ _Avoid_: Inventory, pantry, fridge
 One purchase or preparation of a food in a **Stash**, with the date it was added and the amount left.
 _Avoid_: Stash item, stash entry
 
+**Dish**:
+A cooked recipe kept in a **Stash** as a **Batch** of its own, separate from its ingredients.
+_Avoid_: Leftovers, prepared meal
+
 **Stash priority**:
 The order in which **Stashes** are searched when eaten food is subtracted.
 

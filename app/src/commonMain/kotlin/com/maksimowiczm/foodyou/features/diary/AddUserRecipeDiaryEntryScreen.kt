@@ -58,6 +58,7 @@ import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.formatCompact
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
+import com.maksimowiczm.foodyou.userrecipe.domain.toSnapshot
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -162,6 +163,16 @@ fun AddUserRecipeDiaryEntryScreen(
                 onSelectMeal = { addFoodDiaryEntryViewModel.selectMeal(it.id) },
                 onSelectDate = addFoodDiaryEntryViewModel::selectDate,
                 onSelectTime = addFoodDiaryEntryViewModel::selectTime,
+                stashSource = {
+                    AddDiaryEntryStashSource(
+                        food = uiState.recipe.toSnapshot(),
+                        quantity = uiState.selectedQuantity,
+                        servingQuantity = AbsoluteQuantity.Weight(uiState.recipe.servingWeight),
+                        packageQuantity = AbsoluteQuantity.Weight(uiState.recipe.totalWeight),
+                        diaryState = diaryState,
+                        onChoose = addFoodDiaryEntryViewModel::chooseStashSource,
+                    )
+                },
                 modifier = modifier,
             )
         }
@@ -201,6 +212,7 @@ private fun AddUserRecipeDiaryEntryScreenContent(
     onSelectMeal: (Meal) -> Unit,
     onSelectDate: (LocalDate) -> Unit,
     onSelectTime: (LocalTime) -> Unit,
+    stashSource: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var expanded by rememberNutrientsExpanded()
@@ -317,6 +329,7 @@ private fun AddUserRecipeDiaryEntryScreenContent(
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp),
                     )
+                    stashSource()
                 }
             }
             if (scaledNutritionFacts != null) {

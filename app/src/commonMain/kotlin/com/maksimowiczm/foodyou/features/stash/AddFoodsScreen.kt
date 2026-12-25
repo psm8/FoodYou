@@ -98,18 +98,15 @@ fun AddFoodsScreen(
 
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val recipeMessage = stringResource(Res.string.neutral_recipes_not_in_stash)
     val unavailableMessage = stringResource(Res.string.error_food_not_loaded)
     LaunchedCollectWithLifecycle(viewModel.uiEvents) { event ->
         when (event) {
             AddFoodsUiEvent.Saved -> onBack()
-            is AddFoodsUiEvent.Unavailable -> {
-                val message =
-                    if (event.id is FoodSnapshotId.UserRecipe) recipeMessage else unavailableMessage
+            AddFoodsUiEvent.Unavailable -> {
                 // Launched, because showing it suspends and would hold back the next event.
                 scope.launch {
                     snackbarHostState.currentSnackbarData?.dismiss()
-                    val _ = snackbarHostState.showSnackbar(message)
+                    val _ = snackbarHostState.showSnackbar(unavailableMessage)
                 }
             }
         }

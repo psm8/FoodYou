@@ -400,11 +400,11 @@
         <item quantity="other">%1$d foods</item>
     </plurals>
     <string name="question_discard_foods">Leave without saving? The foods will not be added.</string>
-    <string name="neutral_recipes_not_in_stash">Recipes cannot be added to a stash yet</string>
     <string name="headline_take_from" description="Label above the stashes an eaten food can be taken from">Take from</string>
     <string name="action_not_from_stash">Not from stash</string>
     <string name="warning_stash_has_less">This is more than the stash has left, so the stash is probably wrong. You can still save.</string>
-    <string name="description_used_up_food">This food was used up in the stash, so it is not put back. You can add it again.</string>
+    <string name="description_used_up_food">Food that was used up in the stash is not put back. You can add it again.</string>
+    <string name="action_add_named_food_to_stash" description="%1$s is the name of a food">Add %1$s to stash</string>
     <string name="error_food_not_loaded">Could not load this food</string>
 
 </resources>

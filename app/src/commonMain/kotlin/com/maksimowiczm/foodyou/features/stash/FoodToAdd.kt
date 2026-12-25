@@ -11,7 +11,10 @@ import kotlinx.serialization.Serializable
 /** A food that was chosen but is not saved to a stash yet. */
 @Serializable data class FoodToAdd(val snapshot: MeasuredFoodSnapshot, val isLiquid: Boolean)
 
-/** Starts with one package when the size is known, because that is how food is bought. */
+/**
+ * Starts with one package when the size is known, because that is how food is bought. For a recipe
+ * that is the whole recipe, because that is how it is cooked.
+ */
 internal fun foodToAdd(
     food: FoodSnapshot,
     servingQuantity: AbsoluteQuantity?,

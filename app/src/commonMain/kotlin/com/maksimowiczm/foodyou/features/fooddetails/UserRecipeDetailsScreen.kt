@@ -37,6 +37,7 @@ import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.Nutrient
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
+import com.maksimowiczm.foodyou.features.stash.AddToStashIconButton
 import com.maksimowiczm.foodyou.shared.ui.component.FavoriteIconButton
 import com.maksimowiczm.foodyou.shared.ui.component.LoadingScreen
 import com.maksimowiczm.foodyou.shared.ui.extension.LaunchedCollectWithLifecycle
@@ -45,6 +46,7 @@ import com.maksimowiczm.foodyou.shared.ui.utility.LocalBlobResolver
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
+import com.maksimowiczm.foodyou.userrecipe.domain.toSnapshot
 import foodyou.app.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -93,6 +95,16 @@ fun UserRecipeDetailsScreen(
                 onSetFavorite = viewModel::setFavorite,
                 onSelectQuantity = viewModel::selectQuantity,
                 onNavigateToIngredient = onNavigateToIngredient,
+                addToStash = {
+                    AddToStashIconButton(
+                        food = uiState.recipe.toSnapshot(),
+                        servingQuantity = AbsoluteQuantity.Weight(uiState.recipe.servingWeight),
+                        packageQuantity = AbsoluteQuantity.Weight(uiState.recipe.totalWeight),
+                        types = uiState.quantityTypes,
+                        suggestions = uiState.suggestions,
+                        initialQuantity = uiState.selectedQuantity,
+                    )
+                },
                 modifier = modifier,
             )
     }
@@ -117,6 +129,7 @@ private fun UserRecipeDetailsScreenContent(
     onSetFavorite: (Boolean) -> Unit,
     onSelectQuantity: (Quantity) -> Unit,
     onNavigateToIngredient: (FoodSnapshotId, Quantity) -> Unit,
+    addToStash: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -137,6 +150,7 @@ private fun UserRecipeDetailsScreenContent(
                 onBack = onBack,
                 title = headline,
                 actions = {
+                    addToStash()
                     FavoriteIconButton(
                         isFavorite = isFavorite,
                         onChange = onSetFavorite,

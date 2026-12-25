@@ -6,6 +6,7 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
+import com.maksimowiczm.foodyou.common.domain.food.TrackedCompositeFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
@@ -15,6 +16,7 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.BatchRepository
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -45,6 +47,33 @@ internal fun bread(quantity: FoodSnapshotQuantity) = MeasuredFoodSnapshot(breadF
 internal fun bread(grams: Double) = bread(weight(grams))
 
 internal fun cheese(grams: Double) = MeasuredFoodSnapshot(food("456", "Cheese"), weight(grams))
+
+/** Two parts of bread and one of cheese. */
+internal fun toast(quantity: FoodSnapshotQuantity) =
+    recipe("Toast", quantity, bread(200.0), cheese(100.0))
+
+internal fun toast(grams: Double) = toast(weight(grams))
+
+/** Recipes with the same [name] are the same recipe. */
+internal fun recipe(
+    name: String,
+    quantity: FoodSnapshotQuantity,
+    vararg ingredients: MeasuredFoodSnapshot,
+) =
+    MeasuredFoodSnapshot(
+        TrackedCompositeFoodSnapshot(
+            id = FoodSnapshotId.UserRecipe(Uuid.fromLongs(0, name.hashCode().toLong())),
+            name = FoodName(fallback = name),
+            brand = null,
+            image = null,
+            components = ingredients.toList(),
+        ),
+        quantity,
+    )
+
+/** Servings of 300 g. */
+internal fun servings(count: Double) =
+    FoodSnapshotQuantity.Serving(count, 300.grams.toAbsoluteQuantity(), null)
 
 internal class FakeBatchRepository : BatchRepository {
     private val batches = MutableStateFlow(emptyMap<BatchId, Batch>())

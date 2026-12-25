@@ -87,6 +87,7 @@ fun UpdateFoodDiaryEntryScreenDispatcher(
                         onSelectProfiles = {
                             viewModel.selectProfiles(it.map { profile -> profile.id })
                         },
+                        stashSource = stashSource,
                         modifier = modifier,
                     )
 
