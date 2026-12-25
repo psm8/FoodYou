@@ -44,8 +44,8 @@ class StashService(
     private val projection = BatchProjection(eventStore, batchRepository)
 
     // The next command decides from the read model, so it is updated before this one ends.
-    private val followUp = projection + eventNotifier.asEventSink()
-    private val stashListHandler = stashListDecider.asHandler(eventStore, eventStore + followUp)
+    private val afterStore = projection + eventNotifier.asEventSink()
+    private val stashListHandler = stashListDecider.asHandler(eventStore, eventStore + afterStore)
 
     // Loading, deciding and storing are separate steps, so commands run one at a time.
     private val mutex = Mutex()
@@ -101,7 +101,7 @@ class StashService(
                 commands =
                     if (existingStashId == null) listOf(createHome) + addBatches else addBatches,
                 store = eventStore,
-                sink = followUp,
+                afterStore = afterStore,
             )
         }
     }
@@ -150,7 +150,7 @@ class StashService(
                     )
                 },
             store = eventStore,
-            sink = followUp,
+            afterStore = afterStore,
         )
 
     fun observeStashes(): Flow<List<Stash>> =

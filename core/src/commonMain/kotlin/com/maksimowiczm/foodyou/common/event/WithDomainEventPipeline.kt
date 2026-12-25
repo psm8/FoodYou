@@ -88,16 +88,17 @@ inline fun <C, reified E : DomainEvent, S> Decider<C, E, S>.forStream(stream: St
 
 /**
  * Handles commands for different streams as one: all are decided first, then their events are
- * stored in one go and published to [sink]. When one command is rejected, nothing is stored.
+ * stored in one go and passed to [afterStore], which must not contain [store]. When one command is
+ * rejected, nothing is stored.
  */
 suspend fun handleTogether(
     commands: List<StreamCommand>,
     store: EventStore,
-    sink: EventSink<DomainEvent>,
+    afterStore: EventSink<DomainEvent>,
 ) {
     val eventsByStream = commands.associate { it.stream to it.decide(store) }
     require(eventsByStream.size == commands.size) { "Each command needs its own stream" }
 
     store.publishAll(eventsByStream)
-    eventsByStream.forEach { (stream, events) -> sink.publish(stream, events) }
+    eventsByStream.forEach { (stream, events) -> afterStore.publish(stream, events) }
 }
