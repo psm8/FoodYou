@@ -46,9 +46,13 @@ import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
 import com.maksimowiczm.foodyou.common.domain.food.amount
+import com.maksimowiczm.foodyou.common.domain.food.type
+import com.maksimowiczm.foodyou.features.stash.StashSourceInput
+import com.maksimowiczm.foodyou.features.stash.measuredFoodOrNull
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsProductId
+import com.maksimowiczm.foodyou.openfoodfacts.domain.toSnapshot
 import com.maksimowiczm.foodyou.shared.ui.component.FavoriteIconButton
 import com.maksimowiczm.foodyou.shared.ui.component.LoadingScreen
 import com.maksimowiczm.foodyou.shared.ui.component.RefreshIconButton
@@ -153,6 +157,24 @@ fun AddOpenFoodFactsDiaryEntryScreen(
                 onSelectMeal = { addFoodDiaryEntryViewModel.selectMeal(it.id) },
                 onSelectDate = addFoodDiaryEntryViewModel::selectDate,
                 onSelectTime = addFoodDiaryEntryViewModel::selectTime,
+                stashSource = {
+                    StashSourceInput(
+                        food =
+                            measuredFoodOrNull(
+                                food = details.food.toSnapshot(),
+                                amount = details.selectedQuantity.amount,
+                                type = details.selectedQuantity.type,
+                                servingQuantity = details.food.servingQuantity,
+                                packageQuantity = details.food.packageQuantity,
+                            ),
+                        profileIds = diaryState.selectedProfileIds,
+                        dateTime = diaryState.selectedDateTime,
+                        savedEntryId = null,
+                        chosen = diaryState.chosenStashSource,
+                        onChoose = addFoodDiaryEntryViewModel::chooseStashSource,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                },
                 modifier = modifier,
             )
         }
@@ -189,6 +211,7 @@ private fun AddOpenFoodFactsDiaryEntryScreenContent(
     onSelectMeal: (Meal) -> Unit,
     onSelectDate: (LocalDate) -> Unit,
     onSelectTime: (LocalTime) -> Unit,
+    stashSource: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var expanded by rememberNutrientsExpanded()
@@ -299,6 +322,7 @@ private fun AddOpenFoodFactsDiaryEntryScreenContent(
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp),
                     )
+                    stashSource()
                 }
             }
             if (scaledNutritionFacts != null) {

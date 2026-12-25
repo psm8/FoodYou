@@ -85,8 +85,15 @@ class AllocationTest {
         val entry = entry(bread(200.0), timestamp = eatenAt)
 
         val inWarsaw =
-            allocate(entry, isNew = true, listOf(home), listOf(batch), TimeZone.of("Europe/Warsaw"))
-        val inUtc = allocate(entry, isNew = true, listOf(home), listOf(batch), TimeZone.UTC)
+            allocate(
+                entry,
+                BatchScope.FromSource(null),
+                listOf(home),
+                listOf(batch),
+                TimeZone.of("Europe/Warsaw"),
+            )
+        val inUtc =
+            allocate(entry, BatchScope.FromSource(null), listOf(home), listOf(batch), TimeZone.UTC)
 
         assertEquals(mapOf(batch.id to 200.grams), inWarsaw.taken)
         assertEquals(Allocation(emptyMap(), missing = 0.grams), inUtc)
@@ -103,7 +110,7 @@ class AllocationTest {
         fun inTokyo(edited: FoodDiaryEntry) =
             allocate(
                 edited,
-                isNew = false,
+                BatchScope.OnlyUsed(emptySet()),
                 listOf(home),
                 listOf(batch),
                 TimeZone.of("Asia/Tokyo"),
@@ -147,7 +154,7 @@ class AllocationTest {
     }
 
     private fun allocate(entry: FoodDiaryEntry, stashes: List<Stash>, batches: List<Batch>) =
-        allocate(entry, isNew = true, stashes, batches, TimeZone.UTC)
+        allocate(entry, BatchScope.FromSource(null), stashes, batches, TimeZone.UTC)
 
     private fun entry(snapshot: MeasuredFoodSnapshot, timestamp: Instant = friday) =
         FoodDiaryEntry(FoodDiaryEntryId(), setOf(profile), snapshot, timestamp, mealId = null)

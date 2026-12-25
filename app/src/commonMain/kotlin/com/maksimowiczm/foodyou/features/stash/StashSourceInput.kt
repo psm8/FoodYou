@@ -1,0 +1,136 @@
+package com.maksimowiczm.foodyou.features.stash
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.maksimowiczm.foodyou.common.domain.ProfileId
+import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
+import com.maksimowiczm.foodyou.common.domain.food.AvailableQuantityTypesService
+import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.toQuantity
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
+import com.maksimowiczm.foodyou.stash.domain.StashSource
+import com.maksimowiczm.foodyou.stash.domain.preview
+import foodyou.app.generated.resources.*
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
+
+/**
+ * Shows which stash the diary entry takes its [food] from. Shows nothing when no stash has the
+ * food.
+ *
+ * @param food the food with the amount in the form, null when that amount cannot be used.
+ * @param savedEntryId null for a new entry.
+ * @param chosen the source picked in this form, null when the user picked none.
+ * @param onChoose gets null when the user picks the source a saved entry already has.
+ */
+@Composable
+internal fun StashSourceInput(
+    food: MeasuredFoodSnapshot?,
+    profileIds: List<ProfileId>,
+    dateTime: LocalDateTime,
+    savedEntryId: FoodDiaryEntryId?,
+    chosen: StashSource?,
+    onChoose: (StashSource?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val entryId = remember(savedEntryId) { savedEntryId ?: FoodDiaryEntryId() }
+    val viewModel: StashSourceViewModel = koinViewModel { parametersOf(entryId) }
+    val entryStashes = viewModel.entryStashes.collectAsStateWithLifecycle().value
+
+    if (food == null || entryStashes == null) return
+
+    val preview =
+        remember(entryStashes, food, profileIds, dateTime, chosen) {
+            val timeZone = TimeZone.currentSystemDefault()
+            entryStashes.preview(
+                entry =
+                    FoodDiaryEntry(
+                        id = entryId,
+                        profileIds = profileIds.toSet(),
+                        snapshot = food,
+                        timestamp = dateTime.toInstant(timeZone),
+                        mealId = null,
+                    ),
+                isNew = savedEntryId == null,
+                chosen = chosen,
+                timeZone = timeZone,
+            )
+        }
+    if (preview.stashes.isEmpty() && preview.notReturned == null) return
+
+    Column(modifier) {
+        if (preview.stashes.isNotEmpty()) {
+            Text(
+                text = stringResource(Res.string.headline_take_from),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val names = preview.stashes.map { StashSource.FromStash(it.id) to it.name }
+                val none =
+                    StashSource.NotFromStash to stringResource(Res.string.action_not_from_stash)
+                (names + none).forEach { (source, name) ->
+                    FilterChip(
+                        selected = source == preview.selected,
+                        onClick = { onChoose(source.takeIf { it != preview.current }) },
+                        label = { Text(name) },
+                    )
+                }
+            }
+        }
+        if (preview.isShort)
+            Text(
+                text = stringResource(Res.string.warning_stash_has_less),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        preview.notReturned?.let { AddAgain(it) }
+    }
+}
+
+@Composable
+private fun AddAgain(food: MeasuredFoodSnapshot) {
+    var showDialog by rememberSaveable { mutableStateOf(false) }
+
+    Text(
+        text = stringResource(Res.string.description_used_up_food),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    TextButton(onClick = { showDialog = true }, shapes = ButtonDefaults.shapes()) {
+        Text(stringResource(Res.string.action_add_to_stash))
+    }
+
+    if (showDialog) {
+        val servingQuantity = food.quantity.servingQuantity
+        val packageQuantity = food.quantity.packageQuantity
+        AddToStashDialog(
+            food = food.snapshot,
+            servingQuantity = servingQuantity,
+            packageQuantity = packageQuantity,
+            types =
+                AvailableQuantityTypesService.getAvailableTypes(
+                    isLiquid = food.quantity.absoluteQuantity is AbsoluteQuantity.Volume,
+                    servingQuantity = servingQuantity,
+                    packageQuantity = packageQuantity,
+                ),
+            suggestions = emptyList(),
+            initialQuantity = food.quantity.toQuantity(),
+            onDismissRequest = { showDialog = false },
+        )
+    }
+}
