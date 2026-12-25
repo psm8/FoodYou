@@ -110,6 +110,14 @@ fun AddUserRecipeDiaryEntryScreen(
 
             val defaultValue = remember { uiState.selectedQuantity.amount.formatCompact() }
             val formField = rememberQuantityFormField(defaultValue, defaultValue = defaultValue)
+
+            LaunchedEffect(formField.textFieldState.text, uiState.selectedQuantityType) {
+                foodViewModel.selectQuantity(
+                    formField.textFieldState.text.toString().toDoubleOrNull(),
+                    uiState.selectedQuantityType,
+                )
+            }
+
             val selectedProfiles =
                 remember(diaryState.profiles, diaryState.selectedProfileIds) {
                     diaryState.profiles.filter { it.id in diaryState.selectedProfileIds }
