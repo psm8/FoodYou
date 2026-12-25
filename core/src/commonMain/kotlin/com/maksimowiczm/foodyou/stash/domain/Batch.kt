@@ -132,7 +132,6 @@ private fun Batch.correct(command: BatchCommand.Correct): List<BatchEvent> {
     if (correctedTo(command.amountLeft) == this) return emptyList()
 
     val isLowered = goneWhenLeft(command.amountLeft) != null
-    require(!isLowered || command.reason != null) { "Lowering an amount needs a reason" }
     val reason = command.reason.takeIf { isLowered }
     return archivedIfUsedUpBy(BatchAmountCorrectedEvent(id, command.amountLeft, reason))
 }

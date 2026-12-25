@@ -131,7 +131,7 @@ class StashService(
     suspend fun correctAmount(
         id: BatchId,
         amountLeft: FoodSnapshotQuantity,
-        reason: StashCorrectionReason?,
+        reason: StashCorrectionReason,
     ) {
         runCommand {
             val _ = batchHandler(batchStream(id), BatchCommand.Correct(amountLeft, reason))

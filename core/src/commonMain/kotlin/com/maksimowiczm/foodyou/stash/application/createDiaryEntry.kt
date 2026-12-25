@@ -1,15 +1,14 @@
-package com.maksimowiczm.foodyou.features.diary
+package com.maksimowiczm.foodyou.stash.application
 
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
-import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.StashSource
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /** Creates a diary entry that takes its food from [source], or automatically when it is null. */
-internal suspend fun createDiaryEntry(
+suspend fun createDiaryEntry(
     command: FoodDiaryEntryCommand.Create,
     source: StashSource?,
     foodDiaryService: FoodDiaryService,

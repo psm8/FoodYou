@@ -7,7 +7,6 @@ import com.maksimowiczm.foodyou.app.application.AppProfileManager
 import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
-import com.maksimowiczm.foodyou.features.diary.createDiaryEntry
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
@@ -17,6 +16,7 @@ import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlan
 import com.maksimowiczm.foodyou.mealplan.domain.mealAt
 import com.maksimowiczm.foodyou.stash.application.StashService
+import com.maksimowiczm.foodyou.stash.application.createDiaryEntry
 import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashCorrectionReason
@@ -42,11 +42,9 @@ import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.StringResource
 
-/** What the user can answer, and the reason stored with a correction for it. */
-enum class CorrectionReason(val label: StringResource, val stored: StashCorrectionReason) {
-    // Eaten food is not corrected. This counts only when an entry gives food back during a raise,
-    // so that the typed amount lowers the batch after all.
-    Eaten(Res.string.neutral_eaten, StashCorrectionReason.WrongCount),
+/** [stored] is null for eaten food, which is logged and not corrected. */
+enum class CorrectionReason(val label: StringResource, val stored: StashCorrectionReason?) {
+    Eaten(Res.string.neutral_eaten, null),
     ThrownAway(Res.string.neutral_thrown_away, StashCorrectionReason.ThrownAway),
     WrongCount(Res.string.neutral_wrong_count, StashCorrectionReason.WrongCount),
 }
@@ -134,13 +132,17 @@ class CorrectAmountViewModel(
         if (correction.getAndUpdate { null } == null) return
 
         val gone = state.batch.goneWhenLeft(amountLeft)
+        // A raise asked for no reason. This one counts only if the batch has gained food meanwhile.
+        val reason = if (gone == null) StashCorrectionReason.WrongCount else state.reason.stored
         viewModelScope.launch {
-            if (gone != null && state.reason == CorrectionReason.Eaten) logEaten(gone, state)
-            else
-            // The dialog is closed already, so leaving the screen must not drop the correction.
-            withContext(NonCancellable) {
-                    stashService.correctAmount(state.batch.id, amountLeft, state.reason.stored)
+            if (reason != null) {
+                // The dialog is closed already, so leaving the screen must not drop the correction.
+                withContext(NonCancellable) {
+                    stashService.correctAmount(state.batch.id, amountLeft, reason)
                 }
+            } else if (gone != null) {
+                logEaten(gone, state)
+            }
         }
     }
 
