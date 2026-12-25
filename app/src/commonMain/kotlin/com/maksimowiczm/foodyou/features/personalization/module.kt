@@ -7,5 +7,4 @@ internal fun Module.personalization() {
     viewModelOf(::PersonalizationViewModel)
     viewModelOf(::PersonalizeNutritionFactsViewModel)
     viewModelOf(::ColorsViewModel)
-    viewModelOf(::HomeCardsOrderViewModel)
 }

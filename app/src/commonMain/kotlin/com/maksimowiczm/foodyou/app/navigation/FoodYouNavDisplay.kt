@@ -27,7 +27,6 @@ import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.FoodDataCentr
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.FoodDataCentralApiKeyDialog
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.FoodDataCentralProductDetails
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.Home
-import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.HomeCardsOrder
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.Language
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.MealSchedule
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.NutritionFactsPersonalization
@@ -72,7 +71,6 @@ import com.maksimowiczm.foodyou.features.language.LanguageScreen
 import com.maksimowiczm.foodyou.features.meal.MealScheduleScreen
 import com.maksimowiczm.foodyou.features.openfoodfacts.OpenFoodFactsLoginDialog
 import com.maksimowiczm.foodyou.features.personalization.ColorsScreen
-import com.maksimowiczm.foodyou.features.personalization.HomeCardsOrderScreen
 import com.maksimowiczm.foodyou.features.personalization.PersonalizationScreen
 import com.maksimowiczm.foodyou.features.personalization.PersonalizeNutritionFactsScreen
 import com.maksimowiczm.foodyou.features.privacy.PrivacyScreen
@@ -354,12 +352,8 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         onBack = { backStack.removeLastIf<Personalization>() },
                         onNutritionFacts = { backStack.add(NutritionFactsPersonalization) },
                         onMeals = { backStack.add(MealSchedule) },
-                        onHomeCards = { backStack.add(HomeCardsOrder) },
                         onColors = { backStack.add(Colors) },
                     )
-                }
-                entry<HomeCardsOrder> {
-                    HomeCardsOrderScreen(onBack = { backStack.removeLastIf<HomeCardsOrder>() })
                 }
                 entry<Privacy> {
                     PrivacyScreen(
@@ -700,8 +694,6 @@ sealed interface FoodYouNavHostRoute : NavKey {
     @Serializable data object NutritionFactsPersonalization : FoodYouNavHostRoute
 
     @Serializable data object Personalization : FoodYouNavHostRoute
-
-    @Serializable data object HomeCardsOrder : FoodYouNavHostRoute
 
     @Serializable data object Privacy : FoodYouNavHostRoute
 

@@ -385,7 +385,6 @@
 
     <string name="headline_stashes" description="Places where food not eaten yet is kept, such as home or work">Stashes</string>
     <string name="headline_home_cards" description="Cards shown on the home screen">Home cards</string>
-    <string name="description_home_cards">Change the order of the cards on Home</string>
     <string name="headline_calendar">Calendar</string>
     <string name="description_stash_home_card">Shown when you have a stash</string>
     <string name="action_add_food">Add food</string>
@@ -394,7 +393,7 @@
     <string name="description_first_stash">A stash named “Home” will be created</string>
     <string name="description_no_stashes">Keep track of the food you have but have not eaten yet. Add your first food and a stash named “Home” is created for it.</string>
     <string name="neutral_stash_is_empty">No food in this stash</string>
-    <string name="neutral_no_food_in_stashes" description="Shown on the home screen when no stash has food">No food in your stash yet</string>
+    <string name="neutral_no_food_in_stashes" description="Shown on the home screen when no stash has food">No food in your stashes</string>
     <string name="neutral_added_on" description="Date the food was added to the stash">Added %1$s</string>
     <plurals name="neutral_foods_to_add" description="Number of foods waiting to be saved to a stash">
         <item quantity="one">%1$d food</item>

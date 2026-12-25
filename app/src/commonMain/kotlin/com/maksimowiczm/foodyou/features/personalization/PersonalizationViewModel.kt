@@ -4,10 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.maksimowiczm.foodyou.account.application.AccountService
 import com.maksimowiczm.foodyou.account.domain.AccountCommand
+import com.maksimowiczm.foodyou.account.domain.HomeCard
 import com.maksimowiczm.foodyou.common.domain.EnergyUnit
 import com.maksimowiczm.foodyou.preferences.domain.EnergyUnitPreference
 import com.maksimowiczm.foodyou.preferences.domain.FoodDiaryEntryTimestampsPreference
 import com.maksimowiczm.foodyou.preferences.domain.HideScreenPreference
+import com.maksimowiczm.foodyou.preferences.domain.HomeCardsOrderPreference
 import com.maksimowiczm.foodyou.preferences.domain.UserPreferencesRepository
 import com.maksimowiczm.foodyou.preferences.domain.observe
 import com.maksimowiczm.foodyou.preferences.domain.update
@@ -71,6 +73,22 @@ class PersonalizationViewModel(
             started = SharingStarted.WhileSubscribed(5.seconds),
             initialValue = runBlocking { _foodDiaryEntryTimestamps.first() },
         )
+
+    val homeCardsOrder =
+        userPreferencesRepository
+            .observe<HomeCardsOrderPreference>()
+            .map { it.homeCardsOrder }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5.seconds),
+                initialValue = HomeCard.defaultOrder,
+            )
+
+    fun moveHomeCard(card: HomeCard, offset: Int) {
+        viewModelScope.launch {
+            userPreferencesRepository.update<HomeCardsOrderPreference> { it.move(card, offset) }
+        }
+    }
 
     fun updateSecureScreen(secureScreen: Boolean) {
         viewModelScope.launch {

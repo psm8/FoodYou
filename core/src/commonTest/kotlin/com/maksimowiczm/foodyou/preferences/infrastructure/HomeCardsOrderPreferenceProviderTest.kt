@@ -15,23 +15,15 @@ class HomeCardsOrderPreferenceProviderTest {
     private val storedKey = stringPreferencesKey("device:homeCardsOrder")
 
     @Test
-    fun observe_nothingStored_returnsDefaultOrder() = runTest {
-        assertEquals(HomeCard.defaultOrder, storedOrder(preferencesOf()))
-    }
+    fun observe_storedByVersionWithOtherCards_keepsOrderAndAddsMissingCardLast() = runTest {
+        val stored = preferencesOf(storedKey to "MealCards,Goals,Calendar,MealCards")
 
-    @Test
-    fun observe_orderStoredWithoutStash_keepsOrderAndAddsStashLast() = runTest {
         assertEquals(
             listOf(HomeCard.MealCards, HomeCard.Calendar, HomeCard.Stash),
-            storedOrder(preferencesOf(storedKey to "MealCards,Calendar")),
-        )
-    }
-
-    @Test
-    fun observe_unknownAndRepeatedCardsStored_ignoresThem() = runTest {
-        assertEquals(
-            listOf(HomeCard.Stash, HomeCard.MealCards, HomeCard.Calendar),
-            storedOrder(preferencesOf(storedKey to "Stash,Goals,MealCards,Stash,Calendar")),
+            HomeCardsOrderPreferenceProvider(FakeDataStore(stored))
+                .observe()
+                .first()
+                .homeCardsOrder,
         )
     }
 
@@ -55,12 +47,6 @@ class HomeCardsOrderPreferenceProviderTest {
 
         assertEquals(HomeCard.defaultOrder, provider.observe().first().homeCardsOrder)
     }
-
-    private suspend fun storedOrder(preferences: Preferences) =
-        HomeCardsOrderPreferenceProvider(FakeDataStore(preferences))
-            .observe()
-            .first()
-            .homeCardsOrder
 
     private class FakeDataStore(initial: Preferences) : DataStore<Preferences> {
         override val data = MutableStateFlow(initial)

@@ -11,9 +11,9 @@ class HomeCardsOrderPreferenceProvider(dataStore: DataStore<Preferences>) :
     DataStoreProvider<HomeCardsOrderPreference>(dataStore) {
     override fun Preferences.map(): HomeCardsOrderPreference {
         val stored =
-            this[dataStoreKey]?.split(",")?.mapNotNull { name ->
+            this[dataStoreKey].orEmpty().split(",").mapNotNull { name ->
                 HomeCard.entries.find { it.name == name }
-            } ?: return HomeCardsOrderPreference(HomeCard.defaultOrder)
+            }
 
         // The order may have been stored by a version with other cards.
         return HomeCardsOrderPreference((stored + HomeCard.defaultOrder).distinct())

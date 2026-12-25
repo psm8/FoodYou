@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -85,33 +83,22 @@ fun StashCard(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-                if (state.recentBatches.isNotEmpty())
-                    FilledTonalIconButton(
-                        onClick = onAddFood,
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Add,
-                            contentDescription = stringResource(Res.string.action_add_to_stash),
-                        )
-                    }
+                FilledTonalIconButton(
+                    onClick = onAddFood,
+                    shapes = IconButtonDefaults.shapes(),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Add,
+                        contentDescription = stringResource(Res.string.action_add_to_stash),
+                    )
+                }
             }
-            if (state.recentBatches.isEmpty()) EmptyStash(onAddFood)
+            if (state.recentBatches.isEmpty())
+                Text(
+                    text = stringResource(Res.string.neutral_no_food_in_stashes),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
             state.recentBatches.forEach { RecentBatchListItem(it) }
-        }
-    }
-}
-
-@Composable
-private fun EmptyStash(onAddFood: () -> Unit) {
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(stringResource(Res.string.neutral_no_food_in_stashes))
-        FilledTonalButton(
-            onClick = onAddFood,
-            shapes = ButtonDefaults.shapes(),
-            modifier = Modifier.padding(top = 8.dp),
-        ) {
-            Text(stringResource(Res.string.action_add_food))
         }
     }
 }

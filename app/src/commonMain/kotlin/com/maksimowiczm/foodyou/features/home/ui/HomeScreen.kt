@@ -501,7 +501,7 @@ fun HomeScreenContent(
                             uiState.homeCardsOrder.forEach {
                                 when (it) {
                                     HomeCard.Calendar ->
-                                        item {
+                                        item(key = it.name) {
                                             CalendarCard(
                                                 date = uiState.date,
                                                 onSelectDate = onSelectDate,
@@ -510,7 +510,7 @@ fun HomeScreenContent(
                                         }
 
                                     HomeCard.MealCards ->
-                                        item {
+                                        item(key = it.name) {
                                             MealCards(
                                                 meals = uiState.meals,
                                                 shimmer = shimmer,
@@ -527,7 +527,7 @@ fun HomeScreenContent(
 
                                     HomeCard.Stash ->
                                         uiState.stashCard?.let { stashCard ->
-                                            item {
+                                            item(key = it.name) {
                                                 StashCard(
                                                     state = stashCard,
                                                     contentPadding =
