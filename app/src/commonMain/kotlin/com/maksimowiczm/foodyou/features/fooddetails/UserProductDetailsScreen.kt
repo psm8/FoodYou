@@ -29,6 +29,7 @@ import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.Nutrient
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
+import com.maksimowiczm.foodyou.features.stash.AddToStashIconButton
 import com.maksimowiczm.foodyou.shared.ui.component.FavoriteIconButton
 import com.maksimowiczm.foodyou.shared.ui.component.LoadingScreen
 import com.maksimowiczm.foodyou.shared.ui.extension.LaunchedCollectWithLifecycle
@@ -37,6 +38,7 @@ import com.maksimowiczm.foodyou.shared.ui.utility.LocalBlobResolver
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
+import com.maksimowiczm.foodyou.userproduct.domain.toSnapshot
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -46,6 +48,7 @@ fun UserProductDetailsScreen(
     id: UserProductId,
     initialQuantity: Quantity?,
     onBack: () -> Unit,
+    onAddedToStash: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
@@ -79,6 +82,17 @@ fun UserProductDetailsScreen(
                 onDelete = viewModel::delete,
                 onSetFavorite = viewModel::setFavorite,
                 onSelectQuantity = viewModel::selectQuantity,
+                addToStash = {
+                    AddToStashIconButton(
+                        food = uiState.product.toSnapshot(),
+                        servingQuantity = uiState.product.servingQuantity,
+                        packageQuantity = uiState.product.packageQuantity,
+                        types = uiState.quantityTypes,
+                        suggestions = uiState.suggestions,
+                        initialQuantity = uiState.selectedQuantity,
+                        onAdded = onAddedToStash,
+                    )
+                },
                 modifier = modifier,
             )
     }
@@ -100,6 +114,7 @@ private fun UserProductDetailsScreenContent(
     onDelete: () -> Unit,
     onSetFavorite: (Boolean) -> Unit,
     onSelectQuantity: (Quantity) -> Unit,
+    addToStash: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -117,6 +132,7 @@ private fun UserProductDetailsScreenContent(
                 onBack = onBack,
                 title = headline,
                 actions = {
+                    addToStash()
                     FavoriteIconButton(
                         isFavorite = isFavorite,
                         onChange = onSetFavorite,

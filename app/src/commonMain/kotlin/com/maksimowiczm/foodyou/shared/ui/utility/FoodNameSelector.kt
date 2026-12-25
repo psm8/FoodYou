@@ -3,6 +3,7 @@ package com.maksimowiczm.foodyou.shared.ui.utility
 import androidx.compose.runtime.*
 import com.maksimowiczm.foodyou.common.domain.Language
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshot
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsProduct
 import com.maksimowiczm.foodyou.preferences.domain.LanguagePreference
 import com.maksimowiczm.foodyou.preferences.domain.UserPreferencesRepository
@@ -52,6 +53,11 @@ internal class FoodNameSelectorImpl(private val preferencesRepository: UserPrefe
 
     override fun observeLanguage(): Flow<Language> =
         preferencesRepository.observe<LanguagePreference>().map { it.language ?: Language.English }
+}
+
+fun FoodSnapshot.headline(nameSelector: FoodNameSelector) = buildString {
+    append(nameSelector.select(name))
+    if (brand != null) append(brand.let { " ($it)" })
 }
 
 fun OpenFoodFactsProduct.headline(nameSelector: FoodNameSelector) = buildString {

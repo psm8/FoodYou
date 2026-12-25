@@ -29,7 +29,9 @@ import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.Nutrient
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
+import com.maksimowiczm.foodyou.features.stash.AddToStashIconButton
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsProductId
+import com.maksimowiczm.foodyou.openfoodfacts.domain.toSnapshot
 import com.maksimowiczm.foodyou.shared.ui.component.FavoriteIconButton
 import com.maksimowiczm.foodyou.shared.ui.component.RefreshIconButton
 import com.maksimowiczm.foodyou.shared.ui.extension.add
@@ -46,6 +48,7 @@ fun OpenFoodFactsDetailsScreen(
     id: OpenFoodFactsProductId,
     initialQuantity: Quantity?,
     onBack: () -> Unit,
+    onAddedToStash: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: OpenFoodFactsDetailsViewModel = koinViewModel {
@@ -74,6 +77,17 @@ fun OpenFoodFactsDetailsScreen(
             onRefresh = viewModel::refresh,
             onSetFavorite = viewModel::setFavorite,
             onSelectQuantity = viewModel::selectQuantity,
+            addToStash = {
+                AddToStashIconButton(
+                    food = details.food.toSnapshot(),
+                    servingQuantity = details.food.servingQuantity,
+                    packageQuantity = details.food.packageQuantity,
+                    types = details.quantityTypes,
+                    suggestions = details.suggestions,
+                    initialQuantity = details.selectedQuantity,
+                    onAdded = onAddedToStash,
+                )
+            },
             modifier = modifier,
         )
     }
@@ -95,6 +109,7 @@ private fun OpenFoodFactsDetailsScreenContent(
     onRefresh: () -> Unit,
     onSetFavorite: (Boolean) -> Unit,
     onSelectQuantity: (Quantity) -> Unit,
+    addToStash: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -112,6 +127,7 @@ private fun OpenFoodFactsDetailsScreenContent(
                 onBack = onBack,
                 title = headline,
                 actions = {
+                    addToStash()
                     FavoriteIconButton(isFavorite = isFavorite, onChange = onSetFavorite)
                     RefreshIconButton(onRefresh = onRefresh)
                 },

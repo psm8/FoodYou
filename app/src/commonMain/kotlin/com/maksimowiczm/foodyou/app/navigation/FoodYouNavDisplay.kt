@@ -34,6 +34,7 @@ import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.OpenFoodFacts
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.OpenFoodFactsProductDetails
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.Personalization
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.Privacy
+import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.StashList
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.SwissFoodCompositionAddDiaryEntry
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.SwissFoodCompositionProductDetails
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.SwitchProfile
@@ -74,6 +75,7 @@ import com.maksimowiczm.foodyou.features.privacy.PrivacyScreen
 import com.maksimowiczm.foodyou.features.profile.add.AddProfileScreen
 import com.maksimowiczm.foodyou.features.profile.edit.EditProfileScreen
 import com.maksimowiczm.foodyou.features.settings.SettingsScreen
+import com.maksimowiczm.foodyou.features.stash.StashListScreen
 import com.maksimowiczm.foodyou.features.userproduct.create.CreateProductScreen
 import com.maksimowiczm.foodyou.features.userproduct.edit.EditProductScreen
 import com.maksimowiczm.foodyou.features.userrecipe.create.CreateRecipeScreen
@@ -184,6 +186,7 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         initialQuantity = it.quantity,
                         onEdit = { backStack.add(EditUserProduct(it.id)) },
                         onBack = { backStack.removeLastIf<UserProductDetails>() },
+                        onAddedToStash = { backStack.add(StashList) },
                         onDelete = { backStack.removeLastIf<UserProductDetails>() },
                     )
                 }
@@ -235,6 +238,7 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         id = it.id,
                         initialQuantity = it.quantity,
                         onBack = { backStack.removeLastIf<OpenFoodFactsProductDetails>() },
+                        onAddedToStash = { backStack.add(StashList) },
                     )
                 }
                 entry<FoodDataCentralProductDetails> {
@@ -242,6 +246,7 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         id = it.id,
                         initialQuantity = it.quantity,
                         onBack = { backStack.removeLastIf<FoodDataCentralProductDetails>() },
+                        onAddedToStash = { backStack.add(StashList) },
                     )
                 }
                 entry<SwissFoodCompositionProductDetails> {
@@ -249,6 +254,7 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         id = it.id,
                         initialQuantity = it.quantity,
                         onBack = { backStack.removeLastIf<SwissFoodCompositionProductDetails>() },
+                        onAddedToStash = { backStack.add(StashList) },
                     )
                 }
                 entry<Home> {
@@ -307,11 +313,15 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         onBack = { backStack.removeLastIf<SwitchProfile>() },
                         onPersonalization = { backStack.add(Personalization) },
                         onLanguage = { backStack.add(Language) },
+                        onStashes = { backStack.add(StashList) },
                         onPrivacy = { backStack.add(Privacy) },
                         onAbout = { backStack.add(About) },
                         onAddProfile = { backStack.add(CreateProfile) },
                         onEditProfile = { backStack.add(EditProfile(it)) },
                     )
+                }
+                entry<StashList> {
+                    StashListScreen(onBack = { backStack.removeLastIf<StashList>() })
                 }
                 entry<Language> { LanguageScreen(onBack = { backStack.removeLastIf<Language>() }) }
                 entry<NutritionFactsPersonalization> {
@@ -656,6 +666,8 @@ sealed interface FoodYouNavHostRoute : NavKey {
     @Serializable data class Home(val initialQuery: String?) : FoodYouNavHostRoute
 
     @Serializable data object SwitchProfile : FoodYouNavHostRoute
+
+    @Serializable data object StashList : FoodYouNavHostRoute
 
     @Serializable data object Language : FoodYouNavHostRoute
 

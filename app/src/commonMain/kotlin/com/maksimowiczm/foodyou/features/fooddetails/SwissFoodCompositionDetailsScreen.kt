@@ -25,12 +25,14 @@ import com.maksimowiczm.foodyou.capabilities.fooddetails.swissfoodcomposition.Sw
 import com.maksimowiczm.foodyou.common.domain.food.Nutrient
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
+import com.maksimowiczm.foodyou.features.stash.AddToStashIconButton
 import com.maksimowiczm.foodyou.shared.ui.component.FavoriteIconButton
 import com.maksimowiczm.foodyou.shared.ui.component.LoadingScreen
 import com.maksimowiczm.foodyou.shared.ui.extension.add
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.SwissFoodCompositionProductId
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.swissFoodCompositionDatabaseUrl
+import com.maksimowiczm.foodyou.swissfoodcomposition.domain.toSnapshot
 import foodyou.app.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -42,6 +44,7 @@ fun SwissFoodCompositionDetailsScreen(
     id: SwissFoodCompositionProductId,
     initialQuantity: Quantity?,
     onBack: () -> Unit,
+    onAddedToStash: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: SwissFoodCompositionDetailsViewModel = koinViewModel {
@@ -62,6 +65,17 @@ fun SwissFoodCompositionDetailsScreen(
                     onBack = onBack,
                     onSetFavorite = viewModel::setFavorite,
                     onSelectQuantity = viewModel::selectQuantity,
+                    addToStash = {
+                        AddToStashIconButton(
+                            food = details.food.toSnapshot(),
+                            servingQuantity = null,
+                            packageQuantity = null,
+                            types = details.quantityTypes,
+                            suggestions = details.suggestions,
+                            initialQuantity = details.selectedQuantity,
+                            onAdded = onAddedToStash,
+                        )
+                    },
                     modifier = modifier,
                 )
 
@@ -81,6 +95,7 @@ private fun SwissFoodCompositionDetailsScreenContent(
     onBack: () -> Unit,
     onSetFavorite: (Boolean) -> Unit,
     onSelectQuantity: (Quantity) -> Unit,
+    addToStash: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -98,6 +113,7 @@ private fun SwissFoodCompositionDetailsScreenContent(
                 onBack = onBack,
                 title = headline,
                 actions = {
+                    addToStash()
                     FavoriteIconButton(isFavorite = isFavorite, onChange = onSetFavorite)
                 },
                 scrollBehavior = scrollBehavior,

@@ -6,6 +6,7 @@ import com.maksimowiczm.foodyou.app.infrastructure.room.EventStoreDatabase.Compa
 import com.maksimowiczm.foodyou.app.infrastructure.room.ReadModelDatabase.Companion.buildDatabase
 import com.maksimowiczm.foodyou.common.event.EventStore
 import com.maksimowiczm.foodyou.fooddiary.infrastructure.room.FoodDiaryDatabase
+import com.maksimowiczm.foodyou.stash.infrastructure.room.StashDatabase
 import com.maksimowiczm.foodyou.userrecipe.infrastructure.room.UserRecipeDatabase
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.databasesDir
@@ -40,6 +41,7 @@ internal fun Module.room() {
             arrayOf(
                 UserRecipeDatabase::class,
                 FoodDiaryDatabase::class,
+                StashDatabase::class,
             )
         )
 
