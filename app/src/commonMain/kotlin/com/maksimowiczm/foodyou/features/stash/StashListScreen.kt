@@ -98,7 +98,10 @@ private fun StashListScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onAddFood,
-                icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                // The button hides its text from screen readers.
+                icon = {
+                    Icon(Icons.Outlined.Add, stringResource(Res.string.action_add_food))
+                },
                 text = { Text(stringResource(Res.string.action_add_food)) },
             )
         },

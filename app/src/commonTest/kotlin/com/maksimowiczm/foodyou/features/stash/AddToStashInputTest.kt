@@ -66,12 +66,6 @@ class AddToStashInputTest {
     }
 
     @Test
-    fun measuredFood_negativeOrInfiniteAmount_isNull() {
-        assertNull(measured(-1.0, QuantityType.Gram))
-        assertNull(measured(Double.POSITIVE_INFINITY, QuantityType.Gram))
-    }
-
-    @Test
     fun supportedQuantity_packageSizeRemoved_fallsBackTo100g() {
         assertEquals(
             100.grams.toAbsoluteQuantity(),

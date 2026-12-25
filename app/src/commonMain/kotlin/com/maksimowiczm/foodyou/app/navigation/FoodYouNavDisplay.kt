@@ -339,12 +339,13 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         onUserProduct = { id, quantity ->
                             backStack.add(UserProductDetails(id, quantity))
                         },
-                        // Recipe details cannot add to a stash.
-                        onUserRecipe = null,
+                        onUserRecipe = { id, quantity ->
+                            backStack.add(UserRecipeDetails(id, quantity))
+                        },
                         onSwissFoodCompositionProduct = { id, quantity ->
                             backStack.add(SwissFoodCompositionProductDetails(id, quantity))
                         },
-                        placeholder = stringResource(Res.string.action_search),
+                        placeholder = stringResource(Res.string.action_search_foods),
                     )
                 }
                 entry<Language> { LanguageScreen(onBack = { backStack.removeLastIf<Language>() }) }
