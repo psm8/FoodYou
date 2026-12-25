@@ -2,6 +2,7 @@ package com.maksimowiczm.foodyou.app.navigation
 
 import androidx.compose.animation.ContentTransform
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -76,10 +77,10 @@ import com.maksimowiczm.foodyou.features.privacy.PrivacyScreen
 import com.maksimowiczm.foodyou.features.profile.add.AddProfileScreen
 import com.maksimowiczm.foodyou.features.profile.edit.EditProfileScreen
 import com.maksimowiczm.foodyou.features.settings.SettingsScreen
+import com.maksimowiczm.foodyou.features.stash.AddFoodsScreen
 import com.maksimowiczm.foodyou.features.stash.StashListScreen
 import com.maksimowiczm.foodyou.features.userproduct.create.CreateProductScreen
 import com.maksimowiczm.foodyou.features.userproduct.edit.EditProductScreen
-import com.maksimowiczm.foodyou.features.userrecipe.IngredientSearchScreen
 import com.maksimowiczm.foodyou.features.userrecipe.create.CreateRecipeScreen
 import com.maksimowiczm.foodyou.features.userrecipe.edit.EditRecipeScreen
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralProductId
@@ -87,20 +88,22 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.fooddiary.domain.QuickFoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsProductId
+import com.maksimowiczm.foodyou.shared.ui.saveable.jsonSaver
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.SwissFoodCompositionProductId
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
-import foodyou.app.generated.resources.*
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
-import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modifier) {
     val dialogStrategy = remember { DialogSceneStrategy<NavKey>() }
+    // Hands a product created while adding foods to a stash back to that screen.
+    var createdStashProductId by
+        rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf<UserProductId?>(null) }
 
     NavDisplay(
         backStack = backStack,
@@ -148,7 +151,9 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         onCreate = { id ->
                             backStack.removeLastIf<CreateProduct>()
                             val mealId = route.mealId
-                            if (mealId != null) {
+                            if (backStack.lastOrNull() is StashFoodSearch) {
+                                createdStashProductId = id
+                            } else if (mealId != null) {
                                 backStack.add(
                                     UserProductAddDiaryEntry(
                                         id = id,
@@ -327,25 +332,11 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                     )
                 }
                 entry<StashFoodSearch> {
-                    IngredientSearchScreen(
-                        recipeId = null,
+                    AddFoodsScreen(
                         onBack = { backStack.removeLastIf<StashFoodSearch>() },
-                        onFoodDataCentralProduct = { id, quantity ->
-                            backStack.add(FoodDataCentralProductDetails(id, quantity))
-                        },
-                        onOpenFoodFactsProduct = { id, quantity ->
-                            backStack.add(OpenFoodFactsProductDetails(id, quantity))
-                        },
-                        onUserProduct = { id, quantity ->
-                            backStack.add(UserProductDetails(id, quantity))
-                        },
-                        onUserRecipe = { id, quantity ->
-                            backStack.add(UserRecipeDetails(id, quantity))
-                        },
-                        onSwissFoodCompositionProduct = { id, quantity ->
-                            backStack.add(SwissFoodCompositionProductDetails(id, quantity))
-                        },
-                        placeholder = stringResource(Res.string.action_search_foods),
+                        onCreateProduct = { backStack.add(CreateProduct()) },
+                        createdProductId = createdStashProductId,
+                        onCreatedProductOpened = { createdStashProductId = null },
                     )
                 }
                 entry<Language> { LanguageScreen(onBack = { backStack.removeLastIf<Language>() }) }

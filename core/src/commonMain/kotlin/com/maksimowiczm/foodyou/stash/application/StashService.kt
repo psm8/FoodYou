@@ -9,6 +9,8 @@ import com.maksimowiczm.foodyou.common.event.EventNotifier
 import com.maksimowiczm.foodyou.common.event.EventStore
 import com.maksimowiczm.foodyou.common.event.asEventSink
 import com.maksimowiczm.foodyou.common.event.asHandler
+import com.maksimowiczm.foodyou.common.event.forStream
+import com.maksimowiczm.foodyou.common.event.handleTogether
 import com.maksimowiczm.foodyou.common.load
 import com.maksimowiczm.foodyou.common.observe
 import com.maksimowiczm.foodyou.common.plus
@@ -25,7 +27,6 @@ import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import com.maksimowiczm.foodyou.stash.domain.StashListEvent
 import com.maksimowiczm.foodyou.stash.domain.allocate
 import com.maksimowiczm.foodyou.stash.domain.batchDecider
-import com.maksimowiczm.foodyou.stash.domain.decide
 import com.maksimowiczm.foodyou.stash.domain.stashListDecider
 import com.maksimowiczm.foodyou.stash.domain.toStashList
 import kotlin.time.Instant
@@ -49,9 +50,9 @@ class StashService(
         EventSink<DomainEvent> { _, events ->
             events.filterIsInstance<BatchEvent>().forEach { batchProjection.handle(it) }
         }
-    private val sink = eventStore + readModel + eventNotifier.asEventSink()
-    private val stashListHandler = stashListDecider.asHandler(eventStore, sink)
-    private val batchHandler = batchDecider.asHandler(eventStore, sink)
+    private val followUp = readModel + eventNotifier.asEventSink()
+    private val stashListHandler = stashListDecider.asHandler(eventStore, eventStore + followUp)
+    private val batchHandler = batchDecider.asHandler(eventStore, eventStore + followUp)
 
     // Loading, deciding and storing are separate steps, so commands run one at a time.
     private val mutex = Mutex()
@@ -68,26 +69,34 @@ class StashService(
     }
 
     /**
-     * Adds food as a new batch to the stash with [stashId], or to the first stash when it is null.
-     * Creates a stash named "Home" when there is none.
+     * Adds each food as a new batch to the stash with [stashId], or to the first stash when it is
+     * null. Creates a stash named "Home" when there is none. Adds nothing when one is rejected.
      */
-    suspend fun addFood(snapshot: MeasuredFoodSnapshot, stashId: StashId?, addedAt: Instant) {
+    suspend fun addFoods(
+        snapshots: List<MeasuredFoodSnapshot>,
+        stashId: StashId?,
+        addedAt: Instant,
+    ) {
         runCommand {
             val existingStashId = stashId ?: firstStashId()
-            val command =
-                BatchCommand.Add(
-                    id = BatchId(),
-                    stashId = existingStashId ?: StashId(),
-                    snapshot = snapshot,
-                    addedAt = addedAt,
+            val targetStashId = existingStashId ?: StashId()
+
+            val createHome =
+                stashListDecider.forStream(
+                    STASH_LIST_STREAM,
+                    StashListCommand.Create(targetStashId, "Home"),
                 )
-            // Decided before Home is created, so a rejected amount leaves no empty stash behind.
-            val _ = null.decide(command)
-            if (existingStashId == null) {
-                val home = StashListCommand.Create(command.stashId, "Home")
-                val _ = stashListHandler(STASH_LIST_STREAM, home)
+            val addBatches = snapshots.map {
+                val command = BatchCommand.Add(BatchId(), targetStashId, it, addedAt)
+                batchDecider.forStream(batchStream(command.id), command)
             }
-            val _ = batchHandler(batchStream(command.id), command)
+
+            handleTogether(
+                commands =
+                    if (existingStashId == null) listOf(createHome) + addBatches else addBatches,
+                store = eventStore,
+                sink = followUp,
+            )
         }
     }
 

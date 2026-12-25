@@ -406,7 +406,7 @@ class StashFoodDiarySynchronizerTest {
 
         suspend fun add(food: MeasuredFoodSnapshot, addedAt: Instant = monday) {
             test.runCurrent()
-            stash.addFood(food, stashId = null, addedAt = addedAt)
+            stash.addFoods(listOf(food), stashId = null, addedAt = addedAt)
         }
 
         suspend fun log(

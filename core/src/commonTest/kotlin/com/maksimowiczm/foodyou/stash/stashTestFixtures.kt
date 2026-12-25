@@ -76,8 +76,14 @@ internal class FakeEventStore : EventStore {
         it.ofStream(stream)
     }
 
-    override suspend fun publish(stream: String, events: Iterable<DomainEvent>) =
-        this.events.update { all -> all + events.map { stream to it } }
+    /** The number of events in each write. */
+    val storedAtOnce = mutableListOf<Int>()
+
+    override suspend fun publishAll(eventsByStream: Map<String, List<DomainEvent>>) {
+        val added = eventsByStream.flatMap { (stream, events) -> events.map { stream to it } }
+        storedAtOnce += added.size
+        events.update { it + added }
+    }
 
     private fun List<Pair<String, DomainEvent>>.ofStream(stream: String) = filter {
         it.first == stream
