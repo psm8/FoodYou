@@ -26,38 +26,53 @@ internal class FoodToAddLoader(
     private val swissFoodCompositionRepository: SwissFoodCompositionRepository,
     private val searchDao: SearchDao,
 ) {
-    /** Null when the food cannot be loaded, and for recipes, which cannot be added yet. */
-    suspend fun load(id: FoodSnapshotId.Tracked): FoodToAdd? =
+    /** Not found for recipes, which cannot be added yet. */
+    suspend fun load(id: FoodSnapshotId.Tracked): RemoteData<FoodToAdd> =
         when (id) {
             is FoodSnapshotId.UserProduct ->
-                userProductService.observe(id.toUserProductId()).first()?.let {
-                    foodToAdd(it.toSnapshot(), it.servingQuantity, it.packageQuantity, it.isLiquid)
-                }
+                RemoteData.fromNullable(
+                    userProductService.observe(id.toUserProductId()).first()?.let {
+                        foodToAdd(
+                            it.toSnapshot(),
+                            it.servingQuantity,
+                            it.packageQuantity,
+                            it.isLiquid,
+                        )
+                    }
+                )
 
             is FoodSnapshotId.OpenFoodFacts ->
-                openFoodFactsService.observe(OpenFoodFactsProductId(id.barcode)).loaded()?.let {
+                openFoodFactsService.observe(OpenFoodFactsProductId(id.barcode)).loaded {
                     foodToAdd(it.toSnapshot(), it.servingQuantity, it.packageQuantity, false)
                 }
 
             is FoodSnapshotId.FoodDataCentral ->
-                foodDataCentralService.observe(FoodDataCentralProductId(id.fdcId)).loaded()?.let {
+                foodDataCentralService.observe(FoodDataCentralProductId(id.fdcId)).loaded {
                     foodToAdd(it.toSnapshot(), it.servingQuantity, it.packageQuantity, false)
                 }
 
             is FoodSnapshotId.SwissFoodComposition ->
-                swissFoodCompositionRepository
-                    .observe(SwissFoodCompositionProductId(id.id))
-                    .first()
-                    ?.let { foodToAdd(it.toSnapshot(), null, null, false) }
+                RemoteData.fromNullable(
+                    swissFoodCompositionRepository
+                        .observe(SwissFoodCompositionProductId(id.id))
+                        .first()
+                        ?.let { foodToAdd(it.toSnapshot(), null, null, false) }
+                )
 
-            is FoodSnapshotId.UserRecipe -> null
+            is FoodSnapshotId.UserRecipe -> RemoteData.NotFound
         }
 
     suspend fun findUserProduct(barcode: String): FoodSnapshotId.UserProduct? =
         searchDao.findProductIdByBarcode(barcode)?.let(FoodSnapshotId::UserProduct)
 
-    private suspend fun <T> Flow<RemoteData<T>>.loaded(): T? = first {
-        it !is RemoteData.Loading
+    private suspend fun <T> Flow<RemoteData<T>>.loaded(
+        transform: (T) -> FoodToAdd
+    ): RemoteData<FoodToAdd> {
+        val loaded = first { it !is RemoteData.Loading }
+        return when (val food = loaded.getOrNull()) {
+            null if loaded is RemoteData.Error -> RemoteData.Error(loaded.error, null)
+            null -> RemoteData.NotFound
+            else -> RemoteData.Success(transform(food))
+        }
     }
-        .getOrNull()
 }

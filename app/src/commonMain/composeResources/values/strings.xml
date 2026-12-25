@@ -395,7 +395,6 @@
         <item quantity="one">%1$d food</item>
         <item quantity="other">%1$d foods</item>
     </plurals>
-    <string name="action_remove">Remove</string>
     <string name="question_discard_foods">Leave without saving? The foods will not be added.</string>
     <string name="neutral_recipes_not_in_stash">Recipes cannot be added to a stash yet</string>
     <string name="error_food_not_loaded">Could not load this food</string>

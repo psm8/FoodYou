@@ -3,9 +3,11 @@ package com.maksimowiczm.foodyou.features.stash
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
-import com.maksimowiczm.foodyou.common.domain.search.SearchQuery
+import com.maksimowiczm.foodyou.common.domain.food.barcodeForms
+import com.maksimowiczm.foodyou.common.getOrNull
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import kotlin.time.Clock
@@ -36,7 +38,7 @@ internal sealed interface AddFoodsUiEvent {
 
 internal class AddFoodsViewModel(
     private val stashService: StashService,
-    private val loadFood: suspend (FoodSnapshotId.Tracked) -> FoodToAdd?,
+    private val loadFood: suspend (FoodSnapshotId.Tracked) -> RemoteData<FoodToAdd>,
     private val findUserProduct: suspend (barcode: String) -> FoodSnapshotId.UserProduct?,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
@@ -64,7 +66,7 @@ internal class AddFoodsViewModel(
     private var loadJob: Job? = null
 
     fun open(id: FoodSnapshotId.Tracked) = load {
-        val food = loadFood(id)
+        val food = loadFood(id).getOrNull()
         if (food == null) eventChannel.send(AddFoodsUiEvent.Unavailable(id))
         else openFood.value = OpenFood(index = null, food = food)
     }
@@ -76,11 +78,19 @@ internal class AddFoodsViewModel(
     fun openScanned(barcode: String) {
         // The camera can report a code again after the first report opened the food.
         if (openFood.value != null) return
-        if (SearchQuery.Barcode.recognizer.recognize(barcode) == null) return
+        if (!barcode.all(Char::isDigit)) return
 
         load {
-            val id = findUserProduct(barcode) ?: FoodSnapshotId.OpenFoodFacts(barcode)
-            loadFood(id)?.let { openFood.value = OpenFood(index = null, food = it) }
+            val id =
+                barcodeForms(barcode).firstNotNullOfOrNull { findUserProduct(it) }
+                    ?: FoodSnapshotId.OpenFoodFacts(barcode)
+            when (val loaded = loadFood(id)) {
+                is RemoteData.Success ->
+                    openFood.value = OpenFood(index = null, food = loaded.value)
+                is RemoteData.Error -> eventChannel.send(AddFoodsUiEvent.Unavailable(id))
+                is RemoteData.Loading,
+                RemoteData.NotFound -> Unit
+            }
         }
     }
 

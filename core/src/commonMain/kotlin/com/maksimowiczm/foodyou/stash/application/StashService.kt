@@ -71,7 +71,7 @@ class StashService(
                 commands =
                     if (existingStashId == null) listOf(createHome) + addBatches else addBatches,
                 store = eventStore,
-                notifier = eventNotifier,
+                sink = eventNotifier.asEventSink(),
             )
         }
     }

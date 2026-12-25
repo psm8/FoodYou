@@ -322,7 +322,7 @@ private fun FoodsToAddSheet(
                         ) {
                             Icon(
                                 Icons.Outlined.Delete,
-                                stringResource(Res.string.action_remove),
+                                stringResource(Res.string.action_delete),
                             )
                         }
                     },
