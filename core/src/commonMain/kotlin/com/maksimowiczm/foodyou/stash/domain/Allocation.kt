@@ -77,11 +77,15 @@ internal fun needsOf(
     fun batchesOf(food: FoodSnapshotId) =
         batches.filter { it.snapshot.id.food == food }.inScope(entry, scope, stashes, timeZone)
 
+    // A used-up dish that fed the entry still counts, or the ingredients would complete it.
+    fun hasDish(recipe: FoodSnapshotId) =
+        batchesOf(recipe).any { it.canFeed(entry, timeZone) || it.isUsedUpBy(entry) }
+
     // Every profile on the entry ate the whole amount.
     val eaten = entry.snapshot.weight * entry.profileIds.size
 
     return entry.snapshot
-        .split(eaten) { recipe -> batchesOf(recipe).any { it.feeds(entry, timeZone) } }
+        .split(eaten, ::hasDish)
         .groupBy { (food, _) -> food.id.food }
         .mapValues { (id, uses) ->
             FoodNeed(
@@ -103,18 +107,19 @@ private fun List<Batch>.inScope(
         is BatchScope.FromSource ->
             when (scope.source) {
                 is StashSource.FromStash -> filter { it.stashId == scope.source.stashId }
-                StashSource.Automatic ->
-                    stashes
-                        .map { stash -> filter { it.stashId == stash.id } }
-                        .firstOrNull { inStash -> inStash.any { it.feeds(entry, timeZone) } }
-                        .orEmpty()
+                StashSource.Automatic -> {
+                    val byStash = stashes.map { stash -> filter { it.stashId == stash.id } }
+                    // Food the entry used up is eaten already, even if an earlier stash has more.
+                    val source =
+                        byStash.firstOrNull { inStash -> inStash.any { it.isUsedUpBy(entry) } }
+                            ?: byStash.firstOrNull { inStash ->
+                                inStash.any { it.canFeed(entry, timeZone) }
+                            }
+                    source.orEmpty()
+                }
                 StashSource.NotFromStash -> emptyList()
             }
     }
-
-/** A used-up batch that fed the entry still counts, or other food would be taken in its place. */
-private fun Batch.feeds(entry: FoodDiaryEntry, timeZone: TimeZone): Boolean =
-    canFeed(entry, timeZone) || isUsedUpBy(entry)
 
 /** Splits [weight] of this food into ingredients, down to the ones that are no recipe or a dish. */
 private fun MeasuredFoodSnapshot.split(
