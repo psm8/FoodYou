@@ -1,6 +1,7 @@
 package com.maksimowiczm.foodyou.features.stash
 
 import androidx.lifecycle.SavedStateHandle
+import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
@@ -42,7 +43,8 @@ class AddFoodsViewModelTest {
 
     /** Holds back foods loaded from then on until it is completed. */
     private var loading = CompletableDeferred(Unit)
-    private var unavailable: FoodSnapshotId.Tracked? = null
+    private var failure: RemoteData<FoodToAdd>? = null
+    private var ownBarcode = "9"
 
     private val eventStore = FakeEventStore()
     private val savedState = SavedStateHandle()
@@ -99,7 +101,7 @@ class AddFoodsViewModelTest {
     fun open_foodThatCannotBeLoaded_isReported() = runTest {
         val recipe = FoodSnapshotId.UserRecipe(stashId.value)
         val viewModel = viewModel()
-        unavailable = recipe
+        failure = RemoteData.NotFound
 
         viewModel.open(recipe)
 
@@ -168,15 +170,25 @@ class AddFoodsViewModelTest {
     }
 
     @Test
-    fun openScanned_sameBarcodeAfterAFailedLoad_opensIt() = runTest {
+    fun openScanned_loadFails_isReportedAndKeepsTheFoodsToAdd() = runTest {
         val viewModel = viewModel()
-        unavailable = bread
-        viewModel.openScanned("2")
-        unavailable = null
+        viewModel.add(milk, grams = 100)
+        failure = RemoteData.Error(Exception("offline"), null)
 
         viewModel.openScanned("2")
 
-        assertEquals(bread, viewModel.openFood.value?.food?.snapshot?.id)
+        assertEquals(AddFoodsUiEvent.Unavailable(bread), viewModel.uiEvents.first())
+        assertEquals(listOf(measured(milk, 100)), viewModel.foods.value.map { it.snapshot })
+    }
+
+    @Test
+    fun openScanned_ownProductSavedInTheOtherBarcodeForm_opensOwnProduct() = runTest {
+        ownBarcode = "012345678905"
+        val viewModel = viewModel()
+
+        viewModel.openScanned("0012345678905")
+
+        assertEquals(ownProduct, viewModel.openFood.value?.food?.snapshot?.id)
     }
 
     @Test
@@ -199,11 +211,10 @@ class AddFoodsViewModelTest {
         AddFoodsViewModel(
             stashService = StashService(eventStore, InMemoryEventNotifier(), NoBatches),
             loadFood = { id ->
-                val food = FoodToAdd(measured(id, 1), isLiquid = false).takeIf { id != unavailable }
                 loading.await()
-                food
+                failure ?: RemoteData.Success(FoodToAdd(measured(id, 1), isLiquid = false))
             },
-            findUserProduct = { barcode -> ownProduct.takeIf { barcode == "9" } },
+            findUserProduct = { barcode -> ownProduct.takeIf { barcode == ownBarcode } },
             savedStateHandle = savedState,
         )
 
