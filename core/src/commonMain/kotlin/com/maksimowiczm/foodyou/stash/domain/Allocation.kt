@@ -107,6 +107,7 @@ private fun List<Batch>.inScope(
         is BatchScope.FromSource ->
             when (scope.source) {
                 is StashSource.FromStash -> filter { it.stashId == scope.source.stashId }
+                is StashSource.FromBatch -> filter { it.id == scope.source.batchId }
                 StashSource.Automatic -> {
                     val byStash = stashes.map { stash -> filter { it.stashId == stash.id } }
                     // Food the entry used up is eaten already, even if an earlier stash has more.

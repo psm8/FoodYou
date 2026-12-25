@@ -314,6 +314,23 @@ class AllocationTest {
         assertEquals(Allocation(emptyMap(), missing = 0.grams), allocation)
     }
 
+    @Test
+    fun allocate_fromOneBatch_takesFromNoOtherEvenWhenItRunsOut() {
+        val older = batch(bread(500.0), home, addedAt = monday)
+        val picked = batch(bread(100.0), work, addedAt = friday)
+
+        val allocation =
+            allocate(
+                entry(bread(150.0)),
+                BatchScope.FromSource(StashSource.FromBatch(picked.id)),
+                listOf(home, work),
+                listOf(older, picked),
+                TimeZone.UTC,
+            )
+
+        assertEquals(Allocation(mapOf(picked.id to 100.grams), missing = 50.grams), allocation)
+    }
+
     private fun allocate(entry: FoodDiaryEntry, stashes: List<Stash>, batches: List<Batch>) =
         allocate(
             entry,

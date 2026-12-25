@@ -1,5 +1,6 @@
 package com.maksimowiczm.foodyou.features.stash
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -36,6 +37,7 @@ import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.QuantityFormatter.stringResource
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import com.maksimowiczm.foodyou.stash.domain.Batch
+import com.maksimowiczm.foodyou.stash.domain.BatchId
 import foodyou.app.generated.resources.*
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -46,6 +48,18 @@ import org.koin.compose.viewmodel.koinViewModel
 fun StashListScreen(onBack: () -> Unit, onAddFood: () -> Unit, modifier: Modifier = Modifier) {
     val viewModel: StashListViewModel = koinViewModel()
     val stashes = viewModel.stashes.collectAsStateWithLifecycle().value
+    val correctAmountViewModel: CorrectAmountViewModel = koinViewModel()
+    val correction = correctAmountViewModel.uiState.collectAsStateWithLifecycle().value
+
+    if (correction != null)
+        CorrectAmountDialog(
+            state = correction,
+            onDismissRequest = correctAmountViewModel::close,
+            onSelectReason = correctAmountViewModel::selectReason,
+            onSelectMeal = correctAmountViewModel::selectMeal,
+            onSelectDateTime = correctAmountViewModel::selectDateTime,
+            onSave = correctAmountViewModel::save,
+        )
 
     if (stashes == null) LoadingScreen(onBack, modifier)
     else
@@ -54,6 +68,7 @@ fun StashListScreen(onBack: () -> Unit, onAddFood: () -> Unit, modifier: Modifie
             onBack = onBack,
             onAddFood = onAddFood,
             onCreate = viewModel::create,
+            onCorrectAmount = correctAmountViewModel::open,
             modifier = modifier,
         )
 }
@@ -64,6 +79,7 @@ private fun StashListScreen(
     onBack: () -> Unit,
     onAddFood: () -> Unit,
     onCreate: (String) -> Unit,
+    onCorrectAmount: (BatchId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -132,14 +148,16 @@ private fun StashListScreen(
                             modifier = Modifier.padding(horizontal = 16.dp),
                         )
                 }
-                items(items = batches, key = { it.id.value.toString() }) { BatchListItem(it) }
+                items(items = batches, key = { it.id.value.toString() }) {
+                    BatchListItem(it, onClick = { onCorrectAmount(it.id) })
+                }
             }
         }
     }
 }
 
 @Composable
-private fun BatchListItem(batch: Batch, modifier: Modifier = Modifier) {
+private fun BatchListItem(batch: Batch, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val addedOn =
         remember(batch.addedAt) {
             batch.addedAt.toLocalDateTime(TimeZone.currentSystemDefault()).date
@@ -147,7 +165,11 @@ private fun BatchListItem(batch: Batch, modifier: Modifier = Modifier) {
 
     ListItem(
         headlineContent = { Text(batch.snapshot.snapshot.headline(LocalFoodNameSelector.current)) },
-        modifier = modifier,
+        modifier =
+            modifier.clickable(
+                onClickLabel = stringResource(Res.string.headline_how_much_is_left),
+                onClick = onClick,
+            ),
         supportingContent = {
             Text(
                 stringResource(

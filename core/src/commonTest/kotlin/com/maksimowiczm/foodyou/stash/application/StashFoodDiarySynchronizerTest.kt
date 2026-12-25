@@ -28,9 +28,12 @@ import com.maksimowiczm.foodyou.stash.FakeEventStore
 import com.maksimowiczm.foodyou.stash.bread
 import com.maksimowiczm.foodyou.stash.breadFood
 import com.maksimowiczm.foodyou.stash.cheese
+import com.maksimowiczm.foodyou.stash.domain.Batch
+import com.maksimowiczm.foodyou.stash.domain.StashCorrectionReason
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import com.maksimowiczm.foodyou.stash.domain.StashSource
+import com.maksimowiczm.foodyou.stash.domain.goneWhenLeft
 import com.maksimowiczm.foodyou.stash.packages
 import com.maksimowiczm.foodyou.stash.profile
 import com.maksimowiczm.foodyou.stash.servings
@@ -126,6 +129,64 @@ class StashFoodDiarySynchronizerTest {
         edit(id) { it.copy(snapshot = bread(200.0)) }
 
         assertEquals(listOf(weight(500.0)), left())
+    }
+
+    @Test
+    fun log_fromTheNewerBatch_everyLaterChangeFollowsThatBatch() = runStashTest {
+        add(bread(500.0), addedAt = monday)
+        add(bread(300.0), addedAt = friday)
+        val newer = batches().last()
+
+        val id = log(bread(100.0), source = StashSource.FromBatch(newer.id))
+        assertEquals(listOf(weight(500.0), weight(200.0)), left())
+
+        edit(id) { it.copy(snapshot = bread(150.0)) }
+        assertEquals(listOf(weight(500.0), weight(150.0)), left())
+
+        edit(id) { null }
+        assertEquals(listOf(weight(500.0), weight(300.0)), left())
+    }
+
+    @Test
+    fun log_eatenDownToZero_archivesTheBatchAndNoOther() = runStashTest {
+        add(bread(500.0))
+        add(bread(packages(0.3)))
+        val batch = batches().last()
+        val eaten = checkNotNull(batch.goneWhenLeft(packages(0.0)))
+
+        val _ = log(eaten, source = StashSource.FromBatch(batch.id))
+
+        assertEquals(listOf(weight(500.0)), left())
+    }
+
+    @Test
+    fun correctAmount_createdEventHandledAgain_leavesTheTypedAmount() = runStashTest {
+        add(cheese(200.0))
+        val batch = batches().single()
+        val id = log(cheese(50.0), source = StashSource.FromBatch(batch.id))
+        test.runCurrent()
+        val created =
+            eventStore.load("FoodDiaryEntry-${id.id}").first() as FoodDiaryEntryCreatedEntryEvent
+
+        synchronizer.handle(created)
+        assertEquals(listOf(weight(150.0)), left())
+
+        stash.correctAmount(batch.id, weight(80.0), StashCorrectionReason.WrongCount)
+        synchronizer.handle(created)
+        assertEquals(listOf(weight(80.0)), left())
+    }
+
+    @Test
+    fun correctAmount_dishInServings_entriesFollowInTheirOwnUnits() = runStashTest {
+        add(toast(servings(3.0)))
+        val id = log(toast(300.0))
+        test.runCurrent()
+
+        stash.correctAmount(batches().single().id, servings(0.5), StashCorrectionReason.ThrownAway)
+        assertEquals(listOf(servings(0.5)), left())
+
+        edit(id) { it.copy(snapshot = toast(150.0)) }
+        assertEquals(listOf(servings(1.0)), left())
     }
 
     @Test
@@ -620,10 +681,10 @@ class StashFoodDiarySynchronizerTest {
     private inner class Fixture(val test: TestScope) {
         val entriesWithBread = mutableListOf<FoodDiaryEntryId>()
 
-        private val eventStore = FakeEventStore()
+        val eventStore = FakeEventStore()
         private val notifier = InMemoryEventNotifier()
         private val batches = FakeBatchRepository()
-        private val stash = StashService(eventStore, notifier, batches)
+        val stash = StashService(eventStore, notifier, batches)
         val diary =
             FoodDiaryService(
                 eventStore,
@@ -725,9 +786,11 @@ class StashFoodDiarySynchronizerTest {
         suspend fun edit(id: FoodDiaryEntryId, change: (FoodDiaryEntry) -> FoodDiaryEntry?) =
             diary.handle(id, FoodDiaryEntryCommand.Update(change))
 
-        suspend fun left(): List<FoodSnapshotQuantity> {
+        suspend fun left(): List<FoodSnapshotQuantity> = batches().map { it.amountLeft }
+
+        suspend fun batches(): List<Batch> {
             test.runCurrent()
-            return stash.observeBatches().first().map { it.amountLeft }
+            return stash.observeBatches().first()
         }
     }
 }

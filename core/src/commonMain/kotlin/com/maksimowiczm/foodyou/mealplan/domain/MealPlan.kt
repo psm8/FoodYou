@@ -4,6 +4,7 @@ package com.maksimowiczm.foodyou.mealplan.domain
 
 import com.maksimowiczm.foodyou.common.Decider
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
 import kotlinx.datetime.LocalTime
 
 data class MealPlan(val meals: List<Meal> = emptyList())
@@ -106,3 +107,12 @@ fun MealPlan.activeMeal(time: LocalTime, maxDistance: Duration): Meal =
         .filter { (_, distance) -> distance <= maxDistance.inWholeSeconds }
         .minByOrNull { (_, distance) -> distance }
         ?.first ?: meals.firstOrNull { it.timeWindow is Meal.TimeWindow.AllDay } ?: meals.first()
+
+/** The meal whose time window contains [time], or else the nearest one. Null without meals. */
+fun MealPlan.mealAt(time: LocalTime): Meal? {
+    if (meals.isEmpty()) return null
+
+    // An all-day meal contains every time, so a nearby time range must not win over it.
+    val hasAllDay = meals.any { it.timeWindow is Meal.TimeWindow.AllDay }
+    return activeMeal(time, maxDistance = if (hasAllDay) Duration.ZERO else 1.days)
+}

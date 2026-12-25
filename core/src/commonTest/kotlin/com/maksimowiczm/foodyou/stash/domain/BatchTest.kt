@@ -13,10 +13,13 @@ import com.maksimowiczm.foodyou.common.domain.ounces
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.bread
 import com.maksimowiczm.foodyou.stash.packages
+import com.maksimowiczm.foodyou.stash.servings
+import com.maksimowiczm.foodyou.stash.weight
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
@@ -120,6 +123,75 @@ class BatchTest {
 
         assertTrue(batch.isArchived)
     }
+
+    @Test
+    fun correct_afterAnEntryTook_leavesTheTypedAmountAndFollowsLaterEdits() {
+        val batch = breadBatch(500.0).handle(take(100.0))
+        val lowered = batch.handle(correct(150.0))
+        val raised = batch.handle(correct(700.0))
+
+        assertEquals(weight(150.0), lowered.amountLeft)
+        assertEquals(weight(210.0), lowered.handle(take(40.0)).amountLeft)
+        assertEquals(weight(250.0), lowered.handle(take(0.0)).amountLeft)
+        assertEquals(weight(700.0), raised.amountLeft)
+        assertEquals(weight(800.0), raised.handle(take(0.0)).amountLeft)
+    }
+
+    @Test
+    fun correct_twice_leavesTheLastAmount() {
+        val batch = breadBatch(500.0).handle(correct(100.0)).handle(correct(300.0))
+
+        assertEquals(weight(300.0), batch.amountLeft)
+    }
+
+    @Test
+    fun correct_entryRaisedAfterwards_takesOnlyWhatIsReallyLeft() {
+        val batch = breadBatch(500.0).handle(take(300.0)).handle(correct(20.0)).handle(take(400.0))
+
+        assertEquals(320.grams, batch.taken.getValue(entryId).amount)
+        assertTrue(batch.isArchived)
+    }
+
+    @Test
+    fun correct_toZero_archivesTheBatchForGood() {
+        val batch = breadBatch(300.0).handle(take(100.0))
+        val command = correct(0.0)
+
+        assertEquals(
+            listOf(
+                BatchAmountCorrectedEvent(batch.id, weight(0.0), StashCorrectionReason.ThrownAway),
+                BatchArchivedEvent(batch.id),
+            ),
+            batch.decide(command),
+        )
+        assertEquals(emptyList(), batch.handle(command).decide(correct(100.0)))
+    }
+
+    @Test
+    fun correct_amountAlreadyLeft_producesNoEvents() {
+        val batch = breadBatch(500.0).handle(take(100.0))
+
+        assertEquals(emptyList(), batch.decide(correct(400.0)))
+        assertEquals(emptyList(), batch.handle(correct(150.0)).decide(correct(150.0)))
+    }
+
+    @Test
+    fun goneWhenLeft_lowerAmount_isTheDifferenceInTheUnitOfTheBatch() {
+        fun gone(added: FoodSnapshotQuantity, left: FoodSnapshotQuantity) =
+            Batch(BatchId(), StashId(), bread(added), addedAt).goneWhenLeft(left)
+
+        fun volume(milliliters: Int) =
+            FoodSnapshotQuantity.Volume(milliliters.milliliters, null, null)
+
+        assertEquals(bread(packages(1.5)), gone(packages(2.0), left = packages(0.5)))
+        assertEquals(bread(servings(3.0)), gone(servings(3.0), left = servings(0.0)))
+        assertEquals(bread(volume(400)), gone(volume(500), left = volume(100)))
+        assertNull(gone(packages(2.0), left = packages(2.0)))
+        assertNull(gone(packages(2.0), left = packages(3.0)))
+    }
+
+    private fun correct(grams: Double) =
+        BatchCommand.Correct(weight(grams), StashCorrectionReason.ThrownAway)
 
     private val entryId = FoodDiaryEntryId()
 
