@@ -48,6 +48,9 @@ import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
 import com.maksimowiczm.foodyou.common.domain.food.amount
+import com.maksimowiczm.foodyou.common.domain.food.type
+import com.maksimowiczm.foodyou.features.stash.StashSourceInput
+import com.maksimowiczm.foodyou.features.stash.measuredFoodOrNull
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.shared.ui.component.FavoriteIconButton
@@ -59,6 +62,7 @@ import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.formatCompact
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.SwissFoodCompositionProductId
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.swissFoodCompositionDatabaseUrl
+import com.maksimowiczm.foodyou.swissfoodcomposition.domain.toSnapshot
 import foodyou.app.generated.resources.*
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -149,6 +153,24 @@ fun AddSwissFoodCompositionDiaryEntryScreen(
                 onSelectMeal = { addFoodDiaryEntryViewModel.selectMeal(it.id) },
                 onSelectDate = addFoodDiaryEntryViewModel::selectDate,
                 onSelectTime = addFoodDiaryEntryViewModel::selectTime,
+                stashSource = {
+                    StashSourceInput(
+                        food =
+                            measuredFoodOrNull(
+                                food = details.food.toSnapshot(),
+                                amount = details.selectedQuantity.amount,
+                                type = details.selectedQuantity.type,
+                                servingQuantity = null,
+                                packageQuantity = null,
+                            ),
+                        profileIds = diaryState.selectedProfileIds,
+                        dateTime = diaryState.selectedDateTime,
+                        savedEntryId = null,
+                        chosen = diaryState.chosenStashSource,
+                        onChoose = addFoodDiaryEntryViewModel::chooseStashSource,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                },
                 modifier = modifier,
             )
         }
@@ -179,6 +201,7 @@ private fun AddSwissFoodCompositionDiaryEntryScreenContent(
     onSelectMeal: (Meal) -> Unit,
     onSelectDate: (LocalDate) -> Unit,
     onSelectTime: (LocalTime) -> Unit,
+    stashSource: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var expanded by rememberNutrientsExpanded()
@@ -282,6 +305,7 @@ private fun AddSwissFoodCompositionDiaryEntryScreenContent(
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp),
                     )
+                    stashSource()
                 }
             }
             if (scaledNutritionFacts != null) {

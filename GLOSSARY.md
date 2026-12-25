@@ -43,6 +43,10 @@ _Avoid_: Stash item, stash entry
 **Stash priority**:
 The order in which **Stashes** are searched when eaten food is subtracted.
 
+**Stash source**:
+Where a diary entry takes its food from: a **Stash**, or not from a stash. Follows the **Stash priority** unless the user chooses.
+_Avoid_: Origin, food source
+
 **Stash list**:
 All **Stashes**, ordered by **Stash priority**.
 

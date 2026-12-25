@@ -14,6 +14,8 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
+import com.maksimowiczm.foodyou.stash.application.StashService
+import com.maksimowiczm.foodyou.stash.domain.StashSource
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.channels.Channel
@@ -40,6 +42,7 @@ import kotlinx.serialization.json.Json
 class UpdateFoodDiaryEntryViewModel(
     private val entryId: FoodDiaryEntryId,
     private val foodDiaryService: FoodDiaryService,
+    private val stashService: StashService,
     mealPlanService: MealPlanService,
     accountService: AccountService,
     private val savedStateHandle: SavedStateHandle,
@@ -49,6 +52,7 @@ class UpdateFoodDiaryEntryViewModel(
         val mealId: Uuid? = null,
         val dateTime: LocalDateTime? = null,
         val profileIds: List<ProfileId>? = null,
+        val stashSource: StashSource? = null,
     )
 
     private val overrides = MutableStateFlow(restoreOverrides())
@@ -87,6 +91,7 @@ class UpdateFoodDiaryEntryViewModel(
                         overrides.dateTime
                             ?: entry.timestamp.toLocalDateTime(TimeZone.currentSystemDefault()),
                     selectedProfileIds = overrides.profileIds ?: entry.profileIds.toList(),
+                    chosenStashSource = overrides.stashSource,
                 )
             }
             .stateIn(
@@ -103,6 +108,8 @@ class UpdateFoodDiaryEntryViewModel(
     fun selectProfiles(profileIds: List<ProfileId>) = updateOverrides {
         it.copy(profileIds = profileIds)
     }
+
+    fun chooseStashSource(source: StashSource?) = updateOverrides { it.copy(stashSource = source) }
 
     fun selectDate(date: LocalDate) = updateDateTime { LocalDateTime(date, it.time) }
 
@@ -133,20 +140,17 @@ class UpdateFoodDiaryEntryViewModel(
     private fun save(newSnapshot: (current: FoodDiaryEntry) -> MeasuredFoodSnapshot) {
         val state = uiState.value as? UpdateFoodDiaryEntryUiState.Ready ?: return
 
-        viewModelScope.launch {
-            foodDiaryService.handle(
-                id = entryId,
-                command =
-                    FoodDiaryEntryCommand.Update { current ->
-                        current.copy(
-                            profileIds = state.selectedProfileIds.toSet(),
-                            snapshot = newSnapshot(current),
-                            timestamp =
-                                state.selectedDateTime.toInstant(TimeZone.currentSystemDefault()),
-                            mealId = state.selectedMeal.id,
-                        )
-                    },
+        fun edited(current: FoodDiaryEntry) =
+            current.copy(
+                profileIds = state.selectedProfileIds.toSet(),
+                snapshot = newSnapshot(current),
+                timestamp = state.selectedDateTime.toInstant(TimeZone.currentSystemDefault()),
+                mealId = state.selectedMeal.id,
             )
+
+        viewModelScope.launch {
+            state.chosenStashSource?.let { stashService.changeSource(edited(state.entry), it) }
+            foodDiaryService.handle(entryId, FoodDiaryEntryCommand.Update(::edited))
             eventBus.send(FoodDiaryEntryUpdatedUiEvent)
         }
     }

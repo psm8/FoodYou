@@ -44,20 +44,7 @@ data class Batch(
 
     /** The amount left, in the unit the batch was added in. */
     val amountLeft: FoodSnapshotQuantity
-        get() =
-            when (val added = snapshot.quantity) {
-                is FoodSnapshotQuantity.Weight ->
-                    added.copy(absoluteWeight = weightLeft.inUnit(added.absoluteWeight.unit))
-                is FoodSnapshotQuantity.Volume ->
-                    added.copy(
-                        absoluteVolume =
-                            weightLeft.grams.milliliters.inUnit(added.absoluteVolume.unit)
-                    )
-                is FoodSnapshotQuantity.Package ->
-                    added.copy(packages = added.packages * (weightLeft / weightAdded))
-                is FoodSnapshotQuantity.Serving ->
-                    added.copy(servings = added.servings * (weightLeft / weightAdded))
-            }
+        get() = snapshot.quantity.withWeight(weightLeft)
 
     val isUsedUp: Boolean
         get() = weightLeft <= negligibleWeight
@@ -68,6 +55,18 @@ data class Batch(
     private fun weightLeftAfter(taken: Map<FoodDiaryEntryId, TakenFood>): Weight =
         (weightAdded.grams - taken.values.map { it.amount }.sum().grams).coerceAtLeast(0.0).grams
 }
+
+/** This much weight, in the same unit. */
+internal fun FoodSnapshotQuantity.withWeight(weight: Weight): FoodSnapshotQuantity =
+    when (this) {
+        is FoodSnapshotQuantity.Weight -> copy(absoluteWeight = weight.inUnit(absoluteWeight.unit))
+        is FoodSnapshotQuantity.Volume ->
+            copy(absoluteVolume = weight.grams.milliliters.inUnit(absoluteVolume.unit))
+        is FoodSnapshotQuantity.Package ->
+            copy(packages = packages * (weight / absoluteQuantity.forceWeight()))
+        is FoodSnapshotQuantity.Serving ->
+            copy(servings = servings * (weight / absoluteQuantity.forceWeight()))
+    }
 
 /**
  * False for an amount of zero, and for a package or serving size of zero, which remote products can

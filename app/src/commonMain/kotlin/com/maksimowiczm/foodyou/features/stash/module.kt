@@ -13,4 +13,5 @@ internal fun Module.stash() {
     }
     viewModelOf(::AddToStashViewModel)
     viewModelOf(::StashListViewModel)
+    viewModelOf(::StashSourceViewModel)
 }

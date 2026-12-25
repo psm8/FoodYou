@@ -24,6 +24,7 @@ import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
+import com.maksimowiczm.foodyou.stash.domain.StashSource
 import com.maksimowiczm.foodyou.userproduct.application.UserProductService
 import com.maksimowiczm.foodyou.userproduct.domain.UserProduct
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductBarcode
@@ -162,11 +163,66 @@ class StashIntegrationTest {
         }
     }
 
+    @Test
+    fun logging_not_from_stash_leaves_the_stash_unchanged() = runTest {
+        runKoin {
+            addBread()
+
+            val id = FoodDiaryEntryId()
+            get<StashService>().chooseSource(id, StashSource.NotFromStash)
+            logBread(100.0, id)
+            // Logged later, so the entry before it has been handled when this one is taken.
+            logBread(200.0)
+
+            waitForPackagesLeft(1.6)
+        }
+    }
+
+    @Test
+    fun changing_the_source_gives_back_at_home_and_lowers_work() = runTest {
+        runKoin {
+            val stashService: StashService = get()
+            val homeId = StashId()
+            val workId = StashId()
+            stashService.handle(StashListCommand.Create(homeId, "Home"))
+            stashService.handle(StashListCommand.Create(workId, "Work"))
+            stashService.addFoods(listOf(bread), homeId, addedAt)
+            stashService.addFoods(listOf(bread), workId, addedAt)
+            val entryId = logBread(250.0)
+            waitForPackagesLeft(mapOf(homeId to 1.5, workId to 2.0))
+
+            val entry = get<FoodDiaryService>().observe(entryId).first()!!
+            stashService.changeSource(entry, StashSource.FromStash(workId))
+            waitForPackagesLeft(mapOf(homeId to 2.0, workId to 1.5))
+
+            get<FoodDiaryService>()
+                .handle(
+                    entryId,
+                    FoodDiaryEntryCommand.Update { it.copy(snapshot = bread(500.0)) },
+                )
+            waitForPackagesLeft(mapOf(homeId to 2.0, workId to 1.0))
+
+            val released = stashService.observeStashesFor(entryId).first().released
+            val atHome = stashService.observeBatches().first().single { it.stashId == homeId }
+            assertEquals(setOf(atHome.id), released)
+        }
+    }
+
+    private suspend fun Koin.waitForPackagesLeft(packages: Map<StashId, Double>) {
+        val expected = packages.mapValues { PackageQuantity(it.value) }
+        val _ =
+            get<StashService>().observeBatches().first { batches ->
+                batches.associate { it.stashId to it.amountLeft.toQuantity() } == expected
+            }
+    }
+
     private suspend fun Koin.addBread() =
         get<StashService>().addFoods(snapshots = listOf(bread), stashId = null, addedAt = addedAt)
 
-    private suspend fun Koin.logBread(grams: Double): FoodDiaryEntryId {
-        val id = FoodDiaryEntryId()
+    private suspend fun Koin.logBread(
+        grams: Double,
+        id: FoodDiaryEntryId = FoodDiaryEntryId(),
+    ): FoodDiaryEntryId {
         get<FoodDiaryService>()
             .handle(
                 id,

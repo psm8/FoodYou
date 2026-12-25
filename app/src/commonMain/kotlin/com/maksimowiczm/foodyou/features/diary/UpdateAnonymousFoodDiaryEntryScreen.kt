@@ -72,6 +72,7 @@ fun UpdateAnonymousFoodDiaryEntryScreen(
     onSelectDate: (LocalDate) -> Unit,
     onSelectTime: (LocalTime) -> Unit,
     onSelectProfiles: (List<ProfileUiState>) -> Unit,
+    stashSource: @Composable (MeasuredFoodSnapshot?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: UpdateAnonymousFoodDiaryEntryViewModel = koinViewModel {
@@ -135,6 +136,7 @@ fun UpdateAnonymousFoodDiaryEntryScreen(
                 onSelectMeal = onSelectMeal,
                 onSelectDate = onSelectDate,
                 onSelectTime = onSelectTime,
+                stashSource = { stashSource(uiState.relinkedSnapshot) },
                 modifier = modifier,
             )
         }
@@ -170,6 +172,7 @@ private fun UpdateAnonymousFoodDiaryEntryScreenContent(
     onSelectMeal: (Meal) -> Unit,
     onSelectDate: (LocalDate) -> Unit,
     onSelectTime: (LocalTime) -> Unit,
+    stashSource: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var expanded by rememberNutrientsExpanded()
@@ -281,6 +284,7 @@ private fun UpdateAnonymousFoodDiaryEntryScreenContent(
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp),
                     )
+                    stashSource()
                 }
             }
             if (scaledNutritionFacts != null) {

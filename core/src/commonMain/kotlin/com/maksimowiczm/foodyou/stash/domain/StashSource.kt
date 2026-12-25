@@ -1,0 +1,55 @@
+@file:MustUseReturnValues
+
+package com.maksimowiczm.foodyou.stash.domain
+
+import com.maksimowiczm.foodyou.common.Decider
+import kotlinx.serialization.Serializable
+
+/** Where the user wants a diary entry to take its food from. */
+@Serializable
+sealed interface StashSource {
+    @Serializable data class FromStash(val stashId: StashId) : StashSource
+
+    @Serializable data object NotFromStash : StashSource
+}
+
+internal fun Batch.isIn(source: StashSource): Boolean =
+    when (source) {
+        is StashSource.FromStash -> stashId == source.stashId
+        StashSource.NotFromStash -> false
+    }
+
+/**
+ * The last choice made for a diary entry. [released] holds the batches the entry had used and let
+ * go of. They are batches and not a stash, because a batch can move to another stash.
+ */
+data class ChosenSource(val source: StashSource, val released: Set<BatchId>)
+
+fun ChosenSource?.decide(command: StashSourceCommand): List<StashSourceEvent> =
+    when (command) {
+        is StashSourceCommand.Choose ->
+            if (this == ChosenSource(command.source, command.released)) emptyList()
+            else
+                listOf(
+                    StashSourceChosenEvent(
+                        diaryEntryId = command.diaryEntryId,
+                        source = command.source,
+                        releasedBatchIds = command.released,
+                    )
+                )
+    }
+
+fun ChosenSource?.apply(event: StashSourceEvent): ChosenSource? =
+    when (event) {
+        is StashSourceChosenEvent -> ChosenSource(event.source, event.releasedBatchIds)
+    }
+
+fun Iterable<StashSourceEvent>.toChosenSource(): ChosenSource? =
+    fold(null) { state, event -> state.apply(event) }
+
+val stashSourceDecider =
+    Decider<StashSourceCommand, StashSourceEvent, ChosenSource?>(
+        decide = { command, state -> state.decide(command) },
+        evolve = { state, event -> state.apply(event) },
+        initialState = null,
+    )
