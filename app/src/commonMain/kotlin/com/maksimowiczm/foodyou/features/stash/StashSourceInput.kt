@@ -91,22 +91,16 @@ internal fun StashSourceInput(
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // The ingredients of a recipe can come from several stashes at once.
-                if (preview.withoutPick.size > 1)
-                    FilterChip(
-                        selected = preview.selected == null,
-                        onClick = { onChoose(null) },
-                        label = { Text(preview.withoutPick.joinToString(" + ") { it.name }) },
-                    )
-                if (preview.automatic.isNotEmpty())
-                    FilterChip(
-                        selected = preview.selected == StashSource.Automatic,
-                        onClick = { onChoose(StashSource.Automatic) },
-                        label = { Text(preview.automatic.joinToString(" + ") { it.name }) },
-                    )
+                val combined =
+                    listOf(null to preview.withoutPick, StashSource.Automatic to preview.automatic)
+                        .filter { (_, stashes) -> stashes.size > 1 }
+                        .map { (source, stashes) ->
+                            source to stashes.joinToString(" + ") { it.name }
+                        }
                 val names = preview.stashes.map { StashSource.FromStash(it.id) to it.name }
                 val none =
                     StashSource.NotFromStash to stringResource(Res.string.action_not_from_stash)
-                (names + none).forEach { (source, name) ->
+                (combined + names + none).forEach { (source, name) ->
                     FilterChip(
                         selected = source == preview.selected,
                         onClick = { onChoose(source.takeIf { it != preview.current }) },

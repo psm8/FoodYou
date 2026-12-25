@@ -587,6 +587,20 @@ class StashFoodDiarySynchronizerTest {
     }
 
     @Test
+    fun changeSource_backToAutomaticAfterUsingUpTheBreadAtWork_takesNoNewBreadAtHome() =
+        runStashTest {
+            add(bread(200.0), stashId = work)
+            add(cheese(500.0), stashId = home)
+            val id = log(toast(300.0))
+            add(bread(500.0), stashId = home)
+
+            changeSource(id, StashSource.NotFromStash)
+            changeSource(id, StashSource.Automatic)
+
+            assertEquals(listOf(weight(400.0), weight(500.0)), left())
+        }
+
+    @Test
     fun changeSource_backToTheUsedUpDish_takesNoIngredients() = runStashTest {
         add(toast(200.0), stashId = home)
         add(bread(500.0), stashId = home)
