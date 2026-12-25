@@ -11,8 +11,8 @@ sealed interface StashSource {
     @Serializable data class FromStash(val stashId: StashId) : StashSource
 
     /**
-     * Every food from the first stash that has it. An entry without a choice does the same, so this
-     * is stored only to go back to it.
+     * Every food from the stash where the entry used it up, or else from the first stash that has
+     * it. An entry without a choice does the same, so this is stored only to go back to it.
      */
     @Serializable data object Automatic : StashSource
 
