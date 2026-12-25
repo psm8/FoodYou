@@ -6,6 +6,7 @@ import com.maksimowiczm.foodyou.account.domain.Profile
 import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
+import com.maksimowiczm.foodyou.features.stash.StashCardUiState
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.fooddiary.domain.QuickFoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
@@ -21,6 +22,7 @@ data class HomeUiState(
     val meals: List<HomeMealState> = emptyList(),
     val activeMealId: MealId? = null,
     val homeCardsOrder: List<HomeCard> = HomeCard.defaultOrder,
+    val stashCard: StashCardUiState? = null,
 ) {
     val selectedProfile = profiles.singleOrNull { it.id == selectedProfileId }
     val activeMeal =

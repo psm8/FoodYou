@@ -310,6 +310,8 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         onQuickEntry = {
                             backStack.add(FoodYouNavHostRoute.UpdateQuickDiaryEntry(it))
                         },
+                        onStashes = { backStack.add(StashList) },
+                        onAddToStash = { backStack.add(StashFoodSearch) },
                         initialQuery = it.initialQuery,
                     )
                 }

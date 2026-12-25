@@ -390,6 +390,7 @@
     <string name="description_first_stash">A stash named “Home” will be created</string>
     <string name="description_no_stashes">Keep track of the food you have but have not eaten yet. Add your first food and a stash named “Home” is created for it.</string>
     <string name="neutral_stash_is_empty">No food in this stash</string>
+    <string name="neutral_no_food_in_stashes" description="Shown on the home screen when no stash has food">No food in your stash yet</string>
     <string name="neutral_added_on" description="Date the food was added to the stash">Added %1$s</string>
     <plurals name="neutral_foods_to_add" description="Number of foods waiting to be saved to a stash">
         <item quantity="one">%1$d food</item>
