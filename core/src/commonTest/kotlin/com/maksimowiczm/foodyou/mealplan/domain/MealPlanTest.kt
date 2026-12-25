@@ -5,7 +5,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
-import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.minutes
 import kotlin.uuid.Uuid
 import kotlinx.datetime.LocalTime
@@ -405,7 +404,6 @@ class MealPlanTest {
 
         assertEquals(lunch, plan.mealAt(LocalTime.parse("17:00")))
         assertEquals(late, plan.mealAt(LocalTime.parse("06:00")))
-        assertNull(MealPlan().mealAt(LocalTime.parse("13:00")))
     }
 
     private fun range(start: String, end: String) =

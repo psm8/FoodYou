@@ -129,8 +129,12 @@ private fun Batch.setTaken(diaryEntryId: FoodDiaryEntryId, wanted: TakenFood): L
 }
 
 private fun Batch.correct(command: BatchCommand.Correct): List<BatchEvent> {
-    val event = BatchAmountCorrectedEvent(id, command.amountLeft, command.reason)
-    return if (apply(event) == this) emptyList() else archivedIfUsedUpBy(event)
+    if (correctedTo(command.amountLeft) == this) return emptyList()
+
+    val isLowered = goneWhenLeft(command.amountLeft) != null
+    require(!isLowered || command.reason != null) { "Lowering an amount needs a reason" }
+    val reason = command.reason.takeIf { isLowered }
+    return archivedIfUsedUpBy(BatchAmountCorrectedEvent(id, command.amountLeft, reason))
 }
 
 private fun Batch.archivedIfUsedUpBy(event: BatchEvent): List<BatchEvent> {

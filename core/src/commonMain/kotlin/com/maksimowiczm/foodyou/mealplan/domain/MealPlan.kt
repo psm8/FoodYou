@@ -108,10 +108,8 @@ fun MealPlan.activeMeal(time: LocalTime, maxDistance: Duration): Meal =
         .minByOrNull { (_, distance) -> distance }
         ?.first ?: meals.firstOrNull { it.timeWindow is Meal.TimeWindow.AllDay } ?: meals.first()
 
-/** The meal whose time window contains [time], or else the nearest one. Null without meals. */
-fun MealPlan.mealAt(time: LocalTime): Meal? {
-    if (meals.isEmpty()) return null
-
+/** The meal whose time window contains [time], or else the nearest one. */
+fun MealPlan.mealAt(time: LocalTime): Meal {
     // An all-day meal contains every time, so a nearby time range must not win over it.
     val hasAllDay = meals.any { it.timeWindow is Meal.TimeWindow.AllDay }
     return activeMeal(time, maxDistance = if (hasAllDay) Duration.ZERO else 1.days)
