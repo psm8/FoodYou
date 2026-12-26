@@ -44,12 +44,14 @@ import com.maksimowiczm.foodyou.capabilities.fooddetails.rememberQuantityFormFie
 import com.maksimowiczm.foodyou.capabilities.fooddetails.swissfoodcomposition.SwissFoodCompositionDetailsUiState
 import com.maksimowiczm.foodyou.capabilities.fooddetails.swissfoodcomposition.SwissFoodCompositionDetailsViewModel
 import com.maksimowiczm.foodyou.common.domain.ProfileId
+import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.Nutrient
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
 import com.maksimowiczm.foodyou.common.domain.food.amount
 import com.maksimowiczm.foodyou.common.domain.food.toQuantity
+import com.maksimowiczm.foodyou.features.stash.withQuantityOrNull
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.shared.ui.component.FavoriteIconButton
@@ -85,6 +87,7 @@ fun UpdateSwissFoodCompositionDiaryEntryScreen(
     onSelectDate: (LocalDate) -> Unit,
     onSelectTime: (LocalTime) -> Unit,
     onSelectProfiles: (List<ProfileUiState>) -> Unit,
+    stashSource: @Composable (MeasuredFoodSnapshot?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val foodViewModel: SwissFoodCompositionDetailsViewModel = koinViewModel {
@@ -140,6 +143,9 @@ fun UpdateSwissFoodCompositionDiaryEntryScreen(
                 onSelectMeal = onSelectMeal,
                 onSelectDate = onSelectDate,
                 onSelectTime = onSelectTime,
+                stashSource = {
+                    stashSource(entry.snapshot.withQuantityOrNull(it.selectedQuantity))
+                },
                 modifier = modifier,
             )
         }
@@ -170,6 +176,7 @@ private fun UpdateSwissFoodCompositionDiaryEntryScreenContent(
     onSelectMeal: (Meal) -> Unit,
     onSelectDate: (LocalDate) -> Unit,
     onSelectTime: (LocalTime) -> Unit,
+    stashSource: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var expanded by rememberNutrientsExpanded()
@@ -273,6 +280,7 @@ private fun UpdateSwissFoodCompositionDiaryEntryScreenContent(
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp),
                     )
+                    stashSource()
                 }
             }
             if (scaledNutritionFacts != null) {

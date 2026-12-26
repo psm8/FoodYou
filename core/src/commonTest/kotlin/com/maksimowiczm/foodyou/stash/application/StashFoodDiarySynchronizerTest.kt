@@ -28,6 +28,9 @@ import com.maksimowiczm.foodyou.stash.FakeEventStore
 import com.maksimowiczm.foodyou.stash.bread
 import com.maksimowiczm.foodyou.stash.breadFood
 import com.maksimowiczm.foodyou.stash.cheese
+import com.maksimowiczm.foodyou.stash.domain.StashId
+import com.maksimowiczm.foodyou.stash.domain.StashListCommand
+import com.maksimowiczm.foodyou.stash.domain.StashSource
 import com.maksimowiczm.foodyou.stash.packages
 import com.maksimowiczm.foodyou.stash.profile
 import com.maksimowiczm.foodyou.stash.weight
@@ -328,6 +331,151 @@ class StashFoodDiarySynchronizerTest {
         assertEquals(listOf(weight(500.0)), left())
     }
 
+    @Test
+    fun log_notFromStash_changesNoStashNowOrLater() = runStashTest {
+        add(bread(500.0))
+        val mealId = MealId()
+
+        val id = log(bread(200.0), mealId = mealId, source = StashSource.NotFromStash)
+        assertEquals(listOf(weight(500.0)), left())
+
+        edit(id) { it.copy(snapshot = bread(300.0)) }
+        assertEquals(listOf(weight(500.0)), left())
+
+        synchronizer.handle(
+            FoodDiaryEntryCreatedEntryEvent(id, setOf(profile), bread(200.0), mealId, friday)
+        )
+        assertEquals(listOf(weight(500.0)), left())
+    }
+
+    @Test
+    fun log_fromTheSecondStash_leavesTheFirstUnchanged() = runStashTest {
+        add(bread(500.0), stashId = home)
+        add(bread(300.0), stashId = work)
+
+        log(bread(200.0), source = StashSource.FromStash(work))
+
+        assertEquals(listOf(weight(500.0), weight(100.0)), left())
+    }
+
+    @Test
+    fun changeSource_fromHomeToWork_givesBackAtHomeAndLowersWork() = runStashTest {
+        add(bread(500.0), stashId = home)
+        add(bread(300.0), stashId = work)
+        val mealId = MealId()
+        val id = log(bread(200.0), mealId = mealId)
+
+        changeSource(id, StashSource.FromStash(work))
+        assertEquals(listOf(weight(500.0), weight(100.0)), left())
+
+        edit(id) { it.copy(snapshot = bread(250.0)) }
+        assertEquals(listOf(weight(500.0), weight(50.0)), left())
+
+        synchronizer.handle(
+            FoodDiaryEntryCreatedEntryEvent(id, setOf(profile), bread(200.0), mealId, friday)
+        )
+        assertEquals(listOf(weight(500.0), weight(50.0)), left())
+
+        edit(id) { null }
+        assertEquals(listOf(weight(500.0), weight(300.0)), left())
+    }
+
+    @Test
+    fun changeSource_toNotFromStash_givesTheFoodBackForGood() = runStashTest {
+        add(bread(500.0), stashId = home)
+        val id = log(bread(200.0))
+
+        changeSource(id, StashSource.NotFromStash)
+        edit(id) { it.copy(snapshot = bread(300.0)) }
+
+        assertEquals(listOf(weight(500.0)), left())
+    }
+
+    @Test
+    fun changeSource_toWorkAndBackHome_takesFromHomeAgain() = runStashTest {
+        add(bread(500.0), stashId = home)
+        add(bread(300.0), stashId = work)
+        val id = log(bread(200.0))
+
+        changeSource(id, StashSource.FromStash(work))
+        changeSource(id, StashSource.FromStash(home))
+        edit(id) { it.copy(snapshot = bread(100.0)) }
+
+        assertEquals(listOf(weight(400.0), weight(300.0)), left())
+    }
+
+    @Test
+    fun changeSource_awayFromAUsedUpBatch_takesTheWholeAmountAndLeavesItUsedUp() = runStashTest {
+        add(bread(200.0), stashId = home)
+        add(bread(300.0), stashId = work)
+        val id = log(bread(200.0))
+
+        changeSource(id, StashSource.FromStash(work))
+        assertEquals(listOf(weight(100.0)), left())
+
+        edit(id) { it.copy(snapshot = bread(250.0)) }
+        assertEquals(listOf(weight(50.0)), left())
+    }
+
+    @Test
+    fun changeSource_backToTheUsedUpBatch_takesNothingFromTheNewBread() = runStashTest {
+        add(bread(200.0), stashId = home)
+        add(bread(300.0), stashId = work)
+        val id = log(bread(200.0))
+        add(bread(500.0), stashId = home)
+
+        changeSource(id, StashSource.FromStash(work))
+        changeSource(id, StashSource.FromStash(home))
+
+        assertEquals(listOf(weight(300.0), weight(500.0)), left())
+    }
+
+    @Test
+    fun changeSource_withARaisedAmount_doesNotUseUpTheOldSource() = runStashTest {
+        add(bread(250.0), stashId = home)
+        add(bread(500.0), stashId = work)
+        val id = log(bread(200.0))
+        val raised: (FoodDiaryEntry) -> FoodDiaryEntry = { it.copy(snapshot = bread(400.0)) }
+
+        save(id, StashSource.FromStash(work), raised)
+
+        assertEquals(listOf(weight(250.0), weight(100.0)), left())
+    }
+
+    @Test
+    fun changeSource_entryThatUsedNoBatch_startsUsingTheStash() = runStashTest {
+        val id = log(bread(200.0))
+        add(bread(500.0), stashId = home)
+
+        changeSource(id, StashSource.FromStash(home))
+
+        assertEquals(listOf(weight(300.0)), left())
+    }
+
+    @Test
+    fun edit_dateMovedAwayAndBack_takesFromHomeAgainDespiteBreadAtWork() = runStashTest {
+        add(bread(500.0), addedAt = friday, stashId = home)
+        add(bread(300.0), addedAt = monday, stashId = work)
+        val id = log(bread(200.0))
+
+        save(id, source = null) { it.copy(timestamp = friday - 2.days) }
+        assertEquals(listOf(weight(300.0), weight(500.0)), left())
+
+        save(id, source = null) { it.copy(timestamp = friday) }
+        assertEquals(listOf(weight(300.0), weight(300.0)), left())
+    }
+
+    @Test
+    fun edit_notFromStashPickedWhileNoStashCanFeedTheEntry_takesNothingLater() = runStashTest {
+        add(bread(500.0), addedAt = friday, stashId = home)
+        val id = log(bread(200.0))
+
+        save(id, StashSource.NotFromStash) { it.copy(timestamp = friday - 2.days) }
+        save(id, source = null) { it.copy(timestamp = friday) }
+
+        assertEquals(listOf(weight(500.0)), left())
+    }
+
     private fun runStashTest(block: suspend Fixture.() -> Unit) = runTest {
         Fixture(this).block()
     }
@@ -383,15 +531,35 @@ class StashFoodDiarySynchronizerTest {
                 },
             )
         val synchronizer = StashFoodDiarySynchronizer(stash, diary)
+        val home = StashId()
+        val work = StashId()
 
         init {
             val _ = notifier.subscribe(test.backgroundScope, synchronizer)
             test.runCurrent()
         }
 
-        suspend fun add(food: MeasuredFoodSnapshot, addedAt: Instant = monday) {
+        suspend fun add(
+            food: MeasuredFoodSnapshot,
+            addedAt: Instant = monday,
+            stashId: StashId? = null,
+        ) {
             test.runCurrent()
-            stash.addFoods(listOf(food), stashId = null, addedAt = addedAt)
+            if (stashId != null) {
+                stash.handle(StashListCommand.Create(home, "Home"))
+                stash.handle(StashListCommand.Create(work, "Work"))
+            }
+            stash.addFoods(listOf(food), stashId = stashId, addedAt = addedAt)
+        }
+
+        suspend fun changeSource(
+            id: FoodDiaryEntryId,
+            source: StashSource?,
+            change: (FoodDiaryEntry) -> FoodDiaryEntry = { it },
+        ) {
+            test.runCurrent()
+            val saved = checkNotNull(diary.observe(id).first())
+            stash.changeSource(change(saved), saved, source)
         }
 
         suspend fun log(
@@ -399,10 +567,22 @@ class StashFoodDiarySynchronizerTest {
             at: Instant = friday,
             profiles: Set<ProfileId> = setOf(profile),
             mealId: MealId = MealId(),
+            source: StashSource? = null,
         ): FoodDiaryEntryId {
             val id = FoodDiaryEntryId()
+            stash.chooseSource(FoodDiaryEntry(id, profiles, food, at, mealId), source)
             diary.handle(id, FoodDiaryEntryCommand.Create(id, profiles, food, mealId, at))
             return id
+        }
+
+        /** Saves the entry form. */
+        suspend fun save(
+            id: FoodDiaryEntryId,
+            source: StashSource?,
+            change: (FoodDiaryEntry) -> FoodDiaryEntry,
+        ) {
+            changeSource(id, source, change)
+            edit(id, change)
         }
 
         suspend fun edit(id: FoodDiaryEntryId, change: (FoodDiaryEntry) -> FoodDiaryEntry?) =

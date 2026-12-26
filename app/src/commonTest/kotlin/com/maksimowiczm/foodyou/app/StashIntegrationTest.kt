@@ -24,6 +24,7 @@ import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
+import com.maksimowiczm.foodyou.stash.domain.StashSource
 import com.maksimowiczm.foodyou.userproduct.application.UserProductService
 import com.maksimowiczm.foodyou.userproduct.domain.UserProduct
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductBarcode
@@ -160,6 +161,40 @@ class StashIntegrationTest {
 
             waitForPackagesLeft(2.0)
         }
+    }
+
+    @Test
+    fun changing_the_source_gives_back_at_home_and_lowers_work() = runTest {
+        runKoin {
+            val stashService: StashService = get()
+            val homeId = StashId()
+            val workId = StashId()
+            stashService.handle(StashListCommand.Create(homeId, "Home"))
+            stashService.handle(StashListCommand.Create(workId, "Work"))
+            stashService.addFoods(listOf(bread), homeId, addedAt)
+            stashService.addFoods(listOf(bread), workId, addedAt)
+            val entryId = logBread(250.0)
+            waitForPackagesLeft(mapOf(homeId to 1.5, workId to 2.0))
+
+            val entry = get<FoodDiaryService>().observe(entryId).first()!!
+            stashService.changeSource(entry, saved = entry, StashSource.FromStash(workId))
+            waitForPackagesLeft(mapOf(homeId to 2.0, workId to 1.5))
+
+            get<FoodDiaryService>()
+                .handle(
+                    entryId,
+                    FoodDiaryEntryCommand.Update { it.copy(snapshot = bread(500.0)) },
+                )
+            waitForPackagesLeft(mapOf(homeId to 2.0, workId to 1.0))
+        }
+    }
+
+    private suspend fun Koin.waitForPackagesLeft(packages: Map<StashId, Double>) {
+        val expected = packages.mapValues { PackageQuantity(it.value) }
+        val _ =
+            get<StashService>().observeBatches().first { batches ->
+                batches.associate { it.stashId to it.amountLeft.toQuantity() } == expected
+            }
     }
 
     private suspend fun Koin.addBread() =

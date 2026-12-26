@@ -16,6 +16,8 @@ import com.maksimowiczm.foodyou.stash.domain.BatchArchivedEvent
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashCreatedEvent
 import com.maksimowiczm.foodyou.stash.domain.StashId
+import com.maksimowiczm.foodyou.stash.domain.StashSource
+import com.maksimowiczm.foodyou.stash.domain.StashSourceChosenEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
@@ -129,6 +131,49 @@ class StashEventMappingTest {
             ),
             stored(BatchArchivedEvent(batchId)),
         )
+    }
+
+    @Test
+    fun stashSourceChosen_keepsStoredFormat() {
+        val event =
+            StashSourceChosenEvent(
+                diaryEntryId = FoodDiaryEntryId(Uuid.parse("33333333-3333-3333-3333-333333333333")),
+                source = StashSource.FromStash(stashId),
+                releasedBatchIds = setOf(batchId),
+            )
+
+        assertEquals(
+            Json.parseToJsonElement(
+                """
+                {
+                    "type": "com.maksimowiczm.foodyou.stash.domain.StashSourceChosenEvent",
+                    "diaryEntryId": {"id": "33333333-3333-3333-3333-333333333333"},
+                    "source": {
+                        "type": "com.maksimowiczm.foodyou.stash.domain.StashSource.FromStash",
+                        "stashId": {"value": "11111111-1111-1111-1111-111111111111"}
+                    },
+                    "releasedBatchIds": [{"value": "22222222-2222-2222-2222-222222222222"}]
+                }
+                """
+            ),
+            stored(event),
+        )
+        assertEquals(event, DomainEventMapper.toDomainEvent(entity(event)))
+    }
+
+    @Test
+    fun stashSourceChosen_notFromStash_keepsStoredFormat() {
+        val event = StashSourceChosenEvent(FoodDiaryEntryId(), StashSource.NotFromStash, emptySet())
+
+        assertEquals(
+            Json.parseToJsonElement(
+                """
+                {"type": "com.maksimowiczm.foodyou.stash.domain.StashSource.NotFromStash"}
+                """
+            ),
+            stored(event)["source"],
+        )
+        assertEquals(event, DomainEventMapper.toDomainEvent(entity(event)))
     }
 
     private fun stored(event: DomainEvent): JsonObject =

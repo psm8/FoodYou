@@ -59,6 +59,7 @@ import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.formatCompact
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.SwissFoodCompositionProductId
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.swissFoodCompositionDatabaseUrl
+import com.maksimowiczm.foodyou.swissfoodcomposition.domain.toSnapshot
 import foodyou.app.generated.resources.*
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -149,6 +150,16 @@ fun AddSwissFoodCompositionDiaryEntryScreen(
                 onSelectMeal = { addFoodDiaryEntryViewModel.selectMeal(it.id) },
                 onSelectDate = addFoodDiaryEntryViewModel::selectDate,
                 onSelectTime = addFoodDiaryEntryViewModel::selectTime,
+                stashSource = {
+                    AddDiaryEntryStashSource(
+                        food = details.food.toSnapshot(),
+                        quantity = details.selectedQuantity,
+                        servingQuantity = null,
+                        packageQuantity = null,
+                        diaryState = diaryState,
+                        onChoose = addFoodDiaryEntryViewModel::chooseStashSource,
+                    )
+                },
                 modifier = modifier,
             )
         }
@@ -179,6 +190,7 @@ private fun AddSwissFoodCompositionDiaryEntryScreenContent(
     onSelectMeal: (Meal) -> Unit,
     onSelectDate: (LocalDate) -> Unit,
     onSelectTime: (LocalTime) -> Unit,
+    stashSource: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var expanded by rememberNutrientsExpanded()
@@ -282,6 +294,7 @@ private fun AddSwissFoodCompositionDiaryEntryScreenContent(
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp),
                     )
+                    stashSource()
                 }
             }
             if (scaledNutritionFacts != null) {

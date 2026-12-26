@@ -13,6 +13,7 @@ import com.maksimowiczm.foodyou.common.domain.food.Quantity
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralProduct
 import com.maksimowiczm.foodyou.fooddatacentral.domain.toSnapshot
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
@@ -20,6 +21,8 @@ import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsProduct
 import com.maksimowiczm.foodyou.openfoodfacts.domain.toSnapshot
 import com.maksimowiczm.foodyou.shared.ui.extension.now
+import com.maksimowiczm.foodyou.stash.application.StashService
+import com.maksimowiczm.foodyou.stash.domain.StashSource
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.SwissFoodCompositionProduct
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.toSnapshot
 import com.maksimowiczm.foodyou.userproduct.domain.UserProduct
@@ -28,6 +31,7 @@ import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipe
 import com.maksimowiczm.foodyou.userrecipe.domain.toSnapshot
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -42,6 +46,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -54,6 +59,7 @@ class AddFoodDiaryEntryViewModel(
     private val initialMealId: MealId,
     initialDate: LocalDate?,
     private val foodDiaryService: FoodDiaryService,
+    private val stashService: StashService,
     mealPlanService: MealPlanService,
     appProfileManager: AppProfileManager,
     accountService: AccountService,
@@ -65,6 +71,7 @@ class AddFoodDiaryEntryViewModel(
         val mealId: Uuid? = null,
         val dateTime: LocalDateTime? = null,
         val profileIds: List<ProfileId>? = null,
+        val stashSource: StashSource? = null,
     )
 
     private val overrides = MutableStateFlow(restoreOverrides())
@@ -115,6 +122,7 @@ class AddFoodDiaryEntryViewModel(
                     selectedMeal = selectedMeal,
                     selectedDateTime = overrides.dateTime ?: initialDateTime,
                     selectedProfileIds = overrides.profileIds ?: initialProfileIds,
+                    chosenStashSource = overrides.stashSource,
                 )
             }
             .stateIn(
@@ -132,6 +140,8 @@ class AddFoodDiaryEntryViewModel(
         it.copy(profileIds = profileIds)
     }
 
+    fun chooseStashSource(source: StashSource?) = updateOverrides { it.copy(stashSource = source) }
+
     fun selectDate(date: LocalDate) = updateDateTime { LocalDateTime(date, it.time) }
 
     fun selectTime(time: LocalTime) = updateDateTime { LocalDateTime(it.date, time) }
@@ -144,21 +154,32 @@ class AddFoodDiaryEntryViewModel(
     private fun create(snapshot: MeasuredFoodSnapshot) {
         val state = uiState.value as? AddFoodDiaryEntryUiState.Ready ?: return
 
-        viewModelScope.launch {
-            val entryId = FoodDiaryEntryId()
-            foodDiaryService.handle(
-                id = entryId,
-                command =
-                    FoodDiaryEntryCommand.Create(
-                        id = entryId,
-                        profileIds = state.selectedProfileIds.toSet(),
-                        snapshot = snapshot,
-                        mealId = state.selectedMeal.id,
-                        entryTimestamp =
-                            state.selectedDateTime.toInstant(TimeZone.currentSystemDefault()),
-                    ),
+        val entry =
+            FoodDiaryEntry(
+                id = FoodDiaryEntryId(),
+                profileIds = state.selectedProfileIds.toSet(),
+                snapshot = snapshot,
+                timestamp = state.selectedDateTime.toInstant(TimeZone.currentSystemDefault()),
+                mealId = state.selectedMeal.id,
             )
-            eventBus.send(FoodDiaryEntryCreatedUiEvent(entryId))
+
+        viewModelScope.launch {
+            // Leaving the form must not store the source without the entry.
+            withContext(NonCancellable) {
+                stashService.chooseSource(entry, state.chosenStashSource)
+                foodDiaryService.handle(
+                    id = entry.id,
+                    command =
+                        FoodDiaryEntryCommand.Create(
+                            id = entry.id,
+                            profileIds = entry.profileIds,
+                            snapshot = entry.snapshot,
+                            mealId = state.selectedMeal.id,
+                            entryTimestamp = entry.timestamp,
+                        ),
+                )
+            }
+            eventBus.send(FoodDiaryEntryCreatedUiEvent(entry.id))
         }
     }
 

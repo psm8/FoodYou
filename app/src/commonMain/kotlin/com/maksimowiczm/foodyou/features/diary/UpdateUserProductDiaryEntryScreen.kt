@@ -40,12 +40,14 @@ import com.maksimowiczm.foodyou.common.domain.FileUri
 import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
+import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.Nutrient
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
 import com.maksimowiczm.foodyou.common.domain.food.amount
 import com.maksimowiczm.foodyou.common.domain.food.toQuantity
+import com.maksimowiczm.foodyou.features.stash.withQuantityOrNull
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.shared.ui.component.FavoriteIconButton
@@ -83,6 +85,7 @@ fun UpdateUserProductDiaryEntryScreen(
     onSelectDate: (LocalDate) -> Unit,
     onSelectTime: (LocalTime) -> Unit,
     onSelectProfiles: (List<ProfileUiState>) -> Unit,
+    stashSource: @Composable (MeasuredFoodSnapshot?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val foodViewModel: UserProductDetailsViewModel = koinViewModel {
@@ -151,6 +154,9 @@ fun UpdateUserProductDiaryEntryScreen(
                 onSelectMeal = onSelectMeal,
                 onSelectDate = onSelectDate,
                 onSelectTime = onSelectTime,
+                stashSource = {
+                    stashSource(entry.snapshot.withQuantityOrNull(uiState.selectedQuantity))
+                },
                 modifier = modifier,
             )
         }
@@ -189,6 +195,7 @@ private fun UpdateUserProductDiaryEntryScreenContent(
     onSelectMeal: (Meal) -> Unit,
     onSelectDate: (LocalDate) -> Unit,
     onSelectTime: (LocalTime) -> Unit,
+    stashSource: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
 
@@ -294,6 +301,7 @@ private fun UpdateUserProductDiaryEntryScreenContent(
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp),
                     )
+                    stashSource()
                 }
             }
             if (scaledNutritionFacts != null) {

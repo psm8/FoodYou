@@ -8,6 +8,7 @@ import com.maksimowiczm.foodyou.common.domain.food.forceWeight
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.domain.sum
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -19,41 +20,44 @@ import kotlinx.datetime.toLocalDateTime
  */
 data class Allocation(val taken: Map<BatchId, Weight>, val missing: Weight)
 
+/** Which batches a diary entry may take its food from. */
+sealed interface BatchScope {
+    /** The batches of the chosen [source], or of the first stash that has the food when null. */
+    data class FromSource(val source: StashSource?) : BatchScope
+
+    /** Only the batches the entry already used, without the [released] ones. */
+    data class OnlyUsed(val released: Set<BatchId>) : BatchScope
+}
+
 /**
- * Decides which [batches] the [entry] takes its food from, oldest first.
- *
- * A new entry takes from the first of the [stashes] that has the food. A saved one keeps to the
- * batches it already used, so [batches] must include those. Batches added after the day of the
- * entry are left out.
+ * Decides which [batches] in [scope] the [entry] takes its food from, oldest first. [batches] must
+ * include the ones it already used. Batches added after the day of the entry are left out.
  */
 fun allocate(
     entry: FoodDiaryEntry,
-    isNew: Boolean,
+    scope: BatchScope,
     stashes: List<Stash>,
     batches: List<Batch>,
     timeZone: TimeZone,
 ): Allocation {
-    val used = batches.filter { entry.id in it.taken }
-    val takesFromAnyBatch = isNew && used.isEmpty()
-    val ofFood =
-        (if (takesFromAnyBatch) batches else used).filter {
-            it.snapshot.id.food == entry.snapshot.id.food
+    val ofFood = batches.filter { it.hasFoodOf(entry) }
+    fun List<Batch>.open() = filter { it.canFeed(entry, timeZone) }.sortedBy { it.addedAt }
+    val inScope =
+        when (scope) {
+            is BatchScope.OnlyUsed -> ofFood.followedBy(entry.id, scope.released)
+            is BatchScope.FromSource ->
+                if (scope.source != null) ofFood.filter { it.isIn(scope.source) }
+                else
+                    stashes
+                        .map { stash -> ofFood.filter { it.stashId == stash.id } }
+                        .firstOrNull { it.open().isNotEmpty() }
+                        .orEmpty()
         }
-    val open =
-        ofFood
-            .filter { !it.isArchived && it.isAddedInTimeFor(entry, timeZone) }
-            .sortedBy { it.addedAt }
-    val sources =
-        if (!takesFromAnyBatch) open
-        else
-            stashes
-                .map { stash -> open.filter { it.stashId == stash.id } }
-                .firstOrNull { it.isNotEmpty() }
-                .orEmpty()
+    val sources = inScope.open()
 
     // An archived batch keeps what it gave, so only the rest is spread over the open ones.
     val alreadyGiven =
-        ofFood.filter { it.isArchived }.mapNotNull { it.taken[entry.id]?.amount }.sum()
+        inScope.filter { it.isArchived }.mapNotNull { it.taken[entry.id]?.amount }.sum()
     var needed = entry.eatenWeight.grams - alreadyGiven.grams
     val taken = buildMap {
         for (batch in sources) {
@@ -67,9 +71,21 @@ fun allocate(
     return Allocation(taken = taken, missing = if (isShort) needed.grams else 0.grams)
 }
 
+/** The batches the entry has used and not [released]. Only these follow its edits. */
+internal fun List<Batch>.followedBy(
+    diaryEntryId: FoodDiaryEntryId,
+    released: Set<BatchId>,
+): List<Batch> = filter { diaryEntryId in it.taken && it.id !in released }
+
 /** Every profile on the entry ate the whole amount. */
-private val FoodDiaryEntry.eatenWeight: Weight
+internal val FoodDiaryEntry.eatenWeight: Weight
     get() = snapshot.quantity.absoluteQuantity.forceWeight() * profileIds.size
+
+internal fun Batch.hasFoodOf(entry: FoodDiaryEntry): Boolean =
+    snapshot.id.food == entry.snapshot.id.food
+
+internal fun Batch.canFeed(entry: FoodDiaryEntry, timeZone: TimeZone): Boolean =
+    !isArchived && isAddedInTimeFor(entry, timeZone)
 
 /**
  * A batch the entry took from stays in time until the entry itself moves: the same two moments can

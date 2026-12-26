@@ -63,6 +63,7 @@ import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.formatCompact
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
+import com.maksimowiczm.foodyou.userproduct.domain.toSnapshot
 import kotlin.uuid.Uuid
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -164,6 +165,16 @@ fun AddUserProductDiaryEntryScreen(
                 onSelectMeal = { addFoodDiaryEntryViewModel.selectMeal(it.id) },
                 onSelectDate = addFoodDiaryEntryViewModel::selectDate,
                 onSelectTime = addFoodDiaryEntryViewModel::selectTime,
+                stashSource = {
+                    AddDiaryEntryStashSource(
+                        food = uiState.product.toSnapshot(),
+                        quantity = uiState.selectedQuantity,
+                        servingQuantity = uiState.product.servingQuantity,
+                        packageQuantity = uiState.product.packageQuantity,
+                        diaryState = diaryState,
+                        onChoose = addFoodDiaryEntryViewModel::chooseStashSource,
+                    )
+                },
                 modifier = modifier,
             )
         }
@@ -200,6 +211,7 @@ private fun AddUserProductDiaryEntryScreenContent(
     onSelectMeal: (Meal) -> Unit,
     onSelectDate: (LocalDate) -> Unit,
     onSelectTime: (LocalTime) -> Unit,
+    stashSource: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var expanded by rememberNutrientsExpanded()
@@ -308,6 +320,7 @@ private fun AddUserProductDiaryEntryScreenContent(
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp),
                     )
+                    stashSource()
                 }
             }
             if (scaledNutritionFacts != null) {
@@ -402,6 +415,7 @@ private fun AddUserProductDiaryEntryScreenPreview() {
                 onSelectMeal = {},
                 onSelectDate = {},
                 onSelectTime = {},
+                stashSource = {},
             )
         }
     }
