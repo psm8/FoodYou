@@ -12,6 +12,7 @@
 ## Event sourcing
 
 - State changes are a command handled by a pure `Decider` (`common/Decider.kt`), which returns events. The application `*Service` wires it with `asHandler(eventStore, eventStore + eventNotifier.asEventSink())`.
+- Commands for several streams that must be stored together go through `handleTogether`.
 - Events are stored as JSON tagged with the class name. Never rename, move, remove or retype an event class or field that has shipped; add a new event or an optional field.
 - Register a new event family in `DomainEventMapper` (`subclassesOfSealed`), or storing it fails at run time.
 - Room tables other than the event store are read models, kept up to date by `*Synchronizer` and `*Projection` event handlers registered with `eventHandlerOf`. Never write to them from a service or a view model.

@@ -5,6 +5,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import com.maksimowiczm.foodyou.app.infrastructure.room.ReadModelDatabase
 import com.maksimowiczm.foodyou.app.infrastructure.room.ReadModelDatabase.Companion.buildDatabase
+import com.maksimowiczm.foodyou.capabilities.foodbrowsing.userfood.SearchDao
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
@@ -14,12 +15,20 @@ import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.stash.application.StashService
+import com.maksimowiczm.foodyou.stash.domain.StashId
+import com.maksimowiczm.foodyou.stash.domain.StashListCommand
+import com.maksimowiczm.foodyou.userproduct.application.UserProductService
+import com.maksimowiczm.foodyou.userproduct.domain.UserProduct
+import com.maksimowiczm.foodyou.userproduct.domain.UserProductBarcode
+import com.maksimowiczm.foodyou.userproduct.domain.UserProductCommand
+import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.databasesDir
 import io.github.vinceglb.filekit.div
 import io.github.vinceglb.filekit.path
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -50,7 +59,7 @@ class StashIntegrationTest {
         runKoin {
             val stashService: StashService = get()
 
-            stashService.addFood(snapshot = bread, stashId = null, addedAt = addedAt)
+            stashService.addFoods(snapshots = listOf(bread), stashId = null, addedAt = addedAt)
 
             val batch = stashService.observeBatches().first { it.isNotEmpty() }.single()
             val home = stashService.observeStashes().first().single()
@@ -58,6 +67,49 @@ class StashIntegrationTest {
             assertEquals(home.id, batch.stashId)
             assertEquals(bread, batch.snapshot)
             assertEquals(addedAt, batch.addedAt)
+        }
+    }
+
+    @Test
+    fun adding_three_foods_at_once_lists_three_batches_in_the_chosen_stash() = runTest {
+        runKoin {
+            val stashService: StashService = get()
+            val workId = StashId()
+            stashService.handle(StashListCommand.Create(StashId(), "Home"))
+            stashService.handle(StashListCommand.Create(workId, "Work"))
+
+            stashService.addFoods(List(3) { bread }, stashId = workId, addedAt = addedAt)
+
+            val batches = stashService.observeBatches().first { it.size == 3 }
+            assertEquals(List(3) { workId }, batches.map { it.stashId })
+        }
+    }
+
+    @Test
+    fun own_product_is_found_by_its_whole_barcode_only() = runTest {
+        runKoin {
+            val productService: UserProductService = get()
+            val searchDao: SearchDao = get()
+            val id = UserProductId()
+            val product =
+                UserProduct(
+                    id = id,
+                    name = FoodName(fallback = "Bread"),
+                    brand = null,
+                    barcode = UserProductBarcode("12345678"),
+                    note = null,
+                    image = null,
+                    nutritionFacts = NutritionFacts(),
+                    servingQuantity = null,
+                    packageQuantity = null,
+                    isLiquid = false,
+                )
+
+            productService.handle(id, UserProductCommand.Create(product))
+            val _ = searchDao.observeCountByBarcode("12345678", emptySet()).first { it > 0 }
+
+            assertEquals(id.value, searchDao.findProductIdByBarcode("12345678"))
+            assertNull(searchDao.findProductIdByBarcode("1234567"))
         }
     }
 
