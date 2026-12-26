@@ -1,12 +1,12 @@
 package com.maksimowiczm.foodyou.features.photologging
 
 import com.maksimowiczm.foodyou.app.application.AppProfileManager
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAddLoader
 import com.maksimowiczm.foodyou.common.getOrNull
 import com.maksimowiczm.foodyou.features.home.integration.HomeDao
 import com.maksimowiczm.foodyou.features.home.integration.HomeEntryPayload
-import com.maksimowiczm.foodyou.features.stash.FoodToAdd
-import com.maksimowiczm.foodyou.features.stash.FoodToAddLoader
-import com.maksimowiczm.foodyou.photologging.domain.foodsToList
+import com.maksimowiczm.foodyou.photologging.domain.listedFoodIds
 import com.maksimowiczm.foodyou.stash.application.StashService
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.async
@@ -15,8 +15,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Loads the foods a scale photo can show, likeliest first. */
-internal class KnownFoodsLoader(
+/** Loads the listed foods, likeliest first. */
+internal class ListedFoodsLoader(
     private val stashService: StashService,
     private val appProfileManager: AppProfileManager,
     private val homeDao: HomeDao,
@@ -25,7 +25,7 @@ internal class KnownFoodsLoader(
     suspend fun load(): List<FoodToAdd> = coroutineScope {
         val profile = appProfileManager.observeAppProfile().first()
         val ids =
-            foodsToList(
+            listedFoodIds(
                 stash = stashService.observeBatches().first().map { it.snapshot.id },
                 favorites = profile.favoriteFoods,
                 recentlyLogged =
@@ -35,7 +35,8 @@ internal class KnownFoodsLoader(
                         .filterIsInstance<HomeEntryPayload.FoodDiaryEntry>()
                         .map { it.snapshot.id },
             )
-        // A food that cannot be loaded, such as a deleted one, cannot be logged either.
+        // Left out are deleted foods and those whose download fails or takes too long: without the
+        // food nothing could be logged. The user can still pick it by hand.
         ids.map { async { withTimeoutOrNull(LOAD_TIMEOUT) { foodLoader.load(it).getOrNull() } } }
             .awaitAll()
             .filterNotNull()

@@ -58,7 +58,10 @@ class ScalePhotoIntegrationTest {
     @Test
     fun photo_of_ham_at_30_g_lowers_a_batch_of_100_g_to_70_g() = runTest {
         val hamId = FoodSnapshotId.UserProduct(ham.id.value)
-        val server = FakePhotoServer(Ok(Recognition(RecognisedFood.Listed(hamId), 30.grams)))
+        val server =
+            FakePhotoServer(
+                Ok(Recognition(RecognisedFood.Listed(hamId, isUnsure = false), 30.grams))
+            )
         val fakes = module {
             single<PhotoServer> { server }
             single<DataStore<Preferences>> { InMemoryPreferences() }

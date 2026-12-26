@@ -15,9 +15,9 @@ class ListedFoodTest {
     private val soup = FoodSnapshotId.UserRecipe(Uuid.random())
 
     @Test
-    fun foodsToList_hamInTheStashFavoriteAndLogged_isListedOnceAndFirst() {
+    fun listedFoodIds_hamInTheStashFavoriteAndLogged_isListedOnceAndFirst() {
         val listed =
-            foodsToList(
+            listedFoodIds(
                 stash = listOf(ham),
                 favorites =
                     setOf(FavoriteFoodId.Recipe(soup.id), FavoriteFoodId.OpenFoodFacts("1")),
@@ -28,9 +28,9 @@ class ListedFoodTest {
     }
 
     @Test
-    fun foodsToList_untrackedCopies_countAsTheFoodTheyWereCopiedFrom() {
+    fun listedFoodIds_untrackedCopies_countAsTheFoodTheyWereCopiedFrom() {
         val listed =
-            foodsToList(
+            listedFoodIds(
                 stash = listOf(FoodSnapshotId.Anonymous(trackedId = ham)),
                 favorites = emptySet(),
                 recentlyLogged =
@@ -41,13 +41,13 @@ class ListedFoodTest {
     }
 
     @Test
-    fun foodsToList_30InTheStash15FavoritesAnd20Logged_dropsThe15OldestLogged() {
+    fun listedFoodIds_30InTheStash15FavoritesAnd20Logged_dropsThe15OldestLogged() {
         val stash = List(30) { FoodSnapshotId.OpenFoodFacts("stash $it") }
         val favorites = List(15) { "favorite $it" }
         val logged = List(20) { FoodSnapshotId.OpenFoodFacts("logged $it") }
 
         val listed =
-            foodsToList(
+            listedFoodIds(
                 stash = stash,
                 favorites = favorites.map { FavoriteFoodId.OpenFoodFacts(it) }.toSet(),
                 recentlyLogged = logged,

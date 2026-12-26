@@ -1,4 +1,4 @@
-package com.maksimowiczm.foodyou.shared.ui.barcodescanner
+package com.maksimowiczm.foodyou.shared.ui.camera
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

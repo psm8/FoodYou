@@ -38,20 +38,23 @@ internal class PhotoServerViewModel(
     val uiState: StateFlow<PhotoServerUiState>
         field = MutableStateFlow(PhotoServerUiState())
 
-    /** Saves the server only when it accepts the [key]. */
+    /**
+     * Saves the server only when it accepts the [key].
+     *
+     * @param address checked with [photoServerAddressOrNull].
+     */
     fun save(address: String, key: String) {
-        val validAddress = photoServerAddressOrNull(address) ?: return
-        val validKey = key.trim()
+        val trimmedKey = key.trim()
         uiState.value = PhotoServerUiState(inProgress = true)
 
         viewModelScope.launch {
             server
-                .checkKey(PhotoServerCredentials.Decrypted(validAddress, validKey))
+                .checkKey(PhotoServerCredentials.Decrypted(address, trimmedKey))
                 .onSuccess {
                     credentialsRepository.save(
                         PhotoServerCredentials(
-                            address = SoftwareEncrypted.encryptString(validAddress, crypto),
-                            key = SoftwareEncrypted.encryptString(validKey, crypto),
+                            address = SoftwareEncrypted.encryptString(address, crypto),
+                            key = SoftwareEncrypted.encryptString(trimmedKey, crypto),
                         )
                     )
                     uiState.value = PhotoServerUiState()

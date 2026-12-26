@@ -1,4 +1,4 @@
-package com.maksimowiczm.foodyou.shared.ui.barcodescanner
+package com.maksimowiczm.foodyou.shared.ui.camera
 
 import android.Manifest
 import android.content.Context

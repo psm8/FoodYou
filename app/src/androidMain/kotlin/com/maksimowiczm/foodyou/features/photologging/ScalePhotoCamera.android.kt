@@ -36,7 +36,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import co.touchlab.kermit.Logger
 import com.maksimowiczm.foodyou.photologging.domain.scaleToFit
-import com.maksimowiczm.foodyou.shared.ui.barcodescanner.CameraScreen
+import com.maksimowiczm.foodyou.shared.ui.camera.CameraScreen
 import foodyou.app.generated.resources.*
 import java.io.ByteArrayOutputStream
 import kotlin.coroutines.resume
@@ -113,6 +113,8 @@ private fun Viewfinder(onPhoto: (ByteArray) -> Unit) {
                 PreviewView(it).apply {
                     // Shows the whole photo, so that the display of the scale is not cut off.
                     scaleType = PreviewView.ScaleType.FIT_CENTER
+                    // The default draws on a surface of its own, which ignores the fade between
+                    // screens.
                     implementationMode = PreviewView.ImplementationMode.COMPATIBLE
                     preview.surfaceProvider = surfaceProvider
                 }
@@ -146,7 +148,10 @@ private fun Viewfinder(onPhoto: (ByteArray) -> Unit) {
     }
 }
 
-/** The camera's largest photos by default, which are slow to shrink and gain nothing. */
+/**
+ * Asks for a photo of about the size that is sent. The default is the largest photo the camera can
+ * take, which only makes shrinking it slower.
+ */
 private fun resolutionSelector() =
     ResolutionSelector.Builder()
         .setResolutionStrategy(
@@ -161,8 +166,18 @@ private suspend fun ImageCapture.takeJpeg(): ByteArray = suspendCancellableCorou
     takePicture(
         Dispatchers.Default.asExecutor(),
         object : ImageCapture.OnImageCapturedCallback() {
-            override fun onCaptureSuccess(image: ImageProxy) =
-                taken.resume(image.use { it.toUprightJpeg() })
+            override fun onCaptureSuccess(image: ImageProxy) {
+                val jpeg =
+                    try {
+                        image.use { it.toUprightJpeg() }
+                    } catch (e: Throwable) {
+                        // Errors too: a large photo can need more memory than there is.
+                        val message = "Could not convert the photo"
+                        onError(ImageCaptureException(ImageCapture.ERROR_UNKNOWN, message, e))
+                        return
+                    }
+                taken.resume(jpeg)
+            }
 
             override fun onError(exception: ImageCaptureException) =
                 taken.resumeWithException(exception)

@@ -1,4 +1,4 @@
-package com.maksimowiczm.foodyou.features.stash
+package com.maksimowiczm.foodyou.capabilities.foodtoadd
 
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshot
@@ -8,7 +8,7 @@ import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.PackageQuantity
 import kotlinx.serialization.Serializable
 
-/** A food that was chosen but is not saved to a stash yet. */
+/** A food that was chosen but is not saved yet. */
 @Serializable data class FoodToAdd(val snapshot: MeasuredFoodSnapshot, val isLiquid: Boolean)
 
 /**

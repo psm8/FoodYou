@@ -9,7 +9,9 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 internal sealed interface FoodNetwork {
-    @Serializable @SerialName("listed") data class Listed(val id: String) : FoodNetwork
+    @Serializable
+    @SerialName("listed")
+    data class Listed(val id: String, val unsure: Boolean) : FoodNetwork
 
     @Serializable @SerialName("loose") data class Loose(val name: String) : FoodNetwork
 

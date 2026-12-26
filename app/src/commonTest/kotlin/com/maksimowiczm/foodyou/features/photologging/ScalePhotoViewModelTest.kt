@@ -1,8 +1,10 @@
 package com.maksimowiczm.foodyou.features.photologging
 
+import co.touchlab.kermit.Logger
 import com.maksimowiczm.foodyou.account.application.AccountService
 import com.maksimowiczm.foodyou.account.domain.Profile
 import com.maksimowiczm.foodyou.app.application.AppProfileManager
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
 import com.maksimowiczm.foodyou.common.Err
 import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.RemoteData
@@ -21,7 +23,6 @@ import com.maksimowiczm.foodyou.features.diary.ActiveProfile
 import com.maksimowiczm.foodyou.features.diary.NoReferences
 import com.maksimowiczm.foodyou.features.stash.FakeBatchRepository
 import com.maksimowiczm.foodyou.features.stash.FakeEventStore
-import com.maksimowiczm.foodyou.features.stash.FoodToAdd
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCreatedEntryEvent
 import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
@@ -73,6 +74,10 @@ class ScalePhotoViewModelTest {
     private val milk = food(FoodSnapshotId.OpenFoodFacts("2"), "Milk", isLiquid = true)
     private val stew = food(FoodSnapshotId.UserRecipe(Uuid.random()), "Stew")
     private val ownProduct = food(FoodSnapshotId.UserProduct(Uuid.random()), "Own product")
+
+    /** What loading a food gives, held back until [loadGate] opens. */
+    private val loadable = mutableMapOf<FoodSnapshotId, FoodToAdd>()
+    private var loadGate = CompletableDeferred(Unit)
 
     private val server = FakePhotoServer(recognised(ham, 30.0))
     private val eventStore =
@@ -136,6 +141,84 @@ class ScalePhotoViewModelTest {
 
         assertEquals(1, loggedEntries().size)
         assertEquals(100.0, hamLeft())
+    }
+
+    @Test
+    fun pickFood_stashSourceChosenForHam_isForgottenForStew() = runTest {
+        val viewModel = takePhoto()
+        viewModel.chooseStashSource(StashSource.NotFromStash)
+
+        viewModel.pickFood(stew.id)
+
+        assertNull(viewModel.state().chosenStashSource)
+    }
+
+    @Test
+    fun readPhoto_againFindsHamInsteadOfStew_forgetsTheStashSourceOfStew() = runTest {
+        server.answer = Err(PhotoServerError.NoConnection)
+        val viewModel = takePhoto()
+        viewModel.pickFood(stew.id)
+        viewModel.chooseStashSource(StashSource.NotFromStash)
+
+        server.answer = recognised(ham, 30.0)
+        viewModel.readPhoto()
+
+        assertEquals(ham, viewModel.state().food)
+        assertNull(viewModel.state().chosenStashSource)
+    }
+
+    @Test
+    fun save_pickedStewStillLoading_logsNothingUntilItIsLoaded() = runTest {
+        val viewModel = takePhoto()
+        loadGate = CompletableDeferred()
+        viewModel.pickFood(stew.id)
+
+        assertTrue(viewModel.state().isLoadingFood)
+        viewModel.save(isTracked = true)
+        assertEquals(emptyList(), loggedEntries())
+
+        loadGate.complete(Unit)
+        assertFalse(viewModel.state().isLoadingFood)
+        viewModel.save(isTracked = true)
+        assertEquals(stew.snapshot.snapshot, loggedEntries().single().snapshot.snapshot)
+    }
+
+    @Test
+    fun openPhoto_anotherFoodCanFitToo_isPointedOutUntilTheUserPicksOne() = runTest {
+        server.answer = recognised(ham, 30.0, isUnsure = true)
+        val viewModel = takePhoto()
+
+        assertEquals(ham, viewModel.state().food)
+        assertTrue(viewModel.state().isFoodUnsure)
+
+        viewModel.pickFood(ham.id)
+
+        assertFalse(viewModel.state().isFoodUnsure)
+    }
+
+    @Test
+    fun pickFood_hamChangedSinceThePhoto_showsTheChangedHam() = runTest {
+        val viewModel = takePhoto()
+        val changed = food(ham.id, "Smoked ham")
+        loadable[ham.id] = changed
+
+        viewModel.pickFood(ham.id)
+
+        assertEquals(changed, viewModel.state().food)
+    }
+
+    @Test
+    fun readPhoto_againButUnreadable_keepsWhatTheUserFilledIn() = runTest {
+        server.answer = Err(PhotoServerError.NoConnection)
+        val viewModel = takePhoto()
+        viewModel.pickFood(stew.id)
+        viewModel.changeAmount(200.0)
+
+        server.answer = Ok(Recognition(RecognisedFood.UnknownMeal, null))
+        viewModel.readPhoto()
+
+        assertEquals(stew, viewModel.state().food)
+        assertEquals(200.0, viewModel.state().amount)
     }
 
     @Test
@@ -247,7 +330,7 @@ class ScalePhotoViewModelTest {
         testScheduler.runCurrent()
         stashService.addFoods(listOf(ham.snapshot), stashId = null, addedAt = monday.instant())
 
-        val loadable = listOf(ham, milk, stew, ownProduct).associateBy { it.snapshot.id }
+        listOf(ham, milk, stew, ownProduct).forEach { loadable[it.id] = it }
         val viewModel =
             ScalePhotoViewModel(
                 photoReader =
@@ -255,9 +338,13 @@ class ScalePhotoViewModelTest {
                         server,
                         FakeCredentialsRepository(credentials()),
                         ReversingCrypto,
+                        Logger,
                     ),
-                loadKnownFoods = { listOf(ham, milk) },
-                loadFood = { RemoteData.Success(loadable.getValue(it)) },
+                loadListedFoods = { listOf(ham, milk) },
+                loadFood = {
+                    loadGate.await()
+                    RemoteData.Success(loadable.getValue(it))
+                },
                 findUserProduct = { barcode ->
                     (ownProduct.snapshot.id as FoodSnapshotId.UserProduct).takeIf {
                         barcode == "9"
@@ -297,10 +384,10 @@ class ScalePhotoViewModelTest {
     private val FoodToAdd.id: FoodSnapshotId.Tracked
         get() = snapshot.id as FoodSnapshotId.Tracked
 
-    private fun recognised(food: FoodToAdd, grams: Double?) =
+    private fun recognised(food: FoodToAdd, grams: Double?, isUnsure: Boolean = false) =
         Ok(
             Recognition(
-                RecognisedFood.Listed(food.id),
+                RecognisedFood.Listed(food.id, isUnsure),
                 grams?.grams,
             )
         )

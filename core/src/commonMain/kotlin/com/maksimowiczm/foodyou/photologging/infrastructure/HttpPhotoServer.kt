@@ -157,7 +157,10 @@ internal class HttpPhotoServer(
         val food =
             when (val food = recognition.food) {
                 is FoodNetwork.Listed ->
-                    RecognisedFood.Listed(ids[food.id] ?: return Err(PhotoServerError.ServerFailed))
+                    RecognisedFood.Listed(
+                        id = ids[food.id] ?: return Err(PhotoServerError.ServerFailed),
+                        isUnsure = food.unsure,
+                    )
                 is FoodNetwork.Loose -> RecognisedFood.Loose(food.name)
                 FoodNetwork.PackagedProduct -> RecognisedFood.UnknownPackage
                 FoodNetwork.UnknownMeal -> RecognisedFood.UnknownMeal

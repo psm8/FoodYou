@@ -1,5 +1,6 @@
 package com.maksimowiczm.foodyou.photologging.application
 
+import co.touchlab.kermit.Logger
 import com.maksimowiczm.foodyou.common.Err
 import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.Result
@@ -47,6 +48,20 @@ class ScalePhotoReaderTest {
         assertEquals(listOf("https://food.example" to "secret"), sent)
     }
 
+    @Test
+    fun read_credentialsFromAnotherPhone_asksToSetUpAndSendsNothing() = runTest {
+        val unreadable =
+            PhotoServerCredentials(
+                address = SoftwareEncrypted(byteArrayOf()),
+                key = SoftwareEncrypted(byteArrayOf()),
+            )
+
+        val result = reader(unreadable).read(photo, emptyList())
+
+        assertEquals(Err(PhotoServerError.NotSetUp), result)
+        assertEquals(emptyList(), sent)
+    }
+
     private fun reader(credentials: PhotoServerCredentials?) =
         ScalePhotoReader(
             server =
@@ -71,11 +86,15 @@ class ScalePhotoReaderTest {
                         error("Not used")
                 },
             crypto = ReversingCrypto,
+            logger = Logger,
         )
 
     private object ReversingCrypto : SoftwareCrypto {
         override fun encrypt(data: ByteArray) = data.reversedArray()
 
-        override fun decrypt(data: ByteArray) = data.reversedArray()
+        override fun decrypt(data: ByteArray): ByteArray {
+            require(data.isNotEmpty()) { "Encrypted with another key" }
+            return data.reversedArray()
+        }
     }
 }

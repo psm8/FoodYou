@@ -76,12 +76,15 @@ class HttpPhotoServerTest {
         answer =
             """
             {"photoId": "added later", "packaging": false, "scale": {"type": "weight", "grams": 30},
-             "food": {"type": "listed", "id": "OPEN_FOOD_FACTS:590", "unsure": false}}
+             "food": {"type": "listed", "id": "OPEN_FOOD_FACTS:590", "unsure": true}}
             """
 
         val result = recognise()
 
-        assertEquals(Ok(Recognition(RecognisedFood.Listed(ham.id), 30.grams)), result)
+        assertEquals(
+            Ok(Recognition(RecognisedFood.Listed(ham.id, isUnsure = true), 30.grams)),
+            result,
+        )
         val request = requests.single()
         assertEquals("/recognitions", request.path)
         assertEquals("Bearer secret", request.authorization)

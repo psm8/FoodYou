@@ -45,9 +45,11 @@ fun PhotoServerDialog(
 
     val address = rememberTextFieldState()
     val key = rememberTextFieldState()
-    val isAddressValid = photoServerAddressOrNull(address.text.toString()) != null
-    val canSave = isAddressValid && key.text.isNotBlank() && !state.inProgress
-    val save = { if (canSave) viewModel.save(address.text.toString(), key.text.toString()) }
+    val validAddress = photoServerAddressOrNull(address.text.toString())
+    val canSave = validAddress != null && key.text.isNotBlank() && !state.inProgress
+    val save = {
+        if (validAddress != null && canSave) viewModel.save(validAddress, key.text.toString())
+    }
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
@@ -88,7 +90,7 @@ fun PhotoServerDialog(
                 OutlinedTextField(
                     state = address,
                     label = { Text(stringResource(Res.string.headline_server_address)) },
-                    isError = address.text.isNotEmpty() && !isAddressValid,
+                    isError = address.text.isNotEmpty() && validAddress == null,
                     supportingText = { Text(stringResource(Res.string.neutral_server_address)) },
                     lineLimits = TextFieldLineLimits.SingleLine,
                     keyboardOptions =

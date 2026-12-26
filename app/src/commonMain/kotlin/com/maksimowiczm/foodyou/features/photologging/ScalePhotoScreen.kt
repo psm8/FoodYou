@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -41,7 +40,7 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.features.diary.DiaryDateTimePicker
 import com.maksimowiczm.foodyou.features.diary.rememberIsTracked
 import com.maksimowiczm.foodyou.features.stash.StashSourceInput
-import com.maksimowiczm.foodyou.features.userrecipe.IngredientSearchScreen
+import com.maksimowiczm.foodyou.features.userrecipe.FoodPicker
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.photologging.domain.RecognisedFood
 import com.maksimowiczm.foodyou.shared.ui.barcodescanner.FullScreenCameraBarcodeScanner
@@ -108,6 +107,11 @@ fun ScalePhotoScreen(
     val searchText = rememberTextFieldState()
     var showSearch by rememberSaveable { mutableStateOf(false) }
     if (showSearch) {
+        NavigationBackHandler(
+            state = rememberNavigationEventState(NavigationEventInfo.None),
+            isBackEnabled = true,
+            onBackCompleted = { showSearch = false },
+        )
         FoodPicker(
             textFieldState = searchText,
             onPick = {
@@ -137,7 +141,7 @@ fun ScalePhotoScreen(
                         .navigationBarsPadding()
                         .imePadding()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
-                enabled = state.reading != PhotoReading.InProgress && state.measuredFood != null,
+                enabled = state.foodToSave != null,
             ) {
                 Text(stringResource(Res.string.action_save))
             }
@@ -177,34 +181,6 @@ fun ScalePhotoScreen(
             }
         }
     }
-}
-
-@Composable
-private fun FoodPicker(
-    textFieldState: TextFieldState,
-    onPick: (FoodSnapshotId.Tracked) -> Unit,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    NavigationBackHandler(
-        state = rememberNavigationEventState(NavigationEventInfo.None),
-        isBackEnabled = true,
-        onBackCompleted = onBack,
-    )
-    IngredientSearchScreen(
-        recipeId = null,
-        onBack = onBack,
-        onFoodDataCentralProduct = { id, _ -> onPick(FoodSnapshotId.FoodDataCentral(id.fdcId)) },
-        onOpenFoodFactsProduct = { id, _ -> onPick(FoodSnapshotId.OpenFoodFacts(id.barcode)) },
-        onUserProduct = { id, _ -> onPick(FoodSnapshotId.UserProduct(id.value)) },
-        onUserRecipe = { id, _ -> onPick(FoodSnapshotId.UserRecipe(id.value)) },
-        onSwissFoodCompositionProduct = { id, _ ->
-            onPick(FoodSnapshotId.SwissFoodComposition(id.value))
-        },
-        placeholder = stringResource(Res.string.action_search_foods),
-        textFieldState = textFieldState,
-        modifier = modifier,
-    )
 }
 
 @Composable
@@ -276,11 +252,18 @@ private fun FoodChoice(
     onCreateRecipe: () -> Unit,
     onBarcodeScan: (String) -> Unit,
 ) {
+    if (state.isLoadingFood) LinearProgressIndicator(Modifier.fillMaxWidth())
     if (state.food != null) {
         Text(
             text = state.food.snapshot.snapshot.headline(LocalFoodNameSelector.current),
             style = MaterialTheme.typography.titleLarge,
         )
+        if (state.isFoodUnsure)
+            Text(
+                text = stringResource(Res.string.warning_food_unsure),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+            )
         TextButton(onClick = onSearch, shapes = ButtonDefaults.shapes()) {
             Text(stringResource(Res.string.action_choose_another_food))
         }

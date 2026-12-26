@@ -41,7 +41,7 @@ class PhotoServerViewModelTest {
     fun save_rightKeyAfterAWrongOne_storesAddressAndKeyEncrypted() = runTest {
         viewModel.save("https://food.example", "wrong")
 
-        viewModel.save("https://food.example/", " ${FakePhotoServer.KEY} ")
+        viewModel.save("https://food.example", " ${FakePhotoServer.KEY} ")
 
         assertEquals(PhotoServerSavedUiEvent, viewModel.savedEvent.first())
         val saved = assertNotNull(repository.saved.value)

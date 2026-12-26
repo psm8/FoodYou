@@ -5,7 +5,7 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.TrackedFoodSnapshot
 import com.maksimowiczm.foodyou.stash.domain.food
 
-/** A food the photo server can recognise. */
+/** A food sent with a scale photo, which the photo server can recognise. */
 data class ListedFood(val id: FoodSnapshotId.Tracked, val name: String)
 
 fun TrackedFoodSnapshot.toListedFood(): ListedFood {
@@ -15,8 +15,8 @@ fun TrackedFoodSnapshot.toListedFood(): ListedFood {
 
 private const val MAX_LISTED_FOODS = 50
 
-/** The foods a scale photo most likely shows, likeliest first. */
-fun foodsToList(
+/** The foods to send with a scale photo, likeliest first. */
+fun listedFoodIds(
     stash: List<FoodSnapshotId>,
     favorites: Set<FavoriteFoodId>,
     recentlyLogged: List<FoodSnapshotId>,

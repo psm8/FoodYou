@@ -15,8 +15,8 @@ You have the option to connect the Application to a photo server that reads the 
 from your photos. Without the address and key of such a server no photo is taken or sent.
 
 When you take a photo of food, the Application sends the photo to the server you set up as soon as it
-is taken, together with the names of up to 50 foods and recipes from your stashes, your favorites and
-your diary. It adds no location to the photo and does not keep the photo on your device.
+is taken, together with the names and identifiers of up to 50 foods and recipes from your stashes,
+your favorites and your diary. The identifier of a food can be its barcode. The Application adds no location to the photo and does not keep the photo on your device.
 
 The server keeps the photos and passes them, with the names of the foods, to an artificial
 intelligence (AI) provider that recognizes the food. How long the photos are kept is decided by

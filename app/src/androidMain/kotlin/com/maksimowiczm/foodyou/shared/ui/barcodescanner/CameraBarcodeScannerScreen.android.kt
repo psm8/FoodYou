@@ -4,6 +4,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import com.maksimowiczm.foodyou.shared.ui.camera.CameraScreen
 import foodyou.app.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 

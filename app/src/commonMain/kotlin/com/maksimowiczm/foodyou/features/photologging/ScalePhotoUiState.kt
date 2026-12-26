@@ -1,11 +1,11 @@
 package com.maksimowiczm.foodyou.features.photologging
 
 import androidx.compose.runtime.*
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.measuredFoodOrNull
 import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
-import com.maksimowiczm.foodyou.features.stash.FoodToAdd
-import com.maksimowiczm.foodyou.features.stash.measuredFoodOrNull
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerError
 import com.maksimowiczm.foodyou.photologging.domain.Recognition
@@ -21,6 +21,8 @@ sealed interface PhotoReading {
 }
 
 /**
+ * @property isFoodUnsure whether another food than the recognised [food] can fit too.
+ * @property isLoadingFood whether the user picked another food that is still loading.
  * @property amount how much of [food] there is in [amountType], null when it is not known.
  * @property chosenStashSource null when the user chose none.
  */
@@ -29,6 +31,8 @@ data class ScalePhotoUiState(
     val photo: ByteArray,
     val reading: PhotoReading,
     val food: FoodToAdd?,
+    val isFoodUnsure: Boolean,
+    val isLoadingFood: Boolean,
     val amount: Double?,
     val profileId: ProfileId,
     val meals: List<Meal>,
@@ -43,7 +47,7 @@ data class ScalePhotoUiState(
     val isWeightUnread: Boolean =
         reading is PhotoReading.Done && reading.recognition.weight == null && amount == null
 
-    /** What would be logged, null while the food or a usable amount is missing. */
+    /** The food with its amount in the form, null while the food or a usable amount is missing. */
     val measuredFood: MeasuredFoodSnapshot? =
         food?.snapshot?.let {
             measuredFoodOrNull(
@@ -54,4 +58,9 @@ data class ScalePhotoUiState(
                 packageQuantity = it.quantity.packageQuantity,
             )
         }
+
+    /** What can be logged, null while the food can still change without the user. */
+    val foodToSave: MeasuredFoodSnapshot? = measuredFood.takeIf {
+        reading != PhotoReading.InProgress && !isLoadingFood
+    }
 }

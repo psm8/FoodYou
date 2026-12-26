@@ -1,4 +1,4 @@
-package com.maksimowiczm.foodyou.features.stash
+package com.maksimowiczm.foodyou.capabilities.foodtoadd
 
 import com.maksimowiczm.foodyou.capabilities.foodbrowsing.userfood.SearchDao
 import com.maksimowiczm.foodyou.common.RemoteData

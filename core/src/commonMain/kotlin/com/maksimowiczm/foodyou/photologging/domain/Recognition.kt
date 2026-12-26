@@ -7,7 +7,8 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 data class Recognition(val food: RecognisedFood, val weight: Weight?)
 
 sealed interface RecognisedFood {
-    data class Listed(val id: FoodSnapshotId.Tracked) : RecognisedFood
+    /** @property isUnsure whether another food can fit too. */
+    data class Listed(val id: FoodSnapshotId.Tracked, val isUnsure: Boolean) : RecognisedFood
 
     /** Food without a pack or recipe that was not listed, by its English [name]. */
     data class Loose(val name: String) : RecognisedFood

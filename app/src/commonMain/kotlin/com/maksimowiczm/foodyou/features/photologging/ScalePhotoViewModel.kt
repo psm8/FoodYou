@@ -3,14 +3,14 @@ package com.maksimowiczm.foodyou.features.photologging
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.maksimowiczm.foodyou.app.application.AppProfileManager
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.scannedFoodId
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.TrackedFoodSnapshot
 import com.maksimowiczm.foodyou.common.fold
 import com.maksimowiczm.foodyou.common.getOrNull
-import com.maksimowiczm.foodyou.features.stash.FoodToAdd
-import com.maksimowiczm.foodyou.features.stash.scannedFoodId
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
@@ -19,7 +19,8 @@ import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlan
 import com.maksimowiczm.foodyou.mealplan.domain.mealAt
 import com.maksimowiczm.foodyou.photologging.application.ScalePhotoReader
-import com.maksimowiczm.foodyou.photologging.domain.ScalePhotoForm
+import com.maksimowiczm.foodyou.photologging.domain.RecognisedFood
+import com.maksimowiczm.foodyou.photologging.domain.Recognition
 import com.maksimowiczm.foodyou.photologging.domain.toListedFood
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.application.createDiaryEntry
@@ -50,7 +51,7 @@ internal sealed interface ScalePhotoUiEvent {
 /** Logs food from one scale photo. Nothing is saved before [save]. */
 internal class ScalePhotoViewModel(
     private val photoReader: ScalePhotoReader,
-    private val loadKnownFoods: suspend () -> List<FoodToAdd>,
+    private val loadListedFoods: suspend () -> List<FoodToAdd>,
     private val loadFood: suspend (FoodSnapshotId.Tracked) -> RemoteData<FoodToAdd>,
     private val findUserProduct: suspend (barcode: String) -> FoodSnapshotId.UserProduct?,
     private val foodDiaryService: FoodDiaryService,
@@ -59,19 +60,32 @@ internal class ScalePhotoViewModel(
     appProfileManager: AppProfileManager,
     private val now: () -> LocalDateTime,
 ) : ViewModel() {
-    /** @property foods the foods loaded so far, with the one in [form] among them. */
+    /**
+     * @property food the food to log, null when not known yet.
+     * @property amount in grams, or in millilitres for a liquid: a millilitre counts as a gram.
+     */
     private data class OpenPhoto(
         val photo: ByteArray,
         val dateTime: LocalDateTime,
         val reading: PhotoReading = PhotoReading.InProgress,
-        val form: ScalePhotoForm = ScalePhotoForm(),
-        val foods: List<FoodToAdd> = emptyList(),
+        val food: FoodToAdd? = null,
+        val isFoodUnsure: Boolean = false,
+        val isLoadingFood: Boolean = false,
+        val amount: Double? = null,
         val mealId: MealId? = null,
         val stashSource: StashSource? = null,
-    )
+    ) {
+        /** A stash source chosen for another food says nothing about this one. */
+        fun withFood(food: FoodToAdd, isUnsure: Boolean) =
+            copy(
+                food = food,
+                isFoodUnsure = isUnsure,
+                stashSource = stashSource.takeIf { food.snapshot.id == this.food?.snapshot?.id },
+            )
+    }
 
     // Loaded while the user aims the camera, so that the photo does not wait for it.
-    private val knownFoods = viewModelScope.async { loadKnownFoods() }
+    private val listedFoods = viewModelScope.async { loadListedFoods() }
 
     private val openPhoto = MutableStateFlow<OpenPhoto?>(null)
 
@@ -100,8 +114,10 @@ internal class ScalePhotoViewModel(
         ScalePhotoUiState(
             photo = photo,
             reading = reading,
-            food = foods.find { it.snapshot.id == form.foodId },
-            amount = form.amount,
+            food = food,
+            isFoodUnsure = isFoodUnsure,
+            isLoadingFood = isLoadingFood,
+            amount = amount,
             profileId = profileId,
             meals = mealPlan.meals,
             selectedMeal =
@@ -121,24 +137,32 @@ internal class ScalePhotoViewModel(
         openPhoto.update { it?.copy(reading = PhotoReading.InProgress) }
 
         viewModelScope.launch {
-            val foods = knownFoods.await()
+            val foods = listedFoods.await()
             val listed = foods.mapNotNull {
                 (it.snapshot.snapshot as? TrackedFoodSnapshot)?.toListedFood()
             }
             val result = photoReader.read(photo, listed)
             openPhoto.update { open ->
                 result.fold(
-                    onSuccess = {
-                        open?.copy(
-                            reading = PhotoReading.Done(it),
-                            form = open.form.filledInFrom(it),
-                            foods = open.foods + foods,
-                        )
-                    },
+                    onSuccess = { open?.filledInFrom(it, foods) },
                     onError = { open?.copy(reading = PhotoReading.Failed(it)) },
                 )
             }
         }
+    }
+
+    /** What the photo does not tell keeps what the user filled in. */
+    private fun OpenPhoto.filledInFrom(
+        recognition: Recognition,
+        foods: List<FoodToAdd>,
+    ): OpenPhoto {
+        val read =
+            copy(
+                reading = PhotoReading.Done(recognition),
+                amount = recognition.weight?.grams ?: amount,
+            )
+        val listed = recognition.food as? RecognisedFood.Listed ?: return read
+        return read.withFood(foods.first { it.snapshot.id == listed.id }, listed.isUnsure)
     }
 
     fun pickFood(id: FoodSnapshotId.Tracked) = pick { id }
@@ -150,21 +174,19 @@ internal class ScalePhotoViewModel(
 
     private fun pick(findId: suspend () -> FoodSnapshotId.Tracked?) {
         pickJob?.cancel()
+        openPhoto.update { it?.copy(isLoadingFood = true) }
         pickJob = viewModelScope.launch {
             val food = findId()?.let { loadFood(it) }?.getOrNull()
+            openPhoto.update {
+                val loaded = it?.copy(isLoadingFood = false)
+                if (food == null) loaded else loaded?.withFood(food, isUnsure = false)
+            }
             if (food == null) eventChannel.send(ScalePhotoUiEvent.FoodUnavailable)
-            else
-                openPhoto.update {
-                    it?.copy(
-                        form = it.form.copy(foodId = food.snapshot.id),
-                        foods = it.foods + food,
-                    )
-                }
         }
     }
 
     fun changeAmount(amount: Double?) = openPhoto.update {
-        it?.copy(form = it.form.copy(amount = amount))
+        it?.copy(amount = amount)
     }
 
     fun selectMeal(mealId: MealId) = openPhoto.update { it?.copy(mealId = mealId) }
@@ -180,7 +202,7 @@ internal class ScalePhotoViewModel(
     /** Logs the food as eaten. It follows later changes to the food if [isTracked]. */
     fun save(isTracked: Boolean) {
         val state = uiState.value ?: return
-        val food = state.measuredFood ?: return
+        val food = state.foodToSave ?: return
         // A second tap must not log the food again.
         if (isSaving) return
         isSaving = true
