@@ -14,6 +14,7 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryMealUnlinkedEntry
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryProfileIdsChangedEntryEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntrySnapshotChangedEntryEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryTimestampChangedEntryEvent
+import com.maksimowiczm.foodyou.stash.domain.isOnlyFoodChange
 import kotlinx.coroutines.flow.first
 
 /**
@@ -33,7 +34,13 @@ class StashFoodDiarySynchronizer(
 
             is FoodDiaryEntryProfileIdsChangedEntryEvent -> followEdit(event.diaryEntryId)
 
-            is FoodDiaryEntrySnapshotChangedEntryEvent -> followEdit(event.diaryEntryId)
+            // The batches follow the food themselves. The entry can be halfway: a new package size
+            // reaches an ingredient before it reaches the recipe.
+            is FoodDiaryEntrySnapshotChangedEntryEvent -> {
+                val before = foodDiaryService.loadBefore(event)?.snapshot
+                if (before == null || !isOnlyFoodChange(before, event.snapshot))
+                    followEdit(event.diaryEntryId)
+            }
 
             is FoodDiaryEntryTimestampChangedEntryEvent -> followEdit(event.diaryEntryId)
 

@@ -1,7 +1,10 @@
 package com.maksimowiczm.foodyou.stash.application
 
+import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.TrackedFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.event.EventNotifier
 import com.maksimowiczm.foodyou.common.event.EventStore
@@ -33,6 +36,7 @@ import com.maksimowiczm.foodyou.stash.domain.StashSourceEvent
 import com.maksimowiczm.foodyou.stash.domain.TakenFood
 import com.maksimowiczm.foodyou.stash.domain.allocate
 import com.maksimowiczm.foodyou.stash.domain.batchDecider
+import com.maksimowiczm.foodyou.stash.domain.food
 import com.maksimowiczm.foodyou.stash.domain.needsOf
 import com.maksimowiczm.foodyou.stash.domain.preview
 import com.maksimowiczm.foodyou.stash.domain.stashListDecider
@@ -116,6 +120,35 @@ class StashService(
                 val _ = batchHandler(batchStream(id), BatchCommand.Move(stashId))
             }
         }
+    }
+
+    /**
+     * Makes the open batches of [food] follow an edit of it, with sizes that are null when unknown.
+     * [findEntry] returns null for a deleted diary entry.
+     */
+    suspend fun changeFood(
+        food: TrackedFoodSnapshot,
+        servingQuantity: AbsoluteQuantity?,
+        packageQuantity: AbsoluteQuantity?,
+        findEntry: suspend (FoodDiaryEntryId) -> FoodDiaryEntry?,
+    ) {
+        runCommand {
+            val open = batchRepository.findOf(food.id).filterNot { it.isClosed }
+            handleTogether(
+                open.map { batch ->
+                    val entries = batch.taken.keys.mapNotNull { findEntry(it) }
+                    batchDecider.forStream(
+                        batchStream(batch.id),
+                        BatchCommand.ChangeFood(food, servingQuantity, packageQuantity, entries),
+                    )
+                }
+            )
+        }
+    }
+
+    /** Removes the batches of a deleted food, the used-up ones included. */
+    suspend fun removeFood(id: FoodSnapshotId.Tracked) {
+        runCommand { removeBatches(batchRepository.findOf(id)) }
     }
 
     /**
@@ -310,7 +343,15 @@ class StashService(
     fun observeStashes(): Flow<List<Stash>> =
         eventStore.observe<StashListEvent>(STASH_LIST_STREAM).map { it.toStashList().stashes }
 
-    fun observeBatches(): Flow<List<Batch>> = batchRepository.observeOpen()
+    /** Observes the batches that have food left, oldest first. */
+    fun observeBatches(): Flow<List<Batch>> =
+        batchRepository.observeOpen().map { batches -> batches.filterNot { it.isUsedUp } }
+
+    /** Observes whether a stash has the food or an untracked copy of it. */
+    fun observeHasFood(id: FoodSnapshotId.Tracked): Flow<Boolean> =
+        observeBatches().map { batches ->
+            batches.any { it.snapshot.id.food == id }
+        }
 
     private suspend fun loadStashes(): List<Stash> =
         eventStore.load<StashListEvent>(STASH_LIST_STREAM).toStashList().stashes

@@ -127,6 +127,7 @@ fun AddUserRecipeDiaryEntryScreen(
             AddUserRecipeDiaryEntryScreenContent(
                 headline = uiState.recipe.headline(LocalFoodNameSelector.current),
                 isFavorite = uiState.isFavorite,
+                isInStash = uiState.isInStash,
                 image = uiState.recipe.image?.let { LocalBlobResolver.current.resolve(it) },
                 suggestions = uiState.suggestions,
                 scaledNutritionFacts = uiState.scaledNutritionFacts,
@@ -184,6 +185,7 @@ context(animatedContentScope: AnimatedContentScope)
 private fun AddUserRecipeDiaryEntryScreenContent(
     headline: String?,
     isFavorite: Boolean,
+    isInStash: Boolean,
     image: FileUri?,
     suggestions: List<Quantity>,
     scaledNutritionFacts: NutritionFacts?,
@@ -245,7 +247,7 @@ private fun AddUserRecipeDiaryEntryScreenContent(
                         isFavorite = isFavorite,
                         onChange = onSetFavorite,
                     )
-                    UserFoodMenu(onEdit = onEdit, onDelete = onDelete)
+                    UserFoodMenu(isInStash = isInStash, onEdit = onEdit, onDelete = onDelete)
                 },
                 scrollBehavior = scrollBehavior,
             )

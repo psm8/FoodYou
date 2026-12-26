@@ -1,6 +1,8 @@
 package com.maksimowiczm.foodyou.stash.domain
 
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
@@ -217,6 +219,23 @@ class StashSourcePreviewTest {
             listOf(bread(50.0)),
             stashes.previewSaved(saved, edited = saved.copy(snapshot = bread(100.0))).notReturned,
         )
+    }
+
+    @Test
+    fun preview_packageSizeChangedSinceTheBatchWasUsedUp_offersOnlyThePackagesFreed() {
+        fun packagesOf(grams: Int, count: Double) =
+            bread(FoodSnapshotQuantity.Package(count, null, grams.grams.toAbsoluteQuantity()))
+        val saved = entry(0.0).copy(snapshot = packagesOf(500, 1.0))
+        val stashes =
+            stashes(
+                batch(packagesOf(500, 1.0), home).takenBy(saved, 500.0, state = BatchState.Archived)
+            )
+        fun notReturned(edited: MeasuredFoodSnapshot) =
+            stashes.previewSaved(saved, edited = saved.copy(snapshot = edited)).notReturned
+
+        assertEquals(emptyList(), notReturned(packagesOf(400, 1.0)))
+        assertEquals(listOf(packagesOf(400, 0.5)), notReturned(packagesOf(400, 0.5)))
+        assertEquals(listOf(packagesOf(800, 0.5)), notReturned(packagesOf(800, 0.5)))
     }
 
     @Test

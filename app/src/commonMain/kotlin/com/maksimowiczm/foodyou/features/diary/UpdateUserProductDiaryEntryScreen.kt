@@ -127,6 +127,7 @@ fun UpdateUserProductDiaryEntryScreen(
             UpdateUserProductDiaryEntryScreenContent(
                 headline = uiState.product.headline(LocalFoodNameSelector.current),
                 isFavorite = uiState.isFavorite,
+                isInStash = uiState.isInStash,
                 image = uiState.product.image?.let { LocalBlobResolver.current.resolve(it) },
                 suggestions = uiState.suggestions,
                 scaledNutritionFacts = uiState.scaledNutritionFacts,
@@ -168,6 +169,7 @@ context(animatedContentScope: AnimatedContentScope)
 private fun UpdateUserProductDiaryEntryScreenContent(
     headline: String?,
     isFavorite: Boolean,
+    isInStash: Boolean,
     image: FileUri?,
     suggestions: List<Quantity>,
     scaledNutritionFacts: NutritionFacts?,
@@ -225,7 +227,7 @@ private fun UpdateUserProductDiaryEntryScreenContent(
                 title = headline,
                 actions = {
                     FavoriteIconButton(isFavorite = isFavorite, onChange = onSetFavorite)
-                    UserFoodMenu(onEdit = onEdit, onDelete = onDelete)
+                    UserFoodMenu(isInStash = isInStash, onEdit = onEdit, onDelete = onDelete)
                 },
                 scrollBehavior = scrollBehavior,
             )

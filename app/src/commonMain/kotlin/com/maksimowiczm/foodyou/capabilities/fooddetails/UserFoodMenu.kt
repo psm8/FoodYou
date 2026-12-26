@@ -27,6 +27,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun UserFoodMenu(
+    isInStash: Boolean,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
@@ -40,7 +41,14 @@ fun UserFoodMenu(
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             title = { Text(stringResource(Res.string.question_delete_food)) },
-            text = { Text(stringResource(Res.string.description_delete_food)) },
+            text = {
+                Text(
+                    stringResource(
+                        if (isInStash) Res.string.description_delete_food_in_stash
+                        else Res.string.description_delete_food
+                    )
+                )
+            },
             confirmButton = {
                 Button(
                     onClick = {

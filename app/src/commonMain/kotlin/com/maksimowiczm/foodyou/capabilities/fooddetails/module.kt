@@ -43,12 +43,14 @@ fun Module.foodDetails() {
             get(),
             get(),
             get(),
+            get(),
         )
     }
     viewModel { params ->
         UserRecipeDetailsViewModel(
             id = params.get(),
             initialQuantity = params.getOrNull(),
+            get(),
             get(),
             get(),
             get(),

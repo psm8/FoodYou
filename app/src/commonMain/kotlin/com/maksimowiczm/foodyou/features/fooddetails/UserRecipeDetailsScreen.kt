@@ -80,6 +80,7 @@ fun UserRecipeDetailsScreen(
             UserRecipeDetailsScreenContent(
                 headline = uiState.recipe.headline(LocalFoodNameSelector.current),
                 isFavorite = uiState.isFavorite,
+                isInStash = uiState.isInStash,
                 image = uiState.recipe.image?.let { LocalBlobResolver.current.resolve(it) },
                 note = uiState.recipe.note,
                 components = uiState.recipe.components,
@@ -114,6 +115,7 @@ fun UserRecipeDetailsScreen(
 private fun UserRecipeDetailsScreenContent(
     headline: String?,
     isFavorite: Boolean,
+    isInStash: Boolean,
     image: FileUri?,
     note: String?,
     components: List<MeasuredFoodSnapshot>,
@@ -155,7 +157,7 @@ private fun UserRecipeDetailsScreenContent(
                         isFavorite = isFavorite,
                         onChange = onSetFavorite,
                     )
-                    UserFoodMenu(onEdit = onEdit, onDelete = onDelete)
+                    UserFoodMenu(isInStash = isInStash, onEdit = onEdit, onDelete = onDelete)
                 },
                 scrollBehavior = scrollBehavior,
             )

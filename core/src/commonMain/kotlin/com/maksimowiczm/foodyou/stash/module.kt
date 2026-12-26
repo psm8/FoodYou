@@ -2,6 +2,7 @@ package com.maksimowiczm.foodyou.stash
 
 import com.maksimowiczm.foodyou.common.event.di.eventHandlerOf
 import com.maksimowiczm.foodyou.stash.application.StashFoodDiarySynchronizer
+import com.maksimowiczm.foodyou.stash.application.StashFoodSynchronizer
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.BatchRepository
 import com.maksimowiczm.foodyou.stash.infrastructure.room.RoomBatchRepository
@@ -18,4 +19,5 @@ internal fun Module.stash() {
     singleOf(::StashService)
 
     eventHandlerOf(::StashFoodDiarySynchronizer)
+    eventHandlerOf(::StashFoodSynchronizer)
 }

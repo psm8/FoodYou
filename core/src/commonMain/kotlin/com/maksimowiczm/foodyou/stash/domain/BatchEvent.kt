@@ -53,6 +53,21 @@ enum class StashCorrectionReason {
     WrongCount,
 }
 
+/**
+ * The food was edited, for example its package size. [snapshot] is the food and the amount added
+ * after that, in the unit the user typed. [resizedTaken] lists the entries that took packages or
+ * servings of another size.
+ */
+@Serializable
+data class BatchFoodChangedEvent(
+    val batchId: BatchId,
+    val snapshot: MeasuredFoodSnapshot,
+    val resizedTaken: List<ResizedTakenFood>,
+) : BatchEvent
+
+/** Everything the diary entry took from the batch so far counts [factor] times as much. */
+@Serializable data class ResizedTakenFood(val diaryEntryId: FoodDiaryEntryId, val factor: Double)
+
 /** The batch is used up. */
 @Serializable data class BatchArchivedEvent(val batchId: BatchId) : BatchEvent
 

@@ -1,7 +1,10 @@
 package com.maksimowiczm.foodyou.stash.domain
 
+import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.TrackedFoodSnapshot
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import kotlin.time.Instant
 
@@ -20,6 +23,17 @@ sealed interface BatchCommand {
     data class Correct(
         val amountLeft: FoodSnapshotQuantity,
         val reason: StashCorrectionReason,
+    ) : BatchCommand
+
+    /**
+     * Follows an edited [food]. A size that is null or zero is unknown. [entries] are the diary
+     * entries that used the batch: only they know if they were logged in packages or servings.
+     */
+    data class ChangeFood(
+        val food: TrackedFoodSnapshot,
+        val servingQuantity: AbsoluteQuantity?,
+        val packageQuantity: AbsoluteQuantity?,
+        val entries: List<FoodDiaryEntry>,
     ) : BatchCommand
 
     data class Move(val stashId: StashId) : BatchCommand

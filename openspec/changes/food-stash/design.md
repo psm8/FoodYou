@@ -9,7 +9,9 @@ The diary, products and recipes are event-sourced, and features react to each ot
 - Food is held in batches that are archived at zero. See ADR-0001.
 - The stash is its own feature. It reacts to diary, product and recipe events, so every way of creating an entry subtracts, including later photo logging. The diary does not know about stashes.
 - The list of stashes is one aggregate and each batch is another. Everyday changes therefore never load archived batches; only removing them does.
-- A batch stores the amount added as typed, what each diary entry took, and corrections. The amount left is calculated from these. A new package size changes the amount added, and the updated diary entries bring their own new amounts, so the order in which these events arrive does not matter. A size change alone never archives a batch.
+- A batch stores the amount added as typed, what each diary entry took, and corrections. The amount left is calculated from these.
+- A new package or serving size is one event on each open batch. It changes a batch added in packages or servings, with the correction and what entries logged in packages or servings took from it. An entry takes as many packages as it was logged in, at the size of the batch, so an entry that does not sync with its food gives the same result. Updates of diary entries that only follow a food change are ignored: they say nothing new about what was eaten, and arrive in any order. A batch added by weight or volume therefore stays the same until the user edits the entry.
+- A size change alone never archives a batch. If more was eaten than the new size, the batch has nothing left and is not listed, and it is back when the size is corrected again.
 - What an entry took is set to an absolute value, not added to. Handling the same event twice changes nothing.
 - Amounts are compared by weight, with 1 ml counted as 1 g, as recipes already do.
 - The source chosen by the user (automatic, a stash, a batch or none) is stored by the stash before the diary entry is created. No choice means automatic.
@@ -33,5 +35,7 @@ The diary, products and recipes are event-sourced, and features react to each ot
 - [The app is killed after the diary entry is stored and before the stash reacts, so that entry is not subtracted] → Same limit as every feature that reacts to events here. A correction fixes it.
 - [The app is killed after added foods are stored and before the list is updated, so some never appear] → Accepted; the moment is very short and the food can be added again.
 - [A dish and its ingredients can both be in the stash] → Accepted; cooking for later is rare.
+- [The app is killed after a food is changed and before the stash reacts, so its batches keep the old size and name] → The next change or refresh of the food repairs it.
+- [The app is killed after a food is deleted and before the stash reacts, so its batches stay] → Accepted; the user sets the amount left to zero.
 - [Correcting the entry that emptied a batch does not restore it] → The form says so and offers to add the food again.
 - [New stored events cannot be renamed later] → Names follow the glossary terms.

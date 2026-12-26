@@ -68,6 +68,7 @@ internal abstract class ReadModelDatabase :
                         CREATE TABLE IF NOT EXISTS `StashBatch` (
                             `batchId` TEXT NOT NULL,
                             `stashId` TEXT NOT NULL,
+                            `foodId` TEXT,
                             `snapshot` TEXT NOT NULL,
                             `addedAtEpochMs` INTEGER NOT NULL,
                             `correctedGrams` REAL NOT NULL,
@@ -82,6 +83,7 @@ internal abstract class ReadModelDatabase :
                             `batchId` TEXT NOT NULL,
                             `diaryEntryId` TEXT NOT NULL,
                             `grams` REAL NOT NULL,
+                            `gramsBeforeCorrection` REAL NOT NULL,
                             `entryTimestamp` TEXT NOT NULL,
                             PRIMARY KEY(`batchId`, `diaryEntryId`)
                         )

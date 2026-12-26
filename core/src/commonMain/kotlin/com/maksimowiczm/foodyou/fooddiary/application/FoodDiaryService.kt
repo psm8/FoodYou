@@ -9,6 +9,7 @@ import com.maksimowiczm.foodyou.common.event.EventNotifier
 import com.maksimowiczm.foodyou.common.event.EventStore
 import com.maksimowiczm.foodyou.common.event.asEventSink
 import com.maksimowiczm.foodyou.common.event.asHandler
+import com.maksimowiczm.foodyou.common.load
 import com.maksimowiczm.foodyou.common.observe
 import com.maksimowiczm.foodyou.common.plus
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
@@ -17,6 +18,7 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCompositionReposi
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryMealRepository
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntrySnapshotChangedEntryEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.foodDiaryDecider
 import com.maksimowiczm.foodyou.fooddiary.domain.toFoodDiaryEntry
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
@@ -46,6 +48,12 @@ class FoodDiaryService(
 
     fun observe(id: FoodDiaryEntryId): Flow<FoodDiaryEntry?> =
         eventStore.observe<FoodDiaryEntryEvent>(stream(id)).map { it.toFoodDiaryEntry() }
+
+    /** The entry as it was before [event], or null when that event is not stored. */
+    suspend fun loadBefore(event: FoodDiaryEntrySnapshotChangedEntryEvent): FoodDiaryEntry? {
+        val events = eventStore.load<FoodDiaryEntryEvent>(stream(event.diaryEntryId))
+        return events.take(events.lastIndexOf(event).coerceAtLeast(0)).toFoodDiaryEntry()
+    }
 
     /**
      * Updates all food diary entries containing the food identified by [TrackedFoodSnapshot.id]

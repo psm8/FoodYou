@@ -1,5 +1,6 @@
 package com.maksimowiczm.foodyou.features.stash
 
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.event.DomainEvent
 import com.maksimowiczm.foodyou.common.event.EventStore
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
@@ -56,6 +57,9 @@ internal class FakeBatchRepository : BatchRepository {
 
     override suspend fun findIn(stashId: StashId): List<Batch> =
         batches.value.values.filter { it.stashId == stashId }
+
+    override suspend fun findOf(foodId: FoodSnapshotId.Tracked): List<Batch> =
+        batches.value.values.filter { it.snapshot.id == foodId }
 
     override suspend fun save(batch: Batch) = batches.update { it + (batch.id to batch) }
 }

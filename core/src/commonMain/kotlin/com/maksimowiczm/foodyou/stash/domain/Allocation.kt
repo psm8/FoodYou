@@ -5,6 +5,7 @@ package com.maksimowiczm.foodyou.stash.domain
 import com.maksimowiczm.foodyou.common.domain.Weight
 import com.maksimowiczm.foodyou.common.domain.food.CompositeFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.forceWeight
 import com.maksimowiczm.foodyou.common.domain.food.totalWeight
@@ -55,13 +56,49 @@ fun allocate(
 /**
  * What a diary entry takes of one food in total, from the [batches] of that food in scope.
  *
- * @property food the food as the entry holds it, with the amount of its first use in a recipe.
+ * @property uses the food as the entry holds it, once for every use in a recipe.
  */
-internal data class FoodNeed(
-    val food: MeasuredFoodSnapshot,
-    val weight: Weight,
-    val batches: List<Batch>,
-)
+internal data class FoodNeed(val uses: List<FoodUse>, val batches: List<Batch>) {
+    val weight: Weight
+        get() = uses.map { it.weight }.sum()
+
+    /**
+     * What the entry took from its [batches] that match, in its own sizes: a package that weighed
+     * 500 g when it was used up counts as one of 400 g if that is the size on the entry.
+     */
+    fun takenBy(entry: FoodDiaryEntry, matches: (Batch) -> Boolean): Weight =
+        batches.filter(matches).map { it.takenBy(entry) / uses.sizeRatioIn(it) }.sum()
+}
+
+/** [weight] is what is eaten of the [food], and not the amount in its recipe. */
+internal data class FoodUse(val food: MeasuredFoodSnapshot, val weight: Weight)
+
+/**
+ * How many grams of the batch one gram on the diary entry stands for. Food logged in packages or
+ * servings takes as many of the batch, whatever size they have on the entry: an entry that does not
+ * sync with its food keeps the old one. A batch added by weight gives the weight on the entry.
+ */
+internal fun List<FoodUse>.sizeRatioIn(batchQuantity: FoodSnapshotQuantity): Double {
+    val total = map { it.weight }.sum()
+    if (total <= 0.grams) return 1.0
+    return map { it.weight * batchQuantity.sizeRatioTo(it.food.quantity) }.sum() / total
+}
+
+internal fun List<FoodUse>.sizeRatioIn(batch: Batch): Double = sizeRatioIn(batch.snapshot.quantity)
+
+private fun FoodSnapshotQuantity.sizeRatioTo(logged: FoodSnapshotQuantity): Double {
+    val (size, loggedSize) =
+        when (logged) {
+            is FoodSnapshotQuantity.Package -> packageQuantity to logged.packageQuantity
+            is FoodSnapshotQuantity.Serving -> servingQuantity to logged.servingQuantity
+            is FoodSnapshotQuantity.Weight -> return 1.0
+            is FoodSnapshotQuantity.Volume -> return 1.0
+        }
+    val weight = size?.forceWeight() ?: 0.grams
+    val loggedWeight = loggedSize.forceWeight()
+    val isComparable = isCounted && weight > 0.grams && loggedWeight > 0.grams
+    return if (isComparable) weight / loggedWeight else 1.0
+}
 
 /**
  * The foods the [entry] takes: a dish in [scope] as it is, and a recipe without one as its
@@ -86,15 +123,13 @@ internal fun needsOf(
 
     return entry.snapshot
         .split(eaten, ::hasDish)
-        .groupBy { (food, _) -> food.id.food }
-        .mapValues { (id, uses) ->
-            FoodNeed(
-                food = uses.first().first,
-                weight = uses.map { (_, weight) -> weight }.sum(),
-                batches = batchesOf(id),
-            )
-        }
+        .groupBy { it.food.id.food }
+        .mapValues { (id, uses) -> FoodNeed(uses, batchesOf(id)) }
 }
+
+/** Every use of the food with [id] in the entry, for one profile. */
+internal fun FoodDiaryEntry.usesOf(id: FoodSnapshotId): List<FoodUse> =
+    snapshot.split(snapshot.weight) { it == id }.filter { it.food.id.food == id }
 
 private fun List<Batch>.inScope(
     entry: FoodDiaryEntry,
@@ -128,8 +163,8 @@ private fun List<Batch>.inScope(
 private fun MeasuredFoodSnapshot.split(
     weight: Weight,
     hasDish: (FoodSnapshotId) -> Boolean,
-): List<Pair<MeasuredFoodSnapshot, Weight>> {
-    if (snapshot !is CompositeFoodSnapshot || hasDish(id.food)) return listOf(this to weight)
+): List<FoodUse> {
+    if (snapshot !is CompositeFoodSnapshot || hasDish(id.food)) return listOf(FoodUse(this, weight))
 
     val wholeWeight = ingredients.totalWeight
     return ingredients.flatMap { it.split(it.weight * (weight / wholeWeight), hasDish) }
@@ -139,14 +174,14 @@ internal fun FoodNeed.allocate(entry: FoodDiaryEntry, timeZone: TimeZone): Alloc
     val sources = batches.filter { it.canFeed(entry, timeZone) }.sortedBy { it.addedAt }
 
     // A closed batch keeps what it gave, so only the rest is spread over the open ones.
-    val alreadyGiven = batches.filter { it.isClosed }.takenBy(entry)
-    var needed = weight.grams - alreadyGiven.grams
+    var needed = weight.grams - takenBy(entry) { it.isClosed }.grams
     val taken = buildMap {
         for (batch in sources) {
             if (!isShortage(needed)) break
-            val amount = minOf(needed, batch.availableTo(entry.id).grams)
+            val sizeRatio = uses.sizeRatioIn(batch)
+            val amount = minOf(needed * sizeRatio, batch.availableTo(entry.id).grams)
             put(batch.id, amount.grams)
-            needed -= amount
+            needed -= amount / sizeRatio
         }
     }
     val isShort = sources.isNotEmpty() && isShortage(needed)
@@ -181,10 +216,8 @@ internal fun Batch.takenBy(entry: FoodDiaryEntry): Weight = taken[entry.id]?.amo
 internal fun Batch.fedBeforeClosing(entry: FoodDiaryEntry): Boolean =
     isClosed && takenBy(entry) > 0.grams
 
-internal fun List<Batch>.takenBy(entry: FoodDiaryEntry): Weight = map { it.takenBy(entry) }.sum()
-
 internal fun Batch.canFeed(entry: FoodDiaryEntry, timeZone: TimeZone): Boolean =
-    !isClosed && isAddedInTimeFor(entry, timeZone)
+    !isClosed && availableTo(entry.id) > negligibleWeight && isAddedInTimeFor(entry, timeZone)
 
 /**
  * A batch the entry took from stays in time until the entry itself moves: the same two moments can
@@ -198,7 +231,7 @@ private fun Batch.isAddedInTimeFor(entry: FoodDiaryEntry, timeZone: TimeZone): B
 }
 
 /** An untracked copy counts as the food it was copied from. */
-private val FoodSnapshotId.food: FoodSnapshotId
+internal val FoodSnapshotId.food: FoodSnapshotId
     get() = (this as? FoodSnapshotId.Anonymous)?.trackedId ?: this
 
 private fun Instant.dateIn(timeZone: TimeZone): LocalDate = toLocalDateTime(timeZone).date
