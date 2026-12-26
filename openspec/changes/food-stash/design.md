@@ -37,7 +37,7 @@ The diary, products and recipes are event-sourced, and features react to each ot
 - [The app is killed after added foods are stored and before the list is updated, so some never appear] → Accepted; the moment is very short and the food can be added again.
 - [A dish and its ingredients can both be in the stash] → Accepted; cooking for later is rare.
 - [The app is killed after a food is changed and before the stash reacts, so its batches keep the old size and name] → The next change or refresh of the food repairs it.
-- [While a batch has nothing left because of a wrong size, a raised entry takes too little from it and a new entry takes nothing, also after the size is corrected back] → Accepted; correcting the batch or picking its stash on the entry fixes it.
+- [While a batch has nothing left because of a wrong size, a raised entry takes too little from it and a new entry takes nothing, also after the size is corrected back] → Accepted; correcting the batch fixes it. For a raised entry, editing its amount again also does; for a new entry, picking the stash.
 - [The app is killed after a food is deleted and before the stash reacts, so its batches stay] → Accepted; the user sets the amount left to zero.
 - [Correcting the entry that emptied a batch does not restore it] → The form says so and offers to add the food again.
 - [New stored events cannot be renamed later] → Names follow the glossary terms.
