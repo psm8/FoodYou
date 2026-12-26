@@ -358,7 +358,7 @@ class StashSourcePreviewTest {
     @Test
     fun preview_stashWasDeleted_isNotShownAndKeepingItStoresNothing() {
         val saved = entry(200.0)
-        val removed = batch(bread(500.0), deletedStash).takenBy(saved, 200.0).asRemoved()
+        val removed = batch(bread(500.0), deletedStash).takenBy(saved, 200.0, BatchState.Removed)
         val stashes = stashes(removed, batch(bread(500.0), work))
 
         listOf(null, FromStash(deletedStash.id), FromBatch(removed.id)).forEach {
@@ -374,7 +374,7 @@ class StashSourcePreviewTest {
     @Test
     fun preview_removedBatchAndEntryLowered_offersNothingToAddAgain() {
         val saved = entry(200.0)
-        val removed = batch(bread(200.0), deletedStash).takenBy(saved, 200.0).asRemoved()
+        val removed = batch(bread(200.0), deletedStash).takenBy(saved, 200.0, BatchState.Removed)
         val stashes = EntryStashes(emptyList(), listOf(removed), released = emptySet())
 
         val preview = stashes.previewSaved(saved, edited = saved.copy(snapshot = bread(100.0)))
@@ -385,8 +385,6 @@ class StashSourcePreviewTest {
     }
 
     private val deletedStash = Stash(StashId(), "Cellar")
-
-    private fun Batch.asRemoved() = copy(state = BatchState.Removed)
 
     private fun toastEntry(grams: Double) = entry(0.0).copy(snapshot = toast(grams))
 

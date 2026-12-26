@@ -47,7 +47,7 @@ data class Batch(
     val correctedGrams: Double = 0.0,
     val state: BatchState = BatchState.Open,
 ) {
-    /** A closed batch never changes again and keeps what entries took from it. */
+    /** Entries, corrections and moves no longer change a closed batch. It keeps what was taken. */
     val isClosed: Boolean
         get() = state != BatchState.Open
 

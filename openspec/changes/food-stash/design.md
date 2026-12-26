@@ -8,7 +8,7 @@ The diary, products and recipes are event-sourced, and features react to each ot
 
 - Food is held in batches that are archived at zero. See ADR-0001.
 - The stash is its own feature. It reacts to diary, product and recipe events, so every way of creating an entry subtracts, including later photo logging. The diary does not know about stashes.
-- The list of stashes is one aggregate and each batch is another. Archived batches are therefore never loaded again.
+- The list of stashes is one aggregate and each batch is another. Everyday changes therefore never load archived batches; only removing them does.
 - A batch stores the amount added as typed, what each diary entry took, and corrections. The amount left is calculated from these. A new package size changes the amount added, and the updated diary entries bring their own new amounts, so the order in which these events arrive does not matter. A size change alone never archives a batch.
 - What an entry took is set to an absolute value, not added to. Handling the same event twice changes nothing.
 - Amounts are compared by weight, with 1 ml counted as 1 g, as recipes already do.
