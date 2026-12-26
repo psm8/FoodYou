@@ -40,17 +40,15 @@ class StashEventMappingTest {
 
     @Test
     fun stashCreated_keepsStoredFormat() {
-        assertEquals(
-            Json.parseToJsonElement(
-                """
+        assertStoredAs(
+            StashCreatedEvent(stashId, "Home"),
+            """
                 {
                     "type": "com.maksimowiczm.foodyou.stash.domain.StashCreatedEvent",
                     "stashId": {"value": "11111111-1111-1111-1111-111111111111"},
                     "name": "Home"
                 }
-                """
-            ),
-            stored(StashCreatedEvent(stashId, "Home")),
+                """,
         )
     }
 
@@ -80,9 +78,9 @@ class StashEventMappingTest {
                 addedAt = Instant.parse("2026-01-10T12:00:00Z"),
             )
 
-        assertEquals(
-            Json.parseToJsonElement(
-                """
+        assertStoredAs(
+            event,
+            """
                 {
                     "type": "com.maksimowiczm.foodyou.stash.domain.BatchAddedEvent",
                     "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
@@ -108,11 +106,8 @@ class StashEventMappingTest {
                     },
                     "addedAt": {"epochSeconds": 1768046400}
                 }
-                """
-            ),
-            stored(event),
+                """,
         )
-        assertEquals(event, DomainEventMapper.toDomainEvent(entity(event)))
     }
 
     @Test
@@ -125,9 +120,9 @@ class StashEventMappingTest {
                 entryTimestamp = Instant.parse("2026-01-10T12:00:00Z"),
             )
 
-        assertEquals(
-            Json.parseToJsonElement(
-                """
+        assertStoredAs(
+            event,
+            """
                 {
                     "type": "com.maksimowiczm.foodyou.stash.domain.BatchAmountTakenEvent",
                     "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
@@ -135,11 +130,8 @@ class StashEventMappingTest {
                     "amount": {"grams": 200.0, "unit": "Grams"},
                     "entryTimestamp": {"epochSeconds": 1768046400}
                 }
-                """
-            ),
-            stored(event),
+                """,
         )
-        assertEquals(event, DomainEventMapper.toDomainEvent(entity(event)))
     }
 
     @Test
@@ -156,9 +148,9 @@ class StashEventMappingTest {
                 reason = StashCorrectionReason.ThrownAway,
             )
 
-        assertEquals(
-            Json.parseToJsonElement(
-                """
+        assertStoredAs(
+            event,
+            """
                 {
                     "type": "com.maksimowiczm.foodyou.stash.domain.BatchAmountCorrectedEvent",
                     "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
@@ -172,12 +164,9 @@ class StashEventMappingTest {
                     },
                     "reason": "ThrownAway"
                 }
-                """
-            ),
-            stored(event),
+                """,
         )
         assertEquals("WrongCount", StashCorrectionReason.WrongCount.name)
-        assertEquals(event, DomainEventMapper.toDomainEvent(entity(event)))
         val raised = event.copy(reason = null)
         assertEquals(JsonObject(stored(event) - "reason"), stored(raised))
         assertEquals(raised, DomainEventMapper.toDomainEvent(entity(raised)))
@@ -204,16 +193,14 @@ class StashEventMappingTest {
 
     @Test
     fun batchArchived_keepsStoredFormat() {
-        assertEquals(
-            Json.parseToJsonElement(
-                """
+        assertStoredAs(
+            BatchArchivedEvent(batchId),
+            """
                 {
                     "type": "com.maksimowiczm.foodyou.stash.domain.BatchArchivedEvent",
                     "batchId": {"value": "22222222-2222-2222-2222-222222222222"}
                 }
-                """
-            ),
-            stored(BatchArchivedEvent(batchId)),
+                """,
         )
     }
 
@@ -293,9 +280,9 @@ class StashEventMappingTest {
                 releasedBatchIds = setOf(batchId),
             )
 
-        assertEquals(
-            Json.parseToJsonElement(
-                """
+        assertStoredAs(
+            event,
+            """
                 {
                     "type": "com.maksimowiczm.foodyou.stash.domain.StashSourceChosenEvent",
                     "diaryEntryId": {"id": "33333333-3333-3333-3333-333333333333"},
@@ -305,11 +292,8 @@ class StashEventMappingTest {
                     },
                     "releasedBatchIds": [{"value": "22222222-2222-2222-2222-222222222222"}]
                 }
-                """
-            ),
-            stored(event),
+                """,
         )
-        assertEquals(event, DomainEventMapper.toDomainEvent(entity(event)))
     }
 
     @Test

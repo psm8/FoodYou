@@ -2,6 +2,7 @@ package com.maksimowiczm.foodyou.stash.infrastructure.room
 
 import androidx.room3.*
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.stash.domain.BatchState
 import kotlin.uuid.Uuid
 
 @Entity(tableName = "StashBatch")
@@ -11,8 +12,7 @@ data class BatchEntity(
     val snapshot: MeasuredFoodSnapshot,
     val addedAtEpochMs: Long,
     val correctedGrams: Double,
-    val isArchived: Boolean,
-    val isRemoved: Boolean,
+    val state: BatchState,
 )
 
 @Entity(tableName = "StashBatchTaken", primaryKeys = ["batchId", "diaryEntryId"])

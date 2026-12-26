@@ -30,8 +30,7 @@ internal class RoomBatchRepository(private val dao: BatchDao) : BatchRepository 
                     snapshot = batch.snapshot,
                     addedAtEpochMs = batch.addedAt.toEpochMilliseconds(),
                     correctedGrams = batch.correctedGrams,
-                    isArchived = batch.isArchived,
-                    isRemoved = batch.isRemoved,
+                    state = batch.state,
                 ),
             taken =
                 batch.taken.map { (diaryEntryId, food) ->
@@ -57,7 +56,6 @@ internal class RoomBatchRepository(private val dao: BatchDao) : BatchRepository 
                         TakenFood(it.grams.grams, Instant.parse(it.entryTimestamp))
                 },
             correctedGrams = batch.correctedGrams,
-            isArchived = batch.isArchived,
-            isRemoved = batch.isRemoved,
+            state = batch.state,
         )
 }

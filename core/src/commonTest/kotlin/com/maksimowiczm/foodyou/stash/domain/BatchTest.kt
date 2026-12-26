@@ -122,7 +122,7 @@ class BatchTest {
                 .handle(take(166.6666, FoodDiaryEntryId()))
                 .handle(take(166.6666, FoodDiaryEntryId()))
 
-        assertTrue(batch.isArchived)
+        assertEquals(BatchState.Archived, batch.state)
     }
 
     @Test
@@ -150,7 +150,7 @@ class BatchTest {
         val batch = breadBatch(500.0).handle(take(300.0)).handle(correct(20.0)).handle(take(400.0))
 
         assertEquals(320.grams, batch.taken.getValue(entryId).amount)
-        assertTrue(batch.isArchived)
+        assertEquals(BatchState.Archived, batch.state)
     }
 
     @Test
@@ -236,7 +236,7 @@ class BatchTest {
         listOf(open, usedUp).forEach {
             val removed = it.handle(BatchCommand.Remove)
 
-            assertTrue(removed.isRemoved)
+            assertEquals(BatchState.Removed, removed.state)
             assertEquals(it.taken, removed.taken)
             assertEquals(emptyList(), removed.decide(take(100.0)))
             assertEquals(emptyList(), removed.decide(correct(100.0)))

@@ -71,8 +71,7 @@ internal abstract class ReadModelDatabase :
                             `snapshot` TEXT NOT NULL,
                             `addedAtEpochMs` INTEGER NOT NULL,
                             `correctedGrams` REAL NOT NULL,
-                            `isArchived` INTEGER NOT NULL,
-                            `isRemoved` INTEGER NOT NULL,
+                            `state` TEXT NOT NULL,
                             PRIMARY KEY(`batchId`)
                         )
                         """

@@ -56,7 +56,6 @@ enum class StashCorrectionReason {
 /** The batch is used up and never changes again. */
 @Serializable data class BatchArchivedEvent(val batchId: BatchId) : BatchEvent
 
-/** The whole batch is in the stash with [stashId] from here on. */
 @Serializable data class BatchMovedEvent(val batchId: BatchId, val stashId: StashId) : BatchEvent
 
 /**

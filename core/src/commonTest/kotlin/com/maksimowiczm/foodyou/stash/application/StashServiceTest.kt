@@ -11,6 +11,7 @@ import com.maksimowiczm.foodyou.stash.FakeBatchRepository
 import com.maksimowiczm.foodyou.stash.FakeEventStore
 import com.maksimowiczm.foodyou.stash.bread
 import com.maksimowiczm.foodyou.stash.domain.BatchRepository
+import com.maksimowiczm.foodyou.stash.domain.BatchState
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import com.maksimowiczm.foodyou.stash.profile
@@ -174,17 +175,32 @@ class StashServiceTest {
         val entry = breadEntry(100.0)
         service.takeFood(entry)
         val beforeDeleting = batches.findIn(stashId)
-        store.failAfterWrites(1)
+        store.writesLeft = 1
 
         assertFailsWith<IllegalStateException> { service.handle(StashListCommand.Delete(stashId)) }
         beforeDeleting.forEach { batches.save(it) }
         assertEquals(listOf(stashId), service.observeStashes().first().map { it.id })
 
-        store.failAfterWrites(null)
+        store.writesLeft = null
         stashService(store, batches).handle(StashListCommand.Delete(stashId))
 
         assertEquals(emptyList(), service.observeStashes().first())
-        assertEquals(listOf(true, true), batches.findIn(stashId).map { it.isRemoved })
+        assertEquals(
+            listOf(BatchState.Removed, BatchState.Removed),
+            batches.findIn(stashId).map { it.state },
+        )
+    }
+
+    @Test
+    fun addFoods_cancelledWhileWaitingForItsTurn_stillAddsTheFood() = runTest {
+        val service = stashService()
+
+        launch { service.addFoods(listOf(bread), stashId = null, addedAt = monday) }
+        val waiting = launch { service.addFoods(listOf(bread), stashId = null, addedAt = friday) }
+        launch { waiting.cancel() }
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(monday, friday), service.observeBatches().first().map { it.addedAt })
     }
 
     private fun breadEntry(grams: Double) =

@@ -80,7 +80,7 @@ internal class FakeBatchRepository : BatchRepository {
     private val batches = MutableStateFlow(emptyMap<BatchId, Batch>())
 
     override fun observeOpen(): Flow<List<Batch>> = batches.map { all ->
-        all.values.filterNot { it.isArchived }.sortedBy { it.addedAt }
+        all.values.filterNot { it.isClosed }.sortedBy { it.addedAt }
     }
 
     override suspend fun findUsedBy(diaryEntryId: FoodDiaryEntryId): List<Batch> =
@@ -109,12 +109,8 @@ internal class FakeEventStore : EventStore {
     /** The number of events in each write. */
     val storedAtOnce = mutableListOf<Int>()
 
-    private var writesLeft: Int? = null
-
-    /** Lets only [count] more writes through, as if the app was killed then. All when null. */
-    fun failAfterWrites(count: Int?) {
-        writesLeft = count
-    }
+    /** How many more writes go through before the app is killed. All when null. */
+    var writesLeft: Int? = null
 
     override suspend fun publishAll(eventsByStream: Map<String, List<DomainEvent>>) {
         writesLeft?.let {

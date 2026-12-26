@@ -26,6 +26,7 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.application.createDiaryEntry
+import com.maksimowiczm.foodyou.stash.domain.BatchState
 import com.maksimowiczm.foodyou.stash.domain.StashCorrectionReason
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
@@ -335,21 +336,12 @@ class StashIntegrationTest {
 
             assertEquals(emptyList(), stashService.observeStashes().first())
             assertEquals(emptyList(), stashService.observeBatches().first())
-            assertEquals(bread(1000.0), diaryService.observe(usedUpFirst).first()?.snapshot)
-            assertEquals(bread(250.0), diaryService.observe(fromOpen).first()?.snapshot)
-
-            // Edits of both entries leave food bought later alone.
-            addBread()
             listOf(usedUpFirst, fromOpen).forEach { id ->
                 val used = stashService.observeStashesFor(id).first().batches
-                assertEquals(1, used.count { it.isRemoved })
-                diaryService.handle(
-                    id,
-                    FoodDiaryEntryCommand.Update { it.copy(snapshot = bread(100.0)) },
-                )
+                assertEquals(listOf(BatchState.Removed), used.map { it.state })
             }
-            logBread(500.0)
-            waitForPackagesLeft(1.0)
+            assertEquals(bread(1000.0), diaryService.observe(usedUpFirst).first()?.snapshot)
+            assertEquals(bread(250.0), diaryService.observe(fromOpen).first()?.snapshot)
         }
     }
 

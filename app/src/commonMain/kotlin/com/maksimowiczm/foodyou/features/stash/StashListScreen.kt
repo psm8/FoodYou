@@ -123,6 +123,35 @@ private fun StashListScreen(
             },
         )
 
+    // Held here because a list item forgets its dialog when it scrolls out of view.
+    var stashIdToRename by
+        rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf<StashId?>(null) }
+    val stashToRename = stashes.map { it.stash }.find { it.id == stashIdToRename }
+    if (stashToRename != null)
+        StashNameDialog(
+            title = stringResource(Res.string.action_rename_stash),
+            confirmLabel = stringResource(Res.string.action_save),
+            initialName = stashToRename.name,
+            onDismissRequest = { stashIdToRename = null },
+            onConfirm = {
+                stashIdToRename = null
+                onRename(stashToRename.id, it)
+            },
+        )
+
+    var stashIdToDelete by
+        rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf<StashId?>(null) }
+    val stashToDelete = stashes.map { it.stash }.find { it.id == stashIdToDelete }
+    if (stashToDelete != null)
+        DeleteStashDialog(
+            stash = stashToDelete,
+            onDismissRequest = { stashIdToDelete = null },
+            onDelete = {
+                stashIdToDelete = null
+                onDelete(stashToDelete.id)
+            },
+        )
+
     var batchIdToMove by
         rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf<BatchId?>(null) }
     val batchToMove = stashes.flatMap { it.batches }.find { it.id == batchIdToMove }
@@ -188,12 +217,14 @@ private fun StashListScreen(
                 item(key = stash.id.value.toString()) {
                     StashHeader(
                         stash = stash,
-                        hasFood = batches.isNotEmpty(),
                         isFirst = index == 0,
                         isLast = index == stashes.lastIndex,
-                        onRename = { onRename(stash.id, it) },
+                        onRename = { stashIdToRename = stash.id },
                         onChangePriority = { onChangePriority(stash.id, it) },
-                        onDelete = { onDelete(stash.id) },
+                        onDelete = {
+                            if (batches.isEmpty()) onDelete(stash.id)
+                            else stashIdToDelete = stash.id
+                        },
                     )
                     if (batches.isEmpty())
                         Text(

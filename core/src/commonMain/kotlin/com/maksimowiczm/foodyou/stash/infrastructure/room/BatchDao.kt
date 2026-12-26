@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface BatchDao {
     @Transaction
-    @Query("SELECT * FROM StashBatch WHERE isArchived = 0 ORDER BY addedAtEpochMs ASC, rowid ASC")
+    @Query("SELECT * FROM StashBatch WHERE state = 'Open' ORDER BY addedAtEpochMs ASC, rowid ASC")
     fun observeOpen(): Flow<List<BatchWithTaken>>
 
     @Transaction

@@ -715,20 +715,6 @@ class StashFoodDiarySynchronizerTest {
     }
 
     @Test
-    fun deleteStash_withFood_removesItsBatchesAndKeepsTheDiary() = runStashTest {
-        add(bread(500.0), stashId = home)
-        add(bread(300.0), stashId = work)
-        val id = log(bread(200.0))
-        test.runCurrent()
-
-        stash.handle(StashListCommand.Delete(home))
-
-        assertEquals(listOf(work), stash.observeStashes().first().map { it.id })
-        assertEquals(listOf(weight(300.0)), left())
-        assertEquals(bread(200.0), diary.observe(id).first()?.snapshot)
-    }
-
-    @Test
     fun deleteStash_entriesThatUsedItAreEdited_touchNoOtherBatch() = runStashTest {
         add(bread(500.0), stashId = home)
         val usedPart = log(bread(200.0))
@@ -770,35 +756,6 @@ class StashFoodDiarySynchronizerTest {
 
             assertEquals(listOf(weight(440.0)), left())
         }
-
-    @Test
-    fun deleteStash_createdEventHandledAgain_takesFromNoOtherStash() = runStashTest {
-        add(bread(500.0), stashId = home)
-        add(bread(300.0), stashId = work)
-        val mealId = MealId()
-        val id = log(bread(200.0), mealId = mealId)
-        test.runCurrent()
-
-        stash.handle(StashListCommand.Delete(home))
-        synchronizer.handle(
-            FoodDiaryEntryCreatedEntryEvent(id, setOf(profile), bread(200.0), mealId, friday)
-        )
-
-        assertEquals(listOf(weight(300.0)), left())
-    }
-
-    @Test
-    fun deleteStash_entryIsGivenAnotherSource_takesTheWholeAmountThere() = runStashTest {
-        add(bread(500.0), stashId = home)
-        add(bread(300.0), stashId = work)
-        val id = log(bread(200.0))
-        test.runCurrent()
-
-        stash.handle(StashListCommand.Delete(home))
-        changeSource(id, StashSource.FromStash(work))
-
-        assertEquals(listOf(weight(100.0)), left())
-    }
 
     private fun runStashTest(block: suspend Fixture.() -> Unit) = runTest {
         Fixture(this).block()

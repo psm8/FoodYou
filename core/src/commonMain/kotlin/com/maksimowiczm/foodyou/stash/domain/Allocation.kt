@@ -77,9 +77,9 @@ internal fun needsOf(
     fun batchesOf(food: FoodSnapshotId) =
         batches.filter { it.snapshot.id.food == food }.inScope(entry, scope, stashes, timeZone)
 
-    // A used-up dish that fed the entry still counts, or the ingredients would complete it.
+    // A closed dish that fed the entry still counts, or the ingredients would complete it.
     fun hasDish(recipe: FoodSnapshotId) =
-        batchesOf(recipe).any { it.canFeed(entry, timeZone) || it.isUsedUpBy(entry) }
+        batchesOf(recipe).any { it.canFeed(entry, timeZone) || it.fedBeforeClosing(entry) }
 
     // Every profile on the entry ate the whole amount.
     val eaten = entry.snapshot.weight * entry.profileIds.size
@@ -110,9 +110,11 @@ private fun List<Batch>.inScope(
                 is StashSource.FromBatch -> filter { it.id == scope.source.batchId }
                 StashSource.Automatic -> {
                     val byStash = stashes.map { stash -> filter { it.stashId == stash.id } }
-                    // Food the entry used up is eaten already, even if an earlier stash has more.
+                    // Food from a closed batch is eaten already, even if an earlier stash has more.
                     val source =
-                        byStash.firstOrNull { inStash -> inStash.any { it.isUsedUpBy(entry) } }
+                        byStash.firstOrNull { inStash ->
+                            inStash.any { it.fedBeforeClosing(entry) }
+                        }
                             ?: byStash.firstOrNull { inStash ->
                                 inStash.any { it.canFeed(entry, timeZone) }
                             }
@@ -136,8 +138,8 @@ private fun MeasuredFoodSnapshot.split(
 internal fun FoodNeed.allocate(entry: FoodDiaryEntry, timeZone: TimeZone): Allocation {
     val sources = batches.filter { it.canFeed(entry, timeZone) }.sortedBy { it.addedAt }
 
-    // An archived batch keeps what it gave, so only the rest is spread over the open ones.
-    val alreadyGiven = batches.filter { it.isArchived }.takenBy(entry)
+    // A closed batch keeps what it gave, so only the rest is spread over the open ones.
+    val alreadyGiven = batches.filter { it.isClosed }.takenBy(entry)
     var needed = weight.grams - alreadyGiven.grams
     val taken = buildMap {
         for (batch in sources) {
@@ -175,13 +177,14 @@ private val MeasuredFoodSnapshot.weight: Weight
 
 internal fun Batch.takenBy(entry: FoodDiaryEntry): Weight = taken[entry.id]?.amount ?: 0.grams
 
-internal fun Batch.isUsedUpBy(entry: FoodDiaryEntry): Boolean =
-    isArchived && takenBy(entry) > 0.grams
+/** Such a batch still counts as a source: the entry has eaten its food already. */
+internal fun Batch.fedBeforeClosing(entry: FoodDiaryEntry): Boolean =
+    isClosed && takenBy(entry) > 0.grams
 
 internal fun List<Batch>.takenBy(entry: FoodDiaryEntry): Weight = map { it.takenBy(entry) }.sum()
 
 internal fun Batch.canFeed(entry: FoodDiaryEntry, timeZone: TimeZone): Boolean =
-    !isArchived && isAddedInTimeFor(entry, timeZone)
+    !isClosed && isAddedInTimeFor(entry, timeZone)
 
 /**
  * A batch the entry took from stays in time until the entry itself moves: the same two moments can

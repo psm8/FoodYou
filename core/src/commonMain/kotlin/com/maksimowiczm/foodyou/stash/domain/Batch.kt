@@ -27,11 +27,16 @@ internal fun isShortage(grams: Double): Boolean = grams > negligibleWeight.grams
 /** What a diary entry took from a batch, and when that entry was eaten. */
 data class TakenFood(val amount: Weight, val entryTimestamp: Instant)
 
+enum class BatchState {
+    Open,
+    Archived,
+    Removed,
+}
+
 /**
  * [snapshot] holds the food and the amount added, in the unit the user typed. [taken] holds what
  * each diary entry took. An entry that gave everything back stays in it with zero. [correctedGrams]
- * is what stash corrections added, negative when they removed food. A batch that [isRemoved] is
- * archived too, so an entry that used it takes nothing from another batch instead.
+ * is what stash corrections added, negative when they removed food.
  */
 data class Batch(
     val id: BatchId,
@@ -40,9 +45,12 @@ data class Batch(
     val addedAt: Instant,
     val taken: Map<FoodDiaryEntryId, TakenFood> = emptyMap(),
     val correctedGrams: Double = 0.0,
-    val isArchived: Boolean = false,
-    val isRemoved: Boolean = false,
+    val state: BatchState = BatchState.Open,
 ) {
+    /** A closed batch never changes again and keeps what entries took from it. */
+    val isClosed: Boolean
+        get() = state != BatchState.Open
+
     private val weightAdded: Weight
         get() = snapshot.quantity.absoluteQuantity.forceWeight()
 
@@ -127,17 +135,18 @@ fun Batch?.decide(command: BatchCommand): List<BatchEvent> =
             }
 
         is BatchCommand.SetTaken ->
-            if (this == null || isArchived) emptyList()
+            if (this == null || isClosed) emptyList()
             else setTaken(command.diaryEntryId, command.taken)
 
-        is BatchCommand.Correct -> if (this == null || isArchived) emptyList() else correct(command)
+        is BatchCommand.Correct -> if (this == null || isClosed) emptyList() else correct(command)
 
         is BatchCommand.Move ->
-            if (this == null || isArchived || stashId == command.stashId) emptyList()
+            if (this == null || isClosed || stashId == command.stashId) emptyList()
             else listOf(BatchMovedEvent(id, command.stashId))
 
         is BatchCommand.Remove ->
-            if (this == null || isRemoved) emptyList() else listOf(BatchRemovedEvent(id))
+            if (this == null || state == BatchState.Removed) emptyList()
+            else listOf(BatchRemovedEvent(id))
     }
 
 private fun Batch.setTaken(diaryEntryId: FoodDiaryEntryId, wanted: TakenFood): List<BatchEvent> {
@@ -179,11 +188,11 @@ fun Batch?.apply(event: BatchEvent): Batch? =
 
         is BatchAmountCorrectedEvent -> this?.correctedTo(event.amountLeft)
 
-        is BatchArchivedEvent -> this?.copy(isArchived = true)
+        is BatchArchivedEvent -> this?.copy(state = BatchState.Archived)
 
         is BatchMovedEvent -> this?.copy(stashId = event.stashId)
 
-        is BatchRemovedEvent -> this?.copy(isArchived = true, isRemoved = true)
+        is BatchRemovedEvent -> this?.copy(state = BatchState.Removed)
     }
 
 fun Iterable<BatchEvent>.toBatch(): Batch? = fold(null) { state, event -> state.apply(event) }

@@ -9,9 +9,6 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
@@ -21,9 +18,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -32,42 +27,17 @@ import com.maksimowiczm.foodyou.stash.domain.Stash
 import foodyou.app.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
-/** The name of a stash and what can be done with it. Deleting asks first when it [hasFood]. */
+/** The name of a stash and what can be done with it. */
 @Composable
 internal fun StashHeader(
     stash: Stash,
-    hasFood: Boolean,
     isFirst: Boolean,
     isLast: Boolean,
-    onRename: (String) -> Unit,
+    onRename: () -> Unit,
     onChangePriority: (Int) -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var showRenameDialog by rememberSaveable { mutableStateOf(false) }
-    var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
-
-    if (showRenameDialog)
-        StashNameDialog(
-            title = stringResource(Res.string.action_rename_stash),
-            confirmLabel = stringResource(Res.string.action_save),
-            initialName = stash.name,
-            onDismissRequest = { showRenameDialog = false },
-            onConfirm = {
-                showRenameDialog = false
-                onRename(it)
-            },
-        )
-    if (showDeleteDialog)
-        DeleteStashDialog(
-            stash = stash,
-            onDismissRequest = { showDeleteDialog = false },
-            onDelete = {
-                showDeleteDialog = false
-                onDelete()
-            },
-        )
-
     Row(
         modifier = modifier.padding(start = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -82,9 +52,9 @@ internal fun StashHeader(
             stash = stash,
             isFirst = isFirst,
             isLast = isLast,
-            onRename = { showRenameDialog = true },
+            onRename = onRename,
             onChangePriority = onChangePriority,
-            onDelete = { if (hasFood) showDeleteDialog = true else onDelete() },
+            onDelete = onDelete,
         )
     }
 }
@@ -98,7 +68,7 @@ private fun StashMenu(
     onChangePriority: (Int) -> Unit,
     onDelete: () -> Unit,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(false) }
 
     @Composable
     fun Item(text: String, icon: ImageVector, onClick: () -> Unit) =
@@ -106,8 +76,11 @@ private fun StashMenu(
             text = { Text(text) },
             leadingIcon = { Icon(icon, contentDescription = null) },
             onClick = {
-                expanded = false
-                onClick()
+                // A second tap while the menu closes must not do it again.
+                if (expanded) {
+                    expanded = false
+                    onClick()
+                }
             },
         )
 
@@ -139,31 +112,4 @@ private fun StashMenu(
             }
         }
     }
-}
-
-@Composable
-private fun DeleteStashDialog(stash: Stash, onDismissRequest: () -> Unit, onDelete: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismissRequest,
-        confirmButton = {
-            Button(
-                onClick = onDelete,
-                shapes = ButtonDefaults.shapes(),
-                colors =
-                    ButtonDefaults.buttonColors(
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                    ),
-            ) {
-                Text(stringResource(Res.string.action_delete))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) {
-                Text(stringResource(Res.string.action_cancel))
-            }
-        },
-        title = { Text(stringResource(Res.string.question_delete_stash, stash.name)) },
-        text = { Text(stringResource(Res.string.description_delete_stash)) },
-    )
 }

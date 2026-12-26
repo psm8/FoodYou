@@ -69,13 +69,15 @@ class StashService(
 
     private var isReadModelChecked = false
 
-    // Not cancellable: a stored event that misses the read model would stay invisible.
-    private suspend fun runCommand(command: suspend () -> Unit) = mutex.withLock {
+    // Not cancellable: a stored event that misses the read model would stay invisible, and a
+    // command that waits for its turn must not be dropped when the user leaves the screen.
+    private suspend fun runCommand(command: suspend () -> Unit) =
         withContext(NonCancellable) {
-            if (!isReadModelChecked) refreshOpenBatches()
-            command()
+            mutex.withLock {
+                if (!isReadModelChecked) refreshOpenBatches()
+                command()
+            }
         }
-    }
 
     /**
      * Repairs open batches that missed later events because the app was killed before the read
@@ -98,11 +100,11 @@ class StashService(
 
     private suspend fun removeBatches(batches: List<Batch>) =
         handleTogether(
-            commands =
-                batches.map { batchDecider.forStream(batchStream(it.id), BatchCommand.Remove) },
-            store = eventStore,
-            afterStore = afterStore,
+            batches.map { batchDecider.forStream(batchStream(it.id), BatchCommand.Remove) }
         )
+
+    private suspend fun handleTogether(commands: List<StreamCommand>) =
+        handleTogether(commands, store = eventStore, afterStore = afterStore)
 
     /**
      * Moves the whole batch to the stash with [stashId]. Diary entries that used it follow it
@@ -142,10 +144,7 @@ class StashService(
             }
 
             handleTogether(
-                commands =
-                    if (existingStashId == null) listOf(createHome) + addBatches else addBatches,
-                store = eventStore,
-                afterStore = afterStore,
+                if (existingStashId == null) listOf(createHome) + addBatches else addBatches
             )
         }
     }
@@ -234,7 +233,7 @@ class StashService(
     /** Gives back what a deleted diary entry took. */
     suspend fun returnFood(diaryEntryId: FoodDiaryEntryId) {
         runCommand {
-            val open = batchRepository.findUsedBy(diaryEntryId).filterNot { it.isArchived }
+            val open = batchRepository.findUsedBy(diaryEntryId).filterNot { it.isClosed }
             val nothing = open.associate {
                 it.id to it.taken.getValue(diaryEntryId).copy(amount = 0.grams)
             }
@@ -250,7 +249,7 @@ class StashService(
     ) {
         val timeZone = TimeZone.currentSystemDefault()
         val allocated = allocate(entry, scope, loadStashes(), withOpen(used), timeZone).taken
-        val changed = allocated.keys + used.filterNot { it.isArchived }.map { it.id }
+        val changed = allocated.keys + used.filterNot { it.isClosed }.map { it.id }
         setTaken(
             entry.id,
             changed.associateWith { TakenFood(allocated[it] ?: 0.grams, entry.timestamp) },
@@ -268,16 +267,13 @@ class StashService(
         choice: StreamCommand? = null,
     ) =
         handleTogether(
-            commands =
-                listOfNotNull(choice) +
-                    taken.map { (batchId, food) ->
-                        batchDecider.forStream(
-                            batchStream(batchId),
-                            BatchCommand.SetTaken(diaryEntryId, food),
-                        )
-                    },
-            store = eventStore,
-            afterStore = afterStore,
+            listOfNotNull(choice) +
+                taken.map { (batchId, food) ->
+                    batchDecider.forStream(
+                        batchStream(batchId),
+                        BatchCommand.SetTaken(diaryEntryId, food),
+                    )
+                }
         )
 
     private suspend fun loadChosenSource(id: FoodDiaryEntryId): ChosenSource? =

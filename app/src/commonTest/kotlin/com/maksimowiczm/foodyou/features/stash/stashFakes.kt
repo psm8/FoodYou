@@ -48,7 +48,7 @@ internal class FakeBatchRepository : BatchRepository {
     private val batches = MutableStateFlow(emptyMap<BatchId, Batch>())
 
     override fun observeOpen(): Flow<List<Batch>> = batches.map { all ->
-        all.values.filterNot { it.isArchived }.sortedBy { it.addedAt }
+        all.values.filterNot { it.isClosed }.sortedBy { it.addedAt }
     }
 
     override suspend fun findUsedBy(diaryEntryId: FoodDiaryEntryId): List<Batch> =
