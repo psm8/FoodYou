@@ -16,6 +16,7 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.BatchRepository
+import com.maksimowiczm.foodyou.stash.domain.StashId
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -85,6 +86,9 @@ internal class FakeBatchRepository : BatchRepository {
     override suspend fun findUsedBy(diaryEntryId: FoodDiaryEntryId): List<Batch> =
         batches.value.values.filter { diaryEntryId in it.taken }
 
+    override suspend fun findIn(stashId: StashId): List<Batch> =
+        batches.value.values.filter { it.stashId == stashId }
+
     override suspend fun save(batch: Batch) = batches.update { it + (batch.id to batch) }
 }
 
@@ -105,7 +109,18 @@ internal class FakeEventStore : EventStore {
     /** The number of events in each write. */
     val storedAtOnce = mutableListOf<Int>()
 
+    private var writesLeft: Int? = null
+
+    /** Lets only [count] more writes through, as if the app was killed then. All when null. */
+    fun failAfterWrites(count: Int?) {
+        writesLeft = count
+    }
+
     override suspend fun publishAll(eventsByStream: Map<String, List<DomainEvent>>) {
+        writesLeft?.let {
+            check(it > 0) { "The app was killed" }
+            writesLeft = it - 1
+        }
         val added = eventsByStream.flatMap { (stream, events) -> events.map { stream to it } }
         storedAtOnce += added.size
         events.update { it + added }

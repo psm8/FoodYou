@@ -23,6 +23,10 @@ interface BatchDao {
     suspend fun findUsedBy(diaryEntryId: Uuid): List<BatchWithTaken>
 
     @Transaction
+    @Query("SELECT * FROM StashBatch WHERE stashId = :stashId")
+    suspend fun findIn(stashId: Uuid): List<BatchWithTaken>
+
+    @Transaction
     suspend fun save(batch: BatchEntity, taken: List<BatchTakenEntity>) {
         upsertBatch(batch)
         upsertTaken(taken)

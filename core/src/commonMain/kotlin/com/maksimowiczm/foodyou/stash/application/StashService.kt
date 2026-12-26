@@ -86,15 +86,40 @@ class StashService(
         isReadModelChecked = true
     }
 
+    /** Deleting a stash removes its batches too, the used-up ones included. */
     suspend fun handle(command: StashListCommand) {
         runCommand {
+            // Before the stash: if the app is killed in between, deleting it again finishes this.
+            if (command is StashListCommand.Delete)
+                removeBatches(batchRepository.findIn(command.id))
             val _ = stashListHandler(STASH_LIST_STREAM, command)
+        }
+    }
+
+    private suspend fun removeBatches(batches: List<Batch>) =
+        handleTogether(
+            commands =
+                batches.map { batchDecider.forStream(batchStream(it.id), BatchCommand.Remove) },
+            store = eventStore,
+            afterStore = afterStore,
+        )
+
+    /**
+     * Moves the whole batch to the stash with [stashId]. Diary entries that used it follow it
+     * there. Changes nothing when that stash has been deleted.
+     */
+    suspend fun moveBatch(id: BatchId, stashId: StashId) {
+        runCommand {
+            if (loadStashes().any { it.id == stashId }) {
+                val _ = batchHandler(batchStream(id), BatchCommand.Move(stashId))
+            }
         }
     }
 
     /**
      * Adds each food as a new batch to the stash with [stashId], or to the first stash when it is
-     * null. Creates a stash named "Home" when there is none. Adds nothing when one is rejected.
+     * null or deleted. Creates a stash named "Home" when there is none. Adds nothing when one is
+     * rejected.
      */
     suspend fun addFoods(
         snapshots: List<MeasuredFoodSnapshot>,
@@ -102,7 +127,8 @@ class StashService(
         addedAt: Instant,
     ) {
         runCommand {
-            val existingStashId = stashId ?: firstStashId()
+            val stashes = loadStashes()
+            val existingStashId = (stashes.find { it.id == stashId } ?: stashes.firstOrNull())?.id
             val targetStashId = existingStashId ?: StashId()
 
             val createHome =
@@ -289,8 +315,6 @@ class StashService(
         eventStore.observe<StashListEvent>(STASH_LIST_STREAM).map { it.toStashList().stashes }
 
     fun observeBatches(): Flow<List<Batch>> = batchRepository.observeOpen()
-
-    private suspend fun firstStashId(): StashId? = loadStashes().firstOrNull()?.id
 
     private suspend fun loadStashes(): List<Stash> =
         eventStore.load<StashListEvent>(STASH_LIST_STREAM).toStashList().stashes

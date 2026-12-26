@@ -337,6 +337,54 @@ class StashSourcePreviewTest {
         }
     }
 
+    @Test
+    fun preview_newDateRulesOutTheBatchThatGaveTheMost_namesTheStashThatStillFeedsTheEntry() {
+        val saved = entry(200.0)
+        val newerAtHome = batch(bread(500.0), home, friday).takenBy(saved, 150.0)
+        val olderAtWork = batch(bread(500.0), work, monday).takenBy(saved, 50.0)
+        val unusedAtHome = batch(bread(500.0), home, monday)
+        val stashes = stashes(newerAtHome, olderAtWork, unusedAtHome)
+
+        val preview = stashes.previewSaved(saved, edited = saved.copy(timestamp = friday - 2.days))
+
+        assertEquals(fromWork, preview.selected)
+        assertEquals(listOf(home, work), preview.stashes)
+        assertNull(preview.toStore)
+    }
+
+    @Test
+    fun preview_stashWasDeleted_isNotShownAndKeepingItStoresNothing() {
+        val saved = entry(200.0)
+        val removed = batch(bread(500.0), deletedStash).takenBy(saved, 200.0).asRemoved()
+        val stashes = stashes(removed, batch(bread(500.0), work))
+
+        listOf(null, FromStash(deletedStash.id), FromBatch(removed.id)).forEach {
+            val preview = stashes.previewSaved(saved, it)
+
+            assertEquals(listOf(work), preview.stashes)
+            assertEquals(NotFromStash, preview.selected)
+            assertNull(preview.toStore)
+        }
+        assertEquals(fromWork, stashes.previewSaved(saved, fromWork).toStore)
+    }
+
+    @Test
+    fun preview_removedBatchAndEntryLowered_offersNothingToAddAgain() {
+        val saved = entry(200.0)
+        val removed = batch(bread(200.0), deletedStash).takenBy(saved, 200.0).asRemoved()
+        val stashes = EntryStashes(emptyList(), listOf(removed), released = emptySet())
+
+        val preview = stashes.previewSaved(saved, edited = saved.copy(snapshot = bread(100.0)))
+
+        assertEquals(emptyList(), preview.notReturned)
+        assertEquals(emptyList(), preview.stashes)
+        assertFalse(preview.isShort)
+    }
+
+    private val deletedStash = Stash(StashId(), "Cellar")
+
+    private fun Batch.asRemoved() = copy(isArchived = true, isRemoved = true)
+
     private fun toastEntry(grams: Double) = entry(0.0).copy(snapshot = toast(grams))
 
     private fun EntryStashes.previewNew(entry: FoodDiaryEntry, chosen: StashSource? = null) =

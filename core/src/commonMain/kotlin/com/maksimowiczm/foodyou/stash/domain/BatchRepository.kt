@@ -11,5 +11,8 @@ interface BatchRepository {
     /** Finds the batches the diary entry has used, archived ones included. */
     suspend fun findUsedBy(diaryEntryId: FoodDiaryEntryId): List<Batch>
 
+    /** Finds the batches in the stash, archived ones included. */
+    suspend fun findIn(stashId: StashId): List<Batch>
+
     suspend fun save(batch: Batch)
 }

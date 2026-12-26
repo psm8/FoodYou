@@ -6,6 +6,7 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.BatchRepository
+import com.maksimowiczm.foodyou.stash.domain.StashId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +53,9 @@ internal class FakeBatchRepository : BatchRepository {
 
     override suspend fun findUsedBy(diaryEntryId: FoodDiaryEntryId): List<Batch> =
         batches.value.values.filter { diaryEntryId in it.taken }
+
+    override suspend fun findIn(stashId: StashId): List<Batch> =
+        batches.value.values.filter { it.stashId == stashId }
 
     override suspend fun save(batch: Batch) = batches.update { it + (batch.id to batch) }
 }

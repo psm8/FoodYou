@@ -12,6 +12,7 @@ data class BatchEntity(
     val addedAtEpochMs: Long,
     val correctedGrams: Double,
     val isArchived: Boolean,
+    val isRemoved: Boolean,
 )
 
 @Entity(tableName = "StashBatchTaken", primaryKeys = ["batchId", "diaryEntryId"])

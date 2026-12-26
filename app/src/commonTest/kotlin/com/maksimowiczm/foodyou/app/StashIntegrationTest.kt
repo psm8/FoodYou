@@ -295,6 +295,64 @@ class StashIntegrationTest {
         }
     }
 
+    @Test
+    fun lowering_an_entry_after_its_batch_moved_adds_to_the_batch_in_work() = runTest {
+        runKoin {
+            val stashService: StashService = get()
+            val workId = StashId()
+            addBread()
+            stashService.handle(StashListCommand.Create(workId, "Work"))
+            val entryId = logBread(250.0)
+            waitForPackagesLeft(1.5)
+
+            stashService.moveBatch(stashService.observeBatches().first().single().id, workId)
+            waitForPackagesLeft(mapOf(workId to 1.5))
+            get<FoodDiaryService>()
+                .handle(
+                    entryId,
+                    FoodDiaryEntryCommand.Update { it.copy(snapshot = bread(200.0)) },
+                )
+
+            waitForPackagesLeft(mapOf(workId to 1.6))
+            assertEquals(addedAt, stashService.observeBatches().first().single().addedAt)
+        }
+    }
+
+    @Test
+    fun deleting_a_stash_removes_its_food_and_keeps_the_diary() = runTest {
+        runKoin {
+            val stashService: StashService = get()
+            val diaryService: FoodDiaryService = get()
+            addBread()
+            addBread()
+            val usedUpFirst = logBread(1000.0)
+            waitForPackagesLeft(2.0)
+            val fromOpen = logBread(250.0)
+            waitForPackagesLeft(1.5)
+            val homeId = stashService.observeStashes().first().single().id
+
+            stashService.handle(StashListCommand.Delete(homeId))
+
+            assertEquals(emptyList(), stashService.observeStashes().first())
+            assertEquals(emptyList(), stashService.observeBatches().first())
+            assertEquals(bread(1000.0), diaryService.observe(usedUpFirst).first()?.snapshot)
+            assertEquals(bread(250.0), diaryService.observe(fromOpen).first()?.snapshot)
+
+            // Edits of both entries leave food bought later alone.
+            addBread()
+            listOf(usedUpFirst, fromOpen).forEach { id ->
+                val used = stashService.observeStashesFor(id).first().batches
+                assertEquals(1, used.count { it.isRemoved })
+                diaryService.handle(
+                    id,
+                    FoodDiaryEntryCommand.Update { it.copy(snapshot = bread(100.0)) },
+                )
+            }
+            logBread(500.0)
+            waitForPackagesLeft(1.0)
+        }
+    }
+
     /** Oldest batch first. */
     private suspend fun Koin.waitForPackagesInEach(vararg packages: Double) {
         val expected = packages.map { PackageQuantity(it) }

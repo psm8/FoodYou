@@ -18,6 +18,9 @@ internal class RoomBatchRepository(private val dao: BatchDao) : BatchRepository 
     override suspend fun findUsedBy(diaryEntryId: FoodDiaryEntryId): List<Batch> =
         dao.findUsedBy(diaryEntryId.id).map { it.toBatch() }
 
+    override suspend fun findIn(stashId: StashId): List<Batch> =
+        dao.findIn(stashId.value).map { it.toBatch() }
+
     override suspend fun save(batch: Batch) {
         dao.save(
             batch =
@@ -28,6 +31,7 @@ internal class RoomBatchRepository(private val dao: BatchDao) : BatchRepository 
                     addedAtEpochMs = batch.addedAt.toEpochMilliseconds(),
                     correctedGrams = batch.correctedGrams,
                     isArchived = batch.isArchived,
+                    isRemoved = batch.isRemoved,
                 ),
             taken =
                 batch.taken.map { (diaryEntryId, food) ->
@@ -54,5 +58,6 @@ internal class RoomBatchRepository(private val dao: BatchDao) : BatchRepository 
                 },
             correctedGrams = batch.correctedGrams,
             isArchived = batch.isArchived,
+            isRemoved = batch.isRemoved,
         )
 }

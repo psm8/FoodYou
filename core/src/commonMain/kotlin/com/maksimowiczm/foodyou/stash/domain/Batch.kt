@@ -30,7 +30,8 @@ data class TakenFood(val amount: Weight, val entryTimestamp: Instant)
 /**
  * [snapshot] holds the food and the amount added, in the unit the user typed. [taken] holds what
  * each diary entry took. An entry that gave everything back stays in it with zero. [correctedGrams]
- * is what stash corrections added, negative when they removed food.
+ * is what stash corrections added, negative when they removed food. A batch that [isRemoved] is
+ * archived too, so an entry that used it takes nothing from another batch instead.
  */
 data class Batch(
     val id: BatchId,
@@ -40,6 +41,7 @@ data class Batch(
     val taken: Map<FoodDiaryEntryId, TakenFood> = emptyMap(),
     val correctedGrams: Double = 0.0,
     val isArchived: Boolean = false,
+    val isRemoved: Boolean = false,
 ) {
     private val weightAdded: Weight
         get() = snapshot.quantity.absoluteQuantity.forceWeight()
@@ -129,6 +131,13 @@ fun Batch?.decide(command: BatchCommand): List<BatchEvent> =
             else setTaken(command.diaryEntryId, command.taken)
 
         is BatchCommand.Correct -> if (this == null || isArchived) emptyList() else correct(command)
+
+        is BatchCommand.Move ->
+            if (this == null || isArchived || stashId == command.stashId) emptyList()
+            else listOf(BatchMovedEvent(id, command.stashId))
+
+        is BatchCommand.Remove ->
+            if (this == null || isRemoved) emptyList() else listOf(BatchRemovedEvent(id))
     }
 
 private fun Batch.setTaken(diaryEntryId: FoodDiaryEntryId, wanted: TakenFood): List<BatchEvent> {
@@ -171,6 +180,10 @@ fun Batch?.apply(event: BatchEvent): Batch? =
         is BatchAmountCorrectedEvent -> this?.correctedTo(event.amountLeft)
 
         is BatchArchivedEvent -> this?.copy(isArchived = true)
+
+        is BatchMovedEvent -> this?.copy(stashId = event.stashId)
+
+        is BatchRemovedEvent -> this?.copy(isArchived = true, isRemoved = true)
     }
 
 fun Iterable<BatchEvent>.toBatch(): Batch? = fold(null) { state, event -> state.apply(event) }

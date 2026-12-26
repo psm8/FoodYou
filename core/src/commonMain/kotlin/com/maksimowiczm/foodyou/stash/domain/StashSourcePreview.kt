@@ -143,7 +143,10 @@ private fun EntryStashes.notReturned(
     scope: BatchScope,
     timeZone: TimeZone,
 ): List<MeasuredFoodSnapshot> {
-    fun FoodNeed.usedUp() = batches.filter { it.isArchived && it.id !in released }
+    // Food in a removed batch was given up on purpose, so it is not offered again.
+    fun FoodNeed.usedUp() = batches.filter {
+        it.isArchived && !it.isRemoved && it.id !in released
+    }
 
     val needs = needsOf(entry, scope, stashes, batches, timeZone)
     return needsOf(saved, BatchScope.OnlyUsed(released), stashes, batches, timeZone).mapNotNull {

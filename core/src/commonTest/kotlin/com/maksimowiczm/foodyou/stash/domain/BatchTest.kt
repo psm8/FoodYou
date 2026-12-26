@@ -211,6 +211,40 @@ class BatchTest {
         assertTrue(batch.handle(take(100.0)).hasLessThan(weight(100.0)))
     }
 
+    @Test
+    fun move_afterAnEntryTook_changesOnlyTheStash() {
+        val batch = breadBatch(500.0).handle(take(100.0))
+        val workId = StashId()
+
+        assertEquals(batch.copy(stashId = workId), batch.handle(BatchCommand.Move(workId)))
+    }
+
+    @Test
+    fun move_toItsOwnStashOrWhenUsedUp_producesNoEvents() {
+        val batch = breadBatch(200.0)
+        val usedUp = batch.handle(take(200.0))
+
+        assertEquals(emptyList(), batch.decide(BatchCommand.Move(batch.stashId)))
+        assertEquals(emptyList(), usedUp.decide(BatchCommand.Move(StashId())))
+    }
+
+    @Test
+    fun remove_openOrUsedUpBatch_closesItForGoodAndKeepsWhatEntriesTook() {
+        val open = breadBatch(500.0).handle(take(200.0))
+        val usedUp = breadBatch(200.0).handle(take(200.0))
+
+        listOf(open, usedUp).forEach {
+            val removed = it.handle(BatchCommand.Remove)
+
+            assertTrue(removed.isRemoved)
+            assertEquals(it.taken, removed.taken)
+            assertEquals(emptyList(), removed.decide(take(100.0)))
+            assertEquals(emptyList(), removed.decide(correct(100.0)))
+            assertEquals(emptyList(), removed.decide(BatchCommand.Move(StashId())))
+            assertEquals(emptyList(), removed.decide(BatchCommand.Remove))
+        }
+    }
+
     private fun correct(grams: Double) =
         BatchCommand.Correct(weight(grams), StashCorrectionReason.ThrownAway)
 

@@ -7,22 +7,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,12 +33,14 @@ import com.maksimowiczm.foodyou.features.diary.rememberIsTracked
 import com.maksimowiczm.foodyou.shared.ui.component.ArrowBackIconButton
 import com.maksimowiczm.foodyou.shared.ui.component.LoadingScreen
 import com.maksimowiczm.foodyou.shared.ui.extension.add
+import com.maksimowiczm.foodyou.shared.ui.saveable.jsonSaver
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalDateFormatter
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.QuantityFormatter.stringResource
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchId
+import com.maksimowiczm.foodyou.stash.domain.StashId
 import foodyou.app.generated.resources.*
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -88,6 +85,10 @@ fun StashListScreen(onBack: () -> Unit, onAddFood: () -> Unit, modifier: Modifie
             onBack = onBack,
             onAddFood = onAddFood,
             onCreate = viewModel::create,
+            onRename = viewModel::rename,
+            onChangePriority = viewModel::changePriority,
+            onDelete = viewModel::delete,
+            onMoveBatch = viewModel::moveBatch,
             onEat = batchDialogViewModel::openToEat,
             onCorrectAmount = batchDialogViewModel::openToCorrect,
             modifier = modifier,
@@ -100,6 +101,10 @@ private fun StashListScreen(
     onBack: () -> Unit,
     onAddFood: () -> Unit,
     onCreate: (String) -> Unit,
+    onRename: (StashId, String) -> Unit,
+    onChangePriority: (StashId, Int) -> Unit,
+    onDelete: (StashId) -> Unit,
+    onMoveBatch: (BatchId, StashId) -> Unit,
     onEat: (BatchId) -> Unit,
     onCorrectAmount: (BatchId) -> Unit,
     modifier: Modifier = Modifier,
@@ -108,11 +113,27 @@ private fun StashListScreen(
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
 
     if (showCreateDialog)
-        CreateStashDialog(
+        StashNameDialog(
+            title = stringResource(Res.string.action_create_stash),
+            confirmLabel = stringResource(Res.string.action_create),
             onDismissRequest = { showCreateDialog = false },
-            onCreate = {
+            onConfirm = {
                 showCreateDialog = false
                 onCreate(it)
+            },
+        )
+
+    var batchIdToMove by
+        rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf<BatchId?>(null) }
+    val batchToMove = stashes.flatMap { it.batches }.find { it.id == batchIdToMove }
+    if (batchToMove != null)
+        MoveBatchDialog(
+            batch = batchToMove,
+            stashes = stashes.map { it.stash },
+            onDismissRequest = { batchIdToMove = null },
+            onMove = {
+                batchIdToMove = null
+                onMoveBatch(batchToMove.id, it)
             },
         )
 
@@ -156,13 +177,23 @@ private fun StashListScreen(
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
-            stashes.forEach { (stash, batches) ->
-                item(key = stash.id.value.toString()) {
+            if (stashes.size > 1)
+                item {
                     Text(
-                        text = stash.name,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.titleMedium,
+                        text = stringResource(Res.string.description_stash_priority),
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+            stashes.forEachIndexed { index, (stash, batches) ->
+                item(key = stash.id.value.toString()) {
+                    StashHeader(
+                        stash = stash,
+                        hasFood = batches.isNotEmpty(),
+                        isFirst = index == 0,
+                        isLast = index == stashes.lastIndex,
+                        onRename = { onRename(stash.id, it) },
+                        onChangePriority = { onChangePriority(stash.id, it) },
+                        onDelete = { onDelete(stash.id) },
                     )
                     if (batches.isEmpty())
                         Text(
@@ -175,6 +206,7 @@ private fun StashListScreen(
                         batch = it,
                         onEat = { onEat(it.id) },
                         onCorrectAmount = { onCorrectAmount(it.id) },
+                        onMove = if (stashes.size > 1) ({ batchIdToMove = it.id }) else null,
                     )
                 }
             }
@@ -182,11 +214,13 @@ private fun StashListScreen(
     }
 }
 
+/** [onMove] is null when there is no other stash. */
 @Composable
 private fun BatchListItem(
     batch: Batch,
     onEat: () -> Unit,
     onCorrectAmount: () -> Unit,
+    onMove: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val addedOn =
@@ -218,38 +252,14 @@ private fun BatchListItem(
                         stringResource(Res.string.headline_how_much_is_left),
                     )
                 }
+                if (onMove != null)
+                    IconButton(onClick = onMove, shapes = IconButtonDefaults.shapes()) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.DriveFileMove,
+                            stringResource(Res.string.action_move_to_another_stash),
+                        )
+                    }
             }
-        },
-    )
-}
-
-@Composable
-private fun CreateStashDialog(onDismissRequest: () -> Unit, onCreate: (String) -> Unit) {
-    val name = rememberTextFieldState()
-
-    AlertDialog(
-        onDismissRequest = onDismissRequest,
-        confirmButton = {
-            FilledTonalButton(
-                onClick = { onCreate(name.text.toString().trim()) },
-                shapes = ButtonDefaults.shapes(),
-                enabled = name.text.isNotBlank(),
-            ) {
-                Text(stringResource(Res.string.action_create))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) {
-                Text(stringResource(Res.string.action_cancel))
-            }
-        },
-        title = { Text(stringResource(Res.string.action_create_stash)) },
-        text = {
-            OutlinedTextField(
-                state = name,
-                label = { Text(stringResource(Res.string.product_name)) },
-                lineLimits = TextFieldLineLimits.SingleLine,
-            )
         },
     )
 }
