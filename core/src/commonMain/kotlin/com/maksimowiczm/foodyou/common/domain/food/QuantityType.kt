@@ -34,6 +34,12 @@ fun QuantityType.toQuantity(amount: Double): Quantity =
     }
 
 /**
+ * Like [toQuantity], but null for an amount no quantity can have: missing, negative or infinite.
+ */
+fun QuantityType.toQuantityOrNull(amount: Double?): Quantity? =
+    amount?.takeIf { it.isFinite() && it >= 0 }?.let(::toQuantity)
+
+/**
  * Returns the numeric amount of this [Quantity] in its native unit.
  *
  * For example, if it's a [AbsoluteQuantity.Weight] in grams, it returns the number of grams.

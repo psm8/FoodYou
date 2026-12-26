@@ -1,0 +1,99 @@
+package com.maksimowiczm.foodyou.app.infrastructure.room
+
+import com.maksimowiczm.foodyou.common.domain.food.FoodName
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
+import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
+import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
+import com.maksimowiczm.foodyou.common.domain.grams
+import com.maksimowiczm.foodyou.common.event.DomainEvent
+import com.maksimowiczm.foodyou.stash.domain.BatchAddedEvent
+import com.maksimowiczm.foodyou.stash.domain.BatchId
+import com.maksimowiczm.foodyou.stash.domain.StashCreatedEvent
+import com.maksimowiczm.foodyou.stash.domain.StashId
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.time.Instant
+import kotlin.uuid.Uuid
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+
+/** Stored events can never be renamed, so the stored names are spelled out here. */
+class StashEventMappingTest {
+    private val stashId = StashId(Uuid.parse("11111111-1111-1111-1111-111111111111"))
+    private val batchId = BatchId(Uuid.parse("22222222-2222-2222-2222-222222222222"))
+
+    @Test
+    fun stashCreated_keepsStoredFormat() {
+        assertEquals(
+            Json.parseToJsonElement(
+                """
+                {
+                    "type": "com.maksimowiczm.foodyou.stash.domain.StashCreatedEvent",
+                    "stashId": {"value": "11111111-1111-1111-1111-111111111111"},
+                    "name": "Home"
+                }
+                """
+            ),
+            stored(StashCreatedEvent(stashId, "Home")),
+        )
+    }
+
+    @Test
+    fun batchAdded_keepsStoredFormat() {
+        val event =
+            BatchAddedEvent(
+                batchId = batchId,
+                stashId = stashId,
+                snapshot =
+                    MeasuredFoodSnapshot(
+                        snapshot =
+                            TrackedLeafFoodSnapshot(
+                                id = FoodSnapshotId.OpenFoodFacts("123"),
+                                name = FoodName(fallback = "Bread"),
+                                brand = null,
+                                image = null,
+                                nutritionFacts = NutritionFacts(),
+                            ),
+                        quantity =
+                            FoodSnapshotQuantity.Package(
+                                packages = 2.0,
+                                servingQuantity = null,
+                                packageQuantity = 500.grams.toAbsoluteQuantity(),
+                            ),
+                    ),
+                addedAt = Instant.parse("2026-01-10T12:00:00Z"),
+            )
+
+        val json = stored(event)
+
+        assertEquals(
+            Json.parseToJsonElement(
+                """
+                {
+                    "type": "com.maksimowiczm.foodyou.stash.domain.BatchAddedEvent",
+                    "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
+                    "stashId": {"value": "11111111-1111-1111-1111-111111111111"},
+                    "addedAt": {"epochSeconds": 1768046400}
+                }
+                """
+            ),
+            JsonObject(json - "snapshot"),
+        )
+        assertEquals(event, DomainEventMapper.toDomainEvent(entity(event)))
+    }
+
+    private fun stored(event: DomainEvent): JsonObject =
+        Json.parseToJsonElement(entity(event).payloadJson).jsonObject
+
+    private fun entity(event: DomainEvent) =
+        DomainEventMapper.toRoomStoredEventEntity(
+            event = event,
+            stream = "stream",
+            dbId = Uuid.random(),
+            persistedAtTimestamp = Instant.fromEpochMilliseconds(0),
+        )
+}

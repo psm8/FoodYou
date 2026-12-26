@@ -383,4 +383,13 @@
     <string name="headline_general_food">General</string>
     <string name="headline_swiss_food_composition" translatable="false">Swiss Food Composition Database</string>
 
+    <string name="headline_stashes" description="Places where food not eaten yet is kept, such as home or work">Stashes</string>
+    <string name="action_add_food">Add food</string>
+    <string name="action_add_to_stash">Add to stash</string>
+    <string name="action_create_stash">Create stash</string>
+    <string name="description_first_stash">A stash named “Home” will be created</string>
+    <string name="description_no_stashes">Keep track of the food you have but have not eaten yet. Add your first food and a stash named “Home” is created for it.</string>
+    <string name="neutral_stash_is_empty">No food in this stash</string>
+    <string name="neutral_added_on" description="Date the food was added to the stash">Added %1$s</string>
+
 </resources>

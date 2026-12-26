@@ -14,7 +14,7 @@ import com.maksimowiczm.foodyou.capabilities.theme.PreviewFoodYouTheme
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
-import com.maksimowiczm.foodyou.common.domain.food.toQuantity
+import com.maksimowiczm.foodyou.common.domain.food.toQuantityOrNull
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.getOrNull
 import com.maksimowiczm.foodyou.shared.ui.form.FormField
@@ -45,7 +45,7 @@ fun QuantitySuggestions(
             val isSelected =
                 remember(quantity, selectedType, formField.textFieldState.text) {
                     val currentAmount = formField.textFieldState.text.toString().toDoubleOrNull()
-                    currentAmount?.let { selectedType.toQuantity(it) } == quantity
+                    selectedType.toQuantityOrNull(currentAmount) == quantity
                 }
             FilterChip(
                 selected = isSelected,

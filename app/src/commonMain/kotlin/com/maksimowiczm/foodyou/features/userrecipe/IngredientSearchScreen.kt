@@ -93,6 +93,7 @@ fun IngredientSearchScreen(
     onUserProduct: (UserProductId, Quantity) -> Unit,
     onUserRecipe: (UserRecipeId, Quantity) -> Unit,
     onSwissFoodCompositionProduct: (SwissFoodCompositionProductId, Quantity) -> Unit,
+    placeholder: String = stringResource(Res.string.headline_search_ingredients),
     modifier: Modifier = Modifier,
 ) {
     val searchViewModel: SearchViewModel = koinViewModel { parametersOf(recipeId) }
@@ -165,6 +166,7 @@ fun IngredientSearchScreen(
             ) {
                 SearchBarContent(
                     textFieldState = textFieldState,
+                    placeholder = placeholder,
                     onBack = onBack,
                     onSearch = {
                         searchViewModel.search(it)
@@ -234,6 +236,7 @@ fun IngredientSearchScreen(
 @Composable
 private fun SearchBarContent(
     textFieldState: TextFieldState,
+    placeholder: String,
     onBack: () -> Unit,
     onSearch: (String) -> Unit,
     onClear: () -> Unit,
@@ -293,7 +296,7 @@ private fun SearchBarContent(
             }
             if (textFieldState.text.isEmpty()) {
                 Text(
-                    text = stringResource(Res.string.headline_search_ingredients),
+                    text = placeholder,
                     modifier = Modifier.wrapContentSize().align(Alignment.Center),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

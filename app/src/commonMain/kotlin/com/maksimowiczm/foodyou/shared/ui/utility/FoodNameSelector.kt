@@ -3,6 +3,7 @@ package com.maksimowiczm.foodyou.shared.ui.utility
 import androidx.compose.runtime.*
 import com.maksimowiczm.foodyou.common.domain.Language
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshot
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsProduct
 import com.maksimowiczm.foodyou.preferences.domain.LanguagePreference
 import com.maksimowiczm.foodyou.preferences.domain.UserPreferencesRepository
@@ -54,14 +55,16 @@ internal class FoodNameSelectorImpl(private val preferencesRepository: UserPrefe
         preferencesRepository.observe<LanguagePreference>().map { it.language ?: Language.English }
 }
 
-fun OpenFoodFactsProduct.headline(nameSelector: FoodNameSelector) = buildString {
-    append(nameSelector.select(name))
-    if (brand != null) append(brand.let { " ($it)" })
-}
+fun FoodSnapshot.headline(nameSelector: FoodNameSelector) = headline(name, brand, nameSelector)
 
-fun UserProduct.headline(nameSelector: FoodNameSelector) = buildString {
+fun OpenFoodFactsProduct.headline(nameSelector: FoodNameSelector) =
+    headline(name, brand, nameSelector)
+
+fun UserProduct.headline(nameSelector: FoodNameSelector) = headline(name, brand, nameSelector)
+
+private fun headline(name: FoodName, brand: String?, nameSelector: FoodNameSelector) = buildString {
     append(nameSelector.select(name))
-    if (brand != null) append(brand.let { " ($it)" })
+    if (brand != null) append(" ($brand)")
 }
 
 fun UserRecipe.headline(nameSelector: FoodNameSelector) = nameSelector.select(name)

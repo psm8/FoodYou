@@ -1,0 +1,13 @@
+package com.maksimowiczm.foodyou.stash.infrastructure.room
+
+import androidx.room3.*
+import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import kotlin.uuid.Uuid
+
+@Entity(tableName = "StashBatch")
+data class BatchEntity(
+    @PrimaryKey val batchId: Uuid,
+    val stashId: Uuid,
+    val snapshot: MeasuredFoodSnapshot,
+    val addedAtEpochMs: Long,
+)
