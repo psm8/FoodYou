@@ -46,11 +46,8 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.maksimowiczm.foodyou.capabilities.foodbrowsing.SearchViewModel
-import com.maksimowiczm.foodyou.common.domain.food.AvailableQuantityTypesService
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
-import com.maksimowiczm.foodyou.common.domain.food.QuantitySuggestionsCalculator
-import com.maksimowiczm.foodyou.common.domain.food.toQuantity
 import com.maksimowiczm.foodyou.features.userrecipe.IngredientSearchScreen
 import com.maksimowiczm.foodyou.shared.ui.component.DiscardChangesDialog
 import com.maksimowiczm.foodyou.shared.ui.extension.LaunchedCollectWithLifecycle
@@ -204,8 +201,6 @@ private fun OpenFoodDialog(
     onConfirm: (MeasuredFoodSnapshot) -> Unit,
 ) {
     val (snapshot, isLiquid) = open.food
-    val servingQuantity = snapshot.quantity.servingQuantity
-    val packageQuantity = snapshot.quantity.packageQuantity
 
     FoodAmountDialog(
         title = snapshot.snapshot.headline(LocalFoodNameSelector.current),
@@ -213,22 +208,8 @@ private fun OpenFoodDialog(
             stringResource(
                 if (open.index == null) Res.string.action_add else Res.string.action_save
             ),
-        food = snapshot.snapshot,
-        servingQuantity = servingQuantity,
-        packageQuantity = packageQuantity,
-        types =
-            AvailableQuantityTypesService.getAvailableTypes(
-                isLiquid = isLiquid,
-                servingQuantity = servingQuantity,
-                packageQuantity = packageQuantity,
-            ),
-        suggestions =
-            QuantitySuggestionsCalculator.getSuggestions(
-                isLiquid = isLiquid,
-                servingQuantity = servingQuantity,
-                packageQuantity = packageQuantity,
-            ),
-        initialQuantity = snapshot.quantity.toQuantity(),
+        food = snapshot,
+        isLiquid = isLiquid,
         onDismissRequest = onDismissRequest,
         onConfirm = onConfirm,
     )

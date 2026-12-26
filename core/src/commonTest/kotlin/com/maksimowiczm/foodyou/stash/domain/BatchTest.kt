@@ -18,6 +18,7 @@ import com.maksimowiczm.foodyou.stash.weight
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -198,6 +199,16 @@ class BatchTest {
         assertEquals(bread(volume(400)), gone(volume(500), left = volume(100)))
         assertNull(gone(packages(2.0), left = packages(2.0)))
         assertNull(gone(packages(2.0), left = packages(3.0)))
+    }
+
+    @Test
+    fun hasLessThan_ignoresRoundingAndComparesAcrossUnits() {
+        val batch = Batch(BatchId(), StashId(), bread(packages(1.0 / 3)), addedAt)
+
+        assertFalse(batch.hasLessThan(packages(1.0 / 3)))
+        assertFalse(batch.hasLessThan(weight(166.6667)))
+        assertTrue(batch.hasLessThan(weight(167.0)))
+        assertTrue(batch.handle(take(100.0)).hasLessThan(weight(100.0)))
     }
 
     private fun correct(grams: Double) =

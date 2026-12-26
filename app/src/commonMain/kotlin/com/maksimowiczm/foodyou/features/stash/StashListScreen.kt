@@ -2,6 +2,7 @@ package com.maksimowiczm.foodyou.features.stash
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -10,11 +11,14 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -25,10 +29,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.maksimowiczm.foodyou.features.diary.rememberIsTracked
 import com.maksimowiczm.foodyou.shared.ui.component.ArrowBackIconButton
 import com.maksimowiczm.foodyou.shared.ui.component.LoadingScreen
 import com.maksimowiczm.foodyou.shared.ui.extension.add
@@ -48,18 +54,32 @@ import org.koin.compose.viewmodel.koinViewModel
 fun StashListScreen(onBack: () -> Unit, onAddFood: () -> Unit, modifier: Modifier = Modifier) {
     val viewModel: StashListViewModel = koinViewModel()
     val stashes = viewModel.stashes.collectAsStateWithLifecycle().value
-    val correctAmountViewModel: CorrectAmountViewModel = koinViewModel()
-    val correction = correctAmountViewModel.uiState.collectAsStateWithLifecycle().value
+    val batchDialogViewModel: BatchDialogViewModel = koinViewModel()
+    val openBatch = batchDialogViewModel.uiState.collectAsStateWithLifecycle().value
+    // The choice made on the form of a new diary entry.
+    val isTracked by rememberIsTracked()
 
-    if (correction != null)
-        CorrectAmountDialog(
-            state = correction,
-            onDismissRequest = correctAmountViewModel::close,
-            onSelectReason = correctAmountViewModel::selectReason,
-            onSelectMeal = correctAmountViewModel::selectMeal,
-            onSelectDateTime = correctAmountViewModel::selectDateTime,
-            onSave = correctAmountViewModel::save,
-        )
+    when (val mode = openBatch?.mode) {
+        null -> Unit
+        BatchDialogMode.Eating ->
+            EatDialog(
+                state = openBatch,
+                onDismissRequest = batchDialogViewModel::close,
+                onSelectMeal = batchDialogViewModel::selectMeal,
+                onSelectDateTime = batchDialogViewModel::selectDateTime,
+                onEat = { batchDialogViewModel.eat(it, isTracked) },
+            )
+        is BatchDialogMode.Correcting ->
+            CorrectAmountDialog(
+                state = openBatch,
+                reason = mode.reason,
+                onDismissRequest = batchDialogViewModel::close,
+                onSelectReason = batchDialogViewModel::selectReason,
+                onSelectMeal = batchDialogViewModel::selectMeal,
+                onSelectDateTime = batchDialogViewModel::selectDateTime,
+                onSave = { batchDialogViewModel.save(it, isTracked) },
+            )
+    }
 
     if (stashes == null) LoadingScreen(onBack, modifier)
     else
@@ -68,7 +88,8 @@ fun StashListScreen(onBack: () -> Unit, onAddFood: () -> Unit, modifier: Modifie
             onBack = onBack,
             onAddFood = onAddFood,
             onCreate = viewModel::create,
-            onCorrectAmount = correctAmountViewModel::open,
+            onEat = batchDialogViewModel::openToEat,
+            onCorrectAmount = batchDialogViewModel::openToCorrect,
             modifier = modifier,
         )
 }
@@ -79,6 +100,7 @@ private fun StashListScreen(
     onBack: () -> Unit,
     onAddFood: () -> Unit,
     onCreate: (String) -> Unit,
+    onEat: (BatchId) -> Unit,
     onCorrectAmount: (BatchId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -149,7 +171,11 @@ private fun StashListScreen(
                         )
                 }
                 items(items = batches, key = { it.id.value.toString() }) {
-                    BatchListItem(it, onClick = { onCorrectAmount(it.id) })
+                    BatchListItem(
+                        batch = it,
+                        onEat = { onEat(it.id) },
+                        onCorrectAmount = { onCorrectAmount(it.id) },
+                    )
                 }
             }
         }
@@ -157,7 +183,12 @@ private fun StashListScreen(
 }
 
 @Composable
-private fun BatchListItem(batch: Batch, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun BatchListItem(
+    batch: Batch,
+    onEat: () -> Unit,
+    onCorrectAmount: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val addedOn =
         remember(batch.addedAt) {
             batch.addedAt.toLocalDateTime(TimeZone.currentSystemDefault()).date
@@ -167,8 +198,8 @@ private fun BatchListItem(batch: Batch, onClick: () -> Unit, modifier: Modifier 
         headlineContent = { Text(batch.snapshot.snapshot.headline(LocalFoodNameSelector.current)) },
         modifier =
             modifier.clickable(
-                onClickLabel = stringResource(Res.string.headline_how_much_is_left),
-                onClick = onClick,
+                onClickLabel = stringResource(Res.string.action_eat),
+                onClick = onEat,
             ),
         supportingContent = {
             Text(
@@ -178,7 +209,17 @@ private fun BatchListItem(batch: Batch, onClick: () -> Unit, modifier: Modifier 
                 )
             )
         },
-        trailingContent = { Text(batch.amountLeft.stringResource()) },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(batch.amountLeft.stringResource())
+                IconButton(onClick = onCorrectAmount, shapes = IconButtonDefaults.shapes()) {
+                    Icon(
+                        Icons.Outlined.Edit,
+                        stringResource(Res.string.headline_how_much_is_left),
+                    )
+                }
+            }
+        },
     )
 }
 
