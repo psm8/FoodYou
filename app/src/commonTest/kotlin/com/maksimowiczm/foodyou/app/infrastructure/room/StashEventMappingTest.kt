@@ -141,12 +141,7 @@ class StashEventMappingTest {
         val event =
             BatchAmountCorrectedEvent(
                 batchId = batchId,
-                amountLeft =
-                    FoodSnapshotQuantity.Package(
-                        packages = 0.5,
-                        servingQuantity = null,
-                        packageQuantity = 500.grams.toAbsoluteQuantity(),
-                    ),
+                amountLeft = BatchAmount(packages = 0.5),
                 reason = StashCorrectionReason.ThrownAway,
             )
 
@@ -156,18 +151,14 @@ class StashEventMappingTest {
                 {
                     "type": "com.maksimowiczm.foodyou.stash.domain.BatchAmountCorrectedEvent",
                     "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
-                    "amountLeft": {
-                        "type": "com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity.Package",
-                        "packages": 0.5,
-                        "packageQuantity": {
-                            "type": "com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity.Weight",
-                            "weight": {"grams": 500.0, "unit": "Grams"}
-                        }
-                    },
+                    "amountLeft": {"packages": 0.5},
                     "reason": "ThrownAway"
                 }
                 """,
         )
+        val nothingLeft = event.copy(amountLeft = BatchAmount())
+        assertEquals(JsonObject(emptyMap()), stored(nothingLeft)["amountLeft"])
+        assertEquals(nothingLeft, DomainEventMapper.toDomainEvent(entity(nothingLeft)))
         assertEquals("WrongCount", StashCorrectionReason.WrongCount.name)
         val raised = event.copy(reason = null)
         assertEquals(JsonObject(stored(event) - "reason"), stored(raised))

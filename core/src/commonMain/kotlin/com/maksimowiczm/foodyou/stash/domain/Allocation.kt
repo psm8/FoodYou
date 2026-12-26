@@ -73,7 +73,6 @@ internal data class FoodNeed(val uses: List<FoodUse>, val batches: List<Batch>) 
 internal data class FoodUse(val food: MeasuredFoodSnapshot, val weight: Weight) {
     fun amountIn(batch: Batch): BatchAmount {
         val whole = food.quantity.absoluteQuantity.forceWeight()
-        if (whole <= 0.grams) return BatchAmount(grams = weight.grams)
         return food.quantity.amountIn(batch.snapshot.quantity) * (weight / whole)
     }
 }

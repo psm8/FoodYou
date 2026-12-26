@@ -1,6 +1,5 @@
 package com.maksimowiczm.foodyou.stash.domain
 
-import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.event.DomainEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
@@ -32,13 +31,13 @@ data class BatchAmountTakenEvent(
 ) : BatchEvent
 
 /**
- * The user set what is really left. [amountLeft] is that amount and not a difference, in the unit
- * the batch was added in. [reason] is null when the amount went up.
+ * The user set what is really left. [amountLeft] is that amount and not a difference. [reason] is
+ * null when the amount went up.
  */
 @Serializable
 data class BatchAmountCorrectedEvent(
     val batchId: BatchId,
-    val amountLeft: FoodSnapshotQuantity,
+    val amountLeft: BatchAmount,
     val reason: StashCorrectionReason?,
 ) : BatchEvent
 

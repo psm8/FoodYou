@@ -224,8 +224,6 @@ class StashSourcePreviewTest {
 
     @Test
     fun preview_packageSizeChangedSinceTheBatchWasUsedUp_offersOnlyThePackagesFreed() {
-        fun packagesOf(grams: Int, count: Double) =
-            bread(FoodSnapshotQuantity.Package(count, null, grams.grams.toAbsoluteQuantity()))
         val saved = entry(0.0).copy(snapshot = packagesOf(500, 1.0))
         val stashes =
             stashes(
@@ -403,6 +401,31 @@ class StashSourcePreviewTest {
         assertEquals(emptyList(), preview.stashes)
         assertFalse(preview.isShort)
     }
+
+    @Test
+    fun preview_savedEntryWhoseFoodOnlyGrew_isShortOnlyAfterAnEdit() {
+        val saved = entry(0.0).copy(snapshot = packagesOf(700, 1.0))
+        val stashes =
+            stashes(
+                batch(bread(600.0), home).takenBy(saved, 500.0),
+                batch(bread(100.0), work),
+            )
+
+        assertFalse(stashes.previewSaved(saved).isShort)
+        assertFalse(stashes.previewSaved(saved, fromHome).isShort)
+
+        assertTrue(stashes.previewSaved(saved, fromWork).isShort)
+        listOf(
+                saved.copy(snapshot = packagesOf(700, 1.1)),
+                saved.copy(timestamp = friday + 1.days),
+            )
+            .forEach { assertTrue(stashes.previewSaved(saved, edited = it).isShort) }
+        val unsynced = saved.copy(snapshot = saved.snapshot.anonymize())
+        assertTrue(stashes.previewSaved(unsynced, edited = saved).isShort)
+    }
+
+    private fun packagesOf(grams: Int, count: Double) =
+        bread(FoodSnapshotQuantity.Package(count, null, grams.grams.toAbsoluteQuantity()))
 
     private val deletedStash = Stash(StashId(), "Cellar")
 

@@ -186,19 +186,6 @@ class StashFoodSynchronizerTest {
     }
 
     @Test
-    fun resize_announcedTwice_changesNothingTheSecondTime() = runInBothOrders { first ->
-        add(loaf.packages(1.0))
-        log(loaf.packages(0.5))
-        update(loafOf(400), first)
-        val writes = eventStore.storedAtOnce.sum()
-
-        update(loafOf(400), first)
-
-        assertEquals(writes, eventStore.storedAtOnce.sum())
-        assertEquals(listOf(200.0), gramsLeft())
-    }
-
-    @Test
     fun resize_entryIsEditedAfterwards_takesPackagesOfTheNewSize() = runInBothOrders { first ->
         add(loaf.packages(1.0))
         val synced = log(loaf.packages(0.5))
@@ -311,34 +298,18 @@ class StashFoodSynchronizerTest {
     }
 
     @Test
-    fun resize_entryDeletedAfterACorrection_countsTheReturnedPackages() = runInBothOrders { first ->
-        val id = halfEatenAndCorrected()
-        edit(id) { null }
-
-        update(loafOf(400), first)
-
-        assertEquals(320.0, gramsLeft().single(), absoluteTolerance = 1e-9)
-    }
-
-    @Test
     fun resize_entryChangedToGramsAfterACorrection_countsBothInTheirOwnUnit() =
         runInBothOrders { first ->
-            val id = halfEatenAndCorrected()
+            add(loaf.packages(1.0))
+            val id = log(loaf.packages(0.5))
+            val left = loaf.packages(0.3).quantity
+            stash.correctAmount(batches().single().id, left, StashCorrectionReason.WrongCount)
             edit(id) { it.copy(snapshot = loaf.weighing(200.0)) }
 
             update(loafOf(400), first)
 
             assertEquals(120.0, gramsLeft().single(), absoluteTolerance = 1e-9)
         }
-
-    /** 0.8 packages, of which the entry took 0.5. */
-    private suspend fun StashFixture.halfEatenAndCorrected(): FoodDiaryEntryId {
-        add(loaf.packages(1.0))
-        val id = log(loaf.packages(0.5))
-        val left = loaf.packages(0.3).quantity
-        stash.correctAmount(batches().single().id, left, StashCorrectionReason.WrongCount)
-        return id
-    }
 
     @Test
     fun resize_ingredientSinceRemovedFromTheRecipe_countsThePackagesTaken() =

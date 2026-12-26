@@ -30,7 +30,8 @@ data class EntryStashes(
  *   picked batch is shown as its stash. "Not from stash" when the pick or the current stash cannot
  *   feed the entry, for example after its date changed.
  * @property toStore the source to store with the entry, null when the user picked no other one.
- * @property isShort whether the stash has less of a food than the entry takes.
+ * @property isShort whether the stash has less of a food than saving takes. False when saving takes
+ *   nothing new, also if the food has a larger size since.
  * @property notReturned the foods this edit frees but that stay gone, because their batches are
  *   used up.
  */
@@ -86,6 +87,7 @@ fun EntryStashes.preview(
     val toStore = picked.takeIf { it != current }
 
     val scope = if (toStore != null) BatchScope.FromSource(toStore) else scopeWithoutPick
+    val takesNothingNew = toStore == null && saved != null && isSameMeal(saved, entry, timeZone)
     return StashSourcePreview(
         stashes = usable,
         withoutPick = withoutPick,
@@ -96,7 +98,9 @@ fun EntryStashes.preview(
                 StashSource.FromStash(ofFood.first { it.id == picked.batchId }.stashId)
             else picked ?: withoutPick.singleSource(),
         toStore = toStore,
-        isShort = allocate(entry, scope, stashes, batches, timeZone).missing > 0.grams,
+        isShort =
+            !takesNothingNew &&
+                allocate(entry, scope, stashes, batches, timeZone).missing > 0.grams,
         notReturned =
             if (saved == null) emptyList() else notReturned(entry, saved, scope, timeZone),
     )
