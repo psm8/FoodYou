@@ -93,13 +93,12 @@ class AddFoodsViewModelTest {
 
     @Test
     fun open_foodThatCannotBeLoaded_isReported() = runTest {
-        val recipe = FoodSnapshotId.UserRecipe(stashId.value)
         val viewModel = viewModel()
         failure = RemoteData.NotFound
 
-        viewModel.open(recipe)
+        viewModel.open(bread)
 
-        assertEquals(AddFoodsUiEvent.Unavailable(recipe), viewModel.uiEvents.first())
+        assertEquals(AddFoodsUiEvent.Unavailable, viewModel.uiEvents.first())
         assertNull(viewModel.openFood.value)
     }
 
@@ -171,7 +170,7 @@ class AddFoodsViewModelTest {
 
         viewModel.openScanned("2")
 
-        assertEquals(AddFoodsUiEvent.Unavailable(bread), viewModel.uiEvents.first())
+        assertEquals(AddFoodsUiEvent.Unavailable, viewModel.uiEvents.first())
         assertEquals(listOf(measured(milk, 100)), viewModel.foods.value.map { it.snapshot })
     }
 

@@ -10,6 +10,10 @@ import com.maksimowiczm.foodyou.stash.bread
 import com.maksimowiczm.foodyou.stash.cheese
 import com.maksimowiczm.foodyou.stash.packages
 import com.maksimowiczm.foodyou.stash.profile
+import com.maksimowiczm.foodyou.stash.recipe
+import com.maksimowiczm.foodyou.stash.servings
+import com.maksimowiczm.foodyou.stash.toast
+import com.maksimowiczm.foodyou.stash.weight
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.hours
@@ -87,13 +91,19 @@ class AllocationTest {
         val inWarsaw =
             allocate(
                 entry,
-                BatchScope.FromSource(null),
+                BatchScope.FromSource(StashSource.Automatic),
                 listOf(home),
                 listOf(batch),
                 TimeZone.of("Europe/Warsaw"),
             )
         val inUtc =
-            allocate(entry, BatchScope.FromSource(null), listOf(home), listOf(batch), TimeZone.UTC)
+            allocate(
+                entry,
+                BatchScope.FromSource(StashSource.Automatic),
+                listOf(home),
+                listOf(batch),
+                TimeZone.UTC,
+            )
 
         assertEquals(mapOf(batch.id to 200.grams), inWarsaw.taken)
         assertEquals(Allocation(emptyMap(), missing = 0.grams), inUtc)
@@ -153,8 +163,165 @@ class AllocationTest {
         assertEquals(0.grams, allocation.missing)
     }
 
+    @Test
+    fun allocate_recipeWithOnlyBreadInTheStash_takesTheBreadAndMissesNothing() {
+        val batch = batch(bread(500.0), home)
+
+        val allocation = allocate(entry(toast(150.0)), listOf(home), listOf(batch))
+
+        assertEquals(Allocation(mapOf(batch.id to 100.grams), missing = 0.grams), allocation)
+    }
+
+    @Test
+    fun allocate_ingredientsInTwoStashes_takesEachFromTheFirstThatHasIt() {
+        val breadAtHome = batch(bread(500.0), home)
+        val cheeseAtWork = batch(cheese(500.0), work)
+        val batches = listOf(breadAtHome, cheeseAtWork)
+
+        val automatic = allocate(entry(toast(300.0)), listOf(home, work), batches)
+        val fromWork =
+            allocate(
+                entry(toast(300.0)),
+                BatchScope.FromSource(StashSource.FromStash(work.id)),
+                listOf(home, work),
+                batches,
+                TimeZone.UTC,
+            )
+
+        assertEquals(
+            mapOf(breadAtHome.id to 200.grams, cheeseAtWork.id to 100.grams),
+            automatic.taken,
+        )
+        assertEquals(mapOf(cheeseAtWork.id to 100.grams), fromWork.taken)
+    }
+
+    @Test
+    fun allocate_dishInALowerStash_isTakenBeforeIngredients() {
+        val breadAtHome = batch(bread(500.0), home)
+        val dishAtWork = batch(toast(servings(3.0)), work)
+
+        val allocation =
+            allocate(
+                entry(toast(servings(1.0))),
+                listOf(home, work),
+                listOf(breadAtHome, dishAtWork),
+            )
+
+        assertEquals(mapOf(dishAtWork.id to 300.grams), allocation.taken)
+    }
+
+    @Test
+    fun allocate_dishHasLess_isNotCompletedFromIngredients() {
+        val dish = batch(toast(200.0), home)
+        val bread = batch(bread(500.0), home)
+
+        val allocation = allocate(entry(toast(300.0)), listOf(home), listOf(dish, bread))
+
+        assertEquals(Allocation(mapOf(dish.id to 200.grams), missing = 100.grams), allocation)
+    }
+
+    @Test
+    fun allocate_dishCookedAfterTheMeal_takesIngredientsFromTheChosenStash() {
+        val dish = batch(toast(900.0), home, addedAt = friday)
+        val bread = batch(bread(500.0), home, addedAt = monday)
+
+        val allocation =
+            allocate(
+                entry(toast(300.0), monday),
+                BatchScope.FromSource(StashSource.FromStash(home.id)),
+                listOf(home),
+                listOf(dish, bread),
+                TimeZone.UTC,
+            )
+
+        assertEquals(mapOf(bread.id to 200.grams), allocation.taken)
+    }
+
+    @Test
+    fun allocate_firstStashBoughtTheFoodAfterTheMeal_takesFromTheNextStash() {
+        val atHome = batch(bread(500.0), home, addedAt = friday)
+        val atWork = batch(bread(500.0), work, addedAt = monday)
+
+        val allocation =
+            allocate(entry(bread(200.0), monday), listOf(home, work), listOf(atHome, atWork))
+
+        assertEquals(mapOf(atWork.id to 200.grams), allocation.taken)
+    }
+
+    @Test
+    fun allocate_nestedDish_replacesOnlyItsOwnIngredients() {
+        // 300 g of toast in the plate would be 200 g of bread, next to 100 g of plain bread.
+        val nested = batch(toast(500.0), home)
+        val bread = batch(bread(500.0), home)
+        val cheese = batch(cheese(500.0), home)
+        val plate = recipe("Plate", weight(400.0), toast(servings(1.0)), bread(100.0))
+
+        val allocation = allocate(entry(plate), listOf(home), listOf(nested, bread, cheese))
+
+        assertEquals(mapOf(nested.id to 300.grams, bread.id to 100.grams), allocation.taken)
+    }
+
+    @Test
+    fun allocate_nestedDishInPackages_isTakenByWeight() {
+        val nested = batch(toast(1000.0), home)
+        val plate = recipe("Plate", weight(500.0), toast(packages(1.0)), cheese(500.0))
+
+        val allocation = allocate(entry(plate), listOf(home), listOf(nested))
+
+        assertEquals(mapOf(nested.id to 250.grams), allocation.taken)
+    }
+
+    @Test
+    fun allocate_foodUsedDirectlyAndInANestedRecipe_isAddedUp() {
+        val batch = batch(bread(250.0), home)
+        val plate = recipe("Plate", weight(400.0), toast(300.0), bread(100.0))
+
+        val allocation = allocate(entry(plate), listOf(home), listOf(batch))
+
+        assertEquals(Allocation(mapOf(batch.id to 250.grams), missing = 50.grams), allocation)
+    }
+
+    @Test
+    fun allocate_twiceTheRecipeWithALiquid_scalesEveryIngredient() {
+        val milk =
+            cheese(500.0).copy(quantity = FoodSnapshotQuantity.Volume(100.milliliters, null, null))
+        val batch = batch(milk, home)
+        val drink = recipe("Drink", weight(400.0), bread(100.0), milk)
+
+        val allocation = allocate(entry(drink), listOf(home), listOf(batch))
+
+        assertEquals(Allocation(mapOf(batch.id to 100.grams), missing = 100.grams), allocation)
+    }
+
+    @Test
+    fun allocate_untrackedRecipe_takesTheFoodsItWasCopiedFrom() {
+        val nested = batch(toast(500.0), home)
+        val bread = batch(bread(500.0), home)
+        val plate = recipe("Plate", weight(400.0), toast(300.0), bread(100.0)).anonymize()
+
+        val allocation = allocate(entry(plate), listOf(home), listOf(nested, bread))
+
+        assertEquals(mapOf(nested.id to 300.grams, bread.id to 100.grams), allocation.taken)
+    }
+
+    @Test
+    fun allocate_recipeWithoutWeight_takesNothing() {
+        val batch = batch(bread(500.0), home)
+        val empty = recipe("Empty", weight(100.0), bread(0.0))
+
+        val allocation = allocate(entry(empty), listOf(home), listOf(batch))
+
+        assertEquals(Allocation(emptyMap(), missing = 0.grams), allocation)
+    }
+
     private fun allocate(entry: FoodDiaryEntry, stashes: List<Stash>, batches: List<Batch>) =
-        allocate(entry, BatchScope.FromSource(null), stashes, batches, TimeZone.UTC)
+        allocate(
+            entry,
+            BatchScope.FromSource(StashSource.Automatic),
+            stashes,
+            batches,
+            TimeZone.UTC,
+        )
 
     private fun entry(snapshot: MeasuredFoodSnapshot, timestamp: Instant = friday) =
         FoodDiaryEntry(FoodDiaryEntryId(), setOf(profile), snapshot, timestamp, mealId = null)

@@ -33,6 +33,8 @@ import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import com.maksimowiczm.foodyou.stash.domain.StashSource
 import com.maksimowiczm.foodyou.stash.packages
 import com.maksimowiczm.foodyou.stash.profile
+import com.maksimowiczm.foodyou.stash.servings
+import com.maksimowiczm.foodyou.stash.toast
 import com.maksimowiczm.foodyou.stash.weight
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -474,6 +476,141 @@ class StashFoodDiarySynchronizerTest {
         save(id, source = null) { it.copy(timestamp = friday) }
 
         assertEquals(listOf(weight(500.0)), left())
+    }
+
+    @Test
+    fun add_threeServingsOf300g_makes900gAndLeavesTheIngredients() = runStashTest {
+        add(bread(500.0))
+        add(cheese(500.0))
+
+        add(toast(servings(3.0)))
+        assertEquals(listOf(weight(500.0), weight(500.0), servings(3.0)), left())
+
+        log(toast(600.0))
+        assertEquals(listOf(weight(500.0), weight(500.0), servings(1.0)), left())
+    }
+
+    @Test
+    fun edit_recipeAfterTheDishWasAdded_followsTheIngredientsItUsed() = runStashTest {
+        add(bread(500.0))
+        val id = log(toast(300.0))
+        add(cheese(500.0))
+        add(toast(900.0))
+
+        edit(id) { it.copy(snapshot = toast(150.0)) }
+        assertEquals(listOf(weight(400.0), weight(500.0), weight(900.0)), left())
+
+        edit(id) { null }
+        assertEquals(listOf(weight(500.0), weight(500.0), weight(900.0)), left())
+    }
+
+    @Test
+    fun edit_recipeThatUsedUpTheDish_takesNoIngredients() = runStashTest {
+        add(toast(300.0))
+        val id = log(toast(300.0))
+        add(bread(500.0))
+        add(toast(900.0))
+
+        edit(id) { it.copy(snapshot = toast(600.0)) }
+        edit(id) { null }
+
+        assertEquals(listOf(weight(500.0), weight(900.0)), left())
+    }
+
+    @Test
+    fun edit_recipeWithOneIngredientUsedUp_changesOnlyTheOpenOne() = runStashTest {
+        add(bread(200.0))
+        add(cheese(500.0))
+        val id = log(toast(300.0))
+        add(bread(500.0))
+
+        edit(id) { it.copy(snapshot = toast(150.0)) }
+
+        assertEquals(listOf(weight(450.0), weight(500.0)), left())
+    }
+
+    @Test
+    fun changeSource_ofARecipeFromTwoStashes_givesBackInTheOther() = runStashTest {
+        add(bread(500.0), stashId = home)
+        add(cheese(500.0), stashId = work)
+        val id = log(toast(300.0))
+        assertEquals(listOf(weight(300.0), weight(400.0)), left())
+
+        save(id, StashSource.FromStash(home)) { it.copy(snapshot = toast(600.0)) }
+
+        assertEquals(listOf(weight(100.0), weight(500.0)), left())
+    }
+
+    @Test
+    fun changeSource_backToAutomatic_takesFromBothStashesAgain() = runStashTest {
+        add(bread(500.0), stashId = home)
+        add(cheese(500.0), stashId = work)
+        val id = log(toast(300.0))
+
+        changeSource(id, StashSource.FromStash(home))
+        changeSource(id, StashSource.Automatic)
+        assertEquals(listOf(weight(300.0), weight(400.0)), left())
+
+        changeSource(id, StashSource.NotFromStash)
+        changeSource(id, StashSource.Automatic)
+        edit(id) { it.copy(snapshot = toast(600.0)) }
+        assertEquals(listOf(weight(100.0), weight(300.0)), left())
+    }
+
+    @Test
+    fun changeSource_fromTheOtherStashesToAutomatic_givesBackThere() = runStashTest {
+        add(bread(500.0), stashId = home)
+        add(bread(500.0), stashId = work)
+        add(cheese(500.0), stashId = work)
+        val id = log(toast(300.0), source = StashSource.FromStash(work))
+        assertEquals(listOf(weight(500.0), weight(300.0), weight(400.0)), left())
+
+        changeSource(id, StashSource.Automatic)
+        assertEquals(listOf(weight(300.0), weight(500.0), weight(400.0)), left())
+
+        // More bread than Home has, which must not reach the bread it gave back.
+        edit(id) { it.copy(snapshot = toast(900.0)) }
+        assertEquals(listOf(weight(500.0), weight(200.0)), left())
+    }
+
+    @Test
+    fun changeSource_backToAutomaticAfterUsingUpTheBread_takesNoOtherBread() = runStashTest {
+        add(bread(200.0), stashId = home)
+        add(cheese(500.0), stashId = work)
+        val id = log(toast(300.0))
+        add(bread(500.0), stashId = work)
+
+        changeSource(id, StashSource.NotFromStash)
+        changeSource(id, StashSource.Automatic)
+
+        assertEquals(listOf(weight(400.0), weight(500.0)), left())
+    }
+
+    @Test
+    fun changeSource_backToAutomaticAfterUsingUpTheBreadAtWork_takesNoNewBreadAtHome() =
+        runStashTest {
+            add(bread(200.0), stashId = work)
+            add(cheese(500.0), stashId = home)
+            val id = log(toast(300.0))
+            add(bread(500.0), stashId = home)
+
+            changeSource(id, StashSource.NotFromStash)
+            changeSource(id, StashSource.Automatic)
+
+            assertEquals(listOf(weight(400.0), weight(500.0)), left())
+        }
+
+    @Test
+    fun changeSource_backToTheUsedUpDish_takesNoIngredients() = runStashTest {
+        add(toast(200.0), stashId = home)
+        add(bread(500.0), stashId = home)
+        add(toast(900.0), stashId = work)
+        val id = log(toast(300.0))
+
+        changeSource(id, StashSource.FromStash(work))
+        changeSource(id, StashSource.FromStash(home))
+
+        assertEquals(listOf(weight(500.0), weight(900.0)), left())
     }
 
     private fun runStashTest(block: suspend Fixture.() -> Unit) = runTest {

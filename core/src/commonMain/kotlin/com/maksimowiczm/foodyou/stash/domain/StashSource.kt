@@ -10,14 +10,14 @@ import kotlinx.serialization.Serializable
 sealed interface StashSource {
     @Serializable data class FromStash(val stashId: StashId) : StashSource
 
+    /**
+     * Every food from the stash where the entry used it up, or else from the first stash that has
+     * it. An entry without a choice does the same, so this is stored only to go back to it.
+     */
+    @Serializable data object Automatic : StashSource
+
     @Serializable data object NotFromStash : StashSource
 }
-
-internal fun Batch.isIn(source: StashSource): Boolean =
-    when (source) {
-        is StashSource.FromStash -> stashId == source.stashId
-        StashSource.NotFromStash -> false
-    }
 
 /**
  * The last choice made for a diary entry. [released] holds the batches the entry had used and let

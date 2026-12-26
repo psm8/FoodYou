@@ -33,7 +33,7 @@ import kotlinx.serialization.json.Json
 internal sealed interface AddFoodsUiEvent {
     data object Saved : AddFoodsUiEvent
 
-    data class Unavailable(val id: FoodSnapshotId.Tracked) : AddFoodsUiEvent
+    data object Unavailable : AddFoodsUiEvent
 }
 
 internal class AddFoodsViewModel(
@@ -67,7 +67,7 @@ internal class AddFoodsViewModel(
 
     fun open(id: FoodSnapshotId.Tracked) = load {
         val food = loadFood(id).getOrNull()
-        if (food == null) eventChannel.send(AddFoodsUiEvent.Unavailable(id))
+        if (food == null) eventChannel.send(AddFoodsUiEvent.Unavailable)
         else openFood.value = OpenFood(index = null, food = food)
     }
 
@@ -87,7 +87,7 @@ internal class AddFoodsViewModel(
             when (val loaded = loadFood(id)) {
                 is RemoteData.Success ->
                     openFood.value = OpenFood(index = null, food = loaded.value)
-                is RemoteData.Error -> eventChannel.send(AddFoodsUiEvent.Unavailable(id))
+                is RemoteData.Error -> eventChannel.send(AddFoodsUiEvent.Unavailable)
                 is RemoteData.Loading,
                 RemoteData.NotFound -> Unit
             }
