@@ -25,6 +25,7 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.stash.application.StashService
+import com.maksimowiczm.foodyou.stash.application.createDiaryEntry
 import com.maksimowiczm.foodyou.stash.domain.StashCorrectionReason
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
@@ -46,6 +47,7 @@ import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -259,6 +261,47 @@ class StashIntegrationTest {
             stashService.correctAmount(batchId, packages(0.0), StashCorrectionReason.ThrownAway)
             val _ = stashService.observeBatches().first { it.isEmpty() }
         }
+    }
+
+    @Test
+    fun eating_from_the_newer_batch_lowers_only_that_one_and_edits_follow_it() = runTest {
+        runKoin {
+            addBread()
+            get<StashService>().addFoods(listOf(bread), stashId = null, addedAt = addedAt + 1.days)
+            val newer = get<StashService>().observeBatches().first { it.size == 2 }.last()
+            val id = FoodDiaryEntryId()
+
+            createDiaryEntry(
+                command =
+                    FoodDiaryEntryCommand.Create(
+                        id = id,
+                        profileIds = setOf(ProfileId()),
+                        snapshot = bread(100.0),
+                        mealId = MealId(),
+                        entryTimestamp = addedAt + 2.days,
+                    ),
+                source = StashSource.FromBatch(newer.id),
+                foodDiaryService = get(),
+                stashService = get(),
+            )
+            waitForPackagesInEach(2.0, 1.8)
+
+            get<FoodDiaryService>()
+                .handle(id, FoodDiaryEntryCommand.Update { it.copy(snapshot = bread(250.0)) })
+            waitForPackagesInEach(2.0, 1.5)
+
+            get<FoodDiaryService>().handle(id, FoodDiaryEntryCommand.Update { null })
+            waitForPackagesInEach(2.0, 2.0)
+        }
+    }
+
+    /** Oldest batch first. */
+    private suspend fun Koin.waitForPackagesInEach(vararg packages: Double) {
+        val expected = packages.map { PackageQuantity(it) }
+        val _ =
+            get<StashService>().observeBatches().first { batches ->
+                batches.map { it.amountLeft.toQuantity() } == expected
+            }
     }
 
     /** Three servings of 300 g, all bread. */

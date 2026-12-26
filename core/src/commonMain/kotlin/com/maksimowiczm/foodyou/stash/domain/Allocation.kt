@@ -141,13 +141,13 @@ internal fun FoodNeed.allocate(entry: FoodDiaryEntry, timeZone: TimeZone): Alloc
     var needed = weight.grams - alreadyGiven.grams
     val taken = buildMap {
         for (batch in sources) {
-            if (needed <= negligibleWeight.grams) break
+            if (!isShortage(needed)) break
             val amount = minOf(needed, batch.availableTo(entry.id).grams)
             put(batch.id, amount.grams)
             needed -= amount
         }
     }
-    val isShort = sources.isNotEmpty() && needed > negligibleWeight.grams
+    val isShort = sources.isNotEmpty() && isShortage(needed)
     return Allocation(taken = taken, missing = if (isShort) needed.grams else 0.grams)
 }
 
