@@ -1,0 +1,372 @@
+package com.maksimowiczm.foodyou.features.stash
+
+import androidx.lifecycle.viewModelScope
+import com.maksimowiczm.foodyou.account.application.AccountService
+import com.maksimowiczm.foodyou.account.domain.Profile
+import com.maksimowiczm.foodyou.app.application.AppProfileManager
+import com.maksimowiczm.foodyou.common.domain.food.FoodName
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
+import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
+import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
+import com.maksimowiczm.foodyou.common.domain.grams
+import com.maksimowiczm.foodyou.common.event.InMemoryEventNotifier
+import com.maksimowiczm.foodyou.common.event.subscribe
+import com.maksimowiczm.foodyou.features.diary.ActiveProfile
+import com.maksimowiczm.foodyou.features.diary.NoReferences
+import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCreatedEntryEvent
+import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
+import com.maksimowiczm.foodyou.mealplan.domain.Meal
+import com.maksimowiczm.foodyou.mealplan.domain.MealAddedEvent
+import com.maksimowiczm.foodyou.stash.application.StashFoodDiarySynchronizer
+import com.maksimowiczm.foodyou.stash.application.StashService
+import com.maksimowiczm.foodyou.stash.domain.Batch
+import com.maksimowiczm.foodyou.stash.domain.BatchAmountCorrectedEvent
+import com.maksimowiczm.foodyou.stash.domain.BatchId
+import com.maksimowiczm.foodyou.stash.domain.StashCorrectionReason
+import com.maksimowiczm.foodyou.stash.domain.StashId
+import com.maksimowiczm.foodyou.stash.domain.StashListCommand
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
+
+class BatchDialogViewModelTest {
+    private val monday = LocalDateTime(2026, 1, 5, 18, 0)
+    private val fridayAt13 = LocalDateTime(2026, 1, 9, 13, 0)
+    private val profile =
+        Profile(
+            name = "Me",
+            avatar = Profile.Avatar.Predefined(Profile.Avatar.Predefined.Variant.Man),
+        )
+    private val breakfast = meal("Breakfast", from = 7, until = 9)
+    private val lunch = meal("Lunch", from = 12, until = 14)
+
+    private val eventStore =
+        FakeEventStore("MealPlan" to MealAddedEvent(breakfast), "MealPlan" to MealAddedEvent(lunch))
+    private val notifier = InMemoryEventNotifier()
+    private val stashService = StashService(eventStore, notifier, FakeBatchRepository())
+    private val diaryService = FoodDiaryService(eventStore, notifier, NoReferences, NoReferences)
+
+    @BeforeTest fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    @AfterTest fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun save_200gTo150gEatenAt13_logs50gForLunchTodayAndLeaves150g() = runTest {
+        val viewModel = openCheese()
+
+        viewModel.save(grams(150), isTracked = true)
+
+        val entry = loggedEntries().single()
+        assertEquals(cheese(50), entry.snapshot)
+        assertEquals(setOf(profile.id), entry.profileIds)
+        assertEquals(lunch.id, entry.mealId)
+        assertEquals(fridayAt13.instant(), entry.entryTimestamp)
+        assertEquals(grams(150), left())
+        assertEquals(emptyList(), corrections())
+    }
+
+    @Test
+    fun save_otherDayAndMealChosen_logsTheFoodThere() = runTest {
+        val viewModel = openCheese()
+        val wednesday = LocalDateTime(2026, 1, 7, 13, 0)
+
+        viewModel.selectMeal(breakfast.id)
+        viewModel.selectDateTime(wednesday)
+        viewModel.save(grams(150), isTracked = true)
+
+        val entry = loggedEntries().single()
+        assertEquals(breakfast.id, entry.mealId)
+        assertEquals(wednesday.instant(), entry.entryTimestamp)
+        assertEquals(grams(150), left())
+    }
+
+    @Test
+    fun save_thrownAwayOrWrongCount_changesOnlyTheBatch() = runTest {
+        val viewModel = openCheese()
+
+        viewModel.selectReason(CorrectionReason.WrongCount)
+        viewModel.save(grams(150), isTracked = true)
+        assertEquals(grams(150), left())
+
+        viewModel.openToCorrect(batch()!!.id)
+        viewModel.selectReason(CorrectionReason.ThrownAway)
+        viewModel.save(grams(0), isTracked = true)
+        assertNull(batch())
+
+        assertEquals(
+            listOf(StashCorrectionReason.WrongCount, StashCorrectionReason.ThrownAway),
+            corrections(),
+        )
+        assertEquals(emptyList(), loggedEntries())
+    }
+
+    @Test
+    fun save_higherAmount_storesNoReasonAndLogsNothing() = runTest {
+        val viewModel = openCheese()
+
+        viewModel.save(grams(300), isTracked = true)
+
+        assertEquals(grams(300), left())
+        assertEquals(listOf(null), corrections())
+        assertEquals(emptyList(), loggedEntries())
+    }
+
+    @Test
+    fun save_tappedTwice_logsTheFoodOnce() = runTest {
+        val viewModel = openCheese()
+        eventStore.gate = CompletableDeferred()
+
+        viewModel.save(grams(150), isTracked = true)
+        viewModel.save(grams(150), isTracked = true)
+        eventStore.gate.complete(Unit)
+        testScheduler.runCurrent()
+
+        assertEquals(1, loggedEntries().size)
+        assertEquals(grams(150), left())
+    }
+
+    @Test
+    fun save_screenLeftWhileSaving_stillLogsTheFood() = runTest {
+        val viewModel = openCheese()
+        eventStore.gate = CompletableDeferred()
+
+        viewModel.save(grams(150), isTracked = true)
+        viewModel.viewModelScope.cancel()
+        eventStore.gate.complete(Unit)
+        testScheduler.runCurrent()
+
+        assertEquals(1, loggedEntries().size)
+        assertEquals(grams(150), left())
+    }
+
+    @Test
+    fun open_again_forgetsTheChoicesOfTheLastTime() = runTest {
+        val viewModel = openCheese()
+        viewModel.selectReason(CorrectionReason.ThrownAway)
+        viewModel.selectMeal(breakfast.id)
+        viewModel.close()
+        assertNull(viewModel.uiState.value)
+
+        viewModel.openToCorrect(batch()!!.id)
+
+        val state = assertNotNull(viewModel.uiState.value)
+        assertEquals(BatchDialogMode.Correcting(CorrectionReason.Eaten), state.mode)
+        assertEquals(lunch, state.selectedMeal)
+    }
+
+    @Test
+    fun eat_100gFromTheNewerOfTwoBatches_lowersOnlyThatOne() = runTest {
+        val viewModel = openCheese()
+        viewModel.close()
+        val newerId = addNewerCheese()
+
+        viewModel.openToEat(newerId)
+        viewModel.eat(cheese(100), isTracked = true)
+
+        val entry = loggedEntries().single()
+        assertEquals(cheese(100), entry.snapshot)
+        assertEquals(setOf(profile.id), entry.profileIds)
+        assertEquals(lunch.id, entry.mealId)
+        assertEquals(fridayAt13.instant(), entry.entryTimestamp)
+        assertEquals(listOf(grams(200), grams(200)), leftInEach())
+    }
+
+    @Test
+    fun eat_tappedTwice_logsTheFoodOnce() = runTest {
+        val viewModel = openCheese()
+        viewModel.openToEat(batch()!!.id)
+        eventStore.gate = CompletableDeferred()
+
+        viewModel.eat(cheese(50), isTracked = true)
+        viewModel.eat(cheese(50), isTracked = true)
+        eventStore.gate.complete(Unit)
+        testScheduler.runCurrent()
+
+        assertEquals(1, loggedEntries().size)
+        assertEquals(grams(150), left())
+    }
+
+    @Test
+    fun eat_batchUsedUpWhileSaving_logsTheFoodAndLeavesTheOtherBatchAlone() = runTest {
+        val viewModel = openCheese()
+        viewModel.close()
+        val newerId = addNewerCheese()
+        viewModel.openToEat(newerId)
+        eventStore.gate = CompletableDeferred()
+        backgroundScope.launch {
+            stashService.correctAmount(newerId, grams(0), StashCorrectionReason.ThrownAway)
+        }
+        testScheduler.runCurrent()
+
+        viewModel.eat(cheese(100), isTracked = true)
+        eventStore.gate.complete(Unit)
+
+        assertEquals(cheese(100), loggedEntries().single().snapshot)
+        assertEquals(listOf(grams(200)), leftInEach())
+    }
+
+    @Test
+    fun eat_shownRestOfAThird_logsAnUntrackedCopyOfAllOfItAndUsesUpTheBatch() = runTest {
+        val viewModel = openCheese(cheesePackages(1.0 / 3))
+
+        viewModel.openToEat(batch()!!.id)
+        viewModel.eat(cheesePackages(0.33), isTracked = false)
+
+        val eaten = loggedEntries().single().snapshot
+        assertUntrackedCheese(eaten)
+        assertEquals(cheesePackages(1.0 / 3).quantity, eaten.quantity)
+        assertNull(batch())
+    }
+
+    @Test
+    fun eat_batchMovedWhileItsDialogIsOpen_takesTheFoodFromItInTheNewStash() = runTest {
+        val viewModel = openCheese()
+        val workId = StashId()
+        stashService.handle(StashListCommand.Create(workId, "Work"))
+        viewModel.openToEat(batch()!!.id)
+
+        stashService.moveBatch(batch()!!.id, workId)
+        testScheduler.runCurrent()
+        viewModel.eat(cheese(50), isTracked = true)
+
+        assertEquals(grams(150), left())
+        assertEquals(workId, batch()!!.stashId)
+        assertEquals(1, loggedEntries().size)
+    }
+
+    @Test
+    fun eat_stashDeletedWhileTheDialogIsOpen_closesItAndLogsNothing() = runTest {
+        val viewModel = openCheese()
+        viewModel.openToEat(batch()!!.id)
+
+        stashService.handle(StashListCommand.Delete(batch()!!.stashId))
+        testScheduler.runCurrent()
+        assertNull(viewModel.uiState.value)
+        viewModel.eat(cheese(50), isTracked = true)
+
+        assertEquals(emptyList(), loggedEntries())
+    }
+
+    @Test
+    fun save_eatenAndNotTracked_logsAnUntrackedCopyThatStillLowersTheBatch() = runTest {
+        val viewModel = openCheese()
+
+        viewModel.save(grams(150), isTracked = false)
+
+        assertUntrackedCheese(loggedEntries().single().snapshot)
+        assertEquals(grams(150), left())
+    }
+
+    private fun assertUntrackedCheese(food: MeasuredFoodSnapshot) {
+        val id = assertIs<FoodSnapshotId.Anonymous>(food.id)
+        assertEquals<FoodSnapshotId?>(cheese(50).id, id.trackedId)
+    }
+
+    /** Packages of 500 g. */
+    private fun cheesePackages(count: Double) =
+        cheese(0)
+            .copy(
+                quantity = FoodSnapshotQuantity.Package(count, null, 500.grams.toAbsoluteQuantity())
+            )
+
+    /** 300 g, added on Tuesday. */
+    private suspend fun TestScope.addNewerCheese(): BatchId {
+        val tuesday = LocalDateTime(2026, 1, 6, 18, 0)
+        stashService.addFoods(listOf(cheese(300)), stashId = null, addedAt = tuesday.instant())
+        testScheduler.runCurrent()
+        return stashService.observeBatches().first().last().id
+    }
+
+    private suspend fun TestScope.leftInEach(): List<FoodSnapshotQuantity> {
+        testScheduler.runCurrent()
+        return stashService.observeBatches().first().map { it.amountLeft }
+    }
+
+    /** Cheese added on Monday, opened on Friday at 13:00. */
+    private suspend fun TestScope.openCheese(
+        added: MeasuredFoodSnapshot = cheese(200)
+    ): BatchDialogViewModel {
+        val _ =
+            notifier.subscribe(
+                backgroundScope,
+                StashFoodDiarySynchronizer(stashService, diaryService),
+            )
+        testScheduler.runCurrent()
+        stashService.addFoods(listOf(added), stashId = null, addedAt = monday.instant())
+
+        val accountService = AccountService(eventStore, notifier)
+        val viewModel =
+            BatchDialogViewModel(
+                stashService = stashService,
+                foodDiaryService = diaryService,
+                mealPlanService = MealPlanService(eventStore, notifier),
+                appProfileManager = AppProfileManager(accountService, ActiveProfile(profile)),
+                now = { fridayAt13 },
+            )
+        viewModel.openToCorrect(batch()!!.id)
+        val _ = viewModel.uiState.first { it != null }
+        // Keeps the state up to date as the screen does.
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        testScheduler.runCurrent()
+        return viewModel
+    }
+
+    private fun TestScope.loggedEntries(): List<FoodDiaryEntryCreatedEntryEvent> {
+        testScheduler.runCurrent()
+        return eventStore.stored.filterIsInstance<FoodDiaryEntryCreatedEntryEvent>()
+    }
+
+    private fun corrections() =
+        eventStore.stored.filterIsInstance<BatchAmountCorrectedEvent>().map { it.reason }
+
+    private suspend fun TestScope.batch(): Batch? {
+        testScheduler.runCurrent()
+        return stashService.observeBatches().first().singleOrNull()
+    }
+
+    private suspend fun TestScope.left() = batch()?.amountLeft
+
+    private fun meal(name: String, from: Int, until: Int) =
+        Meal(
+            name = name,
+            timeWindow = Meal.TimeWindow.Range(LocalTime(from, 0), LocalTime(until, 0)),
+        )
+
+    private fun LocalDateTime.instant() = toInstant(TimeZone.currentSystemDefault())
+
+    private fun grams(amount: Int) = FoodSnapshotQuantity.Weight(amount.grams, null, null)
+
+    private fun cheese(amount: Int) =
+        MeasuredFoodSnapshot(
+            TrackedLeafFoodSnapshot(
+                id = FoodSnapshotId.OpenFoodFacts("456"),
+                name = FoodName(fallback = "Cheese"),
+                brand = null,
+                image = null,
+                nutritionFacts = NutritionFacts(),
+            ),
+            grams(amount),
+        )
+}

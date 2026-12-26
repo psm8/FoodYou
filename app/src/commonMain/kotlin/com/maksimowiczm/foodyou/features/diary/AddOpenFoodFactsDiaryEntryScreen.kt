@@ -49,6 +49,7 @@ import com.maksimowiczm.foodyou.common.domain.food.amount
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsProductId
+import com.maksimowiczm.foodyou.openfoodfacts.domain.toSnapshot
 import com.maksimowiczm.foodyou.shared.ui.component.FavoriteIconButton
 import com.maksimowiczm.foodyou.shared.ui.component.LoadingScreen
 import com.maksimowiczm.foodyou.shared.ui.component.RefreshIconButton
@@ -153,6 +154,16 @@ fun AddOpenFoodFactsDiaryEntryScreen(
                 onSelectMeal = { addFoodDiaryEntryViewModel.selectMeal(it.id) },
                 onSelectDate = addFoodDiaryEntryViewModel::selectDate,
                 onSelectTime = addFoodDiaryEntryViewModel::selectTime,
+                stashSource = {
+                    AddDiaryEntryStashSource(
+                        food = details.food.toSnapshot(),
+                        quantity = details.selectedQuantity,
+                        servingQuantity = details.food.servingQuantity,
+                        packageQuantity = details.food.packageQuantity,
+                        diaryState = diaryState,
+                        onChoose = addFoodDiaryEntryViewModel::chooseStashSource,
+                    )
+                },
                 modifier = modifier,
             )
         }
@@ -189,6 +200,7 @@ private fun AddOpenFoodFactsDiaryEntryScreenContent(
     onSelectMeal: (Meal) -> Unit,
     onSelectDate: (LocalDate) -> Unit,
     onSelectTime: (LocalTime) -> Unit,
+    stashSource: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var expanded by rememberNutrientsExpanded()
@@ -299,6 +311,7 @@ private fun AddOpenFoodFactsDiaryEntryScreenContent(
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp),
                     )
+                    stashSource()
                 }
             }
             if (scaledNutritionFacts != null) {

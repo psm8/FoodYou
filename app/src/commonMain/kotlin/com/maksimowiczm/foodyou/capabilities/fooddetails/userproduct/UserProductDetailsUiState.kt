@@ -10,6 +10,7 @@ import com.maksimowiczm.foodyou.userproduct.domain.UserProduct
 data class UserProductDetailsUiState(
     val product: UserProduct,
     val isFavorite: Boolean,
+    val isInStash: Boolean,
     val suggestions: List<Quantity>,
     val selectedQuantity: Quantity,
     val scaledNutritionFacts: NutritionFacts?,

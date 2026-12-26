@@ -14,6 +14,7 @@ internal fun Module.diary() {
             get(),
             get(),
             get(),
+            get(),
         )
     }
     viewModel { params ->

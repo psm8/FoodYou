@@ -63,6 +63,7 @@ fun DiaryDateTimePicker(
     onDateChange: (LocalDate) -> Unit,
     onTimeChange: (LocalTime) -> Unit,
     modifier: Modifier = Modifier,
+    firstDate: LocalDate = LocalDate.fromEpochDays(0),
 ) {
     val showTimestamps = LocalUIFeatureFlags.current.foodDiaryEntryTimestamps
 
@@ -80,6 +81,7 @@ fun DiaryDateTimePicker(
             date = selectedDateTime.date,
             onDateChange = onDateChange,
             hasTimePicker = showTimestamps,
+            firstDate = firstDate,
             modifier = Modifier.weight(if (showTimestamps) 2f else 1f).fillMaxHeight(),
         )
         if (showTimestamps) {
@@ -172,6 +174,7 @@ private fun DatePicker(
     date: LocalDate,
     onDateChange: (LocalDate) -> Unit,
     hasTimePicker: Boolean,
+    firstDate: LocalDate,
     modifier: Modifier = Modifier,
 ) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
@@ -197,6 +200,7 @@ private fun DatePicker(
     if (showDialog) {
         DiaryDatePickerDialog(
             selectedDate = date,
+            firstDate = firstDate,
             onDismissRequest = { showDialog = false },
             onSelectDate = {
                 onDateChange(it)
@@ -231,14 +235,14 @@ private fun DatePicker(
 @Composable
 private fun DiaryDatePickerDialog(
     selectedDate: LocalDate,
+    firstDate: LocalDate,
     onDismissRequest: () -> Unit,
     onSelectDate: (LocalDate) -> Unit,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
     val today = remember { LocalDate.now() }
-    val zero = remember { Instant.fromEpochMilliseconds(0).toLocalDateTime(TimeZone.UTC).date }
     val last = remember { LocalDate(2100, 12, 31) }
-    val yearRange = remember { zero.year..last.year }
+    val yearRange = remember(firstDate) { firstDate.year..last.year }
 
     val initialSelectedDateMillis =
         selectedDate.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds().takeIf { it >= 0 } ?: 0
@@ -255,7 +259,7 @@ private fun DiaryDatePickerDialog(
                             Instant.fromEpochMilliseconds(utcTimeMillis)
                                 .toLocalDateTime(TimeZone.UTC)
                                 .date
-                        return date in zero..last
+                        return date in firstDate..last
                     }
 
                     override fun isSelectableYear(year: Int) = year in yearRange

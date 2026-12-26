@@ -48,6 +48,7 @@ import com.maksimowiczm.foodyou.common.domain.food.Quantity
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
 import com.maksimowiczm.foodyou.common.domain.food.amount
 import com.maksimowiczm.foodyou.common.domain.food.toQuantity
+import com.maksimowiczm.foodyou.features.stash.withQuantityOrNull
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.shared.ui.component.FavoriteIconButton
@@ -86,6 +87,7 @@ fun UpdateUserRecipeDiaryEntryScreen(
     onSelectDate: (LocalDate) -> Unit,
     onSelectTime: (LocalTime) -> Unit,
     onSelectProfiles: (List<ProfileUiState>) -> Unit,
+    stashSource: @Composable (MeasuredFoodSnapshot?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val foodViewModel: UserRecipeDetailsViewModel = koinViewModel {
@@ -126,6 +128,7 @@ fun UpdateUserRecipeDiaryEntryScreen(
             UpdateUserRecipeDiaryEntryScreenContent(
                 headline = uiState.recipe.headline(LocalFoodNameSelector.current),
                 isFavorite = uiState.isFavorite,
+                isInStash = uiState.isInStash,
                 image = uiState.recipe.image?.let { LocalBlobResolver.current.resolve(it) },
                 suggestions = uiState.suggestions,
                 scaledNutritionFacts = uiState.scaledNutritionFacts,
@@ -156,6 +159,9 @@ fun UpdateUserRecipeDiaryEntryScreen(
                 onSelectMeal = onSelectMeal,
                 onSelectDate = onSelectDate,
                 onSelectTime = onSelectTime,
+                stashSource = {
+                    stashSource(entry.snapshot.withQuantityOrNull(uiState.selectedQuantity))
+                },
                 modifier = modifier,
             )
         }
@@ -167,6 +173,7 @@ context(animatedContentScope: AnimatedContentScope)
 private fun UpdateUserRecipeDiaryEntryScreenContent(
     headline: String?,
     isFavorite: Boolean,
+    isInStash: Boolean,
     image: FileUri?,
     suggestions: List<Quantity>,
     scaledNutritionFacts: NutritionFacts?,
@@ -197,6 +204,7 @@ private fun UpdateUserRecipeDiaryEntryScreenContent(
     onSelectMeal: (Meal) -> Unit,
     onSelectDate: (LocalDate) -> Unit,
     onSelectTime: (LocalTime) -> Unit,
+    stashSource: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
 
@@ -226,7 +234,7 @@ private fun UpdateUserRecipeDiaryEntryScreenContent(
                 title = headline,
                 actions = {
                     FavoriteIconButton(isFavorite = isFavorite, onChange = onSetFavorite)
-                    UserFoodMenu(onEdit = onEdit, onDelete = onDelete)
+                    UserFoodMenu(isInStash = isInStash, onEdit = onEdit, onDelete = onDelete)
                 },
                 scrollBehavior = scrollBehavior,
             )
@@ -310,6 +318,7 @@ private fun UpdateUserRecipeDiaryEntryScreenContent(
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp),
                     )
+                    stashSource()
                 }
             }
             if (scaledNutritionFacts != null) {

@@ -2,6 +2,7 @@ package com.maksimowiczm.foodyou.app.navigation
 
 import androidx.compose.animation.ContentTransform
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -34,6 +35,8 @@ import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.OpenFoodFacts
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.OpenFoodFactsProductDetails
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.Personalization
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.Privacy
+import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.StashFoodSearch
+import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.StashList
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.SwissFoodCompositionAddDiaryEntry
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.SwissFoodCompositionProductDetails
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.SwitchProfile
@@ -74,6 +77,8 @@ import com.maksimowiczm.foodyou.features.privacy.PrivacyScreen
 import com.maksimowiczm.foodyou.features.profile.add.AddProfileScreen
 import com.maksimowiczm.foodyou.features.profile.edit.EditProfileScreen
 import com.maksimowiczm.foodyou.features.settings.SettingsScreen
+import com.maksimowiczm.foodyou.features.stash.AddFoodsScreen
+import com.maksimowiczm.foodyou.features.stash.StashListScreen
 import com.maksimowiczm.foodyou.features.userproduct.create.CreateProductScreen
 import com.maksimowiczm.foodyou.features.userproduct.edit.EditProductScreen
 import com.maksimowiczm.foodyou.features.userrecipe.create.CreateRecipeScreen
@@ -83,6 +88,7 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.fooddiary.domain.QuickFoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsProductId
+import com.maksimowiczm.foodyou.shared.ui.saveable.jsonSaver
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.SwissFoodCompositionProductId
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
@@ -95,6 +101,9 @@ import kotlinx.serialization.modules.polymorphic
 @Composable
 fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modifier) {
     val dialogStrategy = remember { DialogSceneStrategy<NavKey>() }
+    // Hands a product created while adding foods to a stash back to that screen.
+    var createdStashProductId by
+        rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf<UserProductId?>(null) }
 
     NavDisplay(
         backStack = backStack,
@@ -142,7 +151,9 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         onCreate = { id ->
                             backStack.removeLastIf<CreateProduct>()
                             val mealId = route.mealId
-                            if (mealId != null) {
+                            if (backStack.lastOrNull() is StashFoodSearch) {
+                                createdStashProductId = id
+                            } else if (mealId != null) {
                                 backStack.add(
                                     UserProductAddDiaryEntry(
                                         id = id,
@@ -299,6 +310,8 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         onQuickEntry = {
                             backStack.add(FoodYouNavHostRoute.UpdateQuickDiaryEntry(it))
                         },
+                        onStashes = { backStack.add(StashList) },
+                        onAddToStash = { backStack.add(StashFoodSearch) },
                         initialQuery = it.initialQuery,
                     )
                 }
@@ -307,10 +320,25 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         onBack = { backStack.removeLastIf<SwitchProfile>() },
                         onPersonalization = { backStack.add(Personalization) },
                         onLanguage = { backStack.add(Language) },
+                        onStashes = { backStack.add(StashList) },
                         onPrivacy = { backStack.add(Privacy) },
                         onAbout = { backStack.add(About) },
                         onAddProfile = { backStack.add(CreateProfile) },
                         onEditProfile = { backStack.add(EditProfile(it)) },
+                    )
+                }
+                entry<StashList> {
+                    StashListScreen(
+                        onBack = { backStack.removeLastIf<StashList>() },
+                        onAddFood = { backStack.add(StashFoodSearch) },
+                    )
+                }
+                entry<StashFoodSearch> {
+                    AddFoodsScreen(
+                        onBack = { backStack.removeLastIf<StashFoodSearch>() },
+                        onCreateProduct = { backStack.add(CreateProduct()) },
+                        createdProductId = createdStashProductId,
+                        onCreatedProductOpened = { createdStashProductId = null },
                     )
                 }
                 entry<Language> { LanguageScreen(onBack = { backStack.removeLastIf<Language>() }) }
@@ -656,6 +684,10 @@ sealed interface FoodYouNavHostRoute : NavKey {
     @Serializable data class Home(val initialQuery: String?) : FoodYouNavHostRoute
 
     @Serializable data object SwitchProfile : FoodYouNavHostRoute
+
+    @Serializable data object StashList : FoodYouNavHostRoute
+
+    @Serializable data object StashFoodSearch : FoodYouNavHostRoute
 
     @Serializable data object Language : FoodYouNavHostRoute
 

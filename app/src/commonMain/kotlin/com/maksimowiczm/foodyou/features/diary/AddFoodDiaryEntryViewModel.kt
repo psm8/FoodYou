@@ -20,6 +20,9 @@ import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsProduct
 import com.maksimowiczm.foodyou.openfoodfacts.domain.toSnapshot
 import com.maksimowiczm.foodyou.shared.ui.extension.now
+import com.maksimowiczm.foodyou.stash.application.StashService
+import com.maksimowiczm.foodyou.stash.application.createDiaryEntry
+import com.maksimowiczm.foodyou.stash.domain.StashSource
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.SwissFoodCompositionProduct
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.toSnapshot
 import com.maksimowiczm.foodyou.userproduct.domain.UserProduct
@@ -54,6 +57,7 @@ class AddFoodDiaryEntryViewModel(
     private val initialMealId: MealId,
     initialDate: LocalDate?,
     private val foodDiaryService: FoodDiaryService,
+    private val stashService: StashService,
     mealPlanService: MealPlanService,
     appProfileManager: AppProfileManager,
     accountService: AccountService,
@@ -65,6 +69,7 @@ class AddFoodDiaryEntryViewModel(
         val mealId: Uuid? = null,
         val dateTime: LocalDateTime? = null,
         val profileIds: List<ProfileId>? = null,
+        val stashSource: StashSource? = null,
     )
 
     private val overrides = MutableStateFlow(restoreOverrides())
@@ -115,6 +120,7 @@ class AddFoodDiaryEntryViewModel(
                     selectedMeal = selectedMeal,
                     selectedDateTime = overrides.dateTime ?: initialDateTime,
                     selectedProfileIds = overrides.profileIds ?: initialProfileIds,
+                    chosenStashSource = overrides.stashSource,
                 )
             }
             .stateIn(
@@ -132,6 +138,8 @@ class AddFoodDiaryEntryViewModel(
         it.copy(profileIds = profileIds)
     }
 
+    fun chooseStashSource(source: StashSource?) = updateOverrides { it.copy(stashSource = source) }
+
     fun selectDate(date: LocalDate) = updateDateTime { LocalDateTime(date, it.time) }
 
     fun selectTime(time: LocalTime) = updateDateTime { LocalDateTime(it.date, time) }
@@ -144,21 +152,18 @@ class AddFoodDiaryEntryViewModel(
     private fun create(snapshot: MeasuredFoodSnapshot) {
         val state = uiState.value as? AddFoodDiaryEntryUiState.Ready ?: return
 
-        viewModelScope.launch {
-            val entryId = FoodDiaryEntryId()
-            foodDiaryService.handle(
-                id = entryId,
-                command =
-                    FoodDiaryEntryCommand.Create(
-                        id = entryId,
-                        profileIds = state.selectedProfileIds.toSet(),
-                        snapshot = snapshot,
-                        mealId = state.selectedMeal.id,
-                        entryTimestamp =
-                            state.selectedDateTime.toInstant(TimeZone.currentSystemDefault()),
-                    ),
+        val command =
+            FoodDiaryEntryCommand.Create(
+                id = FoodDiaryEntryId(),
+                profileIds = state.selectedProfileIds.toSet(),
+                snapshot = snapshot,
+                mealId = state.selectedMeal.id,
+                entryTimestamp = state.selectedDateTime.toInstant(TimeZone.currentSystemDefault()),
             )
-            eventBus.send(FoodDiaryEntryCreatedUiEvent(entryId))
+
+        viewModelScope.launch {
+            createDiaryEntry(command, state.chosenStashSource, foodDiaryService, stashService)
+            eventBus.send(FoodDiaryEntryCreatedUiEvent(command.id))
         }
     }
 

@@ -7,6 +7,9 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.QuickFoodDiaryEntryEvent
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlanEvent
 import com.maksimowiczm.foodyou.search.domain.SearchHistoryEvent
+import com.maksimowiczm.foodyou.stash.domain.BatchEvent
+import com.maksimowiczm.foodyou.stash.domain.StashListEvent
+import com.maksimowiczm.foodyou.stash.domain.StashSourceEvent
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductEvent
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeEvent
 import kotlin.time.Instant
@@ -51,6 +54,9 @@ private val roomEventJson = Json {
             subclassesOfSealed<FoodDiaryEntryEvent>()
             subclassesOfSealed<QuickFoodDiaryEntryEvent>()
             subclassesOfSealed<MealPlanEvent>()
+            subclassesOfSealed<StashListEvent>()
+            subclassesOfSealed<BatchEvent>()
+            subclassesOfSealed<StashSourceEvent>()
         }
     }
     explicitNulls = false

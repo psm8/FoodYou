@@ -60,12 +60,45 @@ class WithDomainEventPipeline(
     inline fun <C, reified E : DomainEvent, S> asHandler(
         decider: Decider<C, E, S>
     ): CommandHandler<C, E> = { stream, command ->
-        val events = source.load<E>(stream)
-        val state = events.fold(decider.initialState) { s, e -> decider.evolve(s, e) }
-        val newEvents = decider.decide(command, state)
+        val newEvents = decider.decideFrom(source, stream, command)
 
         sink.publish(stream, newEvents)
 
         newEvents
     }
+}
+
+/**
+ * Loads the events of [stream] and returns the new ones [command] leads to, without storing them.
+ */
+suspend inline fun <C, reified E : DomainEvent, S> Decider<C, E, S>.decideFrom(
+    source: EventSource<DomainEvent>,
+    stream: String,
+    command: C,
+): List<E> = decide(command, source.load<E>(stream).fold(initialState, evolve))
+
+/** A command for one stream, bound to its [Decider] by [forStream]. */
+class StreamCommand(
+    val stream: String,
+    val decide: suspend (EventSource<DomainEvent>) -> List<DomainEvent>,
+)
+
+inline fun <C, reified E : DomainEvent, S> Decider<C, E, S>.forStream(stream: String, command: C) =
+    StreamCommand(stream) { source -> decideFrom(source, stream, command) }
+
+/**
+ * Handles commands for different streams as one: all are decided first, then their events are
+ * stored in one go and passed to [afterStore], which must not contain [store]. When one command is
+ * rejected, nothing is stored.
+ */
+suspend fun handleTogether(
+    commands: List<StreamCommand>,
+    store: EventStore,
+    afterStore: EventSink<DomainEvent>,
+) {
+    val eventsByStream = commands.associate { it.stream to it.decide(store) }
+    require(eventsByStream.size == commands.size) { "Each command needs its own stream" }
+
+    store.publishAll(eventsByStream)
+    eventsByStream.forEach { (stream, events) -> afterStore.publish(stream, events) }
 }

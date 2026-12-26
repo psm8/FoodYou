@@ -383,4 +383,41 @@
     <string name="headline_general_food">General</string>
     <string name="headline_swiss_food_composition" translatable="false">Swiss Food Composition Database</string>
 
+    <string name="headline_stashes" description="Places where food not eaten yet is kept, such as home or work">Stashes</string>
+    <string name="headline_home_cards" description="Cards shown on the home screen">Home cards</string>
+    <string name="headline_calendar">Calendar</string>
+    <string name="description_stash_home_card">Shown when you have a stash</string>
+    <string name="action_add_food">Add food</string>
+    <string name="action_add_to_stash">Add to stash</string>
+    <string name="action_create_stash">Create stash</string>
+    <string name="action_rename_stash">Rename stash</string>
+    <string name="action_named_stash_options" description="%1$s is the name of a stash">Options for %1$s</string>
+    <string name="question_delete_stash" description="%1$s is the name of a stash">Delete %1$s?</string>
+    <string name="description_delete_food_in_stash">Food will be deleted permanently, also from your stashes</string>
+    <string name="description_delete_stash">The food in this stash is deleted with it. Your diary stays the same.</string>
+    <string name="action_move_to_another_stash">Move to another stash</string>
+    <string name="description_stash_priority" description="Shown above the stashes when there are several">Food you eat is taken from the first stash that has it.</string>
+    <string name="description_first_stash">A stash named “Home” will be created</string>
+    <string name="description_no_stashes">Keep track of the food you have but have not eaten yet. Add your first food and a stash named “Home” is created for it.</string>
+    <string name="neutral_stash_is_empty">No food in this stash</string>
+    <string name="neutral_no_food_in_stashes" description="Shown on the home screen when no stash has food">No food in your stashes</string>
+    <string name="neutral_added_on" description="Date the food was added to the stash">Added %1$s</string>
+    <plurals name="neutral_foods_to_add" description="Number of foods waiting to be saved to a stash">
+        <item quantity="one">%1$d food</item>
+        <item quantity="other">%1$d foods</item>
+    </plurals>
+    <string name="question_discard_foods">Leave without saving? The foods will not be added.</string>
+    <string name="headline_take_from" description="Label above the stashes an eaten food can be taken from">Take from</string>
+    <string name="action_not_from_stash">Not from stash</string>
+    <string name="warning_stash_has_less">This is more than the stash has left, so the stash is probably wrong. You can still save.</string>
+    <string name="description_used_up_food">Food that was used up in the stash is not put back. You can add it again.</string>
+    <string name="action_add_named_food_to_stash" description="%1$s is the name of a food">Add %1$s to stash</string>
+    <string name="action_eat" description="Logs food from the stash in the diary">Eat</string>
+    <string name="headline_how_much_is_left" description="Asks for the amount of a food that is really left in the stash">How much is left?</string>
+    <string name="neutral_eaten" description="Reason why less food is left">Eaten</string>
+    <string name="neutral_thrown_away" description="Reason why less food is left">Thrown away</string>
+    <string name="neutral_wrong_count" description="Reason why less food is left">Wrong count</string>
+    <string name="description_added_to_diary" description="%1$s is an amount of food, such as 50 g">%1$s will be added to your diary</string>
+    <string name="error_food_not_loaded">Could not load this food</string>
+
 </resources>

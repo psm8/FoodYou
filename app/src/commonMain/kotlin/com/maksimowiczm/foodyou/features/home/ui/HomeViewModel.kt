@@ -9,6 +9,7 @@ import com.maksimowiczm.foodyou.common.extension.observe
 import com.maksimowiczm.foodyou.features.home.integration.HomeDao
 import com.maksimowiczm.foodyou.features.home.integration.HomeEntryEntity
 import com.maksimowiczm.foodyou.features.home.integration.HomeEntryPayload
+import com.maksimowiczm.foodyou.features.stash.stashCardUiState
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.application.QuickFoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
@@ -18,6 +19,10 @@ import com.maksimowiczm.foodyou.fooddiary.domain.QuickFoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.mealplan.domain.activeMeal
+import com.maksimowiczm.foodyou.preferences.domain.HomeCardsOrderPreference
+import com.maksimowiczm.foodyou.preferences.domain.UserPreferencesRepository
+import com.maksimowiczm.foodyou.preferences.domain.observe
+import com.maksimowiczm.foodyou.stash.application.StashService
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -42,6 +47,8 @@ class HomeViewModel(
     accountService: AccountService,
     private val foodDiaryService: FoodDiaryService,
     private val quickFoodDiaryService: QuickFoodDiaryService,
+    stashService: StashService,
+    preferencesRepository: UserPreferencesRepository,
 ) : ViewModel() {
     private val profiles =
         accountService.observe().filterNotNull().map { account -> account.profiles }
@@ -96,6 +103,13 @@ class HomeViewModel(
         userMealId.value = mealId
     }
 
+    private val stashCard =
+        combine(
+            stashService.observeStashes(),
+            stashService.observeBatches(),
+            ::stashCardUiState,
+        )
+
     val uiState =
         combine(
                 profiles,
@@ -139,6 +153,10 @@ class HomeViewModel(
                 }
             }
             .flatMapLatest { it }
+            .combine(preferencesRepository.observe<HomeCardsOrderPreference>()) { state, order ->
+                state.copy(homeCardsOrder = order.homeCardsOrder)
+            }
+            .combine(stashCard) { state, stashCard -> state.copy(stashCard = stashCard) }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5.seconds),

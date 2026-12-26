@@ -1,11 +1,15 @@
 package com.maksimowiczm.foodyou.features.diary
 
 import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
+import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
+import com.maksimowiczm.foodyou.features.stash.StashSourceInput
 import com.maksimowiczm.foodyou.fooddatacentral.domain.toFoodDataCentralProductId
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
@@ -43,7 +47,18 @@ fun UpdateFoodDiaryEntryScreenDispatcher(
     when (val uiState = viewModel.uiState.collectAsStateWithLifecycle().value) {
         UpdateFoodDiaryEntryUiState.Loading -> LoadingScreen(onBack, modifier)
 
-        is UpdateFoodDiaryEntryUiState.Ready ->
+        is UpdateFoodDiaryEntryUiState.Ready -> {
+            val stashSource: @Composable (MeasuredFoodSnapshot?) -> Unit = { food ->
+                StashSourceInput(
+                    food = food,
+                    profileIds = uiState.selectedProfileIds,
+                    dateTime = uiState.selectedDateTime,
+                    savedEntry = uiState.entry,
+                    chosen = uiState.chosenStashSource,
+                    onChoose = viewModel::chooseStashSource,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
             when (val id = uiState.entry.snapshot.id) {
                 is FoodSnapshotId.UserRecipe ->
                     UpdateUserRecipeDiaryEntryScreen(
@@ -72,6 +87,7 @@ fun UpdateFoodDiaryEntryScreenDispatcher(
                         onSelectProfiles = {
                             viewModel.selectProfiles(it.map { profile -> profile.id })
                         },
+                        stashSource = stashSource,
                         modifier = modifier,
                     )
 
@@ -92,6 +108,7 @@ fun UpdateFoodDiaryEntryScreenDispatcher(
                         onSelectProfiles = {
                             viewModel.selectProfiles(it.map { profile -> profile.id })
                         },
+                        stashSource = stashSource,
                         modifier = modifier,
                     )
 
@@ -112,6 +129,7 @@ fun UpdateFoodDiaryEntryScreenDispatcher(
                         onSelectProfiles = {
                             viewModel.selectProfiles(it.map { profile -> profile.id })
                         },
+                        stashSource = stashSource,
                         modifier = modifier,
                     )
 
@@ -132,6 +150,7 @@ fun UpdateFoodDiaryEntryScreenDispatcher(
                         onSelectProfiles = {
                             viewModel.selectProfiles(it.map { profile -> profile.id })
                         },
+                        stashSource = stashSource,
                         modifier = modifier,
                     )
 
@@ -154,6 +173,7 @@ fun UpdateFoodDiaryEntryScreenDispatcher(
                         onSelectProfiles = {
                             viewModel.selectProfiles(it.map { profile -> profile.id })
                         },
+                        stashSource = stashSource,
                         modifier = modifier,
                     )
 
@@ -174,8 +194,10 @@ fun UpdateFoodDiaryEntryScreenDispatcher(
                         onSelectProfiles = {
                             viewModel.selectProfiles(it.map { profile -> profile.id })
                         },
+                        stashSource = stashSource,
                         modifier = modifier,
                     )
             }
+        }
     }
 }
