@@ -12,6 +12,7 @@ import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.event.DomainEvent
 import com.maksimowiczm.foodyou.common.event.EventStore
 import com.maksimowiczm.foodyou.common.event.InMemoryEventNotifier
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchAddedEvent
@@ -28,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -238,7 +240,9 @@ class AddFoodsViewModelTest {
 }
 
 private object NoBatches : BatchRepository {
-    override fun observeAll(): Flow<List<Batch>> = emptyFlow()
+    override fun observeOpen(): Flow<List<Batch>> = flowOf(emptyList())
+
+    override suspend fun findUsedBy(diaryEntryId: FoodDiaryEntryId): List<Batch> = emptyList()
 
     override suspend fun save(batch: Batch) = Unit
 }

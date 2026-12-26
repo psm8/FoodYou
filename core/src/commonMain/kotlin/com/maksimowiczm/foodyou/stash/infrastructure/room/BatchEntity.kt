@@ -10,4 +10,20 @@ data class BatchEntity(
     val stashId: Uuid,
     val snapshot: MeasuredFoodSnapshot,
     val addedAtEpochMs: Long,
+    val isArchived: Boolean,
+)
+
+@Entity(tableName = "StashBatchTaken", primaryKeys = ["batchId", "diaryEntryId"])
+data class BatchTakenEntity(
+    val batchId: Uuid,
+    val diaryEntryId: Uuid,
+    val grams: Double,
+    /** ISO text, because it is compared with the timestamp of the entry and must stay exact. */
+    val entryTimestamp: String,
+)
+
+data class BatchWithTaken(
+    @Embedded val batch: BatchEntity,
+    @Relation(parentColumns = ["batchId"], entityColumns = ["batchId"])
+    val taken: List<BatchTakenEntity>,
 )

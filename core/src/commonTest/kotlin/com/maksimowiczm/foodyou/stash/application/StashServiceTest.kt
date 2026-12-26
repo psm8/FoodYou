@@ -1,58 +1,39 @@
 package com.maksimowiczm.foodyou.stash.application
 
-import com.maksimowiczm.foodyou.common.domain.food.FoodName
-import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
-import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
-import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.grams
-import com.maksimowiczm.foodyou.common.event.DomainEvent
 import com.maksimowiczm.foodyou.common.event.EventStore
 import com.maksimowiczm.foodyou.common.event.InMemoryEventNotifier
-import com.maksimowiczm.foodyou.common.event.subscribe
-import com.maksimowiczm.foodyou.stash.domain.Batch
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
+import com.maksimowiczm.foodyou.stash.FakeBatchRepository
+import com.maksimowiczm.foodyou.stash.FakeEventStore
+import com.maksimowiczm.foodyou.stash.bread
 import com.maksimowiczm.foodyou.stash.domain.BatchRepository
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
+import com.maksimowiczm.foodyou.stash.profile
+import com.maksimowiczm.foodyou.stash.weight
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.time.Instant
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.yield
 
 class StashServiceTest {
     private val monday = Instant.parse("2026-01-05T12:00:00Z")
     private val friday = Instant.parse("2026-01-09T12:00:00Z")
 
-    private val bread =
-        MeasuredFoodSnapshot(
-            snapshot =
-                TrackedLeafFoodSnapshot(
-                    id = FoodSnapshotId.OpenFoodFacts("123"),
-                    name = FoodName(fallback = "Bread"),
-                    brand = null,
-                    image = null,
-                    nutritionFacts = NutritionFacts(),
-                ),
-            quantity = FoodSnapshotQuantity.Weight(500.grams, null, null),
-        )
+    private val bread = bread(500.0)
 
     @Test
     fun addFoods_noStash_createsHomeWithTheFood() = runTest {
         val service = stashService()
 
         service.addFoods(snapshots = listOf(bread), stashId = null, addedAt = monday)
-        runCurrent()
 
         val home = service.observeStashes().first().single()
         assertEquals("Home", home.name)
@@ -78,7 +59,6 @@ class StashServiceTest {
 
         service.addFoods(snapshots = listOf(bread), stashId = null, addedAt = monday)
         service.addFoods(snapshots = listOf(bread), stashId = null, addedAt = friday)
-        runCurrent()
 
         assertEquals(listOf(monday, friday), service.observeBatches().first().map { it.addedAt })
     }
@@ -92,11 +72,24 @@ class StashServiceTest {
         val foods = listOf(100, 200, 300).map { bread.weighing(it) }
 
         service.addFoods(snapshots = foods, stashId = workId, addedAt = monday)
-        runCurrent()
 
         val batches = service.observeBatches().first()
         assertEquals(foods, batches.map { it.snapshot })
         assertEquals(setOf(workId), batches.map { it.stashId }.toSet())
+    }
+
+    @Test
+    fun takeFood_twoEntriesAtOnce_bothAreSubtracted() = runTest {
+        val service = stashService()
+        service.addFoods(snapshots = listOf(bread(100.0)), stashId = null, addedAt = monday)
+        service.addFoods(snapshots = listOf(bread(500.0)), stashId = null, addedAt = monday)
+
+        launch { service.takeFood(breadEntry(100.0)) }
+        launch { service.takeFood(breadEntry(100.0)) }
+        testScheduler.advanceUntilIdle()
+
+        val left = service.observeBatches().first().single().amountLeft
+        assertEquals(weight(400.0), left)
     }
 
     @Test
@@ -110,7 +103,6 @@ class StashServiceTest {
                 addedAt = monday,
             )
         }
-        runCurrent()
 
         assertEquals(emptyList(), service.observeBatches().first())
         assertEquals(emptyList(), service.observeStashes().first())
@@ -129,50 +121,44 @@ class StashServiceTest {
     private fun MeasuredFoodSnapshot.weighing(grams: Int) =
         copy(quantity = FoodSnapshotQuantity.Weight(grams.grams, null, null))
 
-    private fun TestScope.stashService(store: EventStore = FakeEventStore()): StashService {
-        val notifier = InMemoryEventNotifier()
+    @Test
+    fun takeFood_twoBatches_storesEverythingInOneGo() = runTest {
+        val store = FakeEventStore()
+        val service = stashService(store)
+        service.addFoods(listOf(bread(100.0), bread(500.0)), stashId = null, addedAt = monday)
+
+        service.takeFood(breadEntry(150.0))
+
+        // Taken and archived for the first batch, taken for the second.
+        assertEquals(3, store.storedAtOnce.last())
+    }
+
+    @Test
+    fun takeFood_readModelMissedAnArchivedBatch_takesFromTheNextBatch() = runTest {
+        val store = FakeEventStore()
         val batches = FakeBatchRepository()
-        val _ = notifier.subscribe(backgroundScope, BatchProjection(batches))
-        runCurrent()
-        return StashService(store, notifier, batches)
-    }
-}
+        val service = stashService(store, batches)
+        service.addFoods(listOf(bread(100.0), bread(500.0)), stashId = null, addedAt = monday)
+        val staleBatch = service.observeBatches().first().first()
+        service.takeFood(breadEntry(100.0))
+        batches.save(staleBatch)
 
-private class FakeBatchRepository : BatchRepository {
-    private val batches = MutableStateFlow(emptyList<Batch>())
+        stashService(store, batches).takeFood(breadEntry(100.0))
 
-    override fun observeAll(): Flow<List<Batch>> = batches
-
-    override suspend fun save(batch: Batch) = batches.update { all ->
-        all.filterNot { it.id == batch.id } + batch
-    }
-}
-
-private class FakeEventStore : EventStore {
-    private val events = MutableStateFlow(emptyList<Pair<String, DomainEvent>>())
-
-    override suspend fun load(stream: String): Iterable<DomainEvent> {
-        val loaded = events.value.ofStream(stream)
-        // Suspends like the real store, so commands that are not serialized interleave.
-        yield()
-        return loaded
+        assertEquals(listOf(weight(400.0)), batches.observeOpen().first().map { it.amountLeft })
     }
 
-    override fun observe(stream: String): Flow<Iterable<DomainEvent>> = events.map {
-        it.ofStream(stream)
-    }
+    private fun breadEntry(grams: Double) =
+        FoodDiaryEntry(
+            id = FoodDiaryEntryId(),
+            profileIds = setOf(profile),
+            snapshot = bread(grams),
+            timestamp = friday,
+            mealId = null,
+        )
 
-    /** The number of events in each write. */
-    val storedAtOnce = mutableListOf<Int>()
-
-    override suspend fun publishAll(eventsByStream: Map<String, List<DomainEvent>>) {
-        val added = eventsByStream.flatMap { (stream, events) -> events.map { stream to it } }
-        storedAtOnce += added.size
-        events.update { it + added }
-    }
-
-    private fun List<Pair<String, DomainEvent>>.ofStream(stream: String) = filter {
-        it.first == stream
-    }
-        .map { it.second }
+    private fun stashService(
+        store: EventStore = FakeEventStore(),
+        batches: BatchRepository = FakeBatchRepository(),
+    ) = StashService(store, InMemoryEventNotifier(), batches)
 }

@@ -1,0 +1,416 @@
+package com.maksimowiczm.foodyou.stash.application
+
+import com.maksimowiczm.foodyou.common.domain.ProfileId
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
+import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
+import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
+import com.maksimowiczm.foodyou.common.domain.grams
+import com.maksimowiczm.foodyou.common.event.InMemoryEventNotifier
+import com.maksimowiczm.foodyou.common.event.subscribe
+import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
+import com.maksimowiczm.foodyou.fooddiary.application.QuickFoodDiaryService
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCompositionRepository
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCreatedEntryEvent
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryDeletedEntryEvent
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryMealRepository
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntrySnapshotChangedEntryEvent
+import com.maksimowiczm.foodyou.fooddiary.domain.QuickFoodDiaryEntryCommand
+import com.maksimowiczm.foodyou.fooddiary.domain.QuickFoodDiaryEntryId
+import com.maksimowiczm.foodyou.fooddiary.domain.QuickFoodDiaryEntryMealRepository
+import com.maksimowiczm.foodyou.mealplan.domain.MealId
+import com.maksimowiczm.foodyou.stash.FakeBatchRepository
+import com.maksimowiczm.foodyou.stash.FakeEventStore
+import com.maksimowiczm.foodyou.stash.bread
+import com.maksimowiczm.foodyou.stash.breadFood
+import com.maksimowiczm.foodyou.stash.cheese
+import com.maksimowiczm.foodyou.stash.packages
+import com.maksimowiczm.foodyou.stash.profile
+import com.maksimowiczm.foodyou.stash.weight
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
+
+/** Diary commands in, what is left in the stash out. */
+class StashFoodDiarySynchronizerTest {
+    private val monday = Instant.parse("2026-01-05T12:00:00Z")
+    private val friday = Instant.parse("2026-01-09T12:00:00Z")
+
+    @Test
+    fun log_200gFromTwoPackagesOf500g_leaves800gInPackages() = runStashTest {
+        add(bread(packages(2.0)))
+
+        log(bread(200.0))
+
+        assertEquals(listOf(packages(1.6)), left())
+    }
+
+    @Test
+    fun log_packagesFromGrams_comparesByWeight() = runStashTest {
+        add(bread(1000.0))
+
+        log(bread(packages(0.4)))
+
+        assertEquals(listOf(weight(800.0)), left())
+    }
+
+    @Test
+    fun log_entrySpanningTwoBatches_archivesTheOlderAndLowersTheNewer() = runStashTest {
+        add(bread(100.0))
+        add(bread(500.0))
+
+        log(bread(150.0))
+
+        assertEquals(listOf(weight(450.0)), left())
+    }
+
+    @Test
+    fun log_moreThanTheStashHas_savesTheFullEntryAndEmptiesTheStash() = runStashTest {
+        add(bread(200.0))
+
+        val id = log(bread(300.0))
+
+        assertEquals(bread(300.0), diary.observe(id).first()?.snapshot)
+        assertEquals(emptyList(), left())
+    }
+
+    @Test
+    fun log_mealFromBeforeThePurchase_leavesTheBatchUnchanged() = runStashTest {
+        add(bread(500.0), addedAt = friday)
+
+        log(bread(200.0), at = monday)
+
+        assertEquals(listOf(weight(500.0)), left())
+    }
+
+    @Test
+    fun log_200gForTwoProfiles_takes400g() = runStashTest {
+        add(bread(500.0))
+
+        log(bread(200.0), profiles = setOf(profile, ProfileId()))
+
+        assertEquals(listOf(weight(100.0)), left())
+    }
+
+    @Test
+    fun edit_entryLowered_givesTheDifferenceBack() = runStashTest {
+        add(bread(500.0))
+        val id = log(bread(250.0))
+
+        edit(id) { it.copy(snapshot = bread(170.0)) }
+
+        assertEquals(listOf(weight(330.0)), left())
+    }
+
+    @Test
+    fun edit_entryRaisedBeyondWhatIsLeft_emptiesItsBatchAndNoOther() = runStashTest {
+        add(bread(160.0))
+        val id = log(bread(100.0))
+        add(bread(500.0))
+
+        edit(id) { it.copy(snapshot = bread(200.0)) }
+
+        assertEquals(listOf(weight(500.0)), left())
+    }
+
+    @Test
+    fun edit_eventsAnnouncedOutOfOrder_followsTheStoredEntry() = runStashTest {
+        add(bread(500.0))
+        val id = log(bread(300.0))
+        edit(id) { it.copy(snapshot = bread(150.0)) }
+        test.runCurrent()
+
+        synchronizer.handle(FoodDiaryEntrySnapshotChangedEntryEvent(id, bread(300.0)))
+
+        assertEquals(listOf(weight(350.0)), left())
+    }
+
+    @Test
+    fun edit_entryThatSpannedTwoBatches_changesOnlyTheOpenOne() = runStashTest {
+        add(bread(100.0))
+        add(bread(500.0))
+        val id = log(bread(150.0))
+
+        edit(id) { it.copy(snapshot = bread(120.0)) }
+        assertEquals(listOf(weight(480.0)), left())
+
+        edit(id) { it.copy(snapshot = bread(80.0)) }
+        assertEquals(listOf(weight(500.0)), left())
+    }
+
+    @Test
+    fun edit_oldBreadUsedUp_leavesTheNewBreadUnchanged() = runStashTest {
+        add(bread(200.0), addedAt = monday)
+        val id = log(bread(200.0), at = monday)
+        add(bread(500.0), addedAt = monday)
+
+        edit(id) { it.copy(snapshot = bread(100.0)) }
+        edit(id) { it.copy(snapshot = bread(300.0)) }
+
+        assertEquals(listOf(weight(500.0)), left())
+    }
+
+    @Test
+    fun edit_entryThatUsedNoBatch_doesNotStartUsingOne() = runStashTest {
+        val id = log(bread(100.0))
+        add(bread(500.0), addedAt = monday)
+
+        edit(id) { it.copy(snapshot = bread(200.0)) }
+
+        assertEquals(listOf(weight(500.0)), left())
+    }
+
+    @Test
+    fun edit_dateMovedBeforeThePurchaseAndBack_givesTheFoodBackAndTakesItAgain() = runStashTest {
+        add(bread(500.0), addedAt = monday)
+        val id = log(bread(200.0))
+
+        edit(id) { it.copy(timestamp = monday - 7.days) }
+        assertEquals(listOf(weight(500.0)), left())
+
+        edit(id) { it.copy(snapshot = bread(100.0)) }
+        assertEquals(listOf(weight(500.0)), left())
+
+        edit(id) { it.copy(timestamp = friday) }
+        assertEquals(listOf(weight(400.0)), left())
+    }
+
+    @Test
+    fun edit_otherFood_givesTheFoodBackAndTakesNoOther() = runStashTest {
+        add(bread(500.0))
+        add(cheese(400.0))
+        val id = log(bread(200.0))
+
+        edit(id) { it.copy(snapshot = cheese(200.0)) }
+
+        assertEquals(listOf(weight(500.0), weight(400.0)), left())
+    }
+
+    @Test
+    fun edit_entryMadeUntracked_changesNothing() = runStashTest {
+        add(bread(500.0))
+        val id = log(bread(200.0))
+
+        edit(id) { it.copy(snapshot = it.snapshot.anonymize()) }
+
+        assertEquals(listOf(weight(300.0)), left())
+    }
+
+    @Test
+    fun edit_oneOfTwoProfilesRemoved_givesOnePortionBack() = runStashTest {
+        add(bread(500.0))
+        val id = log(bread(200.0), profiles = setOf(profile, ProfileId()))
+
+        edit(id) { it.copy(profileIds = setOf(profile)) }
+
+        assertEquals(listOf(weight(300.0)), left())
+    }
+
+    @Test
+    fun delete_batchHasFoodLeft_givesEverythingBack() = runStashTest {
+        add(bread(500.0))
+        val id = log(bread(200.0))
+
+        edit(id) { null }
+
+        assertEquals(listOf(weight(500.0)), left())
+    }
+
+    @Test
+    fun delete_batchIsUsedUp_changesNothing() = runStashTest {
+        add(bread(200.0))
+        val id = log(bread(200.0))
+        add(bread(500.0))
+
+        edit(id) { null }
+
+        assertEquals(listOf(weight(500.0)), left())
+    }
+
+    @Test
+    fun packageSizeChange_followsOnlyBatchesTheEntriesUsed() = runStashTest {
+        val beforeStash = log(bread(packages(0.5)))
+        add(bread(1000.0))
+        val fromStash = log(bread(packages(0.5)))
+        entriesWithBread += listOf(beforeStash, fromStash)
+
+        diary.updateEntriesUsing(breadFood, packageQuantity = 400.grams.toAbsoluteQuantity())
+
+        assertEquals(listOf(weight(800.0)), left())
+    }
+
+    @Test
+    fun import_diaryEntryAndItsLaterEdit_changeNoStash() = runStashTest {
+        add(bread(500.0), addedAt = monday)
+        val id = FoodDiaryEntryId()
+
+        diary.handle(
+            id,
+            FoodDiaryEntryCommand.ImportFoodYou3(
+                id = id,
+                profileId = profile,
+                snapshot = bread(200.0),
+                mealId = null,
+                entryDate = LocalDate(2026, 1, 9),
+            ),
+        )
+        assertEquals(listOf(weight(500.0)), left())
+
+        edit(id) { it.copy(snapshot = bread(300.0)) }
+        assertEquals(listOf(weight(500.0)), left())
+    }
+
+    @Test
+    fun quickEntry_changesNoStash() = runStashTest {
+        add(bread(500.0))
+        val id = QuickFoodDiaryEntryId()
+
+        quickDiary.handle(
+            id,
+            QuickFoodDiaryEntryCommand.Create(
+                id = id,
+                profileIds = setOf(profile),
+                name = "Bread",
+                nutritionFacts = NutritionFacts(),
+                mealId = MealId(),
+                entryTimestamp = friday,
+            ),
+        )
+
+        assertEquals(listOf(weight(500.0)), left())
+    }
+
+    @Test
+    fun handle_sameEventTwice_changesNothing() = runStashTest {
+        add(bread(100.0))
+        add(bread(500.0))
+        val mealId = MealId()
+        val id = log(bread(150.0), mealId = mealId)
+        test.runCurrent()
+
+        synchronizer.handle(
+            FoodDiaryEntryCreatedEntryEvent(id, setOf(profile), bread(150.0), mealId, friday)
+        )
+        assertEquals(listOf(weight(450.0)), left())
+
+        edit(id) { it.copy(snapshot = bread(120.0)) }
+        test.runCurrent()
+        synchronizer.handle(FoodDiaryEntrySnapshotChangedEntryEvent(id, bread(120.0)))
+        assertEquals(listOf(weight(480.0)), left())
+
+        edit(id) { null }
+        test.runCurrent()
+        synchronizer.handle(FoodDiaryEntryDeletedEntryEvent(id))
+        assertEquals(listOf(weight(500.0)), left())
+    }
+
+    @Test
+    fun handle_createdAgainAfterBuyingMore_leavesTheNewBatchUnchanged() = runStashTest {
+        add(bread(200.0))
+        val mealId = MealId()
+        val id = log(bread(300.0), mealId = mealId)
+        add(bread(500.0))
+
+        synchronizer.handle(
+            FoodDiaryEntryCreatedEntryEvent(id, setOf(profile), bread(300.0), mealId, friday)
+        )
+
+        assertEquals(listOf(weight(500.0)), left())
+    }
+
+    private fun runStashTest(block: suspend Fixture.() -> Unit) = runTest {
+        Fixture(this).block()
+    }
+
+    private inner class Fixture(val test: TestScope) {
+        val entriesWithBread = mutableListOf<FoodDiaryEntryId>()
+
+        private val eventStore = FakeEventStore()
+        private val notifier = InMemoryEventNotifier()
+        private val batches = FakeBatchRepository()
+        private val stash = StashService(eventStore, notifier, batches)
+        val diary =
+            FoodDiaryService(
+                eventStore,
+                notifier,
+                object : FoodDiaryEntryCompositionRepository {
+                    override suspend fun findEntriesUsing(id: FoodSnapshotId.Tracked) =
+                        entriesWithBread
+
+                    override suspend fun saveReferences(
+                        id: FoodDiaryEntryId,
+                        trackedIds: Set<FoodSnapshotId.Tracked>,
+                    ) = Unit
+
+                    override suspend fun removeReferences(id: FoodDiaryEntryId) = Unit
+                },
+                object : FoodDiaryEntryMealRepository {
+                    override suspend fun findEntriesUsing(mealId: MealId) =
+                        emptyList<FoodDiaryEntryId>()
+
+                    override suspend fun saveReference(
+                        diaryEntryId: FoodDiaryEntryId,
+                        mealId: MealId,
+                    ) = Unit
+
+                    override suspend fun removeReference(entryId: FoodDiaryEntryId) = Unit
+                },
+            )
+        val quickDiary =
+            QuickFoodDiaryService(
+                eventStore,
+                notifier,
+                object : QuickFoodDiaryEntryMealRepository {
+                    override suspend fun findEntriesUsing(mealId: MealId) =
+                        emptyList<QuickFoodDiaryEntryId>()
+
+                    override suspend fun saveReference(
+                        diaryEntryId: QuickFoodDiaryEntryId,
+                        mealId: MealId,
+                    ) = Unit
+
+                    override suspend fun removeReference(entryId: QuickFoodDiaryEntryId) = Unit
+                },
+            )
+        val synchronizer = StashFoodDiarySynchronizer(stash, diary)
+
+        init {
+            val _ = notifier.subscribe(test.backgroundScope, synchronizer)
+            test.runCurrent()
+        }
+
+        suspend fun add(food: MeasuredFoodSnapshot, addedAt: Instant = monday) {
+            test.runCurrent()
+            stash.addFoods(listOf(food), stashId = null, addedAt = addedAt)
+        }
+
+        suspend fun log(
+            food: MeasuredFoodSnapshot,
+            at: Instant = friday,
+            profiles: Set<ProfileId> = setOf(profile),
+            mealId: MealId = MealId(),
+        ): FoodDiaryEntryId {
+            val id = FoodDiaryEntryId()
+            diary.handle(id, FoodDiaryEntryCommand.Create(id, profiles, food, mealId, at))
+            return id
+        }
+
+        suspend fun edit(id: FoodDiaryEntryId, change: (FoodDiaryEntry) -> FoodDiaryEntry?) =
+            diary.handle(id, FoodDiaryEntryCommand.Update(change))
+
+        suspend fun left(): List<FoodSnapshotQuantity> {
+            test.runCurrent()
+            return stash.observeBatches().first().map { it.amountLeft }
+        }
+    }
+}

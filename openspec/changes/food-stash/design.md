@@ -29,6 +29,7 @@ The diary, products and recipes are event-sourced, and features react to each ot
 ## Risks / Trade-offs
 
 - [The app is killed after the diary entry is stored and before the stash reacts, so that entry is not subtracted] → Same limit as every feature that reacts to events here. A correction fixes it.
+- [The app is killed after added foods are stored and before the list is updated, so some never appear] → Accepted; the moment is very short and the food can be added again.
 - [A dish and its ingredients can both be in the stash] → Accepted; cooking for later is rare.
 - [Correcting the entry that emptied a batch does not restore it] → The form says so and offers to add the food again.
 - [New stored events cannot be renamed later] → Names follow the glossary terms.
