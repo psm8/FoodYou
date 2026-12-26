@@ -26,6 +26,7 @@ internal class RoomBatchRepository(private val dao: BatchDao) : BatchRepository 
                     stashId = batch.stashId.value,
                     snapshot = batch.snapshot,
                     addedAtEpochMs = batch.addedAt.toEpochMilliseconds(),
+                    correctedGrams = batch.correctedGrams,
                     isArchived = batch.isArchived,
                 ),
             taken =
@@ -51,6 +52,7 @@ internal class RoomBatchRepository(private val dao: BatchDao) : BatchRepository 
                     FoodDiaryEntryId(it.diaryEntryId) to
                         TakenFood(it.grams.grams, Instant.parse(it.entryTimestamp))
                 },
+            correctedGrams = batch.correctedGrams,
             isArchived = batch.isArchived,
         )
 }

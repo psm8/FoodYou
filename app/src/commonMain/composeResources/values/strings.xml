@@ -405,6 +405,11 @@
     <string name="warning_stash_has_less">This is more than the stash has left, so the stash is probably wrong. You can still save.</string>
     <string name="description_used_up_food">Food that was used up in the stash is not put back. You can add it again.</string>
     <string name="action_add_named_food_to_stash" description="%1$s is the name of a food">Add %1$s to stash</string>
+    <string name="headline_how_much_is_left" description="Asks for the amount of a food that is really left in the stash">How much is left?</string>
+    <string name="neutral_eaten" description="Reason why less food is left">Eaten</string>
+    <string name="neutral_thrown_away" description="Reason why less food is left">Thrown away</string>
+    <string name="neutral_wrong_count" description="Reason why less food is left">Wrong count</string>
+    <string name="description_added_to_diary" description="%1$s is an amount of food, such as 50 g">%1$s will be added to your diary</string>
     <string name="error_food_not_loaded">Could not load this food</string>
 
 </resources>
