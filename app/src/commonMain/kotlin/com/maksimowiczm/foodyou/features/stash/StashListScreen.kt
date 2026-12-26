@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.maksimowiczm.foodyou.features.diary.rememberIsTracked
 import com.maksimowiczm.foodyou.shared.ui.component.ArrowBackIconButton
 import com.maksimowiczm.foodyou.shared.ui.component.LoadingScreen
 import com.maksimowiczm.foodyou.shared.ui.extension.add
@@ -55,6 +56,8 @@ fun StashListScreen(onBack: () -> Unit, onAddFood: () -> Unit, modifier: Modifie
     val stashes = viewModel.stashes.collectAsStateWithLifecycle().value
     val batchDialogViewModel: BatchDialogViewModel = koinViewModel()
     val openBatch = batchDialogViewModel.uiState.collectAsStateWithLifecycle().value
+    // The choice made on the form of a new diary entry.
+    val isTracked by rememberIsTracked()
 
     when (val mode = openBatch?.mode) {
         null -> Unit
@@ -64,7 +67,7 @@ fun StashListScreen(onBack: () -> Unit, onAddFood: () -> Unit, modifier: Modifie
                 onDismissRequest = batchDialogViewModel::close,
                 onSelectMeal = batchDialogViewModel::selectMeal,
                 onSelectDateTime = batchDialogViewModel::selectDateTime,
-                onEat = batchDialogViewModel::eat,
+                onEat = { batchDialogViewModel.eat(it, isTracked) },
             )
         is BatchDialogMode.Correcting ->
             CorrectAmountDialog(
@@ -74,7 +77,7 @@ fun StashListScreen(onBack: () -> Unit, onAddFood: () -> Unit, modifier: Modifie
                 onSelectReason = batchDialogViewModel::selectReason,
                 onSelectMeal = batchDialogViewModel::selectMeal,
                 onSelectDateTime = batchDialogViewModel::selectDateTime,
-                onSave = batchDialogViewModel::save,
+                onSave = { batchDialogViewModel.save(it, isTracked) },
             )
     }
 
@@ -86,7 +89,7 @@ fun StashListScreen(onBack: () -> Unit, onAddFood: () -> Unit, modifier: Modifie
             onAddFood = onAddFood,
             onCreate = viewModel::create,
             onEat = batchDialogViewModel::openToEat,
-            onCorrectAmount = batchDialogViewModel::open,
+            onCorrectAmount = batchDialogViewModel::openToCorrect,
             modifier = modifier,
         )
 }

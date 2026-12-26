@@ -1,13 +1,17 @@
 package com.maksimowiczm.foodyou.features.stash
 
+import com.maksimowiczm.foodyou.common.domain.WeightUnit
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.InitialQuantityCalculator
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
+import com.maksimowiczm.foodyou.common.domain.food.QuantityType
 import com.maksimowiczm.foodyou.common.domain.food.amount
 import com.maksimowiczm.foodyou.common.domain.food.forceWeight
+import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.toQuantity
+import com.maksimowiczm.foodyou.common.domain.food.type
 import com.maksimowiczm.foodyou.shared.ui.utility.formatCompact
 import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.hasLessThan
@@ -30,8 +34,13 @@ internal fun Batch.amountToEat(): Quantity {
 
     // A tiny rest of a big package is shown as zero packages, which cannot be eaten.
     val left = amountLeft
-    return if (left.shownAmount == "0") left.absoluteQuantity else left.toQuantity()
+    return if (left.shownAmount == "0") left.absoluteQuantity.inOfferedUnit() else left.toQuantity()
 }
+
+/** The amount field has no milligrams or micrograms, which package sizes can have. */
+private fun AbsoluteQuantity.inOfferedUnit(): AbsoluteQuantity =
+    if (type == QuantityType.Gram) forceWeight().inUnit(WeightUnit.Grams).toAbsoluteQuantity()
+    else this
 
 /**
  * The [typed] food, or exactly what is left when that is shown as the same amount. Shown amounts

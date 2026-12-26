@@ -32,7 +32,7 @@ import com.maksimowiczm.foodyou.shared.ui.utility.formatCompact
 import foodyou.app.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
-/** Offers the units and amounts of the form of a new diary entry for a [food] with known sizes. */
+/** Works out the units and suggested amounts from the sizes of [food] and [isLiquid]. */
 @Composable
 internal fun FoodAmountDialog(
     title: String,

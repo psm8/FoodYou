@@ -151,7 +151,7 @@ private fun EntryStashes.notReturned(
         val need = needs[id]
         val before = minOf(savedNeed.usedUp().takenBy(entry), savedNeed.weight)
         val after = if (need == null) 0.grams else minOf(need.usedUp().takenBy(entry), need.weight)
-        if (before.grams - after.grams <= negligibleWeight.grams) return@mapNotNull null
+        if (!isShortage(before.grams - after.grams)) return@mapNotNull null
 
         val (snapshot, quantity) = (need ?: savedNeed).food
         if (!quantity.isAddable) return@mapNotNull null

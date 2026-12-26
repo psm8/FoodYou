@@ -22,7 +22,6 @@ import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.toQuantity
 import com.maksimowiczm.foodyou.common.domain.food.type
 import com.maksimowiczm.foodyou.features.diary.DiaryDateTimePicker
-import com.maksimowiczm.foodyou.features.diary.rememberIsTracked
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.shared.ui.form.rememberFormField
 import com.maksimowiczm.foodyou.shared.ui.form.validateDouble
@@ -43,11 +42,9 @@ internal fun CorrectAmountDialog(
     onSelectReason: (CorrectionReason) -> Unit,
     onSelectMeal: (MealId) -> Unit,
     onSelectDateTime: (LocalDateTime) -> Unit,
-    onSave: (amountLeft: FoodSnapshotQuantity, isTracked: Boolean) -> Unit,
+    onSave: (FoodSnapshotQuantity) -> Unit,
 ) {
     val batch = state.batch
-    // The choice made on the form of a new diary entry.
-    val isTracked by rememberIsTracked()
     val invalidNumber = stringResource(Res.string.error_invalid_number)
     val negativeNumber = stringResource(Res.string.error_value_cannot_be_negative)
     var prefilled by rememberSaveable { mutableStateOf(batch.shownAmountLeft) }
@@ -66,7 +63,7 @@ internal fun CorrectAmountDialog(
     }
     val amountLeft = batch.correctedAmountOrNull(text)
     val gone = amountLeft?.let(batch::goneWhenLeft)
-    val save = { if (amountLeft != null) onSave(amountLeft, isTracked) }
+    val save = { if (amountLeft != null) onSave(amountLeft) }
     val type = batch.amountLeft.toQuantity().type
 
     AlertDialog(

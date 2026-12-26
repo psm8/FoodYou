@@ -9,9 +9,12 @@ import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.PackageQuantity
 import com.maksimowiczm.foodyou.common.domain.food.ServingQuantity
 import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.amount
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
+import com.maksimowiczm.foodyou.common.domain.milligrams
 import com.maksimowiczm.foodyou.common.domain.milliliters
+import com.maksimowiczm.foodyou.shared.ui.utility.formatCompact
 import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashId
@@ -51,6 +54,14 @@ class EatenAmountTest {
 
         assertEquals(20.grams.toAbsoluteQuantity(), batch(sack).amountToEat())
         assertEquals(AbsoluteQuantity.Volume(20.milliliters), batch(barrel).amountToEat())
+    }
+
+    @Test
+    fun amountToEat_restOfAPackageInMilligrams_isInGrams() {
+        val sachet = FoodSnapshotQuantity.Package(0.004, null, 5000.milligrams.toAbsoluteQuantity())
+
+        // Weights are equal in any unit, so this checks the number in the field.
+        assertEquals("0.02", batch(sachet).amountToEat().amount.formatCompact())
     }
 
     @Test

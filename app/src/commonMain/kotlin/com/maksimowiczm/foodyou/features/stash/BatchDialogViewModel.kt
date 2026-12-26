@@ -117,7 +117,7 @@ class BatchDialogViewModel(
             firstDate = batch.addedAt.toLocalDateTime(TimeZone.currentSystemDefault()).date,
         )
 
-    fun open(batchId: BatchId) {
+    fun openToCorrect(batchId: BatchId) {
         openBatch.value =
             OpenBatch(batchId, now(), BatchDialogMode.Correcting(CorrectionReason.Eaten))
     }

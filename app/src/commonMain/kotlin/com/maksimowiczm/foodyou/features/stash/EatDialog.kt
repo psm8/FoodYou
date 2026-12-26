@@ -4,7 +4,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
-import com.maksimowiczm.foodyou.features.diary.rememberIsTracked
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
@@ -20,11 +19,9 @@ internal fun EatDialog(
     onDismissRequest: () -> Unit,
     onSelectMeal: (MealId) -> Unit,
     onSelectDateTime: (LocalDateTime) -> Unit,
-    onEat: (food: MeasuredFoodSnapshot, isTracked: Boolean) -> Unit,
+    onEat: (MeasuredFoodSnapshot) -> Unit,
 ) {
     val batch = state.batch
-    // The choice made on the form of a new diary entry.
-    val isTracked by rememberIsTracked()
 
     FoodAmountDialog(
         title = batch.snapshot.snapshot.headline(LocalFoodNameSelector.current),
@@ -33,7 +30,7 @@ internal fun EatDialog(
         isLiquid = batch.isLiquid,
         initialQuantity = batch.amountToEat(),
         onDismissRequest = onDismissRequest,
-        onConfirm = { onEat(it, isTracked) },
+        onConfirm = onEat,
         moreInput = { food ->
             val eaten = food?.let(batch::eatenFood)
             if (eaten != null && batch.hasLessThan(eaten.quantity))

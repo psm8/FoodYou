@@ -108,7 +108,7 @@ class BatchDialogViewModelTest {
         viewModel.save(grams(150), isTracked = true)
         assertEquals(grams(150), left())
 
-        viewModel.open(batch()!!.id)
+        viewModel.openToCorrect(batch()!!.id)
         viewModel.selectReason(CorrectionReason.ThrownAway)
         viewModel.save(grams(0), isTracked = true)
         assertNull(batch())
@@ -167,7 +167,7 @@ class BatchDialogViewModelTest {
         viewModel.close()
         assertNull(viewModel.uiState.value)
 
-        viewModel.open(batch()!!.id)
+        viewModel.openToCorrect(batch()!!.id)
 
         val state = assertNotNull(viewModel.uiState.value)
         assertEquals(BatchDialogMode.Correcting(CorrectionReason.Eaten), state.mode)
@@ -294,7 +294,7 @@ class BatchDialogViewModelTest {
                 appProfileManager = AppProfileManager(accountService, ActiveProfile(profile)),
                 now = { fridayAt13 },
             )
-        viewModel.open(batch()!!.id)
+        viewModel.openToCorrect(batch()!!.id)
         val _ = viewModel.uiState.first { it != null }
         // Keeps the state up to date as the screen does.
         backgroundScope.launch { viewModel.uiState.collect {} }
