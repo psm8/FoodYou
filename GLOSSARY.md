@@ -53,3 +53,8 @@ _Avoid_: Empty batch, zero row
 **Stash correction**:
 A change to the amount left in a **Batch** so that it matches the real food, with a reason: eaten, thrown away or wrong count.
 _Avoid_: Adjustment
+
+### Home
+
+**Home card**:
+A block on the Home screen, such as the calendar, the stashes or the meals. The user chooses the order.

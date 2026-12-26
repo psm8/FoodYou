@@ -83,6 +83,7 @@ import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
 import com.maksimowiczm.foodyou.common.domain.search.SearchQuery
 import com.maksimowiczm.foodyou.features.home.ui.calendar.CalendarCard
+import com.maksimowiczm.foodyou.features.stash.StashCard
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralProduct
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralProductId
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
@@ -127,6 +128,8 @@ fun HomeScreen(
     onQuickAdd: (MealId?, LocalDate?) -> Unit,
     onEntry: (FoodDiaryEntryId) -> Unit,
     onQuickEntry: (QuickFoodDiaryEntryId) -> Unit,
+    onStashes: () -> Unit,
+    onAddToStash: () -> Unit,
     initialQuery: String?,
     modifier: Modifier = Modifier,
 ) {
@@ -208,6 +211,8 @@ fun HomeScreen(
             }
         },
         onDeleteFood = viewModel::deleteFood,
+        onStashes = onStashes,
+        onAddToStash = onAddToStash,
         modifier = modifier,
     )
 }
@@ -241,6 +246,8 @@ fun HomeScreenContent(
     onCollectionSelected: (SearchCollection) -> Unit,
     onEntry: (HomeFoodState.Id) -> Unit,
     onDeleteFood: (HomeFoodState.Id) -> Unit,
+    onStashes: () -> Unit,
+    onAddToStash: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -474,8 +481,20 @@ fun HomeScreenContent(
                     contentKey = { it != null }
                 ) {
                     if (it == null) LoadingScreenContent(Modifier.fillMaxSize())
-                    else
+                    else {
+                        val homeListState = rememberLazyListState()
+                        // With keys the list stays at its first card, hiding a card placed above
+                        // it. Not a LaunchedEffect: this must run before the list is measured.
+                        DisposableEffect(uiState.homeCardsOrder, uiState.stashCard == null) {
+                            if (
+                                homeListState.firstVisibleItemIndex == 0 &&
+                                    homeListState.firstVisibleItemScrollOffset == 0
+                            )
+                                homeListState.requestScrollToItem(0)
+                            onDispose {}
+                        }
                         LazyColumn(
+                            state = homeListState,
                             modifier =
                                 Modifier.fillMaxSize().graphicsLayer {
                                     alpha =
@@ -494,7 +513,7 @@ fun HomeScreenContent(
                             uiState.homeCardsOrder.forEach {
                                 when (it) {
                                     HomeCard.Calendar ->
-                                        item {
+                                        item(key = it.name) {
                                             CalendarCard(
                                                 date = uiState.date,
                                                 onSelectDate = onSelectDate,
@@ -503,7 +522,7 @@ fun HomeScreenContent(
                                         }
 
                                     HomeCard.MealCards ->
-                                        item {
+                                        item(key = it.name) {
                                             MealCards(
                                                 meals = uiState.meals,
                                                 shimmer = shimmer,
@@ -517,9 +536,23 @@ fun HomeScreenContent(
                                                 onDeleteFood = onDeleteFood,
                                             )
                                         }
+
+                                    HomeCard.Stash ->
+                                        uiState.stashCard?.let { stashCard ->
+                                            item(key = it.name) {
+                                                StashCard(
+                                                    state = stashCard,
+                                                    contentPadding =
+                                                        PaddingValues(horizontal = 16.dp),
+                                                    onOpen = onStashes,
+                                                    onAddFood = onAddToStash,
+                                                )
+                                            }
+                                        }
                                 }
                             }
                         }
+                    }
                 }
         }
     }
@@ -654,6 +687,8 @@ private fun HomeScreenPreview() {
             onCollectionSelected = {},
             onEntry = {},
             onDeleteFood = {},
+            onStashes = {},
+            onAddToStash = {},
         )
     }
 }
