@@ -31,7 +31,8 @@ Food You is designed for people who want full control over their nutrition data 
 usability or design.
 
 - **Privacy first**  
-  No accounts, no analytics, no tracking. All data is stored locally on your device.
+  No accounts, no analytics, no tracking. Your data is stored locally on your device unless you
+  set up a service that needs it, such as a photo server.
 
 - **Modern Material You design**  
   Clean UI following [Material Design](https://m3.material.io/) principles.

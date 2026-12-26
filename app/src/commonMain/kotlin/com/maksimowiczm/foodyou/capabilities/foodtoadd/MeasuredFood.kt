@@ -4,8 +4,11 @@ import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantityUpdateService
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.Quantity
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
+import com.maksimowiczm.foodyou.common.domain.food.amount
 import com.maksimowiczm.foodyou.common.domain.food.toQuantityOrNull
+import com.maksimowiczm.foodyou.common.domain.food.type
 import com.maksimowiczm.foodyou.stash.domain.isAddable
 
 /** The food with the typed amount, or null when that amount cannot be used. */
@@ -28,3 +31,13 @@ internal fun measuredFoodOrNull(
         )
     return if (measured.isAddable) MeasuredFoodSnapshot(food, measured) else null
 }
+
+/** This food in another amount, or null when that amount cannot be used. */
+internal fun MeasuredFoodSnapshot.withQuantityOrNull(quantity: Quantity): MeasuredFoodSnapshot? =
+    measuredFoodOrNull(
+        food = snapshot,
+        amount = quantity.amount,
+        type = quantity.type,
+        servingQuantity = this.quantity.servingQuantity,
+        packageQuantity = this.quantity.packageQuantity,
+    )

@@ -2,10 +2,11 @@ package com.maksimowiczm.foodyou.features.photologging
 
 import androidx.compose.runtime.*
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.measuredFoodOrNull
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.withQuantityOrNull
 import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
+import com.maksimowiczm.foodyou.common.domain.food.toQuantityOrNull
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerError
 import com.maksimowiczm.foodyou.photologging.domain.Recognition
@@ -49,15 +50,7 @@ data class ScalePhotoUiState(
 
     /** The food with its amount in the form, null while the food or a usable amount is missing. */
     val measuredFood: MeasuredFoodSnapshot? =
-        food?.snapshot?.let {
-            measuredFoodOrNull(
-                food = it.snapshot,
-                amount = amount,
-                type = amountType,
-                servingQuantity = it.quantity.servingQuantity,
-                packageQuantity = it.quantity.packageQuantity,
-            )
-        }
+        amountType.toQuantityOrNull(amount)?.let { food?.snapshot?.withQuantityOrNull(it) }
 
     /** What can be logged, null while the food can still change without the user. */
     val foodToSave: MeasuredFoodSnapshot? = measuredFood.takeIf {

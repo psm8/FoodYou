@@ -3,7 +3,6 @@ package com.maksimowiczm.foodyou.photologging.infrastructure
 import com.maksimowiczm.foodyou.common.Err
 import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.Result
-import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.infrastructure.network.NetworkConfig
 import com.maksimowiczm.foodyou.common.infrastructure.room.FoodSnapshotIdConverter
@@ -89,8 +88,7 @@ internal class HttpPhotoServer(
                         )
                     )
                 }
-            if (response.status == HttpStatusCode.OK)
-                parse(response.bodyAsText(), foodsById.mapValues { it.value.id })
+            if (response.status == HttpStatusCode.OK) parse(response.bodyAsText(), foodsById)
             else Err(response.toError())
         }
 
@@ -146,7 +144,7 @@ internal class HttpPhotoServer(
     /** An answer the app does not understand counts as a failure of the server. */
     private fun parse(
         answer: String,
-        ids: Map<String, FoodSnapshotId.Tracked>,
+        foodsById: Map<String, ListedFood>,
     ): Result<Recognition, PhotoServerError> {
         val recognition =
             try {
@@ -158,7 +156,7 @@ internal class HttpPhotoServer(
             when (val food = recognition.food) {
                 is FoodNetwork.Listed ->
                     RecognisedFood.Listed(
-                        id = ids[food.id] ?: return Err(PhotoServerError.ServerFailed),
+                        id = foodsById[food.id]?.id ?: return Err(PhotoServerError.ServerFailed),
                         isUnsure = food.unsure,
                     )
                 is FoodNetwork.Loose -> RecognisedFood.Loose(food.name)

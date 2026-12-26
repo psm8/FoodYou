@@ -1,12 +1,9 @@
 package com.maksimowiczm.foodyou.features.stash
 
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.measuredFoodOrNull
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.InitialQuantityCalculator
-import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
-import com.maksimowiczm.foodyou.common.domain.food.amount
 import com.maksimowiczm.foodyou.common.domain.food.type
 
 /**
@@ -25,13 +22,3 @@ internal fun supportedQuantity(
             packageQuantity = packageQuantity,
             isLiquid = QuantityType.Milliliter in types,
         )
-
-/** This food in another amount, or null when that amount cannot be used. */
-internal fun MeasuredFoodSnapshot.withQuantityOrNull(quantity: Quantity): MeasuredFoodSnapshot? =
-    measuredFoodOrNull(
-        food = snapshot,
-        amount = quantity.amount,
-        type = quantity.type,
-        servingQuantity = this.quantity.servingQuantity,
-        packageQuantity = this.quantity.packageQuantity,
-    )

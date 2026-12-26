@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import co.touchlab.kermit.Logger
+import com.maksimowiczm.foodyou.photologging.domain.MAX_LONG_SIDE
 import com.maksimowiczm.foodyou.photologging.domain.scaleToFit
 import com.maksimowiczm.foodyou.shared.ui.camera.CameraScreen
 import foodyou.app.generated.resources.*
@@ -156,7 +157,7 @@ private fun resolutionSelector() =
     ResolutionSelector.Builder()
         .setResolutionStrategy(
             ResolutionStrategy(
-                Size(1280, 960),
+                Size(MAX_LONG_SIDE, MAX_LONG_SIDE * 3 / 4),
                 ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
             )
         )
