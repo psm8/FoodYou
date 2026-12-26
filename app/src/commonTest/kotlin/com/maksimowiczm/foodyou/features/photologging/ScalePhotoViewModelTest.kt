@@ -164,6 +164,7 @@ class ScalePhotoViewModelTest {
         viewModel.readPhoto()
 
         assertEquals(ham, viewModel.state().food)
+        assertEquals(30.0, viewModel.state().amount)
         assertNull(viewModel.state().chosenStashSource)
     }
 
@@ -284,19 +285,6 @@ class ScalePhotoViewModelTest {
         viewModel.save(isTracked = true)
 
         assertEquals(grams(200.0), loggedEntries().single().snapshot.quantity)
-    }
-
-    @Test
-    fun readPhoto_againWhenOnline_fillsInTheFood() = runTest {
-        server.answer = Err(PhotoServerError.NoConnection)
-        val viewModel = takePhoto()
-
-        server.answer = recognised(ham, 30.0)
-        viewModel.readPhoto()
-
-        assertEquals(2, server.listed.size)
-        assertEquals(ham, viewModel.state().food)
-        assertEquals(30.0, viewModel.state().amount)
     }
 
     @Test

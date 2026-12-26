@@ -165,6 +165,8 @@ internal class HttpPhotoServer(
                 FoodNetwork.PackagedProduct -> RecognisedFood.UnknownPackage
                 FoodNetwork.UnknownMeal -> RecognisedFood.UnknownMeal
             }
-        return Ok(Recognition(food, (recognition.scale as? ScaleNetwork.Weight)?.grams?.grams))
+        // A scale zeroed with a container on it shows less than zero once that is lifted.
+        val grams = (recognition.scale as? ScaleNetwork.Weight)?.grams?.takeIf { it >= 0 }
+        return Ok(Recognition(food, grams?.grams))
     }
 }

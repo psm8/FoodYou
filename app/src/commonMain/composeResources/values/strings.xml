@@ -428,7 +428,7 @@
     <string name="headline_server_key" description="Secret key that gives access to the photo server">Key</string>
     <string name="action_set_up_photo_server">Set up</string>
     <string name="action_remove_photo_server" description="Stops using the photo server">Remove</string>
-    <string name="error_photo_server_not_set_up">Set up the photo server in the privacy settings first</string>
+    <string name="error_photo_server_not_set_up">The photo server has to be set up again. Remove it in the privacy settings first.</string>
     <string name="error_photo_server_wrong_key">The key of the photo server is wrong</string>
     <string name="error_photo_server_daily_limit">The photo server has read as many photos as it can today</string>
     <string name="error_photo_server_no_connection">No connection to the photo server</string>

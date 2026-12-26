@@ -129,6 +129,14 @@ class HttpPhotoServerTest {
     }
 
     @Test
+    fun recognise_scaleBelowZero_hasNoWeight() = runTest {
+        answer =
+            """{"food": {"type": "unknown_meal"}, "scale": {"type": "weight", "grams": -12}, "packaging": false}"""
+
+        assertEquals(Ok(Recognition(RecognisedFood.UnknownMeal, null)), recognise())
+    }
+
+    @Test
     fun recognise_serverRefuses_saysWhy() = runTest {
         suspend fun errorFor(refused: Int): Any {
             status = refused
