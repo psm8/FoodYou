@@ -53,7 +53,7 @@ enum class StashCorrectionReason {
     WrongCount,
 }
 
-/** The batch is used up and never changes again. */
+/** The batch is used up. */
 @Serializable data class BatchArchivedEvent(val batchId: BatchId) : BatchEvent
 
 @Serializable data class BatchMovedEvent(val batchId: BatchId, val stashId: StashId) : BatchEvent
