@@ -10,6 +10,9 @@ import kotlinx.serialization.Serializable
 sealed interface StashSource {
     @Serializable data class FromStash(val stashId: StashId) : StashSource
 
+    /** Follows the batch, also when it moves to another stash. */
+    @Serializable data class FromBatch(val batchId: BatchId) : StashSource
+
     /**
      * Every food from the stash where the entry used it up, or else from the first stash that has
      * it. An entry without a choice does the same, so this is stored only to go back to it.

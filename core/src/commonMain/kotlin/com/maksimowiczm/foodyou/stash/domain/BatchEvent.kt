@@ -1,6 +1,7 @@
 package com.maksimowiczm.foodyou.stash.domain
 
 import com.maksimowiczm.foodyou.common.domain.Weight
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.event.DomainEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
@@ -30,6 +31,27 @@ data class BatchAmountTakenEvent(
     val amount: Weight,
     @Serializable(with = InstantComponentSerializer::class) val entryTimestamp: Instant,
 ) : BatchEvent
+
+/**
+ * The user set what is really left. [amountLeft] is that amount and not a difference, in the unit
+ * the batch was added in. [reason] is null when the amount went up.
+ */
+@Serializable
+data class BatchAmountCorrectedEvent(
+    val batchId: BatchId,
+    val amountLeft: FoodSnapshotQuantity,
+    val reason: StashCorrectionReason?,
+) : BatchEvent
+
+/**
+ * Why the amount left went down without a diary entry. With a wrong count, the food may never have
+ * been there.
+ */
+@Serializable
+enum class StashCorrectionReason {
+    ThrownAway,
+    WrongCount,
+}
 
 /** The batch is used up and never changes again. */
 @Serializable data class BatchArchivedEvent(val batchId: BatchId) : BatchEvent

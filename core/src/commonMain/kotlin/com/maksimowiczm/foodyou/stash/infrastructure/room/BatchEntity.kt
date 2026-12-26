@@ -10,6 +10,7 @@ data class BatchEntity(
     val stashId: Uuid,
     val snapshot: MeasuredFoodSnapshot,
     val addedAtEpochMs: Long,
+    val correctedGrams: Double,
     val isArchived: Boolean,
 )
 

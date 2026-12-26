@@ -63,8 +63,11 @@ A **Batch** a diary entry used before its **Stash source** was changed to anothe
 _Avoid_: Old batch, unlinked batch
 
 **Stash correction**:
-A change to the amount left in a **Batch** so that it matches the real food, with a reason: eaten, thrown away or wrong count.
+A change to the amount left in a **Batch** so that it matches the real food, with a **Correction reason** when it goes down.
 _Avoid_: Adjustment
+
+**Correction reason**:
+Why the amount left in a **Batch** went down: eaten, thrown away or wrong count. Eaten is stored as a diary entry that takes the food from the **Batch**, the others with the **Stash correction**.
 
 ### Home
 

@@ -25,6 +25,7 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.stash.application.StashService
+import com.maksimowiczm.foodyou.stash.domain.StashCorrectionReason
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import com.maksimowiczm.foodyou.stash.domain.StashSource
@@ -235,6 +236,28 @@ class StashIntegrationTest {
 
             get<FoodDiaryService>().handle(entryId, FoodDiaryEntryCommand.Update { null })
             waitForLeft(bread.id to 1000.0)
+        }
+    }
+
+    @Test
+    fun corrected_amount_is_what_is_left_and_deleting_an_entry_adds_to_it() = runTest {
+        runKoin {
+            val stashService: StashService = get()
+            addBread()
+            val entryId = logBread(250.0)
+            waitForPackagesLeft(1.5)
+            val batchId = stashService.observeBatches().first().single().id
+            fun packages(count: Double) =
+                (bread.quantity as FoodSnapshotQuantity.Package).copy(packages = count)
+
+            stashService.correctAmount(batchId, packages(0.5), StashCorrectionReason.WrongCount)
+            waitForPackagesLeft(0.5)
+
+            get<FoodDiaryService>().handle(entryId, FoodDiaryEntryCommand.Update { null })
+            waitForPackagesLeft(1.0)
+
+            stashService.correctAmount(batchId, packages(0.0), StashCorrectionReason.ThrownAway)
+            val _ = stashService.observeBatches().first { it.isEmpty() }
         }
     }
 

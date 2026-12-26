@@ -7,6 +7,7 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.bread
 import com.maksimowiczm.foodyou.stash.cheese
 import com.maksimowiczm.foodyou.stash.domain.StashSource.Automatic
+import com.maksimowiczm.foodyou.stash.domain.StashSource.FromBatch
 import com.maksimowiczm.foodyou.stash.domain.StashSource.FromStash
 import com.maksimowiczm.foodyou.stash.domain.StashSource.NotFromStash
 import com.maksimowiczm.foodyou.stash.packages
@@ -308,6 +309,32 @@ class StashSourcePreviewTest {
         assertNull(fromBoth.previewSaved(saved, Automatic).toStore)
         assertEquals(emptyList(), onlyHome.previewSaved(saved).automatic)
         assertEquals(fromHome, onlyHome.previewSaved(saved, Automatic).toStore)
+    }
+
+    @Test
+    fun preview_batchPicked_storesTheBatchAndNamesItsStash() {
+        val atHome = batch(bread(500.0), home)
+        val picked = batch(bread(500.0), work, addedAt = friday)
+
+        val preview = stashes(atHome, picked).previewNew(entry(200.0), FromBatch(picked.id))
+
+        assertEquals(FromBatch(picked.id), preview.toStore)
+        assertEquals(fromWork, preview.selected)
+    }
+
+    @Test
+    fun preview_pickedBatchCannotFeedTheEntry_takesFromNoStash() {
+        val older = batch(bread(500.0), home)
+        val tooNew = batch(bread(500.0), home, addedAt = friday)
+        val otherFood = batch(cheese(500.0), home)
+        val stashes = stashes(older, tooNew, otherFood)
+        val entry = entry(200.0, timestamp = monday)
+
+        listOf(tooNew, otherFood).forEach {
+            val preview = stashes.previewNew(entry, FromBatch(it.id))
+            assertEquals(NotFromStash, preview.toStore)
+            assertEquals(NotFromStash, preview.selected)
+        }
     }
 
     private fun toastEntry(grams: Double) = entry(0.0).copy(snapshot = toast(grams))

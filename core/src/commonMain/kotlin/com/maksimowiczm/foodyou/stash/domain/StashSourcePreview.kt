@@ -26,9 +26,9 @@ data class EntryStashes(
  *   choice of its own: it uses more than one, and other ones than [withoutPick].
  * @property current the source a saved entry follows already, so picking it changes nothing. Null
  *   for a new entry and when there is no such single source.
- * @property selected where the food is really taken from, null for all stashes in [withoutPick].
- *   "Not from stash" when the picked or current stash cannot feed the entry, for example after its
- *   date changed.
+ * @property selected where the food is really taken from, null for all stashes in [withoutPick]. A
+ *   picked batch is shown as its stash. "Not from stash" when the pick or the current stash cannot
+ *   feed the entry, for example after its date changed.
  * @property toStore the source to store with the entry, null when the user picked no other one.
  * @property isShort whether the stash has less of a food than the entry takes.
  * @property notReturned the foods this edit frees but that stay gone, because their batches are
@@ -73,9 +73,13 @@ fun EntryStashes.preview(
             StashSource.Automatic ->
                 if (automatic == withoutPick) null
                 else automatic.singleSource() ?: StashSource.Automatic
-            else ->
-                chosen.takeIf { source -> usable.any { StashSource.FromStash(it.id) == source } }
-                    ?: StashSource.NotFromStash
+            is StashSource.FromStash ->
+                chosen.takeIf { usable.any { it.id == chosen.stashId } } ?: StashSource.NotFromStash
+            is StashSource.FromBatch ->
+                chosen.takeIf {
+                    ofFood.any { it.id == chosen.batchId && it.canFeed(entry, timeZone) }
+                } ?: StashSource.NotFromStash
+            StashSource.NotFromStash -> StashSource.NotFromStash
         }
 
     // Only a pick is stored, so an entry moved to another day and back takes its food again.
@@ -87,7 +91,10 @@ fun EntryStashes.preview(
         withoutPick = withoutPick,
         automatic = automatic.takeIf { it.size > 1 && it != withoutPick }.orEmpty(),
         current = current,
-        selected = picked ?: withoutPick.singleSource(),
+        selected =
+            if (picked is StashSource.FromBatch)
+                StashSource.FromStash(ofFood.first { it.id == picked.batchId }.stashId)
+            else picked ?: withoutPick.singleSource(),
         toStore = toStore,
         isShort = allocate(entry, scope, stashes, batches, timeZone).missing > 0.grams,
         notReturned =

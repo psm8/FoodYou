@@ -1,5 +1,6 @@
 package com.maksimowiczm.foodyou.stash.application
 
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.event.EventNotifier
@@ -22,6 +23,7 @@ import com.maksimowiczm.foodyou.stash.domain.BatchScope
 import com.maksimowiczm.foodyou.stash.domain.ChosenSource
 import com.maksimowiczm.foodyou.stash.domain.EntryStashes
 import com.maksimowiczm.foodyou.stash.domain.Stash
+import com.maksimowiczm.foodyou.stash.domain.StashCorrectionReason
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import com.maksimowiczm.foodyou.stash.domain.StashListEvent
@@ -58,6 +60,7 @@ class StashService(
     // The next command decides from the read model, so it is updated before this one ends.
     private val afterStore = projection + eventNotifier.asEventSink()
     private val stashListHandler = stashListDecider.asHandler(eventStore, eventStore + afterStore)
+    private val batchHandler = batchDecider.asHandler(eventStore, eventStore + afterStore)
     private val stashSourceHandler =
         stashSourceDecider.asHandler(eventStore, eventStore + afterStore)
 
@@ -118,6 +121,20 @@ class StashService(
                 store = eventStore,
                 afterStore = afterStore,
             )
+        }
+    }
+
+    /**
+     * Makes [amountLeft] what is left in the batch. For food that was eaten, create a diary entry
+     * with [StashSource.FromBatch] instead: it lowers the batch, and doing both would do it twice.
+     */
+    suspend fun correctAmount(
+        id: BatchId,
+        amountLeft: FoodSnapshotQuantity,
+        reason: StashCorrectionReason,
+    ) {
+        runCommand {
+            val _ = batchHandler(batchStream(id), BatchCommand.Correct(amountLeft, reason))
         }
     }
 
