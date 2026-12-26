@@ -6,6 +6,7 @@ import com.maksimowiczm.foodyou.common.Err
 import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.Result
+import com.maksimowiczm.foodyou.common.domain.food.barcodeForms
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsApiError
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsCredentials
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsProduct
@@ -19,6 +20,7 @@ import com.maksimowiczm.foodyou.openfoodfacts.infrastructure.network.OpenFoodFac
 import com.maksimowiczm.foodyou.openfoodfacts.infrastructure.room.OpenFoodFactsPagingKeySearchALiciousDao
 import com.maksimowiczm.foodyou.openfoodfacts.infrastructure.room.OpenFoodFactsPagingKeyV1Dao
 import com.maksimowiczm.foodyou.openfoodfacts.infrastructure.room.OpenFoodFactsProductDao
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -61,9 +63,11 @@ internal class OpenFoodFactsRepositoryImpl(
     ): Flow<RemoteData<OpenFoodFactsProduct>> = channelFlow {
         send(RemoteData.Loading(null))
 
-        val barcode = id.barcode
-
-        val localProduct = productDao.observe(barcode).first()
+        val localProduct =
+            barcodeForms(id.barcode).firstNotNullOfOrNull {
+                productDao.observe(it).first()
+            }
+        val barcode = localProduct?.barcode ?: id.barcode
 
         if (localProduct == null) {
             if (remoteEnabled) {
@@ -78,6 +82,10 @@ internal class OpenFoodFactsRepositoryImpl(
 
                         else -> send(RemoteData.Error(e, null))
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    send(RemoteData.Error(OpenFoodFactsApiError.Unknown(e), null))
                 }
             } else {
                 send(RemoteData.NotFound)

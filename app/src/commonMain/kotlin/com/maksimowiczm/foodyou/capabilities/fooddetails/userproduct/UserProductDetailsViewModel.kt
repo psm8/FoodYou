@@ -8,9 +8,11 @@ import com.maksimowiczm.foodyou.capabilities.fooddetails.FoodDetailsQuantityDele
 import com.maksimowiczm.foodyou.capabilities.fooddetails.ObserveIsFavoriteFoodUseCase
 import com.maksimowiczm.foodyou.capabilities.fooddetails.SetFavoriteFoodUseCase
 import com.maksimowiczm.foodyou.common.domain.DeleteStrategy
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
 import com.maksimowiczm.foodyou.common.domain.food.toQuantity
+import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.userproduct.application.UserProductService
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductCommand
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
@@ -27,6 +29,7 @@ class UserProductDetailsViewModel(
     private val userProductService: UserProductService,
     observeIsFavoriteFoodUseCase: ObserveIsFavoriteFoodUseCase,
     private val setFavoriteFoodUseCase: SetFavoriteFoodUseCase,
+    stashService: StashService,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     private val eventChannel = Channel<UserProductDetailsUiEvent>()
@@ -38,9 +41,10 @@ class UserProductDetailsViewModel(
         combine(
                 userProductService.observe(id),
                 observeIsFavoriteFoodUseCase.observe(id),
+                stashService.observeHasFood(FoodSnapshotId.UserProduct(id.value)),
                 quantityDelegate.selectedQuantityType,
                 quantityDelegate.selectedQuantity,
-            ) { product, isFavorite, selectedQuantityType, selectedQuantity ->
+            ) { product, isFavorite, isInStash, selectedQuantityType, selectedQuantity ->
                 if (product == null) {
                     return@combine null
                 }
@@ -61,6 +65,7 @@ class UserProductDetailsViewModel(
                 UserProductDetailsUiState(
                     product = product,
                     isFavorite = isFavorite,
+                    isInStash = isInStash,
                     suggestions = result.suggestions,
                     selectedQuantity = result.selectedQuantity,
                     scaledNutritionFacts = result.scaledNutritionFacts,

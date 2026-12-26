@@ -5,9 +5,10 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class HomeCard {
     Calendar,
-    MealCards;
+    MealCards,
+    Stash;
 
     companion object {
-        val defaultOrder = listOf(Calendar, MealCards)
+        val defaultOrder = listOf(Calendar, Stash, MealCards)
     }
 }

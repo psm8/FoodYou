@@ -9,11 +9,13 @@ import com.maksimowiczm.foodyou.capabilities.fooddetails.ObserveIsFavoriteFoodUs
 import com.maksimowiczm.foodyou.capabilities.fooddetails.SetFavoriteFoodUseCase
 import com.maksimowiczm.foodyou.common.domain.DeleteStrategy
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
 import com.maksimowiczm.foodyou.common.domain.food.QuantityCalculator
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
 import com.maksimowiczm.foodyou.common.domain.food.toQuantity
 import com.maksimowiczm.foodyou.common.getOrNull
+import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.userrecipe.application.UserRecipeService
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeCommand
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
@@ -30,6 +32,7 @@ class UserRecipeDetailsViewModel(
     private val userRecipeService: UserRecipeService,
     observeIsFavoriteFoodUseCase: ObserveIsFavoriteFoodUseCase,
     private val setFavoriteFoodUseCase: SetFavoriteFoodUseCase,
+    stashService: StashService,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     private val eventChannel = Channel<UserRecipeDetailsUiEvent>()
@@ -41,9 +44,10 @@ class UserRecipeDetailsViewModel(
         combine(
                 userRecipeService.observe(id),
                 observeIsFavoriteFoodUseCase.observe(id),
+                stashService.observeHasFood(FoodSnapshotId.UserRecipe(id.value)),
                 quantityDelegate.selectedQuantityType,
                 quantityDelegate.selectedQuantity,
-            ) { recipe, isFavorite, selectedQuantityType, selectedQuantity ->
+            ) { recipe, isFavorite, isInStash, selectedQuantityType, selectedQuantity ->
                 if (recipe == null) return@combine null
 
                 val servingQuantity = AbsoluteQuantity.Weight(recipe.servingWeight)
@@ -83,6 +87,7 @@ class UserRecipeDetailsViewModel(
                 UserRecipeDetailsUiState(
                     recipe = recipe,
                     isFavorite = isFavorite,
+                    isInStash = isInStash,
                     suggestions = result.suggestions,
                     selectedQuantity = result.selectedQuantity,
                     scaledNutritionFacts = result.scaledNutritionFacts,

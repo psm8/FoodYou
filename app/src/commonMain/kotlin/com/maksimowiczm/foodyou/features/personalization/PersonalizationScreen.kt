@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.maksimowiczm.foodyou.account.domain.HomeCard
 import com.maksimowiczm.foodyou.capabilities.theme.PreviewFoodYouTheme
 import com.maksimowiczm.foodyou.common.domain.EnergyUnit
 import com.maksimowiczm.foodyou.shared.ui.component.ArrowBackIconButton
@@ -78,6 +79,7 @@ fun PersonalizationScreen(
     val singleProfileModeAllowed by viewModel.singleProfileModeAllowed.collectAsStateWithLifecycle()
     val foodDiaryEntryTimestamps by viewModel.foodDiaryEntryTimestamps.collectAsStateWithLifecycle()
     val energyUnit by viewModel.energyUnit.collectAsStateWithLifecycle()
+    val homeCardsOrder by viewModel.homeCardsOrder.collectAsStateWithLifecycle()
     val hideScreen by viewModel.hideScreen.collectAsStateWithLifecycle()
 
     PersonalizationScreen(
@@ -86,6 +88,8 @@ fun PersonalizationScreen(
         foodDiaryEntryTimestamps = foodDiaryEntryTimestamps,
         secureScreen = hideScreen,
         energyUnit = energyUnit,
+        homeCardsOrder = homeCardsOrder,
+        onMoveHomeCard = viewModel::moveHomeCard,
         onBack = onBack,
         onNutritionFacts = onNutritionFacts,
         onMeals = onMeals,
@@ -105,6 +109,8 @@ fun PersonalizationScreen(
     foodDiaryEntryTimestamps: Boolean,
     secureScreen: Boolean,
     energyUnit: EnergyUnit,
+    homeCardsOrder: List<HomeCard>,
+    onMoveHomeCard: (HomeCard, Int) -> Unit,
     onBack: () -> Unit,
     onNutritionFacts: () -> Unit,
     onMeals: () -> Unit,
@@ -324,6 +330,7 @@ fun PersonalizationScreen(
                     )
                 }
             }
+            item { HomeCardsSection(order = homeCardsOrder, onMove = onMoveHomeCard) }
         }
     }
 }
@@ -432,6 +439,8 @@ private fun PersonalizationScreenPreview() {
             onBack = {},
             onNutritionFacts = {},
             onMeals = {},
+            homeCardsOrder = HomeCard.defaultOrder,
+            onMoveHomeCard = { _, _ -> },
             onColors = {},
             onUpdateEnergyUnit = {},
             onUpdateSingleProfileMode = {},

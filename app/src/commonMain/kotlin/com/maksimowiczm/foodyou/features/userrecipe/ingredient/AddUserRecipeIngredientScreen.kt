@@ -117,6 +117,7 @@ fun AddUserRecipeIngredientScreen(
             AddUserRecipeIngredientScreenContent(
                 headline = uiState.recipe.headline(nameSelector),
                 isFavorite = uiState.isFavorite,
+                isInStash = uiState.isInStash,
                 image = uiState.recipe.image?.let { LocalBlobResolver.current.resolve(it) },
                 note = uiState.recipe.note,
                 components = uiState.recipe.components,
@@ -152,6 +153,7 @@ context(animatedContentScope: AnimatedContentScope)
 private fun AddUserRecipeIngredientScreenContent(
     headline: String?,
     isFavorite: Boolean,
+    isInStash: Boolean,
     image: FileUri?,
     note: String?,
     components: List<MeasuredFoodSnapshot>,
@@ -201,7 +203,7 @@ private fun AddUserRecipeIngredientScreenContent(
                 title = headline,
                 actions = {
                     FavoriteIconButton(isFavorite = isFavorite, onChange = onSetFavorite)
-                    UserFoodMenu(onEdit = onEdit, onDelete = onDelete)
+                    UserFoodMenu(isInStash = isInStash, onEdit = onEdit, onDelete = onDelete)
                 },
                 scrollBehavior = scrollBehavior,
             )

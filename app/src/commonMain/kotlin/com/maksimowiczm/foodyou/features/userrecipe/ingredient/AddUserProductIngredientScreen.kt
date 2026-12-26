@@ -111,6 +111,7 @@ fun AddUserProductIngredientScreen(
             AddUserProductIngredientScreenContent(
                 headline = uiState.product.headline(LocalFoodNameSelector.current),
                 isFavorite = uiState.isFavorite,
+                isInStash = uiState.isInStash,
                 image = uiState.product.image?.let { LocalBlobResolver.current.resolve(it) },
                 note = uiState.product.note,
                 suggestions = uiState.suggestions,
@@ -143,6 +144,7 @@ context(animatedContentScope: AnimatedContentScope)
 private fun AddUserProductIngredientScreenContent(
     headline: String?,
     isFavorite: Boolean,
+    isInStash: Boolean,
     image: FileUri?,
     note: String?,
     suggestions: List<Quantity>,
@@ -186,7 +188,7 @@ private fun AddUserProductIngredientScreenContent(
                 title = headline,
                 actions = {
                     FavoriteIconButton(isFavorite = isFavorite, onChange = onSetFavorite)
-                    UserFoodMenu(onEdit = onEdit, onDelete = onDelete)
+                    UserFoodMenu(isInStash = isInStash, onEdit = onEdit, onDelete = onDelete)
                 },
                 scrollBehavior = scrollBehavior,
             )

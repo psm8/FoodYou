@@ -93,10 +93,12 @@ fun IngredientSearchScreen(
     onUserProduct: (UserProductId, Quantity) -> Unit,
     onUserRecipe: (UserRecipeId, Quantity) -> Unit,
     onSwissFoodCompositionProduct: (SwissFoodCompositionProductId, Quantity) -> Unit,
+    placeholder: String = stringResource(Res.string.headline_search_ingredients),
+    textFieldState: TextFieldState = rememberTextFieldState(),
+    searchViewModel: SearchViewModel = koinViewModel { parametersOf(recipeId) },
+    onBarcodeScan: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val searchViewModel: SearchViewModel = koinViewModel { parametersOf(recipeId) }
-
     val density = LocalDensity.current
 
     val shimmer = rememberShimmer(ShimmerBounds.View)
@@ -104,8 +106,6 @@ fun IngredientSearchScreen(
     val offset = rememberSaveable { mutableFloatStateOf(0f) }
     val topBarHeight = density.run { 64.dp.toPx() }
     val scrollConnection = rememberScrollConnection { offset.floatValue -= it.y }
-
-    val textFieldState = rememberTextFieldState()
 
     val filterChipsHeight = remember { mutableFloatStateOf(0f) }
     val collections = rememberCollectionFilters()
@@ -150,6 +150,7 @@ fun IngredientSearchScreen(
             showBarcodeScanner.value = false
             searchViewModel.search(it)
             textFieldState.setTextAndPlaceCursorAtEnd(it)
+            onBarcodeScan(it)
         },
     )
 
@@ -165,6 +166,7 @@ fun IngredientSearchScreen(
             ) {
                 SearchBarContent(
                     textFieldState = textFieldState,
+                    placeholder = placeholder,
                     onBack = onBack,
                     onSearch = {
                         searchViewModel.search(it)
@@ -234,6 +236,7 @@ fun IngredientSearchScreen(
 @Composable
 private fun SearchBarContent(
     textFieldState: TextFieldState,
+    placeholder: String,
     onBack: () -> Unit,
     onSearch: (String) -> Unit,
     onClear: () -> Unit,
@@ -293,7 +296,7 @@ private fun SearchBarContent(
             }
             if (textFieldState.text.isEmpty()) {
                 Text(
-                    text = stringResource(Res.string.headline_search_ingredients),
+                    text = placeholder,
                     modifier = Modifier.wrapContentSize().align(Alignment.Center),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

@@ -94,6 +94,11 @@ abstract class SearchDao {
     )
     abstract fun observeCountByBarcode(barcode: String, excludeRecipeIds: Set<Uuid>): Flow<Int>
 
+    @Query(
+        "SELECT productId FROM Search WHERE barcode = :barcode AND productId IS NOT NULL LIMIT 1"
+    )
+    abstract suspend fun findProductIdByBarcode(barcode: String): Uuid?
+
     @Query("DELETE FROM Search WHERE productId = :productId")
     abstract suspend fun deleteByProductId(productId: Uuid)
 

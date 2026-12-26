@@ -63,6 +63,7 @@ import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.formatCompact
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
+import com.maksimowiczm.foodyou.userproduct.domain.toSnapshot
 import kotlin.uuid.Uuid
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -131,6 +132,7 @@ fun AddUserProductDiaryEntryScreen(
             AddUserProductDiaryEntryScreenContent(
                 headline = uiState.product.headline(LocalFoodNameSelector.current),
                 isFavorite = uiState.isFavorite,
+                isInStash = uiState.isInStash,
                 image = uiState.product.image?.let { LocalBlobResolver.current.resolve(it) },
                 suggestions = uiState.suggestions,
                 scaledNutritionFacts = uiState.scaledNutritionFacts,
@@ -164,6 +166,16 @@ fun AddUserProductDiaryEntryScreen(
                 onSelectMeal = { addFoodDiaryEntryViewModel.selectMeal(it.id) },
                 onSelectDate = addFoodDiaryEntryViewModel::selectDate,
                 onSelectTime = addFoodDiaryEntryViewModel::selectTime,
+                stashSource = {
+                    AddDiaryEntryStashSource(
+                        food = uiState.product.toSnapshot(),
+                        quantity = uiState.selectedQuantity,
+                        servingQuantity = uiState.product.servingQuantity,
+                        packageQuantity = uiState.product.packageQuantity,
+                        diaryState = diaryState,
+                        onChoose = addFoodDiaryEntryViewModel::chooseStashSource,
+                    )
+                },
                 modifier = modifier,
             )
         }
@@ -175,6 +187,7 @@ context(animatedContentScope: AnimatedContentScope)
 private fun AddUserProductDiaryEntryScreenContent(
     headline: String?,
     isFavorite: Boolean,
+    isInStash: Boolean,
     image: FileUri?,
     suggestions: List<Quantity>,
     scaledNutritionFacts: NutritionFacts?,
@@ -200,6 +213,7 @@ private fun AddUserProductDiaryEntryScreenContent(
     onSelectMeal: (Meal) -> Unit,
     onSelectDate: (LocalDate) -> Unit,
     onSelectTime: (LocalTime) -> Unit,
+    stashSource: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var expanded by rememberNutrientsExpanded()
@@ -232,7 +246,7 @@ private fun AddUserProductDiaryEntryScreenContent(
                         isFavorite = isFavorite,
                         onChange = onSetFavorite,
                     )
-                    UserFoodMenu(onEdit = onEdit, onDelete = onDelete)
+                    UserFoodMenu(isInStash = isInStash, onEdit = onEdit, onDelete = onDelete)
                 },
                 scrollBehavior = scrollBehavior,
             )
@@ -308,6 +322,7 @@ private fun AddUserProductDiaryEntryScreenContent(
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp),
                     )
+                    stashSource()
                 }
             }
             if (scaledNutritionFacts != null) {
@@ -359,6 +374,7 @@ private fun AddUserProductDiaryEntryScreenPreview() {
             AddUserProductDiaryEntryScreenContent(
                 headline = "Apple Pie",
                 isFavorite = true,
+                isInStash = false,
                 image = null,
                 suggestions =
                     listOf(
@@ -402,6 +418,7 @@ private fun AddUserProductDiaryEntryScreenPreview() {
                 onSelectMeal = {},
                 onSelectDate = {},
                 onSelectTime = {},
+                stashSource = {},
             )
         }
     }
