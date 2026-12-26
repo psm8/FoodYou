@@ -1,8 +1,10 @@
 package com.maksimowiczm.foodyou.stash.application
 
+import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
-import com.maksimowiczm.foodyou.common.domain.grams
+import com.maksimowiczm.foodyou.common.domain.food.TrackedFoodSnapshot
 import com.maksimowiczm.foodyou.common.event.EventNotifier
 import com.maksimowiczm.foodyou.common.event.EventStore
 import com.maksimowiczm.foodyou.common.event.StreamCommand
@@ -16,6 +18,7 @@ import com.maksimowiczm.foodyou.common.plus
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.domain.Batch
+import com.maksimowiczm.foodyou.stash.domain.BatchAmount
 import com.maksimowiczm.foodyou.stash.domain.BatchCommand
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.BatchRepository
@@ -33,6 +36,8 @@ import com.maksimowiczm.foodyou.stash.domain.StashSourceEvent
 import com.maksimowiczm.foodyou.stash.domain.TakenFood
 import com.maksimowiczm.foodyou.stash.domain.allocate
 import com.maksimowiczm.foodyou.stash.domain.batchDecider
+import com.maksimowiczm.foodyou.stash.domain.dateIn
+import com.maksimowiczm.foodyou.stash.domain.food
 import com.maksimowiczm.foodyou.stash.domain.needsOf
 import com.maksimowiczm.foodyou.stash.domain.preview
 import com.maksimowiczm.foodyou.stash.domain.stashListDecider
@@ -116,6 +121,32 @@ class StashService(
                 val _ = batchHandler(batchStream(id), BatchCommand.Move(stashId))
             }
         }
+    }
+
+    /**
+     * Makes the open batches of [food] follow an edit of it, with sizes that are null when unknown.
+     */
+    suspend fun changeFood(
+        food: TrackedFoodSnapshot,
+        servingQuantity: AbsoluteQuantity?,
+        packageQuantity: AbsoluteQuantity?,
+    ) {
+        runCommand {
+            val open = batchRepository.findOf(food.id).filterNot { it.isClosed }
+            handleTogether(
+                open.map {
+                    batchDecider.forStream(
+                        batchStream(it.id),
+                        BatchCommand.ChangeFood(food, servingQuantity, packageQuantity),
+                    )
+                }
+            )
+        }
+    }
+
+    /** Removes the batches of a deleted food, the used-up ones included. */
+    suspend fun removeFood(id: FoodSnapshotId.Tracked) {
+        runCommand { removeBatches(batchRepository.findOf(id)) }
     }
 
     /**
@@ -230,12 +261,31 @@ class StashService(
         }
     }
 
+    /**
+     * Remembers the new time of an entry that moved within its day. It keeps what it took, even if
+     * its food has another size since.
+     */
+    suspend fun keepTakenFood(entry: FoodDiaryEntry) {
+        runCommand {
+            val timeZone = TimeZone.currentSystemDefault()
+            // An entry moved to another day has to be followed, and that change can come later.
+            val kept =
+                batchRepository
+                    .findUsedBy(entry.id)
+                    .associate { it.id to it.taken.getValue(entry.id) }
+                    .filterValues {
+                        it.entryTimestamp.dateIn(timeZone) == entry.timestamp.dateIn(timeZone)
+                    }
+            setTaken(entry.id, kept.mapValues { it.value.copy(entryTimestamp = entry.timestamp) })
+        }
+    }
+
     /** Gives back what a deleted diary entry took. */
     suspend fun returnFood(diaryEntryId: FoodDiaryEntryId) {
         runCommand {
             val open = batchRepository.findUsedBy(diaryEntryId).filterNot { it.isClosed }
             val nothing = open.associate {
-                it.id to it.taken.getValue(diaryEntryId).copy(amount = 0.grams)
+                it.id to it.taken.getValue(diaryEntryId).copy(amount = BatchAmount())
             }
             setTaken(diaryEntryId, nothing)
         }
@@ -252,7 +302,7 @@ class StashService(
         val changed = allocated.keys + used.filterNot { it.isClosed }.map { it.id }
         setTaken(
             entry.id,
-            changed.associateWith { TakenFood(allocated[it] ?: 0.grams, entry.timestamp) },
+            changed.associateWith { TakenFood(allocated[it] ?: BatchAmount(), entry.timestamp) },
             choice,
         )
     }
@@ -310,7 +360,15 @@ class StashService(
     fun observeStashes(): Flow<List<Stash>> =
         eventStore.observe<StashListEvent>(STASH_LIST_STREAM).map { it.toStashList().stashes }
 
-    fun observeBatches(): Flow<List<Batch>> = batchRepository.observeOpen()
+    /** Observes the batches that have food left, oldest first. */
+    fun observeBatches(): Flow<List<Batch>> =
+        batchRepository.observeOpen().map { batches -> batches.filterNot { it.hasNothingLeft } }
+
+    /** Observes whether a stash has the food or an untracked copy of it. */
+    fun observeHasFood(id: FoodSnapshotId.Tracked): Flow<Boolean> =
+        observeBatches().map { batches ->
+            batches.any { it.snapshot.id.food == id }
+        }
 
     private suspend fun loadStashes(): List<Stash> =
         eventStore.load<StashListEvent>(STASH_LIST_STREAM).toStashList().stashes

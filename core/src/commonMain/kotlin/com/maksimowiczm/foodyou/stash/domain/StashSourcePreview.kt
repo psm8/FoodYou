@@ -30,7 +30,8 @@ data class EntryStashes(
  *   picked batch is shown as its stash. "Not from stash" when the pick or the current stash cannot
  *   feed the entry, for example after its date changed.
  * @property toStore the source to store with the entry, null when the user picked no other one.
- * @property isShort whether the stash has less of a food than the entry takes.
+ * @property isShort whether the stash has less of a food than saving takes. False when saving takes
+ *   nothing new, also if the food has a larger size since.
  * @property notReturned the foods this edit frees but that stay gone, because their batches are
  *   used up.
  */
@@ -86,6 +87,7 @@ fun EntryStashes.preview(
     val toStore = picked.takeIf { it != current }
 
     val scope = if (toStore != null) BatchScope.FromSource(toStore) else scopeWithoutPick
+    val takesNothingNew = toStore == null && saved != null && isSameMeal(saved, entry, timeZone)
     return StashSourcePreview(
         stashes = usable,
         withoutPick = withoutPick,
@@ -96,7 +98,9 @@ fun EntryStashes.preview(
                 StashSource.FromStash(ofFood.first { it.id == picked.batchId }.stashId)
             else picked ?: withoutPick.singleSource(),
         toStore = toStore,
-        isShort = allocate(entry, scope, stashes, batches, timeZone).missing > 0.grams,
+        isShort =
+            !takesNothingNew &&
+                allocate(entry, scope, stashes, batches, timeZone).missing > 0.grams,
         notReturned =
             if (saved == null) emptyList() else notReturned(entry, saved, scope, timeZone),
     )
@@ -144,23 +148,27 @@ private fun EntryStashes.notReturned(
     timeZone: TimeZone,
 ): List<MeasuredFoodSnapshot> {
     // Food in a removed batch was given up on purpose, so it is not offered again.
-    fun FoodNeed.usedUp() = batches.filter {
-        it.state == BatchState.Archived && it.id !in released
-    }
+    fun isUsedUp(batch: Batch) = batch.state == BatchState.Archived && batch.id !in released
 
     val needs = needsOf(entry, scope, stashes, batches, timeZone)
     return needsOf(saved, BatchScope.OnlyUsed(released), stashes, batches, timeZone).mapNotNull {
         (id, savedNeed) ->
         val need = needs[id]
-        val before = minOf(savedNeed.usedUp().takenBy(entry), savedNeed.weight)
-        val after = if (need == null) 0.grams else minOf(need.usedUp().takenBy(entry), need.weight)
+        val usedUp = savedNeed.batches.lastOrNull(::isUsedUp) ?: return@mapNotNull null
+        val shown = need ?: savedNeed
+        // The edit can put another package size on the entry, which alone frees no food.
+        val before =
+            minOf(savedNeed.takenBy(entry, ::isUsedUp), savedNeed.weight) *
+                (savedNeed.uses.sizeRatioIn(usedUp) / shown.uses.sizeRatioIn(usedUp))
+        val after =
+            if (need == null) 0.grams else minOf(need.takenBy(entry, ::isUsedUp), need.weight)
         if (!isShortage(before.grams - after.grams)) return@mapNotNull null
 
-        val (snapshot, quantity) = (need ?: savedNeed).food
+        val (snapshot, quantity) = shown.uses.first().food
         if (!quantity.isAddable) return@mapNotNull null
 
         // An untracked copy would not follow later changes to the food, so the batch's own is used.
-        val food = snapshot as? TrackedFoodSnapshot ?: savedNeed.usedUp().last().snapshot.snapshot
+        val food = snapshot as? TrackedFoodSnapshot ?: usedUp.snapshot.snapshot
         MeasuredFoodSnapshot(food, quantity.withWeight(before - after))
     }
 }

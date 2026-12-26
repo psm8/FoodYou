@@ -11,9 +11,11 @@ import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.event.DomainEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.domain.BatchAddedEvent
+import com.maksimowiczm.foodyou.stash.domain.BatchAmount
 import com.maksimowiczm.foodyou.stash.domain.BatchAmountCorrectedEvent
 import com.maksimowiczm.foodyou.stash.domain.BatchAmountTakenEvent
 import com.maksimowiczm.foodyou.stash.domain.BatchArchivedEvent
+import com.maksimowiczm.foodyou.stash.domain.BatchFoodChangedEvent
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.BatchMovedEvent
 import com.maksimowiczm.foodyou.stash.domain.BatchRemovedEvent
@@ -116,7 +118,7 @@ class StashEventMappingTest {
             BatchAmountTakenEvent(
                 batchId = batchId,
                 diaryEntryId = FoodDiaryEntryId(Uuid.parse("33333333-3333-3333-3333-333333333333")),
-                amount = 200.grams,
+                amount = BatchAmount(packages = 0.5, servings = 2.0, grams = 30.0),
                 entryTimestamp = Instant.parse("2026-01-10T12:00:00Z"),
             )
 
@@ -127,7 +129,7 @@ class StashEventMappingTest {
                     "type": "com.maksimowiczm.foodyou.stash.domain.BatchAmountTakenEvent",
                     "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
                     "diaryEntryId": {"id": "33333333-3333-3333-3333-333333333333"},
-                    "amount": {"grams": 200.0, "unit": "Grams"},
+                    "amount": {"packages": 0.5, "servings": 2.0, "grams": 30.0},
                     "entryTimestamp": {"epochSeconds": 1768046400}
                 }
                 """,
@@ -139,12 +141,7 @@ class StashEventMappingTest {
         val event =
             BatchAmountCorrectedEvent(
                 batchId = batchId,
-                amountLeft =
-                    FoodSnapshotQuantity.Package(
-                        packages = 0.5,
-                        servingQuantity = null,
-                        packageQuantity = 500.grams.toAbsoluteQuantity(),
-                    ),
+                amountLeft = BatchAmount(packages = 0.5),
                 reason = StashCorrectionReason.ThrownAway,
             )
 
@@ -154,18 +151,14 @@ class StashEventMappingTest {
                 {
                     "type": "com.maksimowiczm.foodyou.stash.domain.BatchAmountCorrectedEvent",
                     "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
-                    "amountLeft": {
-                        "type": "com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity.Package",
-                        "packages": 0.5,
-                        "packageQuantity": {
-                            "type": "com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity.Weight",
-                            "weight": {"grams": 500.0, "unit": "Grams"}
-                        }
-                    },
+                    "amountLeft": {"packages": 0.5},
                     "reason": "ThrownAway"
                 }
                 """,
         )
+        val nothingLeft = event.copy(amountLeft = BatchAmount())
+        assertEquals(JsonObject(emptyMap()), stored(nothingLeft)["amountLeft"])
+        assertEquals(nothingLeft, DomainEventMapper.toDomainEvent(entity(nothingLeft)))
         assertEquals("WrongCount", StashCorrectionReason.WrongCount.name)
         val raised = event.copy(reason = null)
         assertEquals(JsonObject(stored(event) - "reason"), stored(raised))
@@ -250,6 +243,47 @@ class StashEventMappingTest {
                 "type": "com.maksimowiczm.foodyou.stash.domain.BatchMovedEvent",
                 "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
                 "stashId": {"value": "11111111-1111-1111-1111-111111111111"}
+            }
+            """,
+        )
+
+    @Test
+    fun batchFoodChanged_keepsStoredFormat() =
+        assertStoredAs(
+            BatchFoodChangedEvent(
+                batchId = batchId,
+                snapshot =
+                    MeasuredFoodSnapshot(
+                        snapshot =
+                            TrackedLeafFoodSnapshot(
+                                id = FoodSnapshotId.OpenFoodFacts("123"),
+                                name = FoodName(fallback = "Bread"),
+                                brand = null,
+                                image = null,
+                                nutritionFacts = NutritionFacts(),
+                            ),
+                        quantity = FoodSnapshotQuantity.Weight(400.grams, null, null),
+                    ),
+            ),
+            """
+            {
+                "type": "com.maksimowiczm.foodyou.stash.domain.BatchFoodChangedEvent",
+                "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
+                "snapshot": {
+                    "snapshot": {
+                        "type": "com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot",
+                        "id": {
+                            "type": "com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId.OpenFoodFacts",
+                            "barcode": "123"
+                        },
+                        "name": {"fallback": "Bread"},
+                        "nutritionFacts": {}
+                    },
+                    "quantity": {
+                        "type": "com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity.Weight",
+                        "absoluteWeight": {"grams": 400.0, "unit": "Grams"}
+                    }
+                }
             }
             """,
         )

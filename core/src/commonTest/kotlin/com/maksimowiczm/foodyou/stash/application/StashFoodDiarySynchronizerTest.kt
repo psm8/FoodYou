@@ -1,59 +1,41 @@
 package com.maksimowiczm.foodyou.stash.application
 
 import com.maksimowiczm.foodyou.common.domain.ProfileId
-import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
-import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
-import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
-import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
-import com.maksimowiczm.foodyou.common.domain.grams
-import com.maksimowiczm.foodyou.common.event.InMemoryEventNotifier
-import com.maksimowiczm.foodyou.common.event.subscribe
-import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
-import com.maksimowiczm.foodyou.fooddiary.application.QuickFoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
-import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCompositionRepository
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCreatedEntryEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryDeletedEntryEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
-import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryMealRepository
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntrySnapshotChangedEntryEvent
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryTimestampChangedEntryEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.QuickFoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.QuickFoodDiaryEntryId
-import com.maksimowiczm.foodyou.fooddiary.domain.QuickFoodDiaryEntryMealRepository
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
-import com.maksimowiczm.foodyou.stash.FakeBatchRepository
-import com.maksimowiczm.foodyou.stash.FakeEventStore
 import com.maksimowiczm.foodyou.stash.bread
-import com.maksimowiczm.foodyou.stash.breadFood
 import com.maksimowiczm.foodyou.stash.cheese
-import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.StashCorrectionReason
-import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import com.maksimowiczm.foodyou.stash.domain.StashSource
 import com.maksimowiczm.foodyou.stash.domain.goneWhenLeft
+import com.maksimowiczm.foodyou.stash.friday
+import com.maksimowiczm.foodyou.stash.monday
 import com.maksimowiczm.foodyou.stash.packages
 import com.maksimowiczm.foodyou.stash.profile
+import com.maksimowiczm.foodyou.stash.runStashTest
 import com.maksimowiczm.foodyou.stash.servings
 import com.maksimowiczm.foodyou.stash.toast
 import com.maksimowiczm.foodyou.stash.weight
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.days
-import kotlin.time.Instant
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 
 /** Diary commands in, what is left in the stash out. */
 class StashFoodDiarySynchronizerTest {
-    private val monday = Instant.parse("2026-01-05T12:00:00Z")
-    private val friday = Instant.parse("2026-01-09T12:00:00Z")
-
     @Test
     fun log_200gFromTwoPackagesOf500g_leaves800gInPackages() = runStashTest {
         add(bread(packages(2.0)))
@@ -202,6 +184,23 @@ class StashFoodDiarySynchronizerTest {
     }
 
     @Test
+    fun edit_dayAndThenTimeAnnouncedOutOfOrder_givesTheFoodBack() = runStashTest {
+        add(bread(500.0))
+        val id = log(bread(200.0))
+        test.runCurrent()
+        val beforeThePurchase = monday - 7.days
+        val dayChanged = FoodDiaryEntryTimestampChangedEntryEvent(id, beforeThePurchase)
+        val timeChanged =
+            FoodDiaryEntryTimestampChangedEntryEvent(id, beforeThePurchase + 1.minutes)
+        eventStore.publish("FoodDiaryEntry-${id.id}", listOf(dayChanged, timeChanged))
+
+        synchronizer.handle(timeChanged)
+        synchronizer.handle(dayChanged)
+
+        assertEquals(listOf(weight(500.0)), left())
+    }
+
+    @Test
     fun edit_entryThatSpannedTwoBatches_changesOnlyTheOpenOne() = runStashTest {
         add(bread(100.0))
         add(bread(500.0))
@@ -301,18 +300,6 @@ class StashFoodDiarySynchronizerTest {
         edit(id) { null }
 
         assertEquals(listOf(weight(500.0)), left())
-    }
-
-    @Test
-    fun packageSizeChange_followsOnlyBatchesTheEntriesUsed() = runStashTest {
-        val beforeStash = log(bread(packages(0.5)))
-        add(bread(1000.0))
-        val fromStash = log(bread(packages(0.5)))
-        entriesWithBread += listOf(beforeStash, fromStash)
-
-        diary.updateEntriesUsing(breadFood, packageQuantity = 400.grams.toAbsoluteQuantity())
-
-        assertEquals(listOf(weight(800.0)), left())
     }
 
     @Test
@@ -756,124 +743,4 @@ class StashFoodDiarySynchronizerTest {
 
             assertEquals(listOf(weight(440.0)), left())
         }
-
-    private fun runStashTest(block: suspend Fixture.() -> Unit) = runTest {
-        Fixture(this).block()
-    }
-
-    private inner class Fixture(val test: TestScope) {
-        val entriesWithBread = mutableListOf<FoodDiaryEntryId>()
-
-        val eventStore = FakeEventStore()
-        private val notifier = InMemoryEventNotifier()
-        private val batches = FakeBatchRepository()
-        val stash = StashService(eventStore, notifier, batches)
-        val diary =
-            FoodDiaryService(
-                eventStore,
-                notifier,
-                object : FoodDiaryEntryCompositionRepository {
-                    override suspend fun findEntriesUsing(id: FoodSnapshotId.Tracked) =
-                        entriesWithBread
-
-                    override suspend fun saveReferences(
-                        id: FoodDiaryEntryId,
-                        trackedIds: Set<FoodSnapshotId.Tracked>,
-                    ) = Unit
-
-                    override suspend fun removeReferences(id: FoodDiaryEntryId) = Unit
-                },
-                object : FoodDiaryEntryMealRepository {
-                    override suspend fun findEntriesUsing(mealId: MealId) =
-                        emptyList<FoodDiaryEntryId>()
-
-                    override suspend fun saveReference(
-                        diaryEntryId: FoodDiaryEntryId,
-                        mealId: MealId,
-                    ) = Unit
-
-                    override suspend fun removeReference(entryId: FoodDiaryEntryId) = Unit
-                },
-            )
-        val quickDiary =
-            QuickFoodDiaryService(
-                eventStore,
-                notifier,
-                object : QuickFoodDiaryEntryMealRepository {
-                    override suspend fun findEntriesUsing(mealId: MealId) =
-                        emptyList<QuickFoodDiaryEntryId>()
-
-                    override suspend fun saveReference(
-                        diaryEntryId: QuickFoodDiaryEntryId,
-                        mealId: MealId,
-                    ) = Unit
-
-                    override suspend fun removeReference(entryId: QuickFoodDiaryEntryId) = Unit
-                },
-            )
-        val synchronizer = StashFoodDiarySynchronizer(stash, diary)
-        val home = StashId()
-        val work = StashId()
-
-        init {
-            val _ = notifier.subscribe(test.backgroundScope, synchronizer)
-            test.runCurrent()
-        }
-
-        suspend fun add(
-            food: MeasuredFoodSnapshot,
-            addedAt: Instant = monday,
-            stashId: StashId? = null,
-        ) {
-            test.runCurrent()
-            if (stashId != null) {
-                stash.handle(StashListCommand.Create(home, "Home"))
-                stash.handle(StashListCommand.Create(work, "Work"))
-            }
-            stash.addFoods(listOf(food), stashId = stashId, addedAt = addedAt)
-        }
-
-        suspend fun changeSource(
-            id: FoodDiaryEntryId,
-            source: StashSource?,
-            change: (FoodDiaryEntry) -> FoodDiaryEntry = { it },
-        ) {
-            test.runCurrent()
-            val saved = checkNotNull(diary.observe(id).first())
-            stash.changeSource(change(saved), saved, source)
-        }
-
-        suspend fun log(
-            food: MeasuredFoodSnapshot,
-            at: Instant = friday,
-            profiles: Set<ProfileId> = setOf(profile),
-            mealId: MealId = MealId(),
-            source: StashSource? = null,
-        ): FoodDiaryEntryId {
-            val id = FoodDiaryEntryId()
-            stash.chooseSource(FoodDiaryEntry(id, profiles, food, at, mealId), source)
-            diary.handle(id, FoodDiaryEntryCommand.Create(id, profiles, food, mealId, at))
-            return id
-        }
-
-        /** Saves the entry form. */
-        suspend fun save(
-            id: FoodDiaryEntryId,
-            source: StashSource?,
-            change: (FoodDiaryEntry) -> FoodDiaryEntry,
-        ) {
-            changeSource(id, source, change)
-            edit(id, change)
-        }
-
-        suspend fun edit(id: FoodDiaryEntryId, change: (FoodDiaryEntry) -> FoodDiaryEntry?) =
-            diary.handle(id, FoodDiaryEntryCommand.Update(change))
-
-        suspend fun left(): List<FoodSnapshotQuantity> = batches().map { it.amountLeft }
-
-        suspend fun batches(): List<Batch> {
-            test.runCurrent()
-            return stash.observeBatches().first()
-        }
-    }
 }

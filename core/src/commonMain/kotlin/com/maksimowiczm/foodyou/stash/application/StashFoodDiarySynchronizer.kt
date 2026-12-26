@@ -14,7 +14,10 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryMealUnlinkedEntry
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryProfileIdsChangedEntryEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntrySnapshotChangedEntryEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryTimestampChangedEntryEvent
+import com.maksimowiczm.foodyou.fooddiary.domain.apply
+import com.maksimowiczm.foodyou.stash.domain.isSameMeal
 import kotlinx.coroutines.flow.first
+import kotlinx.datetime.TimeZone
 
 /**
  * Takes eaten food from the stashes.
@@ -31,11 +34,11 @@ class StashFoodDiarySynchronizer(
             is FoodDiaryEntryCreatedEntryEvent ->
                 storedEntry(event.diaryEntryId)?.let { stashService.takeFood(it) }
 
-            is FoodDiaryEntryProfileIdsChangedEntryEvent -> followEdit(event.diaryEntryId)
+            is FoodDiaryEntryProfileIdsChangedEntryEvent -> followEdit(event.diaryEntryId, event)
 
-            is FoodDiaryEntrySnapshotChangedEntryEvent -> followEdit(event.diaryEntryId)
+            is FoodDiaryEntrySnapshotChangedEntryEvent -> followEdit(event.diaryEntryId, event)
 
-            is FoodDiaryEntryTimestampChangedEntryEvent -> followEdit(event.diaryEntryId)
+            is FoodDiaryEntryTimestampChangedEntryEvent -> followEdit(event.diaryEntryId, event)
 
             is FoodDiaryEntryDeletedEntryEvent -> stashService.returnFood(event.diaryEntryId)
 
@@ -50,8 +53,18 @@ class StashFoodDiarySynchronizer(
         }
     }
 
-    private suspend fun followEdit(id: FoodDiaryEntryId) {
-        storedEntry(id)?.let { stashService.adjustTakenFood(it) }
+    private suspend fun followEdit(id: FoodDiaryEntryId, event: FoodDiaryEntryEvent) {
+        val stored = storedEntry(id) ?: return
+        val before = foodDiaryService.loadBefore(id, event)
+        val after = before.apply(event)
+
+        // The batches follow a changed food themselves. The entry can be halfway: a new package
+        // size reaches an ingredient before it reaches the recipe.
+        val isSameMeal =
+            before != null &&
+                after != null &&
+                isSameMeal(before, after, TimeZone.currentSystemDefault())
+        if (isSameMeal) stashService.keepTakenFood(stored) else stashService.adjustTakenFood(stored)
     }
 
     /** Null when the entry has been deleted since. */

@@ -1,6 +1,8 @@
 package com.maksimowiczm.foodyou.stash.domain
 
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
@@ -10,6 +12,7 @@ import com.maksimowiczm.foodyou.stash.domain.StashSource.Automatic
 import com.maksimowiczm.foodyou.stash.domain.StashSource.FromBatch
 import com.maksimowiczm.foodyou.stash.domain.StashSource.FromStash
 import com.maksimowiczm.foodyou.stash.domain.StashSource.NotFromStash
+import com.maksimowiczm.foodyou.stash.inGrams
 import com.maksimowiczm.foodyou.stash.packages
 import com.maksimowiczm.foodyou.stash.profile
 import com.maksimowiczm.foodyou.stash.toast
@@ -220,6 +223,21 @@ class StashSourcePreviewTest {
     }
 
     @Test
+    fun preview_packageSizeChangedSinceTheBatchWasUsedUp_offersOnlyThePackagesFreed() {
+        val saved = entry(0.0).copy(snapshot = packagesOf(500, 1.0))
+        val stashes =
+            stashes(
+                batch(packagesOf(500, 1.0), home).takenBy(saved, 500.0, state = BatchState.Archived)
+            )
+        fun notReturned(edited: MeasuredFoodSnapshot) =
+            stashes.previewSaved(saved, edited = saved.copy(snapshot = edited)).notReturned
+
+        assertEquals(emptyList(), notReturned(packagesOf(400, 1.0)))
+        assertEquals(listOf(packagesOf(400, 0.5)), notReturned(packagesOf(400, 0.5)))
+        assertEquals(listOf(packagesOf(800, 0.5)), notReturned(packagesOf(800, 0.5)))
+    }
+
+    @Test
     fun preview_ingredientsFromTwoStashes_showsBothUntilOneIsPicked() {
         val stashes = stashes(batch(bread(500.0), home), batch(cheese(500.0), work))
         val entry = toastEntry(300.0)
@@ -384,6 +402,31 @@ class StashSourcePreviewTest {
         assertFalse(preview.isShort)
     }
 
+    @Test
+    fun preview_savedEntryWhoseFoodOnlyGrew_isShortOnlyAfterAnEdit() {
+        val saved = entry(0.0).copy(snapshot = packagesOf(700, 1.0))
+        val stashes =
+            stashes(
+                batch(bread(600.0), home).takenBy(saved, 500.0),
+                batch(bread(100.0), work),
+            )
+
+        assertFalse(stashes.previewSaved(saved).isShort)
+        assertFalse(stashes.previewSaved(saved, fromHome).isShort)
+
+        assertTrue(stashes.previewSaved(saved, fromWork).isShort)
+        listOf(
+                saved.copy(snapshot = packagesOf(700, 1.1)),
+                saved.copy(timestamp = friday + 1.days),
+            )
+            .forEach { assertTrue(stashes.previewSaved(saved, edited = it).isShort) }
+        val unsynced = saved.copy(snapshot = saved.snapshot.anonymize())
+        assertTrue(stashes.previewSaved(unsynced, edited = saved).isShort)
+    }
+
+    private fun packagesOf(grams: Int, count: Double) =
+        bread(FoodSnapshotQuantity.Package(count, null, grams.grams.toAbsoluteQuantity()))
+
     private val deletedStash = Stash(StashId(), "Cellar")
 
     private fun toastEntry(grams: Double) = entry(0.0).copy(snapshot = toast(grams))
@@ -412,7 +455,7 @@ class StashSourcePreviewTest {
         state: BatchState = BatchState.Open,
     ) =
         copy(
-            taken = mapOf(entry.id to TakenFood(grams.grams, entry.timestamp)),
+            taken = mapOf(entry.id to TakenFood(inGrams(grams), entry.timestamp)),
             state = state,
         )
 }

@@ -1,6 +1,6 @@
 # Stash food is held in batches that close for good when used up
 
-Diary entries get corrected long after the food is gone. If the stash kept one running amount per food, fixing the size of bread eaten three months ago would add food to the loaf bought yesterday. So every purchase is its own batch with the date it was added, each diary entry remembers which batches it used, and an edit changes only those batches. A batch that reaches zero is archived and never changes again.
+Diary entries get corrected long after the food is gone. If the stash kept one running amount per food, fixing the size of bread eaten three months ago would add food to the loaf bought yesterday. So every purchase is its own batch with the date it was added, each diary entry remembers which batches it used, and an edit changes only those batches. A batch that reaches zero because food was taken or corrected is archived and never changes again. A corrected package or serving size is the exception: it can leave nothing in a batch, but the batch stays open, because correcting the size back brings the food back.
 
 ## Considered options
 

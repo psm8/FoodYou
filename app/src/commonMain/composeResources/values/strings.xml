@@ -393,6 +393,7 @@
     <string name="action_rename_stash">Rename stash</string>
     <string name="action_named_stash_options" description="%1$s is the name of a stash">Options for %1$s</string>
     <string name="question_delete_stash" description="%1$s is the name of a stash">Delete %1$s?</string>
+    <string name="description_delete_food_in_stash">Food will be deleted permanently, also from your stashes</string>
     <string name="description_delete_stash">The food in this stash is deleted with it. Your diary stays the same.</string>
     <string name="action_move_to_another_stash">Move to another stash</string>
     <string name="description_stash_priority" description="Shown above the stashes when there are several">Food you eat is taken from the first stash that has it.</string>

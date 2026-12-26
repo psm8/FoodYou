@@ -14,9 +14,11 @@ import com.maksimowiczm.foodyou.common.event.DomainEvent
 import com.maksimowiczm.foodyou.common.event.EventStore
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.domain.Batch
+import com.maksimowiczm.foodyou.stash.domain.BatchAmount
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.BatchRepository
 import com.maksimowiczm.foodyou.stash.domain.StashId
+import com.maksimowiczm.foodyou.stash.domain.food
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +40,9 @@ private fun food(barcode: String, name: String) =
     )
 
 internal fun weight(grams: Double) = FoodSnapshotQuantity.Weight(grams.grams, null, null)
+
+/** An amount that a changed package or serving size leaves alone. */
+internal fun inGrams(grams: Double) = BatchAmount(grams = grams)
 
 /** Packages of 500 g. */
 internal fun packages(count: Double) =
@@ -88,6 +93,9 @@ internal class FakeBatchRepository : BatchRepository {
 
     override suspend fun findIn(stashId: StashId): List<Batch> =
         batches.value.values.filter { it.stashId == stashId }
+
+    override suspend fun findOf(foodId: FoodSnapshotId.Tracked): List<Batch> =
+        batches.value.values.filter { it.snapshot.id.food == foodId }
 
     override suspend fun save(batch: Batch) = batches.update { it + (batch.id to batch) }
 }

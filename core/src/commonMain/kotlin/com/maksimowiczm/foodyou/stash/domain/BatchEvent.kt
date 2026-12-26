@@ -1,7 +1,5 @@
 package com.maksimowiczm.foodyou.stash.domain
 
-import com.maksimowiczm.foodyou.common.domain.Weight
-import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.event.DomainEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
@@ -28,18 +26,18 @@ data class BatchAddedEvent(
 data class BatchAmountTakenEvent(
     val batchId: BatchId,
     val diaryEntryId: FoodDiaryEntryId,
-    val amount: Weight,
+    val amount: BatchAmount,
     @Serializable(with = InstantComponentSerializer::class) val entryTimestamp: Instant,
 ) : BatchEvent
 
 /**
- * The user set what is really left. [amountLeft] is that amount and not a difference, in the unit
- * the batch was added in. [reason] is null when the amount went up.
+ * The user set what is really left. [amountLeft] is that amount and not a difference. [reason] is
+ * null when the amount went up.
  */
 @Serializable
 data class BatchAmountCorrectedEvent(
     val batchId: BatchId,
-    val amountLeft: FoodSnapshotQuantity,
+    val amountLeft: BatchAmount,
     val reason: StashCorrectionReason?,
 ) : BatchEvent
 
@@ -52,6 +50,14 @@ enum class StashCorrectionReason {
     ThrownAway,
     WrongCount,
 }
+
+/**
+ * The food was edited, for example its package size. [snapshot] is the food and the amount added
+ * after that, in the unit the user typed.
+ */
+@Serializable
+data class BatchFoodChangedEvent(val batchId: BatchId, val snapshot: MeasuredFoodSnapshot) :
+    BatchEvent
 
 /** The batch is used up. */
 @Serializable data class BatchArchivedEvent(val batchId: BatchId) : BatchEvent

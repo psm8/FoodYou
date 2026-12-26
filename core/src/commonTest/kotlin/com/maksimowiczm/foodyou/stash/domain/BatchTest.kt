@@ -4,6 +4,7 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.PackageQuantity
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
 import com.maksimowiczm.foodyou.common.domain.food.amount
+import com.maksimowiczm.foodyou.common.domain.food.forceWeight
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.toQuantity
 import com.maksimowiczm.foodyou.common.domain.food.type
@@ -12,6 +13,8 @@ import com.maksimowiczm.foodyou.common.domain.milliliters
 import com.maksimowiczm.foodyou.common.domain.ounces
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.bread
+import com.maksimowiczm.foodyou.stash.breadFood
+import com.maksimowiczm.foodyou.stash.inGrams
 import com.maksimowiczm.foodyou.stash.packages
 import com.maksimowiczm.foodyou.stash.servings
 import com.maksimowiczm.foodyou.stash.weight
@@ -19,6 +22,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -100,7 +104,7 @@ class BatchTest {
 
         assertEquals(
             listOf(
-                BatchAmountTakenEvent(batch.id, entryId, 200.grams, addedAt),
+                BatchAmountTakenEvent(batch.id, entryId, inGrams(200.0), addedAt),
                 BatchArchivedEvent(batch.id),
             ),
             events,
@@ -149,7 +153,7 @@ class BatchTest {
     fun correct_entryRaisedAfterwards_takesOnlyWhatIsReallyLeft() {
         val batch = breadBatch(500.0).handle(take(300.0)).handle(correct(20.0)).handle(take(400.0))
 
-        assertEquals(320.grams, batch.taken.getValue(entryId).amount)
+        assertEquals(inGrams(320.0), batch.taken.getValue(entryId).amount)
         assertEquals(BatchState.Archived, batch.state)
     }
 
@@ -160,7 +164,7 @@ class BatchTest {
 
         assertEquals(
             listOf(
-                BatchAmountCorrectedEvent(batch.id, weight(0.0), StashCorrectionReason.ThrownAway),
+                BatchAmountCorrectedEvent(batch.id, inGrams(0.0), StashCorrectionReason.ThrownAway),
                 BatchArchivedEvent(batch.id),
             ),
             batch.decide(command),
@@ -173,9 +177,38 @@ class BatchTest {
         val batch = breadBatch(500.0)
 
         assertEquals(
-            listOf<BatchEvent>(BatchAmountCorrectedEvent(batch.id, weight(700.0), reason = null)),
+            listOf<BatchEvent>(BatchAmountCorrectedEvent(batch.id, inGrams(700.0), reason = null)),
             batch.decide(correct(700.0)),
         )
+    }
+
+    @Test
+    fun correct_loweredWithAnOldPackageSize_keepsTheReason() {
+        val batch = breadBatch(packages(0.5)).handle(sizes(packageGrams = 400))
+
+        assertEquals(
+            listOf<BatchEvent>(
+                BatchAmountCorrectedEvent(
+                    batch.id,
+                    BatchAmount(packages = 0.4),
+                    StashCorrectionReason.ThrownAway,
+                )
+            ),
+            batch.decide(correct(packages(0.4))),
+        )
+    }
+
+    @Test
+    fun correct_inPackagesTheBatchCannotCount_keepsTheirWeight() {
+        val withoutSize = breadBatch(packages(2.0)).handle(sizes())
+
+        listOf(breadBatch(1000.0), withoutSize).forEach { batch ->
+            val events = batch.decide(correct(packages(0.5)))
+
+            val corrected = assertIs<BatchAmountCorrectedEvent>(events.single())
+            assertEquals(inGrams(250.0), corrected.amountLeft)
+            assertEquals(weight(250.0), batch.handle(correct(packages(0.5))).amountLeft)
+        }
     }
 
     @Test
@@ -185,6 +218,97 @@ class BatchTest {
         assertEquals(emptyList(), batch.decide(correct(400.0)))
         assertEquals(emptyList(), batch.handle(correct(150.0)).decide(correct(150.0)))
     }
+
+    @Test
+    fun changeFood_newPackageSize_changesPackagesAndNotGrams() {
+        val batch =
+            breadBatch(packages(2.0))
+                .handle(take(BatchAmount(packages = 0.5)))
+                .handle(take(BatchAmount(packages = 0.25, grams = 100.0), FoodDiaryEntryId()))
+
+        val events = batch.decide(sizes(packageGrams = 400))
+
+        val resized = FoodSnapshotQuantity.Package(2.0, null, 400.grams.toAbsoluteQuantity())
+        assertEquals(listOf<BatchEvent>(BatchFoodChangedEvent(batch.id, bread(resized))), events)
+        assertEquals(525.0, batch.gramsLeft)
+        assertEquals(400.0, batch.handle(sizes(packageGrams = 400)).gramsLeft)
+    }
+
+    @Test
+    fun changeFood_newServingSize_changesServingsAndNotPackages() {
+        val batch =
+            breadBatch(packagesWithServings)
+                .handle(take(BatchAmount(servings = 3.0)))
+                .handle(take(BatchAmount(packages = 0.5), FoodDiaryEntryId()))
+
+        assertEquals(600.0, batch.gramsLeft)
+        assertEquals(540.0, batch.handle(sizes(500, servingGrams = 70)).gramsLeft)
+    }
+
+    @Test
+    fun changeFood_sizeRemoved_keepsTheWeightAndNoLongerCounts() {
+        val batch =
+            breadBatch(packagesWithServings)
+                .handle(take(BatchAmount(packages = 0.5, servings = 1.0)))
+                .handle(sizes(packageGrams = 400, servingGrams = 50))
+        assertEquals(550.0, batch.gramsLeft)
+
+        val withoutServings = batch.handle(sizes(packageGrams = 400))
+        val withoutBoth = withoutServings.handle(sizes())
+
+        assertEquals(1150.0, withoutServings.handle(sizes(packageGrams = 800)).gramsLeft)
+        assertEquals(weight(550.0), withoutBoth.amountLeft)
+        assertEquals(550.0, withoutBoth.handle(sizes(800, servingGrams = 70)).gramsLeft)
+    }
+
+    @Test
+    fun changeFood_batchAddedByWeight_changesOnlyTheFood() {
+        val batch = breadBatch(500.0).handle(take(100.0))
+        val renamed = breadFood.copy(brand = "Bakery")
+
+        val changed =
+            batch.handle(BatchCommand.ChangeFood(renamed, null, 400.grams.toAbsoluteQuantity()))
+
+        assertEquals(renamed, changed.snapshot.snapshot)
+        assertEquals(400.0, changed.gramsLeft)
+        assertEquals(batch.taken, changed.taken)
+    }
+
+    @Test
+    fun changeFood_nothingChangedOrClosed_producesNoEvents() {
+        val batch = breadBatch(packages(1.0))
+        val usedUp = batch.handle(take(BatchAmount(packages = 1.0)))
+
+        assertEquals(emptyList(), batch.decide(sizes(packageGrams = 500)))
+        assertEquals(emptyList(), usedUp.decide(sizes(packageGrams = 400)))
+    }
+
+    @Test
+    fun setTaken_mixCappedByWhatIsLeft_scalesPackagesAndGramsAlike() {
+        val batch = breadBatch(packages(1.0))
+
+        val taken = batch.handle(take(BatchAmount(packages = 1.0, grams = 500.0))).taken
+
+        assertEquals(BatchAmount(packages = 0.5, grams = 250.0), taken.values.single().amount)
+    }
+
+    /** Two packages of 500 g with servings of 50 g. */
+    private val packagesWithServings =
+        FoodSnapshotQuantity.Package(
+            2.0,
+            50.grams.toAbsoluteQuantity(),
+            500.grams.toAbsoluteQuantity(),
+        )
+
+    private fun sizes(packageGrams: Int? = null, servingGrams: Int? = null) =
+        BatchCommand.ChangeFood(
+            food = breadFood,
+            servingQuantity = servingGrams?.grams?.toAbsoluteQuantity(),
+            packageQuantity = packageGrams?.grams?.toAbsoluteQuantity(),
+        )
+
+    private val Batch.gramsLeft: Double
+        get() = amountLeft.absoluteQuantity.forceWeight().grams
 
     @Test
     fun goneWhenLeft_lowerAmount_isTheDifferenceInTheUnitOfTheBatch() {
@@ -245,15 +369,22 @@ class BatchTest {
         }
     }
 
-    private fun correct(grams: Double) =
-        BatchCommand.Correct(weight(grams), StashCorrectionReason.ThrownAway)
+    private fun correct(grams: Double) = correct(weight(grams))
+
+    private fun correct(amountLeft: FoodSnapshotQuantity) =
+        BatchCommand.Correct(amountLeft, StashCorrectionReason.ThrownAway)
 
     private val entryId = FoodDiaryEntryId()
 
-    private fun take(grams: Double, id: FoodDiaryEntryId = entryId) =
-        BatchCommand.SetTaken(id, TakenFood(grams.grams, addedAt))
+    private fun take(grams: Double, id: FoodDiaryEntryId = entryId) = take(inGrams(grams), id)
 
-    private fun breadBatch(grams: Double) = Batch(BatchId(), StashId(), bread(grams), addedAt)
+    private fun take(amount: BatchAmount, id: FoodDiaryEntryId = entryId) =
+        BatchCommand.SetTaken(id, TakenFood(amount, addedAt))
+
+    private fun breadBatch(grams: Double) = breadBatch(weight(grams))
+
+    private fun breadBatch(quantity: FoodSnapshotQuantity) =
+        Batch(BatchId(), StashId(), bread(quantity), addedAt)
 
     private fun Batch.handle(command: BatchCommand): Batch =
         assertNotNull(decide(command).fold(this as Batch?) { state, event -> state.apply(event) })

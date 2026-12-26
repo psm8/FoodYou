@@ -10,7 +10,6 @@ import com.maksimowiczm.foodyou.common.domain.food.forceWeight
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.domain.milligrams
 import com.maksimowiczm.foodyou.common.domain.milliliters
-import com.maksimowiczm.foodyou.common.domain.sum
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
@@ -25,7 +24,7 @@ internal val negligibleWeight = 1.milligrams
 internal fun isShortage(grams: Double): Boolean = grams > negligibleWeight.grams
 
 /** What a diary entry took from a batch, and when that entry was eaten. */
-data class TakenFood(val amount: Weight, val entryTimestamp: Instant)
+data class TakenFood(val amount: BatchAmount, val entryTimestamp: Instant)
 
 enum class BatchState {
     Open,
@@ -35,8 +34,9 @@ enum class BatchState {
 
 /**
  * [snapshot] holds the food and the amount added, in the unit the user typed. [taken] holds what
- * each diary entry took. An entry that gave everything back stays in it with zero. [correctedGrams]
- * is what stash corrections added, negative when they removed food.
+ * each diary entry took. An entry that gave everything back stays in it with zero. [start] is the
+ * amount that [taken] is subtracted from: the amount added, until a correction shows it was
+ * another.
  */
 data class Batch(
     val id: BatchId,
@@ -44,41 +44,47 @@ data class Batch(
     val snapshot: MeasuredFoodSnapshot,
     val addedAt: Instant,
     val taken: Map<FoodDiaryEntryId, TakenFood> = emptyMap(),
-    val correctedGrams: Double = 0.0,
+    val start: BatchAmount = snapshot.quantity.amountIn(snapshot.quantity),
     val state: BatchState = BatchState.Open,
 ) {
     /** Entries, corrections and moves no longer change a closed batch. It keeps what was taken. */
     val isClosed: Boolean
         get() = state != BatchState.Open
 
-    private val weightAdded: Weight
-        get() = snapshot.quantity.absoluteQuantity.forceWeight()
+    internal val weightLeft: Weight
+        get() = (weightOf(start).grams - weightOf(takenInTotal).grams).coerceAtLeast(0.0).grams
 
-    private val weightLeft: Weight
-        get() = weightLeftAfter(taken)
+    private val takenInTotal: BatchAmount
+        get() = taken.values.map { it.amount }.sum()
+
+    internal fun weightOf(amount: BatchAmount): Weight = amount.weightIn(snapshot.quantity)
+
+    internal fun takenBy(diaryEntryId: FoodDiaryEntryId): Weight =
+        weightOf(taken[diaryEntryId]?.amount ?: BatchAmount())
 
     /** The amount left, in the unit the batch was added in. */
     val amountLeft: FoodSnapshotQuantity
         get() = snapshot.quantity.withWeight(weightLeft)
 
-    val isUsedUp: Boolean
+    /** Also true for an open batch when its food got smaller than what entries took. */
+    val hasNothingLeft: Boolean
         get() = weightLeft <= negligibleWeight
 
     /** What is left, plus what the entry already took. */
-    fun availableTo(diaryEntryId: FoodDiaryEntryId): Weight = weightLeftAfter(taken - diaryEntryId)
+    fun availableTo(diaryEntryId: FoodDiaryEntryId): Weight = weightLeft + takenBy(diaryEntryId)
 
     /** This batch with exactly [amountLeft] left, whatever entries took before. */
-    internal fun correctedTo(amountLeft: FoodSnapshotQuantity): Batch =
-        copy(
-            correctedGrams =
-                amountLeft.absoluteQuantity.forceWeight().grams - uncorrectedGramsAfter(taken)
+    internal fun correctedTo(amountLeft: BatchAmount): Batch =
+        copy(start = amountLeft + takenInTotal)
+
+    internal fun withFood(changed: MeasuredFoodSnapshot): Batch {
+        fun BatchAmount.resized() = resized(before = snapshot.quantity, after = changed.quantity)
+        return copy(
+            snapshot = changed,
+            start = start.resized(),
+            taken = taken.mapValues { (_, food) -> food.copy(amount = food.amount.resized()) },
         )
-
-    private fun weightLeftAfter(taken: Map<FoodDiaryEntryId, TakenFood>): Weight =
-        (uncorrectedGramsAfter(taken) + correctedGrams).coerceAtLeast(0.0).grams
-
-    private fun uncorrectedGramsAfter(taken: Map<FoodDiaryEntryId, TakenFood>): Double =
-        weightAdded.grams - taken.values.map { it.amount }.sum().grams
+    }
 }
 
 /** The food that is gone when only [left] is left, or null when nothing is. */
@@ -140,6 +146,9 @@ fun Batch?.decide(command: BatchCommand): List<BatchEvent> =
 
         is BatchCommand.Correct -> if (this == null || isClosed) emptyList() else correct(command)
 
+        is BatchCommand.ChangeFood ->
+            if (this == null || isClosed) emptyList() else changeFood(command)
+
         is BatchCommand.Move ->
             if (this == null || isClosed || stashId == command.stashId) emptyList()
             else listOf(BatchMovedEvent(id, command.stashId))
@@ -150,23 +159,27 @@ fun Batch?.decide(command: BatchCommand): List<BatchEvent> =
     }
 
 private fun Batch.setTaken(diaryEntryId: FoodDiaryEntryId, wanted: TakenFood): List<BatchEvent> {
-    val possible = wanted.copy(amount = minOf(wanted.amount, availableTo(diaryEntryId)))
+    val weight = minOf(weightOf(wanted.amount), availableTo(diaryEntryId))
+    val possible = wanted.copy(amount = wanted.amount.scaledTo(weight, snapshot.quantity))
     if (possible == taken[diaryEntryId]) return emptyList()
 
     val event = BatchAmountTakenEvent(id, diaryEntryId, possible.amount, possible.entryTimestamp)
-    return archivedIfUsedUpBy(event)
+    // A smaller package can leave nothing in the batch, but only taking food archives it.
+    val takesMore = isShortage(weight.grams - takenBy(diaryEntryId).grams)
+    return if (takesMore) archivedIfUsedUpBy(event) else listOf(event)
 }
 
 private fun Batch.correct(command: BatchCommand.Correct): List<BatchEvent> {
-    if (correctedTo(command.amountLeft) == this) return emptyList()
+    val typed = command.amountLeft.amountIn(snapshot.quantity)
+    val typedWeight = weightOf(typed)
+    if (typedWeight isAboutAsMuchAs weightLeft) return emptyList()
 
-    val isLowered = goneWhenLeft(command.amountLeft) != null
-    val reason = command.reason.takeIf { isLowered }
-    return archivedIfUsedUpBy(BatchAmountCorrectedEvent(id, command.amountLeft, reason))
+    val reason = command.reason.takeIf { typedWeight < weightLeft }
+    return archivedIfUsedUpBy(BatchAmountCorrectedEvent(id, typed, reason))
 }
 
 private fun Batch.archivedIfUsedUpBy(event: BatchEvent): List<BatchEvent> {
-    val isUsedUp = checkNotNull(apply(event)).isUsedUp
+    val isUsedUp = checkNotNull(apply(event)).hasNothingLeft
     return if (isUsedUp) listOf(event, BatchArchivedEvent(id)) else listOf(event)
 }
 
@@ -187,6 +200,8 @@ fun Batch?.apply(event: BatchEvent): Batch? =
             )
 
         is BatchAmountCorrectedEvent -> this?.correctedTo(event.amountLeft)
+
+        is BatchFoodChangedEvent -> this?.withFood(event.snapshot)
 
         is BatchArchivedEvent -> this?.copy(state = BatchState.Archived)
 

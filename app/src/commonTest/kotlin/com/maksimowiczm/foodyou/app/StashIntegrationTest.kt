@@ -6,6 +6,7 @@ import androidx.sqlite.execSQL
 import com.maksimowiczm.foodyou.app.infrastructure.room.ReadModelDatabase
 import com.maksimowiczm.foodyou.app.infrastructure.room.ReadModelDatabase.Companion.buildDatabase
 import com.maksimowiczm.foodyou.capabilities.foodbrowsing.userfood.SearchDao
+import com.maksimowiczm.foodyou.common.domain.DeleteStrategy
 import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
@@ -31,11 +32,13 @@ import com.maksimowiczm.foodyou.stash.domain.StashCorrectionReason
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import com.maksimowiczm.foodyou.stash.domain.StashSource
+import com.maksimowiczm.foodyou.stash.domain.withWeight
 import com.maksimowiczm.foodyou.userproduct.application.UserProductService
 import com.maksimowiczm.foodyou.userproduct.domain.UserProduct
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductBarcode
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductCommand
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
+import com.maksimowiczm.foodyou.userproduct.domain.toSnapshot
 import com.maksimowiczm.foodyou.userrecipe.application.UserRecipeService
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipe
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeCommand
@@ -344,6 +347,88 @@ class StashIntegrationTest {
             assertEquals(bread(250.0), diaryService.observe(fromOpen).first()?.snapshot)
         }
     }
+
+    @Test
+    fun correcting_a_package_size_changes_the_open_batch() = runTest {
+        runKoin {
+            val productService: UserProductService = get()
+            val product = loaf()
+            val loaf = product.toMeasuredSnapshot()
+            productService.handle(product.id, UserProductCommand.Create(product))
+            get<StashService>().addFoods(listOf(loaf), stashId = null, addedAt = addedAt)
+            val synced = log(loaf.copy(quantity = loaf.quantity.withWeight(125.grams)))
+            log(loaf.copy(quantity = loaf.quantity.withWeight(125.grams)).anonymize())
+            waitForLeft(loaf.id to 250.0)
+
+            productService.handle(
+                product.id,
+                UserProductCommand.Update {
+                    it.copy(
+                        name = FoodName(fallback = "Rye loaf"),
+                        packageQuantity = 400.grams.toAbsoluteQuantity(),
+                    )
+                },
+            )
+
+            waitForLeft(loaf.id to 200.0)
+            val _ =
+                get<FoodDiaryService>().observe(synced).first {
+                    it?.snapshot?.quantity?.absoluteQuantity == 100.grams.toAbsoluteQuantity()
+                }
+            val batch = get<StashService>().observeBatches().first().single()
+            assertEquals(FoodName(fallback = "Rye loaf"), batch.snapshot.name)
+        }
+    }
+
+    @Test
+    fun deleting_a_product_removes_its_batches_and_keeps_the_diary_entry() = runTest {
+        runKoin {
+            val productService: UserProductService = get()
+            val stashService: StashService = get()
+            val diaryService: FoodDiaryService = get()
+            val product = loaf()
+            val loaf = product.toMeasuredSnapshot()
+            productService.handle(product.id, UserProductCommand.Create(product))
+            stashService.addFoods(listOf(loaf, bread), stashId = null, addedAt = addedAt)
+            val food = loaf.copy(quantity = loaf.quantity.withWeight(125.grams)).anonymize()
+            val entryId = log(food)
+            waitForLeft(loaf.id to 375.0, bread.id to 1000.0)
+            val foodId = FoodSnapshotId.UserProduct(product.id.value)
+            assertEquals(true, stashService.observeHasFood(foodId).first())
+
+            productService.handle(product.id, UserProductCommand.Remove(DeleteStrategy.Delete))
+
+            waitForLeft(bread.id to 1000.0)
+            assertEquals(false, stashService.observeHasFood(foodId).first())
+            val used = stashService.observeStashesFor(entryId).first().batches
+            assertEquals(
+                listOf(BatchState.Removed),
+                used.filter { entryId in it.taken }.map { it.state },
+            )
+            assertEquals(food, diaryService.observe(entryId).first()?.snapshot)
+        }
+    }
+
+    private fun loaf() =
+        UserProduct(
+            id = UserProductId(),
+            name = FoodName(fallback = "Loaf"),
+            brand = null,
+            barcode = null,
+            note = null,
+            image = null,
+            nutritionFacts = NutritionFacts(),
+            servingQuantity = null,
+            packageQuantity = 500.grams.toAbsoluteQuantity(),
+            isLiquid = false,
+        )
+
+    /** One package. */
+    private fun UserProduct.toMeasuredSnapshot() =
+        MeasuredFoodSnapshot(
+            toSnapshot(),
+            FoodSnapshotQuantity.Package(1.0, servingQuantity, checkNotNull(packageQuantity)),
+        )
 
     /** Oldest batch first. */
     private suspend fun Koin.waitForPackagesInEach(vararg packages: Double) {
