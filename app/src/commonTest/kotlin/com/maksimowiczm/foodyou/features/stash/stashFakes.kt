@@ -59,7 +59,10 @@ internal class FakeBatchRepository : BatchRepository {
         batches.value.values.filter { it.stashId == stashId }
 
     override suspend fun findOf(foodId: FoodSnapshotId.Tracked): List<Batch> =
-        batches.value.values.filter { it.snapshot.id == foodId }
+        batches.value.values.filter {
+            (it.snapshot.id as? FoodSnapshotId.Anonymous)?.trackedId == foodId ||
+                it.snapshot.id == foodId
+        }
 
     override suspend fun save(batch: Batch) = batches.update { it + (batch.id to batch) }
 }

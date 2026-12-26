@@ -8,6 +8,7 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCreatedEntryEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryDeletedEntryEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntrySnapshotChangedEntryEvent
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryTimestampChangedEntryEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.QuickFoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.QuickFoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
@@ -28,6 +29,7 @@ import com.maksimowiczm.foodyou.stash.weight
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.datetime.LocalDate
@@ -179,6 +181,23 @@ class StashFoodDiarySynchronizerTest {
         synchronizer.handle(FoodDiaryEntrySnapshotChangedEntryEvent(id, bread(300.0)))
 
         assertEquals(listOf(weight(350.0)), left())
+    }
+
+    @Test
+    fun edit_dayAndThenTimeAnnouncedOutOfOrder_givesTheFoodBack() = runStashTest {
+        add(bread(500.0))
+        val id = log(bread(200.0))
+        test.runCurrent()
+        val beforeThePurchase = monday - 7.days
+        val dayChanged = FoodDiaryEntryTimestampChangedEntryEvent(id, beforeThePurchase)
+        val timeChanged =
+            FoodDiaryEntryTimestampChangedEntryEvent(id, beforeThePurchase + 1.minutes)
+        eventStore.publish("FoodDiaryEntry-${id.id}", listOf(dayChanged, timeChanged))
+
+        synchronizer.handle(timeChanged)
+        synchronizer.handle(dayChanged)
+
+        assertEquals(listOf(weight(500.0)), left())
     }
 
     @Test

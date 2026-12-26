@@ -11,6 +11,7 @@ import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.event.DomainEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.domain.BatchAddedEvent
+import com.maksimowiczm.foodyou.stash.domain.BatchAmount
 import com.maksimowiczm.foodyou.stash.domain.BatchAmountCorrectedEvent
 import com.maksimowiczm.foodyou.stash.domain.BatchAmountTakenEvent
 import com.maksimowiczm.foodyou.stash.domain.BatchArchivedEvent
@@ -18,7 +19,6 @@ import com.maksimowiczm.foodyou.stash.domain.BatchFoodChangedEvent
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.BatchMovedEvent
 import com.maksimowiczm.foodyou.stash.domain.BatchRemovedEvent
-import com.maksimowiczm.foodyou.stash.domain.ResizedTakenFood
 import com.maksimowiczm.foodyou.stash.domain.StashCorrectionReason
 import com.maksimowiczm.foodyou.stash.domain.StashCreatedEvent
 import com.maksimowiczm.foodyou.stash.domain.StashDeletedEvent
@@ -118,7 +118,7 @@ class StashEventMappingTest {
             BatchAmountTakenEvent(
                 batchId = batchId,
                 diaryEntryId = FoodDiaryEntryId(Uuid.parse("33333333-3333-3333-3333-333333333333")),
-                amount = 200.grams,
+                amount = BatchAmount(packages = 0.5, servings = 2.0, grams = 30.0),
                 entryTimestamp = Instant.parse("2026-01-10T12:00:00Z"),
             )
 
@@ -129,7 +129,7 @@ class StashEventMappingTest {
                     "type": "com.maksimowiczm.foodyou.stash.domain.BatchAmountTakenEvent",
                     "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
                     "diaryEntryId": {"id": "33333333-3333-3333-3333-333333333333"},
-                    "amount": {"grams": 200.0, "unit": "Grams"},
+                    "amount": {"packages": 0.5, "servings": 2.0, "grams": 30.0},
                     "entryTimestamp": {"epochSeconds": 1768046400}
                 }
                 """,
@@ -273,13 +273,6 @@ class StashEventMappingTest {
                             ),
                         quantity = FoodSnapshotQuantity.Weight(400.grams, null, null),
                     ),
-                resizedTaken =
-                    listOf(
-                        ResizedTakenFood(
-                            FoodDiaryEntryId(Uuid.parse("33333333-3333-3333-3333-333333333333")),
-                            factor = 0.8,
-                        )
-                    ),
             ),
             """
             {
@@ -299,13 +292,7 @@ class StashEventMappingTest {
                         "type": "com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity.Weight",
                         "absoluteWeight": {"grams": 400.0, "unit": "Grams"}
                     }
-                },
-                "resizedTaken": [
-                    {
-                        "diaryEntryId": {"id": "33333333-3333-3333-3333-333333333333"},
-                        "factor": 0.8
-                    }
-                ]
+                }
             }
             """,
         )

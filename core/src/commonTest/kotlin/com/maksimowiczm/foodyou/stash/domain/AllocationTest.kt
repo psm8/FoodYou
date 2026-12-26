@@ -8,6 +8,7 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.bread
 import com.maksimowiczm.foodyou.stash.cheese
+import com.maksimowiczm.foodyou.stash.inGrams
 import com.maksimowiczm.foodyou.stash.packages
 import com.maksimowiczm.foodyou.stash.profile
 import com.maksimowiczm.foodyou.stash.recipe
@@ -35,8 +36,8 @@ class AllocationTest {
         val homeFirst = allocate(entry(bread(200.0)), listOf(home, work), listOf(atWork, atHome))
         val workFirst = allocate(entry(bread(200.0)), listOf(work, home), listOf(atWork, atHome))
 
-        assertEquals(mapOf(atHome.id to 200.grams), homeFirst.taken)
-        assertEquals(mapOf(atWork.id to 200.grams), workFirst.taken)
+        assertEquals(mapOf(atHome.id to inGrams(200.0)), homeFirst.taken)
+        assertEquals(mapOf(atWork.id to inGrams(200.0)), workFirst.taken)
     }
 
     @Test
@@ -47,7 +48,7 @@ class AllocationTest {
         val allocation =
             allocate(entry(bread(200.0)), listOf(home, work), listOf(cheeseAtHome, atWork))
 
-        assertEquals(mapOf(atWork.id to 200.grams), allocation.taken)
+        assertEquals(mapOf(atWork.id to inGrams(200.0)), allocation.taken)
     }
 
     @Test
@@ -57,7 +58,10 @@ class AllocationTest {
 
         val allocation = allocate(entry(bread(200.0)), listOf(home, work), listOf(atHome, atWork))
 
-        assertEquals(Allocation(mapOf(atHome.id to 100.grams), missing = 100.grams), allocation)
+        assertEquals(
+            Allocation(mapOf(atHome.id to inGrams(100.0)), missing = 100.grams),
+            allocation,
+        )
     }
 
     @Test
@@ -68,7 +72,10 @@ class AllocationTest {
         val allocation = allocate(entry(bread(150.0)), listOf(home), listOf(newer, older))
 
         assertEquals(
-            Allocation(mapOf(older.id to 100.grams, newer.id to 50.grams), missing = 0.grams),
+            Allocation(
+                mapOf(older.id to inGrams(100.0), newer.id to inGrams(50.0)),
+                missing = 0.grams,
+            ),
             allocation,
         )
     }
@@ -105,7 +112,7 @@ class AllocationTest {
                 TimeZone.UTC,
             )
 
-        assertEquals(mapOf(batch.id to 200.grams), inWarsaw.taken)
+        assertEquals(mapOf(batch.id to inGrams(200.0)), inWarsaw.taken)
         assertEquals(Allocation(emptyMap(), missing = 0.grams), inUtc)
     }
 
@@ -116,7 +123,7 @@ class AllocationTest {
         val entry = entry(bread(200.0), timestamp = eatenAt)
         val batch =
             batch(bread(500.0), home, addedAt = Instant.parse("2026-01-06T21:00:00Z"))
-                .copy(taken = mapOf(entry.id to TakenFood(200.grams, eatenAt)))
+                .copy(taken = mapOf(entry.id to TakenFood(inGrams(200.0), eatenAt)))
         fun inTokyo(edited: FoodDiaryEntry) =
             allocate(
                 edited,
@@ -129,7 +136,7 @@ class AllocationTest {
         val lowered = inTokyo(entry.copy(snapshot = bread(100.0)))
         val moved = inTokyo(entry.copy(timestamp = eatenAt - 1.hours))
 
-        assertEquals(mapOf(batch.id to 100.grams), lowered.taken)
+        assertEquals(mapOf(batch.id to inGrams(100.0)), lowered.taken)
         assertEquals(emptyMap(), moved.taken)
     }
 
@@ -140,7 +147,7 @@ class AllocationTest {
 
         val allocation = allocate(entry(drunk), listOf(home), listOf(batch))
 
-        assertEquals(mapOf(batch.id to 200.grams), allocation.taken)
+        assertEquals(mapOf(batch.id to inGrams(200.0)), allocation.taken)
     }
 
     @Test
@@ -149,7 +156,7 @@ class AllocationTest {
 
         val allocation = allocate(entry(bread(200.0).anonymize()), listOf(home), listOf(batch))
 
-        assertEquals(mapOf(batch.id to 200.grams), allocation.taken)
+        assertEquals(mapOf(batch.id to inGrams(200.0)), allocation.taken)
     }
 
     @Test
@@ -169,7 +176,7 @@ class AllocationTest {
 
         val allocation = allocate(entry(toast(150.0)), listOf(home), listOf(batch))
 
-        assertEquals(Allocation(mapOf(batch.id to 100.grams), missing = 0.grams), allocation)
+        assertEquals(Allocation(mapOf(batch.id to inGrams(100.0)), missing = 0.grams), allocation)
     }
 
     @Test
@@ -189,10 +196,10 @@ class AllocationTest {
             )
 
         assertEquals(
-            mapOf(breadAtHome.id to 200.grams, cheeseAtWork.id to 100.grams),
+            mapOf(breadAtHome.id to inGrams(200.0), cheeseAtWork.id to inGrams(100.0)),
             automatic.taken,
         )
-        assertEquals(mapOf(cheeseAtWork.id to 100.grams), fromWork.taken)
+        assertEquals(mapOf(cheeseAtWork.id to inGrams(100.0)), fromWork.taken)
     }
 
     @Test
@@ -207,7 +214,7 @@ class AllocationTest {
                 listOf(breadAtHome, dishAtWork),
             )
 
-        assertEquals(mapOf(dishAtWork.id to 300.grams), allocation.taken)
+        assertEquals(mapOf(dishAtWork.id to BatchAmount(servings = 1.0)), allocation.taken)
     }
 
     @Test
@@ -217,7 +224,7 @@ class AllocationTest {
 
         val allocation = allocate(entry(toast(300.0)), listOf(home), listOf(dish, bread))
 
-        assertEquals(Allocation(mapOf(dish.id to 200.grams), missing = 100.grams), allocation)
+        assertEquals(Allocation(mapOf(dish.id to inGrams(200.0)), missing = 100.grams), allocation)
     }
 
     @Test
@@ -234,7 +241,7 @@ class AllocationTest {
                 TimeZone.UTC,
             )
 
-        assertEquals(mapOf(bread.id to 200.grams), allocation.taken)
+        assertEquals(mapOf(bread.id to inGrams(200.0)), allocation.taken)
     }
 
     @Test
@@ -245,7 +252,7 @@ class AllocationTest {
         val allocation =
             allocate(entry(bread(200.0), monday), listOf(home, work), listOf(atHome, atWork))
 
-        assertEquals(mapOf(atWork.id to 200.grams), allocation.taken)
+        assertEquals(mapOf(atWork.id to inGrams(200.0)), allocation.taken)
     }
 
     @Test
@@ -258,7 +265,10 @@ class AllocationTest {
 
         val allocation = allocate(entry(plate), listOf(home), listOf(nested, bread, cheese))
 
-        assertEquals(mapOf(nested.id to 300.grams, bread.id to 100.grams), allocation.taken)
+        assertEquals(
+            mapOf(nested.id to inGrams(300.0), bread.id to inGrams(100.0)),
+            allocation.taken,
+        )
     }
 
     @Test
@@ -268,7 +278,7 @@ class AllocationTest {
 
         val allocation = allocate(entry(plate), listOf(home), listOf(nested))
 
-        assertEquals(mapOf(nested.id to 250.grams), allocation.taken)
+        assertEquals(mapOf(nested.id to inGrams(250.0)), allocation.taken)
     }
 
     @Test
@@ -278,7 +288,7 @@ class AllocationTest {
 
         val allocation = allocate(entry(plate), listOf(home), listOf(batch))
 
-        assertEquals(Allocation(mapOf(batch.id to 250.grams), missing = 50.grams), allocation)
+        assertEquals(Allocation(mapOf(batch.id to inGrams(250.0)), missing = 50.grams), allocation)
     }
 
     @Test
@@ -290,7 +300,7 @@ class AllocationTest {
 
         val allocation = allocate(entry(drink), listOf(home), listOf(batch))
 
-        assertEquals(Allocation(mapOf(batch.id to 100.grams), missing = 100.grams), allocation)
+        assertEquals(Allocation(mapOf(batch.id to inGrams(100.0)), missing = 100.grams), allocation)
     }
 
     @Test
@@ -301,7 +311,10 @@ class AllocationTest {
 
         val allocation = allocate(entry(plate), listOf(home), listOf(nested, bread))
 
-        assertEquals(mapOf(nested.id to 300.grams, bread.id to 100.grams), allocation.taken)
+        assertEquals(
+            mapOf(nested.id to inGrams(300.0), bread.id to inGrams(100.0)),
+            allocation.taken,
+        )
     }
 
     @Test
@@ -328,7 +341,7 @@ class AllocationTest {
                 TimeZone.UTC,
             )
 
-        assertEquals(Allocation(mapOf(picked.id to 100.grams), missing = 50.grams), allocation)
+        assertEquals(Allocation(mapOf(picked.id to inGrams(100.0)), missing = 50.grams), allocation)
     }
 
     private fun allocate(entry: FoodDiaryEntry, stashes: List<Stash>, batches: List<Batch>) =

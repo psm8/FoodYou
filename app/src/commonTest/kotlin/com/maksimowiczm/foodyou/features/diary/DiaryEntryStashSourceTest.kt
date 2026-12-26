@@ -32,6 +32,7 @@ import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealAddedEvent
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.stash.application.StashService
+import com.maksimowiczm.foodyou.stash.domain.BatchAmount
 import com.maksimowiczm.foodyou.stash.domain.BatchAmountTakenEvent
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
@@ -153,7 +154,7 @@ class DiaryEntryStashSourceTest {
 
         val (chosen, taken, changed) = eventStore.stored.takeLast(3)
         assertEquals(StashSourceChosenEvent(id, work, emptySet()), chosen)
-        assertEquals(200.grams, (taken as BatchAmountTakenEvent).amount)
+        assertEquals(BatchAmount(grams = 200.0), (taken as BatchAmountTakenEvent).amount)
         assertEquals(FoodDiaryEntrySnapshotChangedEntryEvent(id, bread(200)), changed)
     }
 

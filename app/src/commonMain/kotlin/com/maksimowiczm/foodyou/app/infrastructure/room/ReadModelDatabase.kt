@@ -71,7 +71,9 @@ internal abstract class ReadModelDatabase :
                             `foodId` TEXT,
                             `snapshot` TEXT NOT NULL,
                             `addedAtEpochMs` INTEGER NOT NULL,
-                            `correctedGrams` REAL NOT NULL,
+                            `start_packages` REAL NOT NULL,
+                            `start_servings` REAL NOT NULL,
+                            `start_grams` REAL NOT NULL,
                             `state` TEXT NOT NULL,
                             PRIMARY KEY(`batchId`)
                         )
@@ -79,11 +81,18 @@ internal abstract class ReadModelDatabase :
                     )
                     connection.execSQL(
                         """
+                        CREATE INDEX IF NOT EXISTS `index_StashBatch_foodId`
+                        ON `StashBatch` (`foodId`)
+                        """
+                    )
+                    connection.execSQL(
+                        """
                         CREATE TABLE IF NOT EXISTS `StashBatchTaken` (
                             `batchId` TEXT NOT NULL,
                             `diaryEntryId` TEXT NOT NULL,
-                            `grams` REAL NOT NULL,
-                            `gramsBeforeCorrection` REAL NOT NULL,
+                            `taken_packages` REAL NOT NULL,
+                            `taken_servings` REAL NOT NULL,
+                            `taken_grams` REAL NOT NULL,
                             `entryTimestamp` TEXT NOT NULL,
                             PRIMARY KEY(`batchId`, `diaryEntryId`)
                         )

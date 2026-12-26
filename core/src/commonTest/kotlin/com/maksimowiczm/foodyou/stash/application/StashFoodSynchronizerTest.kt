@@ -15,8 +15,10 @@ import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralProduct
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralProductId
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralProductUpdatedEvent
 import com.maksimowiczm.foodyou.fooddatacentral.domain.toSnapshot
+import com.maksimowiczm.foodyou.fooddiary.application.FoodDataCentralFoodDiarySynchronizer
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryProductSynchronizer
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryRecipeSynchronizer
+import com.maksimowiczm.foodyou.fooddiary.application.OpenFoodFactsFoodDiarySynchronizer
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsProduct
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsProductId
@@ -25,10 +27,11 @@ import com.maksimowiczm.foodyou.openfoodfacts.domain.toSnapshot
 import com.maksimowiczm.foodyou.stash.StashFixture
 import com.maksimowiczm.foodyou.stash.cheese
 import com.maksimowiczm.foodyou.stash.domain.Batch
+import com.maksimowiczm.foodyou.stash.domain.BatchAmount
 import com.maksimowiczm.foodyou.stash.domain.BatchState
 import com.maksimowiczm.foodyou.stash.domain.StashCorrectionReason
 import com.maksimowiczm.foodyou.stash.domain.StashSource
-import com.maksimowiczm.foodyou.stash.domain.goneWhenLeft
+import com.maksimowiczm.foodyou.stash.friday
 import com.maksimowiczm.foodyou.stash.monday
 import com.maksimowiczm.foodyou.stash.runStashTest
 import com.maksimowiczm.foodyou.stash.weight
@@ -47,10 +50,15 @@ import com.maksimowiczm.foodyou.userrecipe.domain.toSnapshot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
 
-/** Food edits in, what is left in the stash out. Each test runs with both orders of the events. */
+/**
+ * Food edits in, what is left in the stash out. With a diary entry, a test runs with both orders of
+ * the events.
+ */
 class StashFoodSynchronizerTest {
     private enum class First {
         Diary,
@@ -126,11 +134,25 @@ class StashFoodSynchronizerTest {
             when (event) {
                 is UserProductEvent -> FoodDiaryProductSynchronizer(diary).handle(event)
                 is UserRecipeEvent -> FoodDiaryRecipeSynchronizer(diary).handle(event)
-                else -> Unit
+                is OpenFoodFactsProductUpdatedEvent ->
+                    OpenFoodFactsFoodDiarySynchronizer(diary).handle(event)
+                is FoodDataCentralProductUpdatedEvent ->
+                    FoodDataCentralFoodDiarySynchronizer(diary).handle(event)
+                else -> error("No synchronizer for $event")
             }
             test.runCurrent()
         }
-        val inStash: suspend () -> Unit = { StashFoodSynchronizer(stash, diary).handle(event) }
+        val inStash: suspend () -> Unit = {
+            when (event) {
+                is UserProductEvent -> StashProductSynchronizer(stash).handle(event)
+                is UserRecipeEvent -> StashRecipeSynchronizer(stash).handle(event)
+                is OpenFoodFactsProductUpdatedEvent ->
+                    StashOpenFoodFactsSynchronizer(stash).handle(event)
+                is FoodDataCentralProductUpdatedEvent ->
+                    StashFoodDataCentralSynchronizer(stash).handle(event)
+                else -> error("No synchronizer for $event")
+            }
+        }
 
         test.runCurrent()
         val both = listOf(inDiary, inStash)
@@ -177,16 +199,6 @@ class StashFoodSynchronizerTest {
     }
 
     @Test
-    fun resize_entryLoggedByWeight_keepsTheWeight() = runInBothOrders { first ->
-        add(loaf.packages(1.0))
-        log(loaf.weighing(250.0))
-
-        update(loafOf(400), first)
-
-        assertEquals(listOf(150.0), gramsLeft())
-    }
-
-    @Test
     fun resize_entryIsEditedAfterwards_takesPackagesOfTheNewSize() = runInBothOrders { first ->
         add(loaf.packages(1.0))
         val synced = log(loaf.packages(0.5))
@@ -223,19 +235,24 @@ class StashFoodSynchronizerTest {
 
     @Test
     fun resize_batchAddedByWeight_staysUnchanged() = runInBothOrders { first ->
-        listOf(true, false).forEach { isSynced ->
-            add(loaf.weighing(300.0))
-            val food = loaf.packages(0.5)
-            log(
-                if (isSynced) food else food.anonymize(),
-                source = StashSource.FromBatch(batches().last().id),
-            )
-        }
+        val (_, unsynced) =
+            listOf(true, false).map { isSynced ->
+                add(loaf.weighing(300.0))
+                val food = loaf.packages(0.5)
+                log(
+                    if (isSynced) food else food.anonymize(),
+                    source = StashSource.FromBatch(batches().last().id),
+                )
+            }
 
         listOf(400, 800).forEach {
             update(loafOf(it), first)
             assertEquals(listOf(50.0, 50.0), gramsLeft())
         }
+
+        // An edit takes the weight on the entry, which kept its own package size.
+        edit(unsynced) { it.copy(snapshot = loaf.packages(0.25).anonymize()) }
+        assertEquals(listOf(50.0, 175.0), gramsLeft())
     }
 
     @Test
@@ -248,7 +265,7 @@ class StashFoodSynchronizerTest {
 
         assertEquals(loafOf(800).packages(1.0), diary.observe(id).first()?.snapshot)
         assertEquals(listOf(weight(100.0)), left())
-        assertEquals(500.grams, usedBy(id).taken.getValue(id).amount)
+        assertEquals(BatchAmount(packages = 1.0), usedBy(id).taken.getValue(id).amount)
     }
 
     @Test
@@ -294,6 +311,76 @@ class StashFoodSynchronizerTest {
     }
 
     @Test
+    fun resize_entryDeletedAfterACorrection_countsTheReturnedPackages() = runInBothOrders { first ->
+        val id = halfEatenAndCorrected()
+        edit(id) { null }
+
+        update(loafOf(400), first)
+
+        assertEquals(320.0, gramsLeft().single(), absoluteTolerance = 1e-9)
+    }
+
+    @Test
+    fun resize_entryChangedToGramsAfterACorrection_countsBothInTheirOwnUnit() =
+        runInBothOrders { first ->
+            val id = halfEatenAndCorrected()
+            edit(id) { it.copy(snapshot = loaf.weighing(200.0)) }
+
+            update(loafOf(400), first)
+
+            assertEquals(120.0, gramsLeft().single(), absoluteTolerance = 1e-9)
+        }
+
+    /** 0.8 packages, of which the entry took 0.5. */
+    private suspend fun StashFixture.halfEatenAndCorrected(): FoodDiaryEntryId {
+        add(loaf.packages(1.0))
+        val id = log(loaf.packages(0.5))
+        val left = loaf.packages(0.3).quantity
+        stash.correctAmount(batches().single().id, left, StashCorrectionReason.WrongCount)
+        return id
+    }
+
+    @Test
+    fun resize_ingredientSinceRemovedFromTheRecipe_countsThePackagesTaken() =
+        runInBothOrders { first ->
+            add(loaf.packages(1.0))
+            log(recipe(loaf.packages(0.5), cheese(100.0)).servings(1.0))
+            announce(UserRecipeUpdatedEvent(recipe(cheese(100.0))), first)
+
+            update(loafOf(400), first)
+
+            assertEquals(listOf(200.0), gramsLeft())
+        }
+
+    @Test
+    fun edit_unsyncedEntrySyncedAgain_takesWhatTheEntryNowHolds() = runInBothOrders { first ->
+        val old = recipe(cheese(100.0))
+        val new = recipe(cheese(200.0))
+        add(cheese(500.0))
+        val id = log(old.servings(1.0).anonymize())
+        announce(UserRecipeUpdatedEvent(new), first)
+        assertEquals(listOf(400.0), gramsLeft())
+
+        edit(id) { it.copy(snapshot = new.servings(1.0)) }
+
+        assertEquals(listOf(300.0), gramsLeft())
+    }
+
+    @Test
+    fun edit_onlyTheTimeOfDayAfterAResize_takesNoMore() = runInBothOrders { first ->
+        add(loaf.weighing(1000.0))
+        val id = log(loaf.packages(1.0))
+        update(loafOf(1000), first)
+
+        edit(id) { it.copy(timestamp = friday + 1.minutes) }
+        assertEquals(listOf(500.0), gramsLeft())
+        assertEquals(friday + 1.minutes, usedBy(id).taken.getValue(id).entryTimestamp)
+
+        edit(id) { it.copy(timestamp = monday - 7.days) }
+        assertEquals(listOf(1000.0), gramsLeft())
+    }
+
+    @Test
     fun resize_packageSizeRemoved_keepsTheWeight() {
         listOf(null, 0.grams.toAbsoluteQuantity()).forEach { unknown ->
             runInBothOrders { first ->
@@ -331,18 +418,6 @@ class StashFoodSynchronizerTest {
             update(loaf.copy(packageQuantity = null), first)
 
             assertEquals(listOf(420.0), gramsLeft())
-        }
-
-    @Test
-    fun resize_unsyncedEntryOfABatchAddedByWeight_laterTakesTheWeightOnTheEntry() =
-        runInBothOrders { first ->
-            add(loaf.weighing(1000.0))
-            val id = log(loaf.packages(0.5).anonymize())
-            update(loafOf(400), first)
-
-            edit(id) { it.copy(snapshot = loaf.packages(0.75).anonymize()) }
-
-            assertEquals(listOf(625.0), gramsLeft())
         }
 
     @Test
@@ -396,23 +471,6 @@ class StashFoodSynchronizerTest {
         }
 
     @Test
-    fun resize_ingredientInTheStash_followsForSyncedAndUnsyncedRecipes() =
-        runInBothOrders { first ->
-            val old = recipe(loafOf(400).packages(1.0), cheese(100.0))
-            add(loafOf(400).packages(4.0))
-            log(old.servings(1.0))
-            log(old.servings(1.0).anonymize())
-
-            update(loafOf(200), first)
-            announce(
-                UserRecipeUpdatedEvent(recipe(loafOf(200).packages(1.0), cheese(100.0))),
-                first,
-            )
-
-            assertEquals(listOf(400.0), gramsLeft())
-        }
-
-    @Test
     fun resize_dishAddedInServings_followsItsRecipe() = runInBothOrders { first ->
         val old = recipe(loafOf(400).packages(1.0), cheese(100.0))
         val new = recipe(loafOf(200).packages(1.0), cheese(100.0))
@@ -426,18 +484,14 @@ class StashFoodSynchronizerTest {
     }
 
     @Test
-    fun rename_openBatches_showAndLogTheNewDetails() = runInBothOrders { first ->
+    fun rename_openBatches_showTheNewDetails() = runStashTest {
         add(loaf.weighing(500.0))
         add(loaf.packages(1.0).anonymize())
         val renamed = loaf.copy(name = FoodName(fallback = "Rye loaf"))
 
-        update(renamed, first)
+        update(renamed, First.Diary)
 
         assertEquals(List(2) { renamed.toSnapshot() }, batches().map { it.snapshot.snapshot })
-        assertEquals(
-            renamed.packages(0.5),
-            batches().last().goneWhenLeft(loaf.packages(0.5).quantity),
-        )
     }
 
     @Test
@@ -466,13 +520,20 @@ class StashFoodSynchronizerTest {
                 packageQuantity = 300.grams.toAbsoluteQuantity(),
             )
         val packageOf500g = FoodSnapshotQuantity.Package(1.0, null, 500.grams.toAbsoluteQuantity())
-        add(MeasuredFoodSnapshot(off.toSnapshot(), packageOf500g))
-        add(MeasuredFoodSnapshot(fdc.toSnapshot(), packageOf500g))
+        val entries =
+            listOf(off.toSnapshot(), fdc.toSnapshot()).map {
+                add(MeasuredFoodSnapshot(it, packageOf500g))
+                log(MeasuredFoodSnapshot(it, packageOf500g.copy(packages = 0.5)))
+            }
 
         announce(OpenFoodFactsProductUpdatedEvent(off), first)
         announce(FoodDataCentralProductUpdatedEvent(fdc), first)
 
-        assertEquals(listOf(400.0, 300.0), gramsLeft())
+        assertEquals(listOf(200.0, 150.0), gramsLeft())
+        assertEquals(
+            listOf(off.packageQuantity, fdc.packageQuantity),
+            entries.map { diary.observe(it).first()?.snapshot?.quantity?.packageQuantity },
+        )
     }
 
     @Test
@@ -522,16 +583,16 @@ class StashFoodSynchronizerTest {
     }
 
     @Test
-    fun delete_recipe_removesTheDishAndLeavesTheIngredients() = runInBothOrders { first ->
+    fun delete_recipe_removesTheDishAndLeavesTheIngredients() = runStashTest {
         val toast = recipe(loafOf(400).packages(1.0), cheese(100.0))
         add(cheese(100.0))
         add(toast.servings(2.0))
         val writes = eventStore.storedAtOnce.size
 
-        announce(UserRecipeDeletedEvent(recipeId, DeleteStrategy.Delete), first)
+        announce(UserRecipeDeletedEvent(recipeId, DeleteStrategy.Delete), First.Diary)
 
         assertEquals(listOf(weight(100.0)), left())
-        // Only the removed batch, and no diary entry.
+        // Only the removed batch.
         assertEquals(listOf(1), eventStore.storedAtOnce.drop(writes))
     }
 

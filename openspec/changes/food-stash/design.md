@@ -10,7 +10,9 @@ The diary, products and recipes are event-sourced, and features react to each ot
 - The stash is its own feature. It reacts to diary, product and recipe events, so every way of creating an entry subtracts, including later photo logging. The diary does not know about stashes.
 - The list of stashes is one aggregate and each batch is another. Everyday changes therefore never load archived batches; only removing them does.
 - A batch stores the amount added as typed, what each diary entry took, and corrections. The amount left is calculated from these.
-- A new package or serving size is one event on each open batch. It changes a batch added in packages or servings, with the correction and what entries logged in packages or servings took from it. An entry takes as many packages as it was logged in, at the size of the batch, so an entry that does not sync with its food gives the same result. Updates of diary entries that only follow a food change are ignored: they say nothing new about what was eaten, and arrive in any order. A batch added by weight or volume therefore stays the same until the user edits the entry.
+- What a batch started with and what each entry took are stored as packages, servings and grams. Their weight always comes from the size the batch has now, so a new package or serving size is one event on each open batch and holds only the changed food. An entry takes as many packages as it was logged in, so an entry that does not sync with its food gives the same result. A size that is no longer known turns its packages or servings into grams.
+- A batch added by weight or volume holds and gives only grams, so a new size does not change it.
+- An edit that changes neither the amount, the food nor the day of a diary entry does not change what the entry took. This covers updates that only follow a food change, which arrive in any order. Turning sync on for an entry counts as a change of its food.
 - A size change alone never archives a batch. If more was eaten than the new size, the batch has nothing left and is not listed, and it is back when the size is corrected again.
 - What an entry took is set to an absolute value, not added to. Handling the same event twice changes nothing.
 - Amounts are compared by weight, with 1 ml counted as 1 g, as recipes already do.
@@ -36,6 +38,7 @@ The diary, products and recipes are event-sourced, and features react to each ot
 - [The app is killed after added foods are stored and before the list is updated, so some never appear] → Accepted; the moment is very short and the food can be added again.
 - [A dish and its ingredients can both be in the stash] → Accepted; cooking for later is rare.
 - [The app is killed after a food is changed and before the stash reacts, so its batches keep the old size and name] → The next change or refresh of the food repairs it.
+- [An entry is raised while its batch has nothing left because of a wrong size, so it takes too little, also after the size is corrected back] → Accepted; editing the amount of the entry again or correcting the batch fixes it.
 - [The app is killed after a food is deleted and before the stash reacts, so its batches stay] → Accepted; the user sets the amount left to zero.
 - [Correcting the entry that emptied a batch does not restore it] → The form says so and offers to add the food again.
 - [New stored events cannot be renamed later] → Names follow the glossary terms.

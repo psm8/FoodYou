@@ -14,6 +14,7 @@ import com.maksimowiczm.foodyou.common.event.DomainEvent
 import com.maksimowiczm.foodyou.common.event.EventStore
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.domain.Batch
+import com.maksimowiczm.foodyou.stash.domain.BatchAmount
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.BatchRepository
 import com.maksimowiczm.foodyou.stash.domain.StashId
@@ -39,6 +40,9 @@ private fun food(barcode: String, name: String) =
     )
 
 internal fun weight(grams: Double) = FoodSnapshotQuantity.Weight(grams.grams, null, null)
+
+/** An amount that a changed package or serving size leaves alone. */
+internal fun inGrams(grams: Double) = BatchAmount(grams = grams)
 
 /** Packages of 500 g. */
 internal fun packages(count: Double) =

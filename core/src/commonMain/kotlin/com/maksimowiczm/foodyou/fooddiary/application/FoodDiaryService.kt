@@ -18,7 +18,6 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCompositionReposi
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryMealRepository
-import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntrySnapshotChangedEntryEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.foodDiaryDecider
 import com.maksimowiczm.foodyou.fooddiary.domain.toFoodDiaryEntry
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
@@ -50,8 +49,8 @@ class FoodDiaryService(
         eventStore.observe<FoodDiaryEntryEvent>(stream(id)).map { it.toFoodDiaryEntry() }
 
     /** The entry as it was before [event], or null when that event is not stored. */
-    suspend fun loadBefore(event: FoodDiaryEntrySnapshotChangedEntryEvent): FoodDiaryEntry? {
-        val events = eventStore.load<FoodDiaryEntryEvent>(stream(event.diaryEntryId))
+    suspend fun loadBefore(id: FoodDiaryEntryId, event: FoodDiaryEntryEvent): FoodDiaryEntry? {
+        val events = eventStore.load<FoodDiaryEntryEvent>(stream(id))
         return events.take(events.lastIndexOf(event).coerceAtLeast(0)).toFoodDiaryEntry()
     }
 

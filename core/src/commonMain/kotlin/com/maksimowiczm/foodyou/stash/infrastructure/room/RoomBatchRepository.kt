@@ -1,7 +1,6 @@
 package com.maksimowiczm.foodyou.stash.infrastructure.room
 
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
-import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchId
@@ -35,7 +34,7 @@ internal class RoomBatchRepository(private val dao: BatchDao) : BatchRepository 
                     foodId = batch.snapshot.id.food as? FoodSnapshotId.Tracked,
                     snapshot = batch.snapshot,
                     addedAtEpochMs = batch.addedAt.toEpochMilliseconds(),
-                    correctedGrams = batch.correctedGrams,
+                    start = batch.start,
                     state = batch.state,
                 ),
             taken =
@@ -43,9 +42,7 @@ internal class RoomBatchRepository(private val dao: BatchDao) : BatchRepository 
                     BatchTakenEntity(
                         batchId = batch.id.value,
                         diaryEntryId = diaryEntryId.id,
-                        grams = food.amount.grams,
-                        gramsBeforeCorrection =
-                            batch.takenBeforeCorrection[diaryEntryId]?.grams ?: 0.0,
+                        amount = food.amount,
                         entryTimestamp = food.entryTimestamp.toString(),
                     )
                 },
@@ -61,13 +58,9 @@ internal class RoomBatchRepository(private val dao: BatchDao) : BatchRepository 
             taken =
                 taken.associate {
                     FoodDiaryEntryId(it.diaryEntryId) to
-                        TakenFood(it.grams.grams, Instant.parse(it.entryTimestamp))
+                        TakenFood(it.amount, Instant.parse(it.entryTimestamp))
                 },
-            correctedGrams = batch.correctedGrams,
-            takenBeforeCorrection =
-                taken.associate {
-                    FoodDiaryEntryId(it.diaryEntryId) to it.gramsBeforeCorrection.grams
-                },
+            start = batch.start,
             state = batch.state,
         )
 }

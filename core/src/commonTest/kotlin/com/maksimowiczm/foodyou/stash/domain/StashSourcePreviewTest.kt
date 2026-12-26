@@ -12,6 +12,7 @@ import com.maksimowiczm.foodyou.stash.domain.StashSource.Automatic
 import com.maksimowiczm.foodyou.stash.domain.StashSource.FromBatch
 import com.maksimowiczm.foodyou.stash.domain.StashSource.FromStash
 import com.maksimowiczm.foodyou.stash.domain.StashSource.NotFromStash
+import com.maksimowiczm.foodyou.stash.inGrams
 import com.maksimowiczm.foodyou.stash.packages
 import com.maksimowiczm.foodyou.stash.profile
 import com.maksimowiczm.foodyou.stash.toast
@@ -431,7 +432,7 @@ class StashSourcePreviewTest {
         state: BatchState = BatchState.Open,
     ) =
         copy(
-            taken = mapOf(entry.id to TakenFood(grams.grams, entry.timestamp)),
+            taken = mapOf(entry.id to TakenFood(inGrams(grams), entry.timestamp)),
             state = state,
         )
 }
