@@ -1,13 +1,30 @@
-*Effective date: 26.03.2026*
+*Effective date: 26.12.2026*
 
 This Privacy Policy applies to the Food You app (the "Application") developed by Mateusz
 Maksimowicz (the "Service Provider"). The Application is provided on an "AS IS" basis.
 
 ## Information Collection and Use
 
-The Application does not collect, store, or transmit any personal or non-personal information. All
-data entered or generated within the Application is processed locally on your device and is never
-sent to the Service Provider.
+The Application does not collect, store, or transmit any personal or non-personal information, except
+for the photos described under [Photos of Food](#photos-of-food). All other data entered or generated
+within the Application is processed locally on your device and is never sent to the Service Provider.
+
+## Photos of Food
+
+You have the option to connect the Application to a photo server that reads the food and its weight
+from your photos. Without the address and key of such a server no photo is taken or sent.
+
+When you take a photo of food, the Application sends the photo to the server you set up as soon as it
+is taken, together with the names of up to 50 foods and recipes from your stashes, your favorites and
+your diary. It adds no location to the photo and does not keep the photo on your device.
+
+The server keeps the photos and passes them, with the names of the foods, to an artificial
+intelligence (AI) provider that recognizes the food. How long the photos are kept is decided by
+whoever runs the server. Contact them to have your photos deleted.
+
+The address and key of the server are stored encrypted on your device, and the key is sent only to that
+server. You can remove them at any time in the privacy settings of the Application, and no more photos
+are sent. Photos sent before stay on the server.
 
 ## Third-Party Services
 
@@ -44,8 +61,8 @@ process available on your device or through the application marketplace.
 ## Children's Privacy
 
 The Application does not knowingly collect any personal information from children under the age of
-13\. Since no data is collected at all, no information from children or adults is stored or
-processed by the Service Provider.
+13\. The Service Provider collects no data from children or adults. Photos of food are sent only to a
+photo server that you set up yourself.
 
 ## Your Consent
 
@@ -67,6 +84,10 @@ the Service Provider at:
 
 This section lists notable updates to this Privacy Policy to help you track what has changed over
 time.
+
+### 26.12.2026
+
+- Added photos of food, which are sent to a photo server and to an AI provider.
 
 ### 26.03.2026
 

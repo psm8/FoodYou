@@ -1,0 +1,28 @@
+package com.maksimowiczm.foodyou.photologging.infrastructure
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable internal data class ListedFoodNetwork(val id: String, val name: String)
+
+@Serializable internal data class RecognitionNetwork(val food: FoodNetwork, val scale: ScaleNetwork)
+
+@Serializable
+internal sealed interface FoodNetwork {
+    @Serializable @SerialName("listed") data class Listed(val id: String) : FoodNetwork
+
+    @Serializable @SerialName("loose") data class Loose(val name: String) : FoodNetwork
+
+    @Serializable @SerialName("packaged_product") data object PackagedProduct : FoodNetwork
+
+    @Serializable @SerialName("unknown_meal") data object UnknownMeal : FoodNetwork
+}
+
+@Serializable
+internal sealed interface ScaleNetwork {
+    @Serializable @SerialName("weight") data class Weight(val grams: Double) : ScaleNetwork
+
+    @Serializable @SerialName("unreadable") data object Unreadable : ScaleNetwork
+
+    @Serializable @SerialName("missing") data object Missing : ScaleNetwork
+}

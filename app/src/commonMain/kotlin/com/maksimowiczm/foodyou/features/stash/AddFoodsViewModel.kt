@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
-import com.maksimowiczm.foodyou.common.domain.food.barcodeForms
 import com.maksimowiczm.foodyou.common.getOrNull
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.StashId
@@ -81,10 +80,7 @@ internal class AddFoodsViewModel(
         if (!barcode.all(Char::isDigit)) return
 
         load {
-            val id =
-                barcodeForms(barcode).firstNotNullOfOrNull { findUserProduct(it) }
-                    ?: FoodSnapshotId.OpenFoodFacts(barcode)
-            when (val loaded = loadFood(id)) {
+            when (val loaded = loadFood(scannedFoodId(barcode, findUserProduct))) {
                 is RemoteData.Success ->
                     openFood.value = OpenFood(index = null, food = loaded.value)
                 is RemoteData.Error -> eventChannel.send(AddFoodsUiEvent.Unavailable)

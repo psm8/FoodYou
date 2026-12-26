@@ -21,15 +21,10 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun RequestCameraPermissionScreen(
+    text: String,
     onRequest: () -> Unit,
-    shouldShowRationale: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val text =
-        if (shouldShowRationale)
-            stringResource(Res.string.neutral_barcode_scanner_camera_request_rationale)
-        else stringResource(Res.string.neutral_barcode_scanner_camera_request)
-
     Scaffold(modifier) { paddingValues ->
         Surface(onRequest) {
             Column(

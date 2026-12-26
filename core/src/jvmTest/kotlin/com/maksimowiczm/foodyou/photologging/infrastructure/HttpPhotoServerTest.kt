@@ -1,0 +1,208 @@
+package com.maksimowiczm.foodyou.photologging.infrastructure
+
+import com.maksimowiczm.foodyou.common.Err
+import com.maksimowiczm.foodyou.common.Ok
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
+import com.maksimowiczm.foodyou.common.domain.grams
+import com.maksimowiczm.foodyou.common.infrastructure.network.TestNetworkConfig
+import com.maksimowiczm.foodyou.common.infrastructure.network.failingHttpClient
+import com.maksimowiczm.foodyou.photologging.domain.ListedFood
+import com.maksimowiczm.foodyou.photologging.domain.PhotoServerCredentials
+import com.maksimowiczm.foodyou.photologging.domain.PhotoServerError
+import com.maksimowiczm.foodyou.photologging.domain.RecognisedFood
+import com.maksimowiczm.foodyou.photologging.domain.Recognition
+import com.sun.net.httpserver.HttpServer
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import java.io.IOException
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlinx.coroutines.test.runTest
+
+class HttpPhotoServerTest {
+    private val ham = ListedFood(FoodSnapshotId.OpenFoodFacts("590"), "Ham")
+    private val bread = ListedFood(FoodSnapshotId.OpenFoodFacts("591"), "Bread")
+    private val photo = "a photo".encodeToByteArray()
+
+    private data class Request(
+        val path: String,
+        val authorization: String?,
+        val contentType: String?,
+        val body: String,
+    )
+
+    private val requests = mutableListOf<Request>()
+    private var status = 200
+    private var answer = ""
+    private var location: String? = null
+
+    /** Stands in for the photo server on this computer. */
+    private val fakeServer =
+        HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
+            createContext("/") { exchange ->
+                requests +=
+                    Request(
+                        path = exchange.requestURI.path,
+                        authorization = exchange.requestHeaders.getFirst("Authorization"),
+                        contentType = exchange.requestHeaders.getFirst("Content-Type"),
+                        body = exchange.requestBody.readBytes().decodeToString(),
+                    )
+                location?.let { exchange.responseHeaders.add("Location", it) }
+                val bytes = answer.encodeToByteArray()
+                exchange.sendResponseHeaders(
+                    status,
+                    if (bytes.isEmpty()) -1 else bytes.size.toLong(),
+                )
+                exchange.responseBody.use { it.write(bytes) }
+            }
+            start()
+        }
+    private val address = "http://localhost:${fakeServer.address.port}"
+
+    private val client = photoServerHttpClient()
+
+    @AfterTest
+    fun tearDown() {
+        client.close()
+        fakeServer.stop(0)
+    }
+
+    @Test
+    fun recognise_hamAt30g_sendsPhotoFoodsAndKeyAndReadsTheAnswer() = runTest {
+        answer =
+            """
+            {"photoId": "added later", "packaging": false, "scale": {"type": "weight", "grams": 30},
+             "food": {"type": "listed", "id": "OPEN_FOOD_FACTS:590", "unsure": false}}
+            """
+
+        val result = recognise()
+
+        assertEquals(Ok(Recognition(RecognisedFood.Listed(ham.id), 30.grams)), result)
+        val request = requests.single()
+        assertEquals("/recognitions", request.path)
+        assertEquals("Bearer secret", request.authorization)
+        assertContains(request.contentType!!, "multipart/form-data")
+        val (photoPart, foodsPart) = request.body.split("name=\"foods\"").let { it[0] to it[1] }
+        assertContains(photoPart, "Content-Type: image/jpeg")
+        assertContains(photoPart, "a photo")
+        assertContains(foodsPart, "Content-Type: application/json")
+        assertContains(
+            foodsPart,
+            """[{"id":"OPEN_FOOD_FACTS:590","name":"Ham"},{"id":"OPEN_FOOD_FACTS:591","name":"Bread"}]""",
+        )
+    }
+
+    @Test
+    fun recognise_foodNotListed_saysWhatKindItIs() = runTest {
+        suspend fun recognised(food: String): Any {
+            answer = """{"food": $food, "scale": {"type": "unreadable"}, "packaging": true}"""
+            return recognise()
+        }
+
+        assertEquals(
+            Ok(Recognition(RecognisedFood.Loose("apple"), null)),
+            recognised("""{"type": "loose", "name": "apple"}"""),
+        )
+        assertEquals(
+            Ok(Recognition(RecognisedFood.UnknownPackage, null)),
+            recognised("""{"type": "packaged_product"}"""),
+        )
+        assertEquals(
+            Ok(Recognition(RecognisedFood.UnknownMeal, null)),
+            recognised("""{"type": "unknown_meal"}"""),
+        )
+    }
+
+    @Test
+    fun recognise_noScaleOnThePhoto_hasNoWeight() = runTest {
+        answer =
+            """{"food": {"type": "unknown_meal"}, "scale": {"type": "missing"}, "packaging": false}"""
+
+        assertEquals(Ok(Recognition(RecognisedFood.UnknownMeal, null)), recognise())
+    }
+
+    @Test
+    fun recognise_serverRefuses_saysWhy() = runTest {
+        suspend fun errorFor(refused: Int): Any {
+            status = refused
+            return recognise()
+        }
+
+        assertEquals(Err(PhotoServerError.WrongKey), errorFor(401))
+        assertEquals(Err(PhotoServerError.DailyLimitReached), errorFor(429))
+        assertEquals(Err(PhotoServerError.ServerFailed), errorFor(503))
+    }
+
+    @Test
+    fun recognise_answerItCannotUse_isAFailureOfTheServer() = runTest {
+        answer = "<html>Welcome</html>"
+        assertEquals(Err(PhotoServerError.ServerFailed), recognise())
+
+        answer =
+            """
+            {"food": {"type": "listed", "id": "OPEN_FOOD_FACTS:999", "unsure": false},
+             "scale": {"type": "missing"}, "packaging": false}
+            """
+        assertEquals(Err(PhotoServerError.ServerFailed), recognise())
+    }
+
+    @Test
+    fun recognise_noAnswer_tellsNoConnectionFromASlowServer() = runTest {
+        assertEquals(
+            Err(PhotoServerError.NoConnection),
+            recognise(failingHttpClient(IOException("offline"))),
+        )
+        assertEquals(
+            Err(PhotoServerError.ServerFailed),
+            recognise(failingHttpClient(HttpRequestTimeoutException(address, 60_000))),
+        )
+    }
+
+    @Test
+    fun checkKey_answers_onlyNoContentMeansTheKeyIsRight() = runTest {
+        status = 204
+        assertEquals(Ok(Unit), checkKey("secret"))
+        assertEquals(
+            "/key" to "Bearer secret",
+            requests.single().let { it.path to it.authorization },
+        )
+
+        status = 401
+        assertEquals(Err(PhotoServerError.WrongKey), checkKey("secret"))
+
+        status = 200
+        assertEquals(Err(PhotoServerError.ServerFailed), checkKey("secret"))
+    }
+
+    @Test
+    fun checkKey_redirect_doesNotSendTheKeyThere() = runTest {
+        status = 302
+        location = "$address/elsewhere"
+
+        assertEquals(Err(PhotoServerError.ServerFailed), checkKey("secret"))
+        assertEquals(listOf("/key"), requests.map { it.path })
+    }
+
+    @Test
+    fun checkKey_keyThatNoHeaderCanHold_isWrongAndNotSent() = runTest {
+        assertEquals(Err(PhotoServerError.WrongKey), checkKey("sec\nret"))
+        assertEquals(Err(PhotoServerError.WrongKey), checkKey("sękret"))
+        assertEquals(emptyList(), requests)
+    }
+
+    private suspend fun recognise(client: HttpClient = this.client) =
+        HttpPhotoServer(client, TestNetworkConfig)
+            .recognise(
+                PhotoServerCredentials.Decrypted(address, "secret"),
+                photo,
+                listOf(ham, bread),
+            )
+
+    private suspend fun checkKey(key: String) =
+        HttpPhotoServer(client, TestNetworkConfig)
+            .checkKey(PhotoServerCredentials.Decrypted(address, key))
+}

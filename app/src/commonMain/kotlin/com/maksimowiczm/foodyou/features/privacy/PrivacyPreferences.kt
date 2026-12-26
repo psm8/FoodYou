@@ -7,4 +7,5 @@ data class PrivacyPreferences(
     val allowOpenFoodFacts: Boolean,
     val allowFoodDataCentralUSDA: Boolean,
     val isOpenFoodFactsSignedIn: Boolean,
+    val isPhotoServerSetUp: Boolean,
 )

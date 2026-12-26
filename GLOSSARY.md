@@ -30,6 +30,10 @@ _Avoid_: Cooked weight, yield
 One serving of a recipe as written, logged even when the scale shows slightly more or less.
 _Avoid_: Named portion, standard portion
 
+**Photo server**:
+The server that reads the food and the weight from a **Scale photo**. Without its address and key, which the user sets, there is no photo logging.
+_Avoid_: AI server, backend
+
 ### Stash
 
 **Stash**:
