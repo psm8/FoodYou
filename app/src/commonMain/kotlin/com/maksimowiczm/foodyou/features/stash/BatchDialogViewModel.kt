@@ -24,7 +24,6 @@ import com.maksimowiczm.foodyou.stash.domain.StashSource
 import com.maksimowiczm.foodyou.stash.domain.goneWhenLeft
 import foodyou.app.generated.resources.*
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.WhileSubscribed
@@ -34,7 +33,6 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -153,10 +151,7 @@ class BatchDialogViewModel(
         val reason = if (gone == null) StashCorrectionReason.WrongCount else mode.reason.stored
         viewModelScope.launch {
             if (reason != null) {
-                // The dialog is closed already, so leaving the screen must not drop the correction.
-                withContext(NonCancellable) {
-                    stashService.correctAmount(state.batch.id, amountLeft, reason)
-                }
+                stashService.correctAmount(state.batch.id, amountLeft, reason)
             } else if (gone != null) {
                 logEaten(gone, isTracked, state)
             }

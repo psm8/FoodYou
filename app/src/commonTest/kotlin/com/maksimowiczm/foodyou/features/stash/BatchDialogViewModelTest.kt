@@ -27,6 +27,8 @@ import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchAmountCorrectedEvent
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashCorrectionReason
+import com.maksimowiczm.foodyou.stash.domain.StashId
+import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -236,6 +238,35 @@ class BatchDialogViewModelTest {
         assertUntrackedCheese(eaten)
         assertEquals(cheesePackages(1.0 / 3).quantity, eaten.quantity)
         assertNull(batch())
+    }
+
+    @Test
+    fun eat_batchMovedWhileItsDialogIsOpen_takesTheFoodFromItInTheNewStash() = runTest {
+        val viewModel = openCheese()
+        val workId = StashId()
+        stashService.handle(StashListCommand.Create(workId, "Work"))
+        viewModel.openToEat(batch()!!.id)
+
+        stashService.moveBatch(batch()!!.id, workId)
+        testScheduler.runCurrent()
+        viewModel.eat(cheese(50), isTracked = true)
+
+        assertEquals(grams(150), left())
+        assertEquals(workId, batch()!!.stashId)
+        assertEquals(1, loggedEntries().size)
+    }
+
+    @Test
+    fun eat_stashDeletedWhileTheDialogIsOpen_closesItAndLogsNothing() = runTest {
+        val viewModel = openCheese()
+        viewModel.openToEat(batch()!!.id)
+
+        stashService.handle(StashListCommand.Delete(batch()!!.stashId))
+        testScheduler.runCurrent()
+        assertNull(viewModel.uiState.value)
+        viewModel.eat(cheese(50), isTracked = true)
+
+        assertEquals(emptyList(), loggedEntries())
     }
 
     @Test

@@ -674,6 +674,89 @@ class StashFoodDiarySynchronizerTest {
         assertEquals(listOf(weight(500.0), weight(900.0)), left())
     }
 
+    @Test
+    fun changePriority_workAboveHome_takesFromWorkFirst() = runStashTest {
+        add(bread(500.0), stashId = home)
+        add(bread(300.0), stashId = work)
+
+        stash.handle(StashListCommand.ChangePriority(work, by = -1))
+        log(bread(200.0))
+
+        assertEquals(listOf(weight(500.0), weight(100.0)), left())
+    }
+
+    @Test
+    fun moveBatch_entryLoweredAndDeletedAfterwards_givesTheFoodBackInTheNewStash() = runStashTest {
+        add(bread(500.0), stashId = home)
+        val id = log(bread(200.0), source = StashSource.FromStash(home))
+        add(bread(500.0), stashId = home)
+        val used = batches().first()
+
+        stash.moveBatch(used.id, work)
+        edit(id) { it.copy(snapshot = bread(150.0)) }
+
+        val moved = batches().first()
+        assertEquals(work, moved.stashId)
+        assertEquals(used.addedAt, moved.addedAt)
+        assertEquals(listOf(weight(350.0), weight(500.0)), left())
+
+        edit(id) { null }
+        assertEquals(listOf(weight(500.0), weight(500.0)), left())
+    }
+
+    @Test
+    fun moveBatch_toADeletedStash_leavesItWhereItIs() = runStashTest {
+        add(bread(500.0), stashId = home)
+        stash.handle(StashListCommand.Delete(work))
+
+        stash.moveBatch(batches().single().id, work)
+
+        assertEquals(home, batches().single().stashId)
+    }
+
+    @Test
+    fun deleteStash_entriesThatUsedItAreEdited_touchNoOtherBatch() = runStashTest {
+        add(bread(500.0), stashId = home)
+        val usedPart = log(bread(200.0))
+        val usedTheRest = log(bread(300.0), source = StashSource.FromStash(home))
+        add(bread(100.0), stashId = home)
+        val fromOpenBatch = log(bread(50.0))
+        add(bread(500.0), stashId = work)
+        test.runCurrent()
+
+        stash.handle(StashListCommand.Delete(home))
+        listOf(usedPart, usedTheRest, fromOpenBatch).forEach { id ->
+            val edits =
+                listOf<(FoodDiaryEntry) -> FoodDiaryEntry>(
+                    { it.copy(snapshot = bread(400.0)) },
+                    { it.copy(snapshot = bread(10.0)) },
+                    { it.copy(timestamp = monday - 7.days) },
+                    { it.copy(timestamp = friday) },
+                )
+            edits.forEach {
+                save(id, source = null, it)
+                assertEquals(listOf(weight(500.0)), left())
+            }
+            edit(id) { null }
+            assertEquals(listOf(weight(500.0)), left())
+        }
+    }
+
+    @Test
+    fun deleteStash_entryAlsoFollowsABatchThatWasMovedAway_keepsWhatTheRemovedOneGave() =
+        runStashTest {
+            add(bread(100.0), stashId = home)
+            add(bread(500.0), stashId = home)
+            val id = log(bread(150.0))
+            test.runCurrent()
+            stash.moveBatch(batches().last().id, work)
+
+            stash.handle(StashListCommand.Delete(home))
+            edit(id) { it.copy(snapshot = bread(160.0)) }
+
+            assertEquals(listOf(weight(440.0)), left())
+        }
+
     private fun runStashTest(block: suspend Fixture.() -> Unit) = runTest {
         Fixture(this).block()
     }

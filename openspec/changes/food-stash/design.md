@@ -8,13 +8,14 @@ The diary, products and recipes are event-sourced, and features react to each ot
 
 - Food is held in batches that are archived at zero. See ADR-0001.
 - The stash is its own feature. It reacts to diary, product and recipe events, so every way of creating an entry subtracts, including later photo logging. The diary does not know about stashes.
-- The list of stashes is one aggregate and each batch is another. Archived batches are therefore never loaded again.
+- The list of stashes is one aggregate and each batch is another. Everyday changes therefore never load archived batches; only removing them does.
 - A batch stores the amount added as typed, what each diary entry took, and corrections. The amount left is calculated from these. A new package size changes the amount added, and the updated diary entries bring their own new amounts, so the order in which these events arrive does not matter. A size change alone never archives a batch.
 - What an entry took is set to an absolute value, not added to. Handling the same event twice changes nothing.
 - Amounts are compared by weight, with 1 ml counted as 1 g, as recipes already do.
 - The source chosen by the user (automatic, a stash, a batch or none) is stored by the stash before the diary entry is created. No choice means automatic.
 - One allocation function decides which batches are used. The entry form uses it for the source and the warning before saving, and the event handler uses it to subtract.
 - A correction stores the amount that is really left, and the reason unless the amount went up. For food that was eaten only a diary entry is created, with the batch as its source: the entry lowers the batch, so the difference is never subtracted twice. A day before the batch was added cannot be chosen, because such an entry would not be subtracted.
+- Removing a batch is an event on that batch, used-up batches included. It keeps what entries took, so later edits of those entries take nothing from another batch instead. Deleting a stash removes its batches first and the stash last, so that after an app kill in between deleting it again finishes the work.
 - An untracked copy of a food counts as the food it was copied from.
 - Stash commands run one at a time, because loading, deciding and storing are separate steps.
 - Batches keep a snapshot of the food for display, updated by the same product and recipe events as the diary.

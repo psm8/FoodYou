@@ -58,6 +58,13 @@ All **Stashes**, ordered by **Stash priority**.
 A **Batch** that has been used up. Correcting old diary entries never puts food back into it.
 _Avoid_: Empty batch, zero row
 
+**Removed batch**:
+A **Batch** that is gone because its **Stash** or its food was deleted, used up or not. Diary entries keep what they took from it, and nothing changes it again.
+_Avoid_: Deleted batch
+
+**Closed batch**:
+An **Archived batch** or a **Removed batch**. Diary entries, corrections and moves no longer change it.
+
 **Released batch**:
 A **Batch** a diary entry used before its **Stash source** was changed to another one. Later edits of the entry leave it alone.
 _Avoid_: Old batch, unlinked batch

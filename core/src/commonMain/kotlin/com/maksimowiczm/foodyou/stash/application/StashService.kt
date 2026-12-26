@@ -69,13 +69,15 @@ class StashService(
 
     private var isReadModelChecked = false
 
-    // Not cancellable: a stored event that misses the read model would stay invisible.
-    private suspend fun runCommand(command: suspend () -> Unit) = mutex.withLock {
+    // Not cancellable: a stored event that misses the read model would stay invisible, and a
+    // command that waits for its turn must not be dropped when the user leaves the screen.
+    private suspend fun runCommand(command: suspend () -> Unit) =
         withContext(NonCancellable) {
-            if (!isReadModelChecked) refreshOpenBatches()
-            command()
+            mutex.withLock {
+                if (!isReadModelChecked) refreshOpenBatches()
+                command()
+            }
         }
-    }
 
     /**
      * Repairs open batches that missed later events because the app was killed before the read
@@ -86,15 +88,40 @@ class StashService(
         isReadModelChecked = true
     }
 
+    /** Deleting a stash removes its batches too, the used-up ones included. */
     suspend fun handle(command: StashListCommand) {
         runCommand {
+            // Before the stash: if the app is killed in between, deleting it again finishes this.
+            if (command is StashListCommand.Delete)
+                removeBatches(batchRepository.findIn(command.id))
             val _ = stashListHandler(STASH_LIST_STREAM, command)
+        }
+    }
+
+    private suspend fun removeBatches(batches: List<Batch>) =
+        handleTogether(
+            batches.map { batchDecider.forStream(batchStream(it.id), BatchCommand.Remove) }
+        )
+
+    private suspend fun handleTogether(commands: List<StreamCommand>) =
+        handleTogether(commands, store = eventStore, afterStore = afterStore)
+
+    /**
+     * Moves the whole batch to the stash with [stashId]. Diary entries that used it follow it
+     * there. Changes nothing when that stash has been deleted.
+     */
+    suspend fun moveBatch(id: BatchId, stashId: StashId) {
+        runCommand {
+            if (loadStashes().any { it.id == stashId }) {
+                val _ = batchHandler(batchStream(id), BatchCommand.Move(stashId))
+            }
         }
     }
 
     /**
      * Adds each food as a new batch to the stash with [stashId], or to the first stash when it is
-     * null. Creates a stash named "Home" when there is none. Adds nothing when one is rejected.
+     * null or deleted. Creates a stash named "Home" when there is none. Adds nothing when one is
+     * rejected.
      */
     suspend fun addFoods(
         snapshots: List<MeasuredFoodSnapshot>,
@@ -102,7 +129,8 @@ class StashService(
         addedAt: Instant,
     ) {
         runCommand {
-            val existingStashId = stashId ?: firstStashId()
+            val stashes = loadStashes()
+            val existingStashId = (stashes.find { it.id == stashId } ?: stashes.firstOrNull())?.id
             val targetStashId = existingStashId ?: StashId()
 
             val createHome =
@@ -116,10 +144,7 @@ class StashService(
             }
 
             handleTogether(
-                commands =
-                    if (existingStashId == null) listOf(createHome) + addBatches else addBatches,
-                store = eventStore,
-                afterStore = afterStore,
+                if (existingStashId == null) listOf(createHome) + addBatches else addBatches
             )
         }
     }
@@ -208,7 +233,7 @@ class StashService(
     /** Gives back what a deleted diary entry took. */
     suspend fun returnFood(diaryEntryId: FoodDiaryEntryId) {
         runCommand {
-            val open = batchRepository.findUsedBy(diaryEntryId).filterNot { it.isArchived }
+            val open = batchRepository.findUsedBy(diaryEntryId).filterNot { it.isClosed }
             val nothing = open.associate {
                 it.id to it.taken.getValue(diaryEntryId).copy(amount = 0.grams)
             }
@@ -224,7 +249,7 @@ class StashService(
     ) {
         val timeZone = TimeZone.currentSystemDefault()
         val allocated = allocate(entry, scope, loadStashes(), withOpen(used), timeZone).taken
-        val changed = allocated.keys + used.filterNot { it.isArchived }.map { it.id }
+        val changed = allocated.keys + used.filterNot { it.isClosed }.map { it.id }
         setTaken(
             entry.id,
             changed.associateWith { TakenFood(allocated[it] ?: 0.grams, entry.timestamp) },
@@ -242,16 +267,13 @@ class StashService(
         choice: StreamCommand? = null,
     ) =
         handleTogether(
-            commands =
-                listOfNotNull(choice) +
-                    taken.map { (batchId, food) ->
-                        batchDecider.forStream(
-                            batchStream(batchId),
-                            BatchCommand.SetTaken(diaryEntryId, food),
-                        )
-                    },
-            store = eventStore,
-            afterStore = afterStore,
+            listOfNotNull(choice) +
+                taken.map { (batchId, food) ->
+                    batchDecider.forStream(
+                        batchStream(batchId),
+                        BatchCommand.SetTaken(diaryEntryId, food),
+                    )
+                }
         )
 
     private suspend fun loadChosenSource(id: FoodDiaryEntryId): ChosenSource? =
@@ -289,8 +311,6 @@ class StashService(
         eventStore.observe<StashListEvent>(STASH_LIST_STREAM).map { it.toStashList().stashes }
 
     fun observeBatches(): Flow<List<Batch>> = batchRepository.observeOpen()
-
-    private suspend fun firstStashId(): StashId? = loadStashes().firstOrNull()?.id
 
     private suspend fun loadStashes(): List<Stash> =
         eventStore.load<StashListEvent>(STASH_LIST_STREAM).toStashList().stashes

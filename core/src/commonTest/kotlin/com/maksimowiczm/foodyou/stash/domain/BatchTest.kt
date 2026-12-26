@@ -122,7 +122,7 @@ class BatchTest {
                 .handle(take(166.6666, FoodDiaryEntryId()))
                 .handle(take(166.6666, FoodDiaryEntryId()))
 
-        assertTrue(batch.isArchived)
+        assertEquals(BatchState.Archived, batch.state)
     }
 
     @Test
@@ -150,7 +150,7 @@ class BatchTest {
         val batch = breadBatch(500.0).handle(take(300.0)).handle(correct(20.0)).handle(take(400.0))
 
         assertEquals(320.grams, batch.taken.getValue(entryId).amount)
-        assertTrue(batch.isArchived)
+        assertEquals(BatchState.Archived, batch.state)
     }
 
     @Test
@@ -209,6 +209,40 @@ class BatchTest {
         assertFalse(batch.hasLessThan(weight(166.6667)))
         assertTrue(batch.hasLessThan(weight(167.0)))
         assertTrue(batch.handle(take(100.0)).hasLessThan(weight(100.0)))
+    }
+
+    @Test
+    fun move_afterAnEntryTook_changesOnlyTheStash() {
+        val batch = breadBatch(500.0).handle(take(100.0))
+        val workId = StashId()
+
+        assertEquals(batch.copy(stashId = workId), batch.handle(BatchCommand.Move(workId)))
+    }
+
+    @Test
+    fun move_toItsOwnStashOrWhenUsedUp_producesNoEvents() {
+        val batch = breadBatch(200.0)
+        val usedUp = batch.handle(take(200.0))
+
+        assertEquals(emptyList(), batch.decide(BatchCommand.Move(batch.stashId)))
+        assertEquals(emptyList(), usedUp.decide(BatchCommand.Move(StashId())))
+    }
+
+    @Test
+    fun remove_openOrUsedUpBatch_closesItForGoodAndKeepsWhatEntriesTook() {
+        val open = breadBatch(500.0).handle(take(200.0))
+        val usedUp = breadBatch(200.0).handle(take(200.0))
+
+        listOf(open, usedUp).forEach {
+            val removed = it.handle(BatchCommand.Remove)
+
+            assertEquals(BatchState.Removed, removed.state)
+            assertEquals(it.taken, removed.taken)
+            assertEquals(emptyList(), removed.decide(take(100.0)))
+            assertEquals(emptyList(), removed.decide(correct(100.0)))
+            assertEquals(emptyList(), removed.decide(BatchCommand.Move(StashId())))
+            assertEquals(emptyList(), removed.decide(BatchCommand.Remove))
+        }
     }
 
     private fun correct(grams: Double) =

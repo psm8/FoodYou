@@ -21,4 +21,9 @@ sealed interface BatchCommand {
         val amountLeft: FoodSnapshotQuantity,
         val reason: StashCorrectionReason,
     ) : BatchCommand
+
+    data class Move(val stashId: StashId) : BatchCommand
+
+    /** Removes the batch for good, also when it is used up. Diary entries keep what they took. */
+    data object Remove : BatchCommand
 }

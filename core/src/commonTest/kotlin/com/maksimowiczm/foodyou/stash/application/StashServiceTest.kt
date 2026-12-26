@@ -11,6 +11,7 @@ import com.maksimowiczm.foodyou.stash.FakeBatchRepository
 import com.maksimowiczm.foodyou.stash.FakeEventStore
 import com.maksimowiczm.foodyou.stash.bread
 import com.maksimowiczm.foodyou.stash.domain.BatchRepository
+import com.maksimowiczm.foodyou.stash.domain.BatchState
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import com.maksimowiczm.foodyou.stash.profile
@@ -146,6 +147,60 @@ class StashServiceTest {
         stashService(store, batches).takeFood(breadEntry(100.0))
 
         assertEquals(listOf(weight(400.0)), batches.observeOpen().first().map { it.amountLeft })
+    }
+
+    @Test
+    fun delete_lastStash_nextFoodCreatesHomeAgain() = runTest {
+        val service = stashService()
+        service.addFoods(listOf(bread), stashId = null, addedAt = monday)
+        val first = service.observeStashes().first().single()
+        service.handle(StashListCommand.Rename(first.id, "Flat"))
+
+        service.handle(StashListCommand.Delete(first.id))
+        assertEquals(emptyList(), service.observeStashes().first())
+
+        service.addFoods(listOf(bread), stashId = first.id, addedAt = friday)
+        val home = service.observeStashes().first().single()
+        assertEquals("Home", home.name)
+        assertEquals(listOf(home.id), service.observeBatches().first().map { it.stashId })
+    }
+
+    @Test
+    fun delete_appKilledBeforeTheStashIsGone_deletingAgainFinishesIt() = runTest {
+        val store = FakeEventStore()
+        val batches = FakeBatchRepository()
+        val service = stashService(store, batches)
+        service.addFoods(listOf(bread(100.0), bread(500.0)), stashId = null, addedAt = monday)
+        val stashId = service.observeStashes().first().single().id
+        val entry = breadEntry(100.0)
+        service.takeFood(entry)
+        val beforeDeleting = batches.findIn(stashId)
+        store.writesLeft = 1
+
+        assertFailsWith<IllegalStateException> { service.handle(StashListCommand.Delete(stashId)) }
+        beforeDeleting.forEach { batches.save(it) }
+        assertEquals(listOf(stashId), service.observeStashes().first().map { it.id })
+
+        store.writesLeft = null
+        stashService(store, batches).handle(StashListCommand.Delete(stashId))
+
+        assertEquals(emptyList(), service.observeStashes().first())
+        assertEquals(
+            listOf(BatchState.Removed, BatchState.Removed),
+            batches.findIn(stashId).map { it.state },
+        )
+    }
+
+    @Test
+    fun addFoods_cancelledWhileWaitingForItsTurn_stillAddsTheFood() = runTest {
+        val service = stashService()
+
+        launch { service.addFoods(listOf(bread), stashId = null, addedAt = monday) }
+        val waiting = launch { service.addFoods(listOf(bread), stashId = null, addedAt = friday) }
+        launch { waiting.cancel() }
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(monday, friday), service.observeBatches().first().map { it.addedAt })
     }
 
     private fun breadEntry(grams: Double) =

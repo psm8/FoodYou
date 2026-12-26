@@ -19,7 +19,7 @@ data class EntryStashes(
  * What saving a diary entry would do to the stashes.
  *
  * @property stashes the stashes that have the food or, for a recipe, any part of it, and those
- *   whose used-up batch fed the entry. Empty when no stash has the food.
+ *   whose closed batch fed the entry. Empty when no stash has the food.
  * @property withoutPick the stashes the food is taken from when the user picks none. More than one
  *   when the ingredients of a recipe come from different stashes.
  * @property automatic the stashes [StashSource.Automatic] would use. Empty unless it is worth a
@@ -102,7 +102,7 @@ fun EntryStashes.preview(
     )
 }
 
-/** Stashes that have the food, and those whose used-up batch already fed the entry. */
+/** Stashes that have the food, and those whose closed batch already fed the entry. */
 private fun EntryStashes.stashesFor(
     entry: FoodDiaryEntry,
     ofFood: List<Batch>,
@@ -111,12 +111,12 @@ private fun EntryStashes.stashesFor(
     val open = ofFood.filter { it.canFeed(entry, timeZone) }
     if (open.isEmpty()) return emptyList()
 
-    val usedUp = ofFood.filter { it.isUsedUpBy(entry) }
-    val ids = (open + usedUp).map { it.stashId }.toSet()
+    val closed = ofFood.filter { it.fedBeforeClosing(entry) }
+    val ids = (open + closed).map { it.stashId }.toSet()
     return stashes.filter { it.id in ids }
 }
 
-/** The stashes with a batch that gives food to the entry, or gave it and is used up. */
+/** The stashes with a batch that gives food to the entry, or gave it and is closed. */
 private fun EntryStashes.stashesFeeding(
     entry: FoodDiaryEntry,
     scope: BatchScope,
@@ -126,7 +126,7 @@ private fun EntryStashes.stashesFeeding(
         .values
         .flatMap { need ->
             val taken = need.allocate(entry, timeZone).taken
-            need.batches.filter { it.id in taken || it.isUsedUpBy(entry) }
+            need.batches.filter { it.id in taken || it.fedBeforeClosing(entry) }
         }
         .map { it.stashId }
         .toSet()
@@ -143,7 +143,10 @@ private fun EntryStashes.notReturned(
     scope: BatchScope,
     timeZone: TimeZone,
 ): List<MeasuredFoodSnapshot> {
-    fun FoodNeed.usedUp() = batches.filter { it.isArchived && it.id !in released }
+    // Food in a removed batch was given up on purpose, so it is not offered again.
+    fun FoodNeed.usedUp() = batches.filter {
+        it.state == BatchState.Archived && it.id !in released
+    }
 
     val needs = needsOf(entry, scope, stashes, batches, timeZone)
     return needsOf(saved, BatchScope.OnlyUsed(released), stashes, batches, timeZone).mapNotNull {
