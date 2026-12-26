@@ -36,7 +36,8 @@ import org.jetbrains.compose.resources.stringResource
 /** Asks what is really left in a batch, and why when it is less. */
 @Composable
 internal fun CorrectAmountDialog(
-    state: CorrectAmountUiState,
+    state: BatchDialogUiState,
+    reason: CorrectionReason,
     onDismissRequest: () -> Unit,
     onSelectReason: (CorrectionReason) -> Unit,
     onSelectMeal: (MealId) -> Unit,
@@ -96,8 +97,8 @@ internal fun CorrectAmountDialog(
                     onKeyboardAction = save,
                 )
                 if (gone != null) {
-                    ReasonPicker(selected = state.reason, onSelect = onSelectReason)
-                    if (state.reason == CorrectionReason.Eaten)
+                    ReasonPicker(selected = reason, onSelect = onSelectReason)
+                    if (reason == CorrectionReason.Eaten)
                         EatenFood(gone, state, onSelectMeal, onSelectDateTime)
                 }
             }
@@ -118,14 +119,16 @@ private fun ReasonPicker(selected: CorrectionReason, onSelect: (CorrectionReason
     }
 }
 
+/** What is added to the diary, and when. [food] is null while the amount cannot be used. */
 @Composable
-private fun EatenFood(
-    food: MeasuredFoodSnapshot,
-    state: CorrectAmountUiState,
+internal fun EatenFood(
+    food: MeasuredFoodSnapshot?,
+    state: BatchDialogUiState,
     onSelectMeal: (MealId) -> Unit,
     onSelectDateTime: (LocalDateTime) -> Unit,
 ) {
-    Text(stringResource(Res.string.description_added_to_diary, food.quantity.stringResource()))
+    if (food != null)
+        Text(stringResource(Res.string.description_added_to_diary, food.quantity.stringResource()))
     DiaryDateTimePicker(
         meals = state.meals,
         selectedMeal = state.selectedMeal,

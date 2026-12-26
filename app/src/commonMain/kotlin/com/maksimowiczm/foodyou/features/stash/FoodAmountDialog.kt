@@ -19,18 +19,63 @@ import com.maksimowiczm.foodyou.capabilities.fooddetails.QuantityInput
 import com.maksimowiczm.foodyou.capabilities.fooddetails.QuantitySuggestions
 import com.maksimowiczm.foodyou.capabilities.fooddetails.rememberQuantityFormField
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
+import com.maksimowiczm.foodyou.common.domain.food.AvailableQuantityTypesService
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
+import com.maksimowiczm.foodyou.common.domain.food.QuantitySuggestionsCalculator
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
 import com.maksimowiczm.foodyou.common.domain.food.amount
+import com.maksimowiczm.foodyou.common.domain.food.toQuantity
 import com.maksimowiczm.foodyou.common.domain.food.type
 import com.maksimowiczm.foodyou.shared.ui.utility.formatCompact
 import foodyou.app.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
+/** Works out the units and suggested amounts from the sizes of [food] and [isLiquid]. */
+@Composable
+internal fun FoodAmountDialog(
+    title: String,
+    confirmLabel: String,
+    food: MeasuredFoodSnapshot,
+    isLiquid: Boolean,
+    onDismissRequest: () -> Unit,
+    onConfirm: (MeasuredFoodSnapshot) -> Unit,
+    initialQuantity: Quantity = food.quantity.toQuantity(),
+    moreInput: @Composable (MeasuredFoodSnapshot?) -> Unit = {},
+) {
+    val servingQuantity = food.quantity.servingQuantity
+    val packageQuantity = food.quantity.packageQuantity
+
+    FoodAmountDialog(
+        title = title,
+        confirmLabel = confirmLabel,
+        food = food.snapshot,
+        servingQuantity = servingQuantity,
+        packageQuantity = packageQuantity,
+        types =
+            AvailableQuantityTypesService.getAvailableTypes(
+                isLiquid = isLiquid,
+                servingQuantity = servingQuantity,
+                packageQuantity = packageQuantity,
+            ),
+        suggestions =
+            QuantitySuggestionsCalculator.getSuggestions(
+                isLiquid = isLiquid,
+                servingQuantity = servingQuantity,
+                packageQuantity = packageQuantity,
+            ),
+        initialQuantity = initialQuantity,
+        onDismissRequest = onDismissRequest,
+        onConfirm = onConfirm,
+        moreInput = moreInput,
+    )
+}
+
 /**
- * Asks for the amount of [food]. [onConfirm] gets the food only with an amount that can be added.
+ * Asks for the amount of [food]. [onConfirm] gets the food only with an amount that can be used.
+ *
+ * @param moreInput shown below the amount. Gets the food as [onConfirm] would, or null.
  */
 @Composable
 internal fun FoodAmountDialog(
@@ -44,7 +89,7 @@ internal fun FoodAmountDialog(
     initialQuantity: Quantity,
     onDismissRequest: () -> Unit,
     onConfirm: (MeasuredFoodSnapshot) -> Unit,
-    stashPicker: @Composable () -> Unit = {},
+    moreInput: @Composable (MeasuredFoodSnapshot?) -> Unit = {},
 ) {
     val startQuantity = remember {
         supportedQuantity(initialQuantity, types, servingQuantity, packageQuantity)
@@ -107,7 +152,7 @@ internal fun FoodAmountDialog(
                     onSelectType = { type = it },
                     onKeyboardAction = confirm,
                 )
-                stashPicker()
+                moreInput(snapshot)
             }
         },
     )

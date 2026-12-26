@@ -49,14 +49,21 @@ enum class CorrectionReason(val label: StringResource, val stored: StashCorrecti
     WrongCount(Res.string.neutral_wrong_count, StashCorrectionReason.WrongCount),
 }
 
+/** What the user does with the open batch. */
+sealed interface BatchDialogMode {
+    data object Eating : BatchDialogMode
+
+    data class Correcting(val reason: CorrectionReason) : BatchDialogMode
+}
+
 /**
  * @property firstDate the day the batch was added. Food eaten before it would not be taken from the
  *   batch, so no earlier day can be chosen.
  */
 @Immutable
-data class CorrectAmountUiState(
+data class BatchDialogUiState(
     val batch: Batch,
-    val reason: CorrectionReason,
+    val mode: BatchDialogMode,
     val profileId: ProfileId,
     val meals: List<Meal>,
     val selectedMeal: Meal,
@@ -64,33 +71,33 @@ data class CorrectAmountUiState(
     val firstDate: LocalDate,
 )
 
-class CorrectAmountViewModel(
+class BatchDialogViewModel(
     private val stashService: StashService,
     private val foodDiaryService: FoodDiaryService,
     mealPlanService: MealPlanService,
     appProfileManager: AppProfileManager,
     private val now: () -> LocalDateTime,
 ) : ViewModel() {
-    private data class Correction(
+    private data class OpenBatch(
         val batchId: BatchId,
         val dateTime: LocalDateTime,
-        val reason: CorrectionReason = CorrectionReason.Eaten,
+        val mode: BatchDialogMode,
         val mealId: MealId? = null,
     )
 
-    private val correction = MutableStateFlow<Correction?>(null)
+    private val openBatch = MutableStateFlow<OpenBatch?>(null)
 
     /** Null when no batch is open. */
     val uiState =
         combine(
-                correction,
+                openBatch,
                 stashService.observeBatches(),
                 mealPlanService.observe().filterNotNull(),
                 appProfileManager.observeAppProfileId().filterNotNull(),
-            ) { correction, batches, mealPlan, profileId ->
-                val batch = batches.find { it.id == correction?.batchId }
-                if (correction == null || batch == null) null
-                else correction.toUiState(batch, mealPlan, profileId)
+            ) { openBatch, batches, mealPlan, profileId ->
+                val batch = batches.find { it.id == openBatch?.batchId }
+                if (openBatch == null || batch == null) null
+                else openBatch.toUiState(batch, mealPlan, profileId)
             }
             .stateIn(
                 scope = viewModelScope,
@@ -98,10 +105,10 @@ class CorrectAmountViewModel(
                 initialValue = null,
             )
 
-    private fun Correction.toUiState(batch: Batch, mealPlan: MealPlan, profileId: ProfileId) =
-        CorrectAmountUiState(
+    private fun OpenBatch.toUiState(batch: Batch, mealPlan: MealPlan, profileId: ProfileId) =
+        BatchDialogUiState(
             batch = batch,
-            reason = reason,
+            mode = mode,
             profileId = profileId,
             meals = mealPlan.meals,
             selectedMeal =
@@ -110,30 +117,40 @@ class CorrectAmountViewModel(
             firstDate = batch.addedAt.toLocalDateTime(TimeZone.currentSystemDefault()).date,
         )
 
-    fun open(batchId: BatchId) {
-        correction.value = Correction(batchId, now())
+    fun openToCorrect(batchId: BatchId) {
+        openBatch.value =
+            OpenBatch(batchId, now(), BatchDialogMode.Correcting(CorrectionReason.Eaten))
+    }
+
+    fun openToEat(batchId: BatchId) {
+        openBatch.value = OpenBatch(batchId, now(), BatchDialogMode.Eating)
     }
 
     fun close() {
-        correction.value = null
+        openBatch.value = null
     }
 
-    fun selectReason(reason: CorrectionReason) = correction.update { it?.copy(reason = reason) }
+    fun selectReason(reason: CorrectionReason) = openBatch.update {
+        if (it?.mode is BatchDialogMode.Correcting)
+            it.copy(mode = BatchDialogMode.Correcting(reason))
+        else it
+    }
 
-    fun selectMeal(mealId: MealId) = correction.update { it?.copy(mealId = mealId) }
+    fun selectMeal(mealId: MealId) = openBatch.update { it?.copy(mealId = mealId) }
 
-    fun selectDateTime(dateTime: LocalDateTime) = correction.update {
+    fun selectDateTime(dateTime: LocalDateTime) = openBatch.update {
         it?.copy(dateTime = dateTime)
     }
 
-    fun save(amountLeft: FoodSnapshotQuantity) {
+    /** The logged food follows later changes to it if [isTracked]. */
+    fun save(amountLeft: FoodSnapshotQuantity, isTracked: Boolean) {
         val state = uiState.value ?: return
-        // Closes at once, so a second tap cannot log the food again.
-        if (correction.getAndUpdate { null } == null) return
+        val mode = state.mode as? BatchDialogMode.Correcting ?: return
+        if (!closeOnce()) return
 
         val gone = state.batch.goneWhenLeft(amountLeft)
         // A raise asked for no reason. This one counts only if the batch has gained food meanwhile.
-        val reason = if (gone == null) StashCorrectionReason.WrongCount else state.reason.stored
+        val reason = if (gone == null) StashCorrectionReason.WrongCount else mode.reason.stored
         viewModelScope.launch {
             if (reason != null) {
                 // The dialog is closed already, so leaving the screen must not drop the correction.
@@ -141,21 +158,36 @@ class CorrectAmountViewModel(
                     stashService.correctAmount(state.batch.id, amountLeft, reason)
                 }
             } else if (gone != null) {
-                logEaten(gone, state)
+                logEaten(gone, isTracked, state)
             }
         }
     }
+
+    /** Logs [food] from the open batch. It follows later changes to the food if [isTracked]. */
+    fun eat(food: MeasuredFoodSnapshot, isTracked: Boolean) {
+        val state = uiState.value ?: return
+        if (!closeOnce()) return
+
+        viewModelScope.launch { logEaten(state.batch.eatenFood(food), isTracked, state) }
+    }
+
+    /** False when the dialog is closed already, so a second tap cannot log the food again. */
+    private fun closeOnce(): Boolean = openBatch.getAndUpdate { null } != null
 
     /**
      * If the app is killed before the stash follows the entry, the food is in the diary and the
      * batch still holds the old amount.
      */
-    private suspend fun logEaten(food: MeasuredFoodSnapshot, state: CorrectAmountUiState) {
+    private suspend fun logEaten(
+        food: MeasuredFoodSnapshot,
+        isTracked: Boolean,
+        state: BatchDialogUiState,
+    ) {
         val command =
             FoodDiaryEntryCommand.Create(
                 id = FoodDiaryEntryId(),
                 profileIds = setOf(state.profileId),
-                snapshot = food,
+                snapshot = if (isTracked) food else food.anonymize(),
                 mealId = state.selectedMeal.id,
                 entryTimestamp = state.dateTime.toInstant(TimeZone.currentSystemDefault()),
             )
