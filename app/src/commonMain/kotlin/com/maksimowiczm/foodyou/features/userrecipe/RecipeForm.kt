@@ -232,6 +232,15 @@ private fun General(state: RecipeFormState, isLocked: Boolean, modifier: Modifie
             keyboardOptions =
                 KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
         )
+        state.readyWeight.OutlinedTextField(
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !isLocked,
+            label = { Text(stringResource(Res.string.recipe_ready_weight)) },
+            suffix = { Text(stringResource(Res.string.unit_gram_short)) },
+            supportingText = { Text(stringResource(Res.string.description_recipe_ready_weight)) },
+            keyboardOptions =
+                KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+        )
         PhotoPicker(
             imageUri = state.imageUri.value,
             setImageUri = { state.imageUri.value = it },

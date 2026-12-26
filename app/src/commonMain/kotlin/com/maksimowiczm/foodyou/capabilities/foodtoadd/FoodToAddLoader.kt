@@ -76,11 +76,12 @@ internal class FoodToAddLoader(
                 RemoteData.fromNullable(
                     userRecipeService.observe(id.toUserRecipeId()).first()?.let {
                         foodToAdd(
-                            it.toSnapshot(),
-                            AbsoluteQuantity.Weight(it.servingWeight),
-                            AbsoluteQuantity.Weight(it.totalWeight),
-                            false,
-                        )
+                                it.toSnapshot(),
+                                AbsoluteQuantity.Weight(it.servingWeight),
+                                AbsoluteQuantity.Weight(it.totalWeight),
+                                false,
+                            )
+                            .copy(readyWeight = it.readyWeight)
                     }
                 )
         }

@@ -121,11 +121,14 @@ class HttpPhotoServerTest {
     }
 
     @Test
-    fun recognise_noScaleOnThePhoto_hasNoWeight() = runTest {
+    fun recognise_noScaleOnThePhoto_isWithoutScale() = runTest {
         answer =
             """{"food": {"type": "unknown_meal"}, "scale": {"type": "missing"}, "packaging": false}"""
 
-        assertEquals(Ok(Recognition(RecognisedFood.UnknownMeal, null)), recognise())
+        assertEquals(
+            Ok(Recognition(RecognisedFood.UnknownMeal, null, isWithoutScale = true)),
+            recognise(),
+        )
     }
 
     @Test

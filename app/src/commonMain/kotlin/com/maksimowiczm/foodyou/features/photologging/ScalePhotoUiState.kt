@@ -4,12 +4,24 @@ import androidx.compose.runtime.*
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.withQuantityOrNull
 import com.maksimowiczm.foodyou.common.domain.ProfileId
+import com.maksimowiczm.foodyou.common.domain.Weight
+import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
+import com.maksimowiczm.foodyou.common.domain.food.CompositeFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.Quantity
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
+import com.maksimowiczm.foodyou.common.domain.food.ServingQuantity
+import com.maksimowiczm.foodyou.common.domain.food.forceWeight
+import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.toQuantityOrNull
+import com.maksimowiczm.foodyou.common.domain.food.totalWeight
+import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerError
+import com.maksimowiczm.foodyou.photologging.domain.RecipePortion
 import com.maksimowiczm.foodyou.photologging.domain.Recognition
+import com.maksimowiczm.foodyou.photologging.domain.ingredientWeight
+import com.maksimowiczm.foodyou.photologging.domain.recipePortion
 import com.maksimowiczm.foodyou.stash.domain.StashSource
 import kotlinx.datetime.LocalDateTime
 
@@ -24,7 +36,9 @@ sealed interface PhotoReading {
 /**
  * @property isFoodUnsure whether another food than the recognised [food] can fit too.
  * @property isLoadingFood whether the user picked another food that is still loading.
- * @property amount how much of [food] there is in [amountType], null when it is not known.
+ * @property amount what the scale shows in [amountType], null when it is not known.
+ * @property isServingChosen whether the user chose servings over the weight of a recipe, null when
+ *   the user chose neither.
  * @property chosenStashSource null when the user chose none.
  */
 @Immutable
@@ -35,6 +49,7 @@ data class ScalePhotoUiState(
     val isFoodUnsure: Boolean,
     val isLoadingFood: Boolean,
     val amount: Double?,
+    val isServingChosen: Boolean?,
     val profileId: ProfileId,
     val meals: List<Meal>,
     val selectedMeal: Meal,
@@ -45,15 +60,59 @@ data class ScalePhotoUiState(
     val amountType: QuantityType =
         if (food?.isLiquid == true) QuantityType.Milliliter else QuantityType.Gram
 
-    val isWeightUnread: Boolean =
-        reading is PhotoReading.Done && reading.recognition.weight == null && amount == null
+    private val amountOnScale: Quantity? = amountType.toQuantityOrNull(amount)
 
-    /** The food with its amount in the form, null while the food or a usable amount is missing. */
-    val measuredFood: MeasuredFoodSnapshot? =
-        amountType.toQuantityOrNull(amount)?.let { food?.snapshot?.withQuantityOrNull(it) }
+    /** The weighed portion of a recipe, null for any other food. */
+    val portion: RecipePortion? =
+        (amountOnScale as? AbsoluteQuantity.Weight)?.let { food?.recipePortionOrNull(it.weight) }
+
+    /** Whether [portion] is logged as servings instead of its weight. */
+    val isServingUsed: Boolean = isServingChosen ?: (portion?.isUsualServing == true)
+
+    /** Whether one serving is suggested because a recipe was photographed away from the scale. */
+    val isServingWithoutScale: Boolean =
+        reading is PhotoReading.Done &&
+            reading.recognition.isWithoutScale &&
+            amount == null &&
+            food?.recipeServingWeight != null
+
+    val isWeightUnread: Boolean =
+        reading is PhotoReading.Done &&
+            reading.recognition.weight == null &&
+            amount == null &&
+            !isServingWithoutScale
+
+    private val eatenQuantity: Quantity? =
+        when {
+            isServingWithoutScale -> ServingQuantity(1.0)
+            portion == null -> amountOnScale
+            isServingUsed -> ServingQuantity(portion.servings)
+            else -> portion.weight.toAbsoluteQuantity()
+        }
+
+    /** The food with its amount to log, null while the food or a usable amount is missing. */
+    val measuredFood: MeasuredFoodSnapshot? = eatenQuantity?.let {
+        food?.snapshot?.withQuantityOrNull(it)
+    }
 
     /** What can be logged, null while the food can still change without the user. */
     val foodToSave: MeasuredFoodSnapshot? = measuredFood.takeIf {
         reading != PhotoReading.InProgress && !isLoadingFood
     }
+}
+
+/** Null for a food that is not a recipe, and for a recipe that weighs nothing. */
+private val FoodToAdd.recipeServingWeight: Weight?
+    get() =
+        snapshot.quantity.servingQuantity?.forceWeight()?.takeIf {
+            snapshot.snapshot is CompositeFoodSnapshot && it > 0.grams
+        }
+
+private fun FoodToAdd.recipePortionOrNull(shown: Weight): RecipePortion? {
+    val recipe = snapshot.snapshot as? CompositeFoodSnapshot ?: return null
+    val servingWeight = recipeServingWeight ?: return null
+    return recipePortion(
+        weight = ingredientWeight(shown, recipe.components.totalWeight, readyWeight),
+        servingWeight = servingWeight,
+    )
 }
