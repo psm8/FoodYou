@@ -6,7 +6,7 @@
 
 ## Branches
 
-All work branches from `main` and merges back by squash.
+All work branches from `main` and merges back by squash. A change with several tickets collects them on a feature branch first: its stacked pull requests merge into that branch with merge commits, because a squash replaces commits the next pull request still contains and makes it conflict.
 
 To take in updates from the original app, run `git fetch upstream && git merge upstream/develop` on a branch and merge its pull request with a merge commit: a squash would bring the same conflicts back next time. Contributing back is not a goal, so never limit a change to keep it mergeable.
 
@@ -16,7 +16,7 @@ To take in updates from the original app, run `git fetch upstream && git merge u
 2. **Propose.** `/openspec-propose`: grilling, glossary and ADRs, a proposal with design, specs and tasks, then tickets once you say go.
 3. **Build.** `/ps-autoloop <change>`: one ticket at a time, test first, one stacked PR per ticket.
 4. **Review.** `code-review` and `/ps-anti-ai-slop-code-review` until a round finds nothing.
-5. **Merge.** Squash, with the PR title as the commit subject. After the last ticket, `/openspec-archive-change` folds the change into `docs/specs/`, `GLOSSARY.md` and `docs/adr/`.
+5. **Merge.** Stacked PRs into the feature branch with a merge commit, bottom one first; everything into `main` by squash, with the PR title as the commit subject. After the last ticket, `/openspec-archive-change` folds the change into `docs/specs/`, `GLOSSARY.md` and `docs/adr/`.
 
 ## Checks
 
