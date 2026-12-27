@@ -148,7 +148,7 @@ class LooseFoodFinderTest {
             parameters: FoodDataCentralSearchParameters,
             pageSize: Int,
             remoteEnabled: Boolean,
-            apiKey: String?,
+            apiKey: Result<String?, FoodDataCentralApiError>,
             onNewProduct: suspend (Set<FoodDataCentralProduct>) -> Unit,
         ): Flow<PagingData<FoodDataCentralProduct>> = error("Not used")
 
@@ -158,7 +158,7 @@ class LooseFoodFinderTest {
         override fun observe(
             id: FoodDataCentralProductId,
             remoteEnabled: Boolean,
-            apiKey: String?,
+            apiKey: Result<String?, FoodDataCentralApiError>,
         ): Flow<RemoteData<FoodDataCentralProduct>> = error("Not used")
 
         override suspend fun refresh(
