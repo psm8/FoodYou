@@ -7,17 +7,27 @@ import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.infrastructure.network.TestNetworkConfig
 import com.maksimowiczm.foodyou.common.infrastructure.network.UnlimitedRate
 import com.maksimowiczm.foodyou.common.infrastructure.network.failingHttpClient
+import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralProduct
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralProductId
 import com.maksimowiczm.foodyou.fooddatacentral.infrastructure.network.FoodDataCentralRemoteDataSource
 import com.maksimowiczm.foodyou.fooddatacentral.infrastructure.room.FoodDataCentralDatabase
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.serialization.kotlinx.json.json
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 
 class FoodDataCentralRepositoryImplTest {
     private val database =
@@ -37,19 +47,66 @@ class FoodDataCentralRepositoryImplTest {
         assertFailsWith<CancellationException> { load(CancellationException("cancelled")) }
     }
 
-    private suspend fun load(networkError: Exception) =
-        FoodDataCentralRepositoryImpl(
-                networkDataSource =
-                    FoodDataCentralRemoteDataSource(
-                        client = failingHttpClient(networkError),
-                        networkConfig = TestNetworkConfig,
-                        rateLimiter = UnlimitedRate,
-                        logger = Logger,
-                    ),
-                database = database,
-                dao = database.dao,
-                logger = Logger,
-            )
+    @Test
+    fun observe_productWithAHeadingAmongItsNutrients_isLoaded() = runTest {
+        val answer =
+            """
+            {
+              "fdcId": 1,
+              "description": "Tomato, roma",
+              "dataType": "Foundation",
+              "foodNutrients": [
+                { "nutrient": { "number": "951", "name": "Proximates" } },
+                {
+                  "nutrient": { "number": "203", "name": "Protein", "unitName": "g" },
+                  "amount": 0.7
+                }
+              ]
+            }
+            """
+
+        val loaded = load(answeringHttpClient(answer))
+
+        assertIs<RemoteData.Success<FoodDataCentralProduct>>(loaded, "$loaded")
+        assertEquals(0.7, loaded.value.nutritionFacts.proteins.value?.grams)
+    }
+
+    private suspend fun load(networkError: Exception) = load(failingHttpClient(networkError))
+
+    private suspend fun load(client: HttpClient) =
+        repository(client)
             .observe(FoodDataCentralProductId(1), remoteEnabled = true, apiKey = null)
             .first { it !is RemoteData.Loading }
+
+    private fun repository(client: HttpClient) =
+        FoodDataCentralRepositoryImpl(
+            networkDataSource =
+                FoodDataCentralRemoteDataSource(
+                    client = client,
+                    networkConfig = TestNetworkConfig,
+                    rateLimiter = UnlimitedRate,
+                    logger = Logger,
+                ),
+            database = database,
+            dao = database.dao,
+            logger = Logger,
+        )
+
+    /** Answers every request with this [json] without a network. */
+    private fun answeringHttpClient(json: String) =
+        HttpClient(OkHttp) {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+            engine {
+                addInterceptor { chain ->
+                    Response.Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .header("Content-Type", "application/json")
+                        .body(json.toResponseBody())
+                        .build()
+                }
+            }
+        }
 }
