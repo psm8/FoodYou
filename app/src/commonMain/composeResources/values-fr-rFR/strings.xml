@@ -232,7 +232,6 @@
     <string name="action_continue">Continuer</string>
     <string name="headline_welcome_user_message" description="Must be short welcome message">Salut, %1$s !</string>
     <string name="headline_privacy">Confidentialité</string>
-    <string name="headline_sponsor">Soutenir le projet</string>
     <string name="action_switch_profile">Changer de profil</string>
     <string name="action_add_profile">Ajouter un profil</string>
     <string name="action_refresh">Actualiser</string>

@@ -15,6 +15,8 @@ class OriginalNameTest {
             """\bFood.You\b|(?<!psm8/|Theme\.)\bFoodYou\b|(?i:food-you|maksimowicz(?!m\.foodyou))|[/=]com\.maksimowiczm"""
         )
 
+    private val wrappedName = Regex("""\bFood\s*\n\s*You\b""")
+
     private val credit =
         setOf(
             // README
@@ -62,16 +64,16 @@ class OriginalNameTest {
     private val preview = setOf("""name = "Maksimowicz",""")
 
     @Test
-    fun `texts name the original only in the credit, the donation links and the import`() {
+    fun `texts name the original in the credit, the donation links and the import, and nowhere else`() {
         val lines = roots.flatMap { root ->
             val texts =
                 File("..", root).walk().filter { it.extension in setOf("kt", "xml", "txt", "md") }
             check(texts.any()) { "No texts in $root" }
-            texts.flatMap { it.readLines() }
+            texts.flatMap { it.readText().replace(wrappedName, "Food You\n").lines() }
         }
 
         val found = lines.map { it.trim() }.filter(original::containsMatchIn).toSet()
 
-        assertEquals(emptySet(), found - credit - donation - foodYou3Import - preview)
+        assertEquals(credit + donation + foodYou3Import + preview, found)
     }
 }
