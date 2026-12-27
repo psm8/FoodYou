@@ -30,7 +30,13 @@ jobs:
           f=$(git ls-files | grep dailygoal/GoalCard.kt)
           sed -i 's/"${state.goal} ${unit/"1${state.goal} ${unit/' "$f"
           git diff --exit-code && exit 1 || true
+      - uses: actions/cache@v4
+        id: apk
+        with:
+          path: androidApp/build/outputs/apk/miniDevRelease
+          key: apk-${{ matrix.app }}-${{ hashFiles('app/src/**', 'core/src/**', 'androidApp/src/**', '**/*.gradle.kts', 'gradle/libs.versions.toml') }}
       - name: Build the packaged app
+        if: steps.apk.outputs.cache-hit != 'true'
         run: scripts/gradleq :androidApp:assembleMiniDevRelease
       - name: Create the emulator
         run: |
@@ -39,6 +45,8 @@ jobs:
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
           yes | "$sdk/sdkmanager" --install emulator platform-tools 'system-images;android-34;google_apis;x86_64' > /dev/null
           echo no | "$sdk/avdmanager" create avd -n scene -d pixel_6 -k 'system-images;android-34;google_apis;x86_64'
+          sed -i '/^hw.keyboard=/d' "$ANDROID_AVD_HOME/scene.avd/config.ini"
+          echo 'hw.keyboard=yes' >> "$ANDROID_AVD_HOME/scene.avd/config.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x scene
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
@@ -60,14 +68,14 @@ jobs:
         env: { DEVICE: emulator-5554 }
         run: |
           failed=0
-          for i in 1 2 3 4 5; do echo "check run $i"; node run.mjs || failed=$((failed + 1)); done
-          echo "failed check runs: $failed of 5"
+          for i in 1 2 3 4 5 6 7 8 9 10; do echo "check run $i"; timeout 180 node run.mjs || failed=$((failed + 1)); done
+          echo "failed check runs: $failed of 10"
           [ "$failed" = 0 ]
       - name: Film run
         if: ${{ !cancelled() }}
         working-directory: walkthroughs
         env: { DEVICE: emulator-5554 }
-        run: node run.mjs --film
+        run: timeout 180 node run.mjs --film
       - name: Emulator log
         if: failure()
         run: tail -30 emu.log

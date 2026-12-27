@@ -17,6 +17,8 @@ rmSync('out/scene.mp4', { force: true })
 const device = (await android.devices()).find(d => d.serial() === SERIAL)
 device.setDefaultTimeout(30000)
 adb('shell', 'settings', 'put', 'system', 'show_touches', '1')
+// The on-screen keyboard covers and moves the buttons.
+adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0')
 let recorder, filmStart, ok = false
 const cues = []
 const say = text => { if (film) cues.push({ at: Date.now() - filmStart, text }) }
@@ -46,7 +48,7 @@ try {
   say('Type how many calories you want to stay under, and save.')
   await device.fill({ clazz: 'android.widget.EditText' }, '2000')
   await beat(3500)
-  await device.tap({ text: 'Save' })
+  await device.tap({ text: 'Save' }); log('saved')
   await device.wait({ text: '0 of 2000 kcal' }, { timeout: 15000 })
   log('check passed: Home says "0 of 2000 kcal"')
   say('Home now counts today against your goal of 2000 calories.')
@@ -54,7 +56,7 @@ try {
   ok = true
 } catch (e) {
   log(`SCENE FAILED: ${e.message.split('\n')[0]}`)
-  writeFileSync('out/fail.png', adb('exec-out', 'screencap', '-p'))
+  writeFileSync(`out/fail-${Date.now()}.png`, adb('exec-out', 'screencap', '-p'))
 }
 if (recorder) {
   const closed = new Promise(r => recorder.on('close', r))
