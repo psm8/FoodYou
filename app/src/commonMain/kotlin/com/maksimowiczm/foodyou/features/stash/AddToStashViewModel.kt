@@ -2,10 +2,10 @@ package com.maksimowiczm.foodyou.features.stash
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.assumedeating.Purchase
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.channels.Channel
@@ -31,10 +31,10 @@ class AddToStashViewModel(
     private val eventChannel = Channel<Unit>()
     val addedUiEvent = eventChannel.receiveAsFlow()
 
-    fun add(snapshot: MeasuredFoodSnapshot, stashId: StashId?) {
+    fun add(purchase: Purchase, stashId: StashId?) {
         viewModelScope.launch {
             assumedEatingService.addFoods(
-                snapshots = listOf(snapshot),
+                purchases = listOf(purchase),
                 stashId = stashId,
                 addedAt = Clock.System.now(),
             )

@@ -12,6 +12,8 @@ import com.maksimowiczm.foodyou.common.getOrNull
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.assumedeating.Purchase
+import io.github.psm8.kcalibi.assumedeating.UseChoice
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
@@ -105,10 +107,13 @@ internal class AddFoodsViewModel(
         openFood.value = null
     }
 
-    /** Puts the open food into the foods to add with the amount in [snapshot]. */
-    fun confirm(snapshot: MeasuredFoodSnapshot) {
+    /**
+     * Puts the open food into the foods to add with the amount in [snapshot]. Without a new
+     * [useChoice] it keeps the one it has.
+     */
+    fun confirm(snapshot: MeasuredFoodSnapshot, useChoice: UseChoice?) {
         val (index, food) = openFood.value ?: return
-        val confirmed = food.copy(snapshot = snapshot)
+        val confirmed = food.copy(snapshot = snapshot, useChoice = useChoice ?: food.useChoice)
         foods.update {
             if (index == null) it + confirmed
             else it.toMutableList().apply { this[index] = confirmed }
@@ -124,7 +129,7 @@ internal class AddFoodsViewModel(
 
         viewModelScope.launch {
             assumedEatingService.addFoods(
-                snapshots = foods.value.map { it.snapshot },
+                purchases = foods.value.map { Purchase(it.snapshot, it.useChoice) },
                 stashId = stashId,
                 addedAt = Clock.System.now(),
             )

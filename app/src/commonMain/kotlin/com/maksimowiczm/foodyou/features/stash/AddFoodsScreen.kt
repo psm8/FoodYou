@@ -52,6 +52,7 @@ import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.features.userrecipe.FoodPicker
 import com.maksimowiczm.foodyou.shared.ui.component.DiscardChangesDialog
 import com.maksimowiczm.foodyou.shared.ui.extension.LaunchedCollectWithLifecycle
+import com.maksimowiczm.foodyou.shared.ui.saveable.jsonSaver
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.QuantityFormatter.stringResource
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
@@ -59,6 +60,11 @@ import com.maksimowiczm.foodyou.stash.domain.Stash
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.assumedeating.UseChoice
+import io.github.psm8.kcalibi.assumedeating.needsUsePeriod
+import io.github.psm8.kcalibi.features.assumedeating.PurchaseUsePlanInput
+import io.github.psm8.kcalibi.features.assumedeating.UsePlanForm
+import io.github.psm8.kcalibi.features.assumedeating.UsePlanViewModel
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -140,9 +146,10 @@ fun AddFoodsScreen(
         key(open) {
             OpenFoodDialog(
                 open = open,
+                otherFoods = foods.filterIndexed { index, _ -> index != open.index },
                 onDismissRequest = viewModel::close,
-                onConfirm = {
-                    viewModel.confirm(it)
+                onConfirm = { snapshot, useChoice ->
+                    viewModel.confirm(snapshot, useChoice)
                     if (open.index == null) {
                         searchText.clearText()
                         searchViewModel.search(null)
@@ -186,10 +193,19 @@ fun AddFoodsScreen(
 @Composable
 private fun OpenFoodDialog(
     open: OpenFood,
+    otherFoods: List<FoodToAdd>,
     onDismissRequest: () -> Unit,
-    onConfirm: (MeasuredFoodSnapshot) -> Unit,
+    onConfirm: (MeasuredFoodSnapshot, UseChoice?) -> Unit,
 ) {
     val (snapshot, isLiquid) = open.food
+    val usePlanViewModel: UsePlanViewModel = koinViewModel()
+    val usePlanState = usePlanViewModel.uiState.collectAsStateWithLifecycle().value ?: return
+    var usePlanForm by rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf(UsePlanForm()) }
+    // The same food can be in the list twice, and is asked about once.
+    val lastChoice =
+        open.food.useChoice
+            ?: otherFoods.lastOrNull { it.snapshot.id == snapshot.id }?.useChoice
+            ?: usePlanState.habits.choiceFor(snapshot.id)
 
     FoodAmountDialog(
         title = snapshot.snapshot.headline(LocalFoodNameSelector.current),
@@ -200,7 +216,19 @@ private fun OpenFoodDialog(
         food = snapshot,
         isLiquid = isLiquid,
         onDismissRequest = onDismissRequest,
-        onConfirm = onConfirm,
+        onConfirm = { onConfirm(it, usePlanForm.choice(lastChoice)) },
+        canConfirm = {
+            usePlanForm.isComplete(mustChoosePeriod = it.needsUsePeriod(lastChoice))
+        },
+        moreInput = { measured ->
+            PurchaseUsePlanInput(
+                food = measured,
+                last = lastChoice,
+                state = usePlanState,
+                form = usePlanForm,
+                onChange = { usePlanForm = it },
+            )
+        },
     )
 }
 

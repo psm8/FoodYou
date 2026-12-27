@@ -46,11 +46,13 @@ import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.assumedeating.Purchase
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -59,7 +61,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -80,7 +85,7 @@ class AssumedFoodOnScreensTest {
     private val mealPlanService = MealPlanService(eventStore, notifier)
     private val accountService = AccountService(eventStore, notifier)
     private val assumedEatingService =
-        AssumedEatingService(eventStore, stashService, mealPlanService, accountService)
+        AssumedEatingService(eventStore, notifier, stashService, mealPlanService, accountService)
 
     @BeforeTest fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
@@ -90,7 +95,8 @@ class AssumedFoodOnScreensTest {
     fun home_saladAdded_countsInTheMealNextToLoggedFood() = runScreenTest {
         homeDao.entries.value = listOf(loggedToday(first, salad(50)))
 
-        AddToStashViewModel(stashService, assumedEatingService).add(salad(300), stashId = null)
+        AddToStashViewModel(stashService, assumedEatingService)
+            .add(Purchase(salad(300)), stashId = null)
 
         val meal = mealOnHome(first)
         assertEquals(
@@ -104,7 +110,7 @@ class AssumedFoodOnScreensTest {
     fun home_ofTheSecondProfile_showsOnlyItsLoggedFood() = runScreenTest {
         homeDao.entries.value = listOf(loggedToday(second, salad(50)))
 
-        assumedEatingService.addFoods(listOf(salad(300)), stashId = null, Clock.System.now())
+        addAssumed(salad(300))
 
         assertEquals(50.0, mealOnHome(second).kilocalories)
     }
@@ -113,10 +119,10 @@ class AssumedFoodOnScreensTest {
     fun stashList_marksOnlyFoodWithAUsePlanInItsOwnStash() = runScreenTest {
         val work = StashId()
         stashService.addFoods(listOf(salad(100)), stashId = null, Clock.System.now())
-        assumedEatingService.addFoods(listOf(salad(300)), stashId = null, Clock.System.now())
+        addAssumed(salad(300))
 
         stashService.handle(StashListCommand.Create(work, "Work"))
-        assumedEatingService.addFoods(listOf(salad(500)), work, Clock.System.now())
+        addAssumed(salad(500), work)
 
         val stashes =
             StashListViewModel(stashService, assumedEatingService).stashes.first { it != null }!!
@@ -128,32 +134,46 @@ class AssumedFoodOnScreensTest {
         )
         assertEquals(
             listOf(setOf(assumedAtHome.id), setOf(assumedAtWork.id)),
-            stashes.map { it.assumedBatches },
+            stashes.map { it.usePlans.keys },
         )
     }
 
-    private fun runScreenTest(block: suspend () -> Unit) = runTest {
+    @Test
+    fun home_whileTheClockTicks_readsTheDaysFoodOnce() = runScreenTest {
+        val viewModel = homeViewModel(first)
+        backgroundScope.launch { viewModel.uiState.collect {} }
+
+        advanceTimeBy(10.minutes)
+
+        assertEquals(1, homeDao.reads)
+        viewModel.viewModelScope.cancel()
+    }
+
+    private suspend fun addAssumed(food: MeasuredFoodSnapshot, stashId: StashId? = null) =
+        assumedEatingService.addFoods(listOf(Purchase(food)), stashId, Clock.System.now())
+
+    private fun runScreenTest(block: suspend TestScope.() -> Unit) = runTest {
         mealPlanService.handle(MealPlanCommand.Initialize(Language.English, listOf(snacks)))
         accountService.handle(AccountCommand.AddProfile(first))
         accountService.handle(AccountCommand.AddProfile(second))
         block()
     }
 
+    private fun homeViewModel(profile: Profile) =
+        HomeViewModel(
+            mealPlanService = mealPlanService,
+            appProfileManager = AppProfileManager(accountService, ActiveProfile(profile)),
+            dayFoodQuery = DayFoodQuery(homeDao, assumedEatingService),
+            accountService = accountService,
+            foodDiaryService = FoodDiaryService(eventStore, notifier, NoReferences, NoReferences),
+            quickFoodDiaryService = QuickFoodDiaryService(eventStore, notifier, NoQuickReferences),
+            stashService = stashService,
+            preferencesRepository = DefaultCardsOrder,
+            photoServerCredentialsRepository = FakeCredentialsRepository(),
+        )
+
     private suspend fun mealOnHome(profile: Profile): HomeMealState {
-        val viewModel =
-            HomeViewModel(
-                mealPlanService = mealPlanService,
-                appProfileManager = AppProfileManager(accountService, ActiveProfile(profile)),
-                dayFoodQuery = DayFoodQuery(homeDao, assumedEatingService),
-                accountService = accountService,
-                foodDiaryService =
-                    FoodDiaryService(eventStore, notifier, NoReferences, NoReferences),
-                quickFoodDiaryService =
-                    QuickFoodDiaryService(eventStore, notifier, NoQuickReferences),
-                stashService = stashService,
-                preferencesRepository = DefaultCardsOrder,
-                photoServerCredentialsRepository = FakeCredentialsRepository(),
-            )
+        val viewModel = homeViewModel(profile)
         val state = viewModel.uiState.first { it.meals.isNotEmpty() }
         // Its clock would keep the test running.
         viewModel.viewModelScope.cancel()
@@ -213,8 +233,13 @@ private object NoQuickReferences : QuickFoodDiaryEntryMealRepository {
 private class FakeHomeDao : HomeDao() {
     val entries = MutableStateFlow(emptyList<HomeEntryEntity>())
 
-    override fun observeEntries(profileId: Uuid, date: LocalDate) = entries.map { entries ->
-        entries.filter { it.profileId == profileId && it.date == date }
+    var reads = 0
+
+    override fun observeEntries(profileId: Uuid, date: LocalDate): Flow<List<HomeEntryEntity>> {
+        reads++
+        return entries.map { entries ->
+            entries.filter { it.profileId == profileId && it.date == date }
+        }
     }
 
     override suspend fun loadLatest(profileId: Uuid, limit: Int) = error("Not used")

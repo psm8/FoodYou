@@ -114,6 +114,8 @@ internal class FakeEventStore : EventStore {
         it.ofStream(stream)
     }
 
+    override fun observeAll(streams: List<String>) = error("Not used")
+
     /** The number of events in each write. */
     val storedAtOnce = mutableListOf<Int>()
 

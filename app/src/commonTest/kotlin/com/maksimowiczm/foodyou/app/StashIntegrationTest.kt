@@ -51,6 +51,8 @@ import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipe
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeCommand
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.assumedeating.Purchase
+import io.github.psm8.kcalibi.assumedeating.UsePeriod
 import io.github.psm8.kcalibi.features.assumedeating.DayFoodQuery
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.databasesDir
@@ -536,11 +538,17 @@ class StashIntegrationTest {
                     listOf(PackageQuantity(packages))
             }
 
-            get<AssumedEatingService>().addFoods(listOf(bread), stashId = null, addedAt = addedAt)
+            get<AssumedEatingService>()
+                .addFoods(listOf(Purchase(bread)), stashId = null, addedAt = addedAt)
             assertEquals(meal.id, waitForAssumed(2.0).assumed.single().mealId)
 
             val _ = logBread(250.0)
             val _ = waitForAssumed(1.5)
+
+            val batch = get<StashService>().observeBatches().first().single()
+            get<AssumedEatingService>()
+                .changeUsePlan(batch.id, UsePeriod.Days(2), suitedMeals = emptySet(), addedAt)
+            val _ = waitForAssumed(0.75)
         }
     }
 

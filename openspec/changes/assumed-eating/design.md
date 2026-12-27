@@ -11,11 +11,13 @@ The stash already stores purchases as batches, and diary entries take food from 
 - One function turns a batch, its use plan, last check, skips, the meals and the current time into assumed portions. It goes through the meals in order, so a skip changes only later meals.
 - What is left in a batch is what has not been logged. Diary entries, recipes and corrections already lower it, so they lower the assumed portions without extra rules.
 - A use plan stores its end date and not its length, so skipping never extends it. Without a use period it holds one meal, and a skip moves it to the next suited one.
+- Changing a use plan keeps the earlier ones with the time of the change. Meals that were over by then get their share of the earlier plan again, and the new plan spreads what is left after them. So past days stay as they were without storing portions. On the day of purchase the new plan replaces the first one, because no day has passed yet.
 - A check logs what is gone as diary entries with the batch as their source, one for each meal. The entries, the new last check and any correction upwards are stored so that repeating an interrupted check changes nothing twice.
 - More left than expected is a correction upwards. Entries already logged stay, so the total can be too high but never too low.
 - When the app opens, and when the day changes while it is open, portions older than 7 days are logged as entries. Running this twice creates no second entry.
 - A meal has ended when its time window is over. An all-day meal ends at midnight. Outside all time windows the nearest meal counts as the current one, as in the diary today.
-- The last use plan is remembered for each food. Deleting a food or a meal removes it from there. A plan whose suited meals are all deleted suits every meal.
+- The last use plan is remembered for each food. Deleting a food or a meal removes it from there. A plan change counts as a choice too, but without a new period the remembered one stays, because the end date of a batch does not say how long the next purchase lasts. A plan whose suited meals are all deleted suits every meal.
+- The all-day meal chosen for food without suited meals applies to all such food at once, as changed meal times do. When it is deleted or no longer lasts all day, the time of day decides again.
 - Assumed portions belong to the first profile. Several people eating from one stash is not supported yet.
 - One query gives the logged and assumed food of a day. Home, the diary and the goal use it.
 - The photo list from #82 gets a third result, the leftover check, which is preselected for food in the stash. The AI is offered assumed food first.

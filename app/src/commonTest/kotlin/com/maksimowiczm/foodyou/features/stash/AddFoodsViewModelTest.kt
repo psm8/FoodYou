@@ -17,6 +17,9 @@ import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.BatchAddedEvent
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.assumedeating.UseChoice
+import io.github.psm8.kcalibi.assumedeating.UseChoiceRememberedEvent
+import io.github.psm8.kcalibi.assumedeating.UsePeriod
 import io.github.psm8.kcalibi.assumedeating.UsePlanCreatedEvent
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -58,13 +61,29 @@ class AddFoodsViewModelTest {
         listOf(milk, bread, cheese).forEach { viewModel.add(it, grams = 100) }
 
         viewModel.openAdded(1)
-        viewModel.confirm(measured(bread, 250))
+        viewModel.confirm(measured(bread, 250), useChoice = null)
         viewModel.remove(0)
         viewModel.save(stashId)
 
         assertEquals(AddFoodsUiEvent.Saved, viewModel.uiEvents.first())
         assertEquals(listOf(measured(bread, 250), measured(cheese, 100)), eventStore.addedFoods())
         assertEquals(2, eventStore.stored.filterIsInstance<UsePlanCreatedEvent>().size)
+    }
+
+    @Test
+    fun save_foodWhoseAmountWasChangedLater_keepsItsUseChoice() = runTest {
+        val week = UseChoice(UsePeriod.Days(7), emptySet())
+        val viewModel = viewModel()
+        viewModel.add(milk, grams = 100, week)
+
+        viewModel.openAdded(0)
+        viewModel.confirm(measured(milk, 200), useChoice = null)
+        viewModel.save(stashId)
+
+        assertEquals(
+            listOf(UseChoiceRememberedEvent(milk, week)),
+            eventStore.stored.filterIsInstance<UseChoiceRememberedEvent>(),
+        )
     }
 
     @Test
@@ -214,6 +233,7 @@ class AddFoodsViewModelTest {
             assumedEatingService =
                 AssumedEatingService(
                     eventStore,
+                    notifier,
                     stashService,
                     MealPlanService(eventStore, notifier),
                     AccountService(eventStore, notifier),
@@ -227,9 +247,13 @@ class AddFoodsViewModelTest {
         )
     }
 
-    private fun AddFoodsViewModel.add(id: FoodSnapshotId.Tracked, grams: Int) {
+    private fun AddFoodsViewModel.add(
+        id: FoodSnapshotId.Tracked,
+        grams: Int,
+        useChoice: UseChoice? = null,
+    ) {
         open(id)
-        confirm(measured(id, grams))
+        confirm(measured(id, grams), useChoice)
     }
 
     private fun measured(id: FoodSnapshotId.Tracked, grams: Int) =

@@ -10,19 +10,22 @@ import com.maksimowiczm.foodyou.common.domain.food.PackageQuantity
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipe
 import com.maksimowiczm.foodyou.userrecipe.domain.toSnapshot
+import io.github.psm8.kcalibi.assumedeating.UseChoice
 import kotlinx.serialization.Serializable
 
 /**
  * A food that was chosen but is not saved yet.
  *
  * @property readyWeight what a whole recipe weighs once cooked, null for any other food.
+ * @property useChoice how long it lasts and which meals it suits, null when the user chose nothing.
  */
 @Serializable
 data class FoodToAdd(
     val snapshot: MeasuredFoodSnapshot,
     val isLiquid: Boolean,
-    // Adding food to a stash keeps this class in saved state, which can be older than this field.
+    // Adding food to a stash keeps this class in saved state, which can be older than these fields.
     val readyWeight: Weight? = null,
+    val useChoice: UseChoice? = null,
 )
 
 /**

@@ -459,5 +459,29 @@
     <string name="description_delete_all_photos">The photo server will delete every photo you have sent and will no longer use them to recognise your food. Your diary stays the same.</string>
     <string name="neutral_photos_not_deleted_yet">Your photos are still waiting to be deleted on the photo server. Removing the server cancels this.</string>
     <string name="neutral_assumed_eaten" description="Marks food that counts as eaten although the user has not logged it">Assumed eaten</string>
+    <string name="neutral_use_period" description="%1$s is how long food lasts, such as 3 months or one meal">Lasts: %1$s</string>
+    <string name="neutral_suited_meals" description="%1$s is a list of meals, or all of them">Meals: %1$s</string>
+    <string name="neutral_all_meals" description="Every meal of the day">all</string>
+    <string name="headline_how_long_will_it_last" description="Asks how long bought food will last">How long will it last?</string>
+    <string name="headline_suited_meals" description="Asks which meals a food is eaten for">Which meals is it for?</string>
+    <string name="neutral_one_meal" description="The food is eaten in one meal">One meal</string>
+    <string name="neutral_a_week" description="How long food lasts">A week</string>
+    <plurals name="neutral_days" description="How long food lasts">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="neutral_months" description="How long food lasts">
+        <item quantity="one">%1$d month</item>
+        <item quantity="other">%1$d months</item>
+    </plurals>
+    <string name="action_other_number_of_days" description="Lets the user type how many days food lasts">Other</string>
+    <string name="headline_number_of_days">Number of days</string>
+    <string name="action_set_use_plan">Set how long it lasts</string>
+    <string name="action_change_use_plan">Change how long it lasts</string>
+    <string name="description_change_use_plan">Past days stay as they are. Only what has not been counted yet is spread over the coming meals.</string>
+    <string name="neutral_lasts_until" description="%1$s is a date">Lasts until %1$s</string>
+    <string name="headline_other_food_meal" description="Setting for food that is not tied to certain meals">Food for any meal</string>
+    <string name="neutral_meals_by_time_of_day" description="Food counts in the meals that fit the time of day">Meals by time of day</string>
+    <string name="description_other_food_meal">Where food counts when you have not chosen meals for it. If you delete the chosen meal or it no longer lasts all day, the time of day decides again.</string>
 
 </resources>

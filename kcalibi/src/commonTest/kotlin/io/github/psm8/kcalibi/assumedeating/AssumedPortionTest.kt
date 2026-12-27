@@ -16,21 +16,26 @@ import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.TakenFood
 import com.maksimowiczm.foodyou.stash.domain.apply
 import com.maksimowiczm.foodyou.stash.domain.batchDecider
+import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlin.random.nextInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 
 class AssumedPortionTest {
     private val breakfast = meal("Breakfast", from = 7, until = 9)
     private val dinner = meal("Dinner", from = 16, until = 18)
     private val nightSnack = meal("Night snack", from = 22, until = 2)
-    private val mealPlan = MealPlan(listOf(breakfast, dinner, nightSnack))
+    private val snacks = Meal(name = "Snacks", timeWindow = Meal.TimeWindow.AllDay)
+    private val meals = AssumedMeals(MealPlan(listOf(breakfast, dinner, nightSnack)))
 
     @Test
     fun salad300gAddedAt17_isAssumedForDinnerThatDay() {
@@ -61,6 +66,7 @@ class AssumedPortionTest {
         repeat(500) { seed ->
             val random = Random(seed)
             val meals = random.mealPlan()
+            val usePlans = random.usePlans(meals)
             var batch = batch(random.quantity())
             val bought = batch.snapshot.grams
             val logged = mutableMapOf<FoodDiaryEntryId, Double>()
@@ -76,7 +82,7 @@ class AssumedPortionTest {
                 logged[entry] = eaten
             }
 
-            val portions = portions(batch, random.dateTime(), meals)
+            val portions = portions(batch, usePlans, meals)
             val assumed = portions.sumOf { it.food.grams }
             assertEquals(bought, assumed + logged.values.sum(), 0.01, "seed $seed")
             assertEquals(
@@ -85,8 +91,218 @@ class AssumedPortionTest {
                 0.1,
                 "seed $seed",
             )
-            assertTrue(portions.all { it.mealId in meals.meals.map(Meal::id) }, "seed $seed")
+            assertTrue(
+                portions.all { it.mealId in meals.mealPlan.meals.map(Meal::id) },
+                "seed $seed",
+            )
+            assertEquals(
+                portions.size,
+                portions.distinctBy { it.date to it.mealId }.size,
+                "seed $seed",
+            )
         }
+    }
+
+    @Test
+    fun meat700gForDinnerOverAWeek_counts100gInEachOf7DinnersFromToday() {
+        // Also when it is bought after dinner.
+        listOf("2026-01-10T10:00", "2026-01-10T17:00", "2026-01-10T20:00").forEach { start ->
+            val plan = plan(start, UsePeriod.Days(7), dinner)
+
+            assertEquals(
+                List(7) { Triple(LocalDate(2026, 1, 10 + it), dinner.id, 100) },
+                portions(batch(grams(700.0)), listOf(plan)).rounded(),
+                start,
+            )
+        }
+    }
+
+    @Test
+    fun pancakesForBreakfastAddedAt18_countInTodaysBreakfast() {
+        val pancakes = plan("2026-01-10T18:00", UsePeriod.OneMeal, breakfast)
+
+        assertMeals(pancakes, "2026-01-10" to breakfast)
+    }
+
+    @Test
+    fun oneMeal_isTheCurrentOrNextSuitedMeal() {
+        fun oneMeal(time: String, vararg suited: Meal) =
+            plan("2026-01-10T$time", UsePeriod.OneMeal, *suited)
+
+        assertMeals(oneMeal("05:00", breakfast, dinner), "2026-01-10" to breakfast)
+        assertMeals(oneMeal("17:00", breakfast, dinner), "2026-01-10" to dinner)
+        // Breakfast is nearer than dinner but does not suit.
+        assertMeals(oneMeal("10:00", dinner, nightSnack), "2026-01-10" to dinner)
+        assertMeals(oneMeal("23:00", breakfast, dinner), "2026-01-10" to dinner)
+        assertMeals(oneMeal("03:00", nightSnack), "2026-01-10" to nightSnack)
+    }
+
+    @Test
+    fun periodWithoutSuitedMeals_startsWithTheCurrentMeal() {
+        assertMeals(
+            plan("2026-01-10T17:00", UsePeriod.Days(2)),
+            "2026-01-10" to dinner,
+            "2026-01-10" to nightSnack,
+            "2026-01-11" to breakfast,
+            "2026-01-11" to dinner,
+            "2026-01-11" to nightSnack,
+        )
+    }
+
+    @Test
+    fun periodStartedAfterMidnight_hasTheWholeDay() {
+        assertMeals(
+            plan("2026-01-10T01:00", UsePeriod.Days(1)),
+            "2026-01-10" to breakfast,
+            "2026-01-10" to dinner,
+            "2026-01-10" to nightSnack,
+        )
+    }
+
+    @Test
+    fun allDayMealNextToTimedMeals_getsAShareUntilMidnight() {
+        val meals = AssumedMeals(MealPlan(listOf(snacks, breakfast, dinner)))
+
+        assertMeals(
+            plan("2026-01-10T20:00", UsePeriod.Days(2)),
+            "2026-01-10" to snacks,
+            "2026-01-11" to breakfast,
+            "2026-01-11" to dinner,
+            "2026-01-11" to snacks,
+            meals = meals,
+        )
+        // At noon snacks are the current meal, although dinner ends first.
+        val oneMeal = plan("2026-01-10T12:00", UsePeriod.OneMeal, dinner, snacks)
+        assertMeals(oneMeal, "2026-01-10" to snacks, meals = meals)
+        // At breakfast, which does not suit, snacks are possible and dinner is still to come.
+        val atBreakfast = plan("2026-01-10T08:00", UsePeriod.OneMeal, dinner, snacks)
+        assertMeals(atBreakfast, "2026-01-10" to snacks, meals = meals)
+    }
+
+    @Test
+    fun crispsWithoutSuitedMeals_countInTheChosenAllDayMeal() {
+        val meals = AssumedMeals(MealPlan(listOf(breakfast, dinner, snacks)), snacks)
+
+        assertMeals(
+            plan("2026-01-10T17:00", UsePeriod.Days(2)),
+            "2026-01-10" to snacks,
+            "2026-01-11" to snacks,
+            meals = meals,
+        )
+        val meat = plan("2026-01-10T17:00", UsePeriod.OneMeal, dinner)
+        assertMeals(meat, "2026-01-10" to dinner, meals = meals)
+    }
+
+    @Test
+    fun changeToSummerTime_dropsNoMeal() {
+        // 02:00 becomes 03:00 on the 29th.
+        val inTheGap = meal("Night shift", LocalTime(2, 15), LocalTime(2, 45))
+        val meals = AssumedMeals(MealPlan(listOf(inTheGap, dinner)))
+
+        assertMeals(
+            plan("2026-03-28T17:00", UsePeriod.Days(3)),
+            "2026-03-28" to dinner,
+            "2026-03-29" to inTheGap,
+            "2026-03-29" to dinner,
+            "2026-03-30" to inTheGap,
+            "2026-03-30" to dinner,
+            meals = meals,
+        )
+    }
+
+    @Test
+    fun suitedMealsAllDeleted_everyMealSuits() {
+        val deleted = meal("Lunch", from = 12, until = 14)
+
+        assertMeals(
+            plan("2026-01-10T06:00", UsePeriod.Days(1), deleted),
+            "2026-01-10" to breakfast,
+            "2026-01-10" to dinner,
+            "2026-01-10" to nightSnack,
+        )
+        assertMeals(
+            plan("2026-01-10T06:00", UsePeriod.Days(1), deleted, dinner),
+            "2026-01-10" to dinner,
+        )
+    }
+
+    @Test
+    fun planChangedOnTheThirdDay_keepsEndedMealsAndSpreadsTheRest() {
+        val week = plan("2026-01-10T10:00", UsePeriod.Days(7), dinner)
+        val changed = plan("2026-01-12T17:00", UsePeriod.Days(10), dinner)
+
+        assertEquals(
+            List(2) { Triple(LocalDate(2026, 1, 10 + it), dinner.id, 100) } +
+                List(10) { Triple(LocalDate(2026, 1, 12 + it), dinner.id, 50) },
+            portions(batch(grams(700.0)), listOf(week, changed)).rounded(),
+        )
+    }
+
+    @Test
+    fun planChangedAfterTheLastMealOfTheDay_startsTomorrow() {
+        val week = plan("2026-01-10T10:00", UsePeriod.Days(7), dinner)
+        val changed = plan("2026-01-12T20:00", UsePeriod.OneMeal, breakfast, dinner)
+
+        assertEquals(
+            List(3) { Triple(LocalDate(2026, 1, 10 + it), dinner.id, 100) } +
+                Triple(LocalDate(2026, 1, 13), breakfast.id, 400),
+            portions(batch(grams(700.0)), listOf(week, changed)).rounded(),
+        )
+    }
+
+    @Test
+    fun planChangedAfterEverythingWasCounted_changesNothing() {
+        val oneMeal = plan("2026-01-10T17:00", UsePeriod.OneMeal)
+        val changed = plan("2026-01-11T17:00", UsePeriod.Days(7))
+
+        assertEquals(
+            listOf(Triple(LocalDate(2026, 1, 10), dinner.id, 300)),
+            portions(batch(), listOf(oneMeal, changed)).rounded(),
+        )
+    }
+
+    @Test
+    fun planChangedAfterMidnight_keepsTheMealThatRunsPastIt() {
+        val twoDays = plan("2026-01-10T17:00", UsePeriod.Days(2), nightSnack)
+        val changed = plan("2026-01-11T01:00", UsePeriod.Days(3), nightSnack)
+
+        assertEquals(
+            listOf(10 to 150, 11 to 50, 12 to 50, 13 to 50),
+            portions(batch(), listOf(twoDays, changed)).rounded().map { (date, _, grams) ->
+                date.day to grams
+            },
+        )
+    }
+
+    @Test
+    fun onlyTheAskedDays_areReturned() {
+        val week = plan("2026-01-10T10:00", UsePeriod.Days(7), dinner)
+        val second = LocalDate(2026, 1, 11)
+
+        val portions = assumedPortions(batch(), listOf(week), meals, second..second)
+
+        assertEquals(listOf(second), portions.map { it.date })
+    }
+
+    private fun assertMeals(
+        plan: UsePlan,
+        vararg expected: Pair<String, Meal>,
+        meals: AssumedMeals = this.meals,
+    ) =
+        assertEquals(
+            expected.map { (date, meal) -> LocalDate.parse(date) to meal.name },
+            portions(batch(), listOf(plan), meals).map { portion ->
+                portion.date to meals.mealPlan.meals.single { it.id == portion.mealId }.name
+            },
+        )
+
+    private fun plan(start: String, period: UsePeriod, vararg suited: Meal): UsePlan {
+        val time = LocalDateTime.parse(start)
+        return UsePlan(time, period.lastDayFrom(time.date), suited.map { it.id }.toSet())
+    }
+
+    private fun List<AssumedPortion>.rounded() = map {
+        Triple(it.date, it.mealId, it.food.grams.roundToInt())
     }
 
     private fun assertMeal(meal: Meal, date: LocalDate, start: LocalDateTime) {
@@ -94,8 +310,11 @@ class AssumedPortionTest {
         assertEquals(meal.id to date, portion.mealId to portion.date)
     }
 
-    private fun portions(batch: Batch, start: LocalDateTime, meals: MealPlan = mealPlan) =
-        assumedPortions(batch, UsePlan(start), meals)
+    private fun portions(batch: Batch, start: LocalDateTime) =
+        portions(batch, listOf(UsePlan(start)))
+
+    private fun portions(batch: Batch, usePlans: UsePlans, meals: AssumedMeals = this.meals) =
+        assumedPortions(batch, usePlans, meals, LocalDate(2026, 1, 1)..LocalDate(2028, 1, 1))
 
     private fun batch(quantity: FoodSnapshotQuantity = grams(300.0)) =
         Batch(
@@ -115,11 +334,30 @@ class AssumedPortionTest {
     private fun Random.dateTime() =
         LocalDateTime(2026, nextInt(1..12), nextInt(1..28), nextInt(24), nextInt(60))
 
-    private fun Random.mealPlan(): MealPlan {
+    /** A plan and up to three changes of it, decided as the app does. */
+    private fun Random.usePlans(meals: AssumedMeals): UsePlans {
+        val batchId = BatchId()
+        var at = dateTime().toInstant(TimeZone.UTC)
+        var plans: UsePlans = emptyList()
+        repeat(nextInt(1..4)) {
+            val suited = meals.mealPlan.meals.filter { nextBoolean() }.map { it.id }.toSet()
+            val period =
+                listOf(null, UsePeriod.OneMeal, UsePeriod.Days(nextInt(1..60)), UsePeriod.Months(3))
+                    .random(this)
+            val command = UsePlanCommand.SetPlan(batchId, at, TimeZone.UTC, period, suited)
+            plans = plans.decide(command).fold(plans, UsePlans::apply)
+            // Sometimes back in time, as after travelling west.
+            at += nextInt(-10..24 * 20).hours
+        }
+        return plans
+    }
+
+    private fun Random.mealPlan(): AssumedMeals {
         fun time() = LocalTime(nextInt(24), nextInt(60))
         val ranges = List(nextInt(1..5)) { meal("Meal $it", time(), time()) }
         val snacks = Meal(name = "Snacks", timeWindow = Meal.TimeWindow.AllDay)
-        return MealPlan(if (nextBoolean()) ranges + snacks else ranges)
+        if (nextBoolean()) return AssumedMeals(MealPlan(ranges))
+        return AssumedMeals(MealPlan(ranges + snacks), snacks.takeIf { nextBoolean() })
     }
 
     private fun Random.quantity(): FoodSnapshotQuantity {
