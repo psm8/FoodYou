@@ -9,6 +9,8 @@ jobs:
   scene:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
     strategy:
       fail-fast: false
       matrix:
@@ -21,6 +23,7 @@ jobs:
         with:
           distribution: temurin
           java-version-file: .java-version
+          cache: gradle
       - name: Break the goal card on purpose
         if: matrix.app == 'broken'
         run: |
@@ -32,16 +35,19 @@ jobs:
       - name: Create the emulator
         run: |
           sudo chmod 666 /dev/kvm
+          mkdir -p "$ANDROID_AVD_HOME"
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
           yes | "$sdk/sdkmanager" --install emulator platform-tools 'system-images;android-34;google_apis;x86_64' > /dev/null
           echo no | "$sdk/avdmanager" create avd -n scene -d pixel_6 -k 'system-images;android-34;google_apis;x86_64'
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x scene
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
       - name: Start the emulator and install the app
         run: |
           s=$SECONDS
           nohup emulator -avd scene -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -camera-back none > emu.log 2>&1 &
-          timeout 400 bash -c 'until [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done'
+          sleep 3
+          timeout 400 bash -c 'until [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do pgrep -f "avd scene" > /dev/null || exit 1; sleep 2; done'
           echo "boot: $((SECONDS - s)) s"
           adb -s emulator-5554 install "$(ls androidApp/build/outputs/apk/miniDevRelease/*.apk)"
       - name: Test driver
