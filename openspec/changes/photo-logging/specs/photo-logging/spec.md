@@ -3,18 +3,6 @@ Lets a person log food by photographing it on a scale, so that the diary and the
 
 ## ADDED Requirements
 
-### Requirement: Say what the photos mean
-As a person who weighs food before or after a meal, I want to say which it was, so that the right amount is logged.
-The system SHALL ask for "eaten", "what's left" or "thrown away" before the first photo, with none preselected. The choice SHALL apply to all photos taken together and be changeable for each one.
-
-#### Scenario: no choice yet
-- **WHEN** the user opens the camera for scale photos
-- **THEN** a photo can be taken only after one of the three is chosen
-
-#### Scenario: one photo differs
-- **WHEN** three photos are taken as "what's left" and the user changes one to "thrown away"
-- **THEN** the other two stay "what's left"
-
 ### Requirement: Fill in food and weight
 As a person at the scale, I want the food and weight read from the photo, so that I do not search or type.
 The system SHALL suggest a product or recipe the user already has and the weight shown on the scale. What it cannot tell SHALL stay empty and be pointed out.
@@ -49,7 +37,7 @@ The system SHALL look up recognised loose food that the user does not have in th
 
 ### Requirement: Confirm several photos together
 As a person who weighs three ingredients after a meal, I want one list to check, so that I confirm once.
-The system SHALL collect photos in a list, each next to its food and weight, and save nothing until the user confirms. Food, weight, packaging, meal, day and stash source SHALL be changeable, and rows removable. The meal SHALL default to the one that fits the current time.
+The system SHALL collect photos in a list, each next to its food and weight, and save nothing until the user confirms. Food, weight, meal, day and stash source SHALL be changeable, and rows removable. The meal SHALL default to the one that fits the current time.
 
 #### Scenario: three ingredients
 - **WHEN** the user photographs bread, ham and tomato and confirms
@@ -59,65 +47,13 @@ The system SHALL collect photos in a list, each next to its food and weight, and
 - **WHEN** the user leaves the list without confirming
 - **THEN** the diary and the stash are unchanged
 
-### Requirement: Log eaten and thrown away food
+### Requirement: Log eaten food
 As a person who weighed a portion, I want it taken from my stash, so that the stash stays right.
-The system SHALL log "eaten" food in the diary, which takes it from the stash. "Thrown away" SHALL lower the stash by the weight and leave the diary unchanged.
+The system SHALL treat every photo as food that was eaten and log it in the diary, which takes it from the stash.
 
 #### Scenario: food is eaten
-- **WHEN** the user confirms 30 g of ham as "eaten" and the stash holds 100 g
+- **WHEN** the user confirms 30 g of ham and the stash holds 100 g
 - **THEN** 30 g is logged and the stash holds 70 g
-
-#### Scenario: food is thrown away
-- **WHEN** the user confirms 30 g of ham as "thrown away" and the stash holds 100 g
-- **THEN** the stash holds 70 g and nothing is logged
-
-### Requirement: Log what is missing from the leftovers
-As a person who cooks first and weighs later, I want the eaten amount worked out from what's left, so that one photo after the meal is enough.
-The system SHALL log the difference between the batch and the weight left as eaten. The oldest batch with food left SHALL be preselected. A difference under 5 g SHALL change nothing.
-
-#### Scenario: part of a pack is eaten
-- **WHEN** the batch holds 100 g and the user confirms that 70 g is left
-- **THEN** 30 g is logged and the batch holds 70 g
-
-#### Scenario: already logged with a recipe
-- **WHEN** a sandwich took 10 g of ham, the batch holds 90 g and the photo shows 88 g
-- **THEN** nothing more is logged and the batch still holds 90 g
-
-#### Scenario: food is not in a stash
-- **WHEN** the user picks "what's left" for a food no stash has
-- **THEN** the row says so and offers to add the shown amount to the stash
-
-### Requirement: Notice more food than expected
-As a person whose photo includes a wrapper, I want to be told when the weight cannot be right, so that my stash does not grow by mistake.
-The system SHALL warn when the weight left is higher than the batch holds, and SHALL raise the batch only after the user confirms.
-
-#### Scenario: wrapper is included
-- **WHEN** the batch holds 100 g and the photo shows 112 g left
-- **THEN** the row says that packaging may be included
-
-### Requirement: Packaging weight is optional
-As a person who weighs food in its pack, I want the pack's weight subtracted when it is known, so that the amount is right.
-The system SHALL let the user store a packaging weight for any food and never require it. It SHALL subtract it when packaging is visible, and show this with a way to switch it off. Without one it SHALL use the weight shown and say that packaging may be included.
-
-#### Scenario: packaging weight is known
-- **WHEN** ham with a 12 g packaging weight is photographed in its pack at 82 g
-- **THEN** the row shows 70 g and that 12 g was subtracted
-
-#### Scenario: packaging weight is unknown
-- **WHEN** ham without a packaging weight is photographed in its pack at 82 g
-- **THEN** the row shows 82 g and says that packaging may be included
-
-#### Scenario: food is out of its pack
-- **WHEN** ham with a packaging weight is photographed on a plate
-- **THEN** nothing is subtracted
-
-### Requirement: Finish a pack
-As a person holding an empty pack, I want to clear it in one tap, so that a few grams that do not exist leave my stash.
-The system SHALL offer "Finished" on a batch, which archives it and leaves the diary unchanged.
-
-#### Scenario: stash is slightly off
-- **WHEN** a batch shows 12 g and the user taps "Finished"
-- **THEN** the batch is archived and nothing is logged
 
 ### Requirement: Remember confirmed photos
 As a person who corrects the app, I want it to learn from that, so that the same food is recognised next time.
