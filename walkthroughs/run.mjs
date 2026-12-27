@@ -16,6 +16,7 @@ rmSync('out/scene.mp4', { force: true })
 
 const device = (await android.devices()).find(d => d.serial() === SERIAL)
 device.setDefaultTimeout(30000)
+adb('shell', 'settings', 'put', 'system', 'show_touches', '1')
 let recorder, filmStart, ok = false
 const cues = []
 const say = text => { if (film) cues.push({ at: Date.now() - filmStart, text }) }
@@ -24,9 +25,11 @@ try {
   // Start the app fresh and go through the welcome screens.
   adb('shell', 'pm', 'clear', PKG)
   adb('shell', 'am', 'start', '-W', '-n', `${PKG}/com.maksimowiczm.foodyou.MainActivity`)
+  // The first command also starts the test driver, which is slow on a new emulator.
+  await device.wait({ text: 'Agree & Continue' }, { timeout: 120000 }); log('driver ready')
   await device.tap({ text: 'Agree & Continue' }); log('welcome')
   await device.tap({ text: 'Skip' }); log('no backup')
-  await device.wait({ text: 'Skip' }, { state: 'gone' })
+  await device.wait({ text: 'External services' })
   await device.tap({ text: /^(Agree & )?Continue$/ }); log('external services')
   await device.fill({ clazz: 'android.widget.EditText' }, 'Anna')
   await device.tap({ text: 'Continue' }); log('profile')
@@ -52,9 +55,6 @@ try {
 } catch (e) {
   log(`SCENE FAILED: ${e.message.split('\n')[0]}`)
   writeFileSync('out/fail.png', adb('exec-out', 'screencap', '-p'))
-  adb('shell', 'uiautomator', 'dump', '/sdcard/u.xml')
-  const xml = adb('exec-out', 'cat', '/sdcard/u.xml').toString()
-  log('on screen: ' + [...xml.matchAll(/text="([^"]+)"/g)].map(m => m[1]).join(' | '))
 }
 if (recorder) {
   const closed = new Promise(r => recorder.on('close', r))

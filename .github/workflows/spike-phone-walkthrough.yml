@@ -58,7 +58,11 @@ jobs:
       - name: Check run, no camera
         working-directory: walkthroughs
         env: { DEVICE: emulator-5554 }
-        run: node run.mjs
+        run: |
+          failed=0
+          for i in 1 2 3 4 5; do echo "check run $i"; node run.mjs || failed=$((failed + 1)); done
+          echo "failed check runs: $failed of 5"
+          [ "$failed" = 0 ]
       - name: Film run
         if: ${{ !cancelled() }}
         working-directory: walkthroughs
