@@ -22,6 +22,7 @@ The stash already stores purchases as batches, and diary entries take food from 
 - Assumed portions belong to the first profile. Several people eating from one stash is not supported yet.
 - One query gives the logged and assumed food of a day. Home, the diary and the goal use it.
 - The photo list from #82 gets a third result, the leftover check, which is preselected for food in the stash. The AI is offered assumed food first.
+- Packaging weight is stored per food, because foods from public databases cannot be edited. It is set in the photo list or on the food's details, and it is subtracted by the app for eaten food and for leftovers.
 - The daily goal is stored with the day it starts on, so past days keep theirs.
 - The new Home cards join the existing order setting. The default order changes only for users who never changed it.
 
@@ -39,5 +40,5 @@ The stash already stores purchases as batches, and diary entries take food from 
 - [Checking every food becomes as much work as logging] → Only food that is really left needs a check, unchecked food needs nothing, and a skip is one tap. Whether this saves time is judged after two weeks of real use.
 - [Assumed food hides meals eaten out] → Those are still logged by hand. Restaurant receipts are a later change.
 - [Even splits do not match what was eaten on each day] → Accepted: the total is right, and any entry can be changed.
-- [A photo of food in its packaging counts the packaging as food left] → The packaging weight from #87 fixes it. Until then the calories are slightly too low.
+- [A photo of food in its packaging counts the packaging as food left] → A packaging weight (#87) fixes it. Until then the calories are slightly too low.
 - [A view of the original app forgets assumed food after an update] → One test compares the day's total on Home, in the diary and on the goal card.
