@@ -159,7 +159,7 @@ class StashService(
      * rejected.
      *
      * The same list with the same [ids] is added only once, so that adding it can be repeated. A
-     * list that shares only some of its [ids] with an earlier one adds nothing.
+     * list that shares only some of its [ids] with an earlier one is rejected.
      *
      * [alongside] can give more commands for the new batches, which come in the order of
      * [snapshots]. Their events are stored in the same write.
@@ -172,8 +172,9 @@ class StashService(
         alongside: (List<BatchCommand.Add>) -> List<StreamCommand> = { emptyList() },
     ) {
         runCommand {
-            // A repeated list was stored in one write, so either all of its batches exist or none.
-            if (ids.any { eventStore.load<BatchEvent>(batchStream(it)).any() }) return@runCommand
+            val known = ids.count { eventStore.load<BatchEvent>(batchStream(it)).any() }
+            if (known > 0 && known == ids.size) return@runCommand
+            require(known == 0) { "Only some of these batches were added before" }
 
             val stashes = loadStashes()
             val existingStashId = (stashes.find { it.id == stashId } ?: stashes.firstOrNull())?.id

@@ -60,7 +60,7 @@ class AssumedEatingService(
     /**
      * Adds foods to a stash like [StashService.addFoods] and assumes them eaten. The batches, their
      * use plans and the choices to remember are stored in one write: a batch left without a plan
-     * would never count as eaten. Batches with the same [ids] are added only once.
+     * would never count as eaten. The same list with the same [ids] is added only once.
      */
     suspend fun addFoods(
         purchases: List<Purchase>,

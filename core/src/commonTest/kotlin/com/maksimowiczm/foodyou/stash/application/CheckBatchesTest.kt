@@ -19,6 +19,7 @@ import com.maksimowiczm.foodyou.stash.toast
 import com.maksimowiczm.foodyou.stash.weight
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 
@@ -76,6 +77,21 @@ class CheckBatchesTest {
 
         assertEquals(ids, batches().map { it.id })
         assertEquals(1, eventStore.storedAtOnce.size)
+    }
+
+    @Test
+    fun addFoods_onlySomeIdsAddedBefore_failsInsteadOfDroppingTheOthers() = runStashTest {
+        val known = BatchId()
+        stash.addFoods(listOf(bread(100.0)), stashId = null, addedAt = monday, ids = listOf(known))
+
+        assertFailsWith<IllegalArgumentException> {
+            stash.addFoods(
+                listOf(bread(100.0), cheese(200.0)),
+                stashId = null,
+                addedAt = monday,
+                ids = listOf(known, BatchId()),
+            )
+        }
     }
 
     private suspend fun StashFixture.check(
