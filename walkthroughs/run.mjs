@@ -7,28 +7,44 @@ const SERIAL = process.env.DEVICE // always one named device, never "the first o
 if (!/^emulator-\d+$/.test(SERIAL ?? '')) throw new Error('DEVICE must name an emulator')
 const PKG = 'com.maksimowiczm.foodyou4'
 const film = process.argv.includes('--film')
-const adb = (...a) => execFileSync('adb', ['-s', SERIAL, ...a], { maxBuffer: 1 << 26 })
+const adb = (...a) => execFileSync('adb', ['-s', SERIAL, ...a], { maxBuffer: 1 << 26, timeout: 60000, killSignal: 'SIGKILL' })
 const t0 = Date.now()
 const log = m => console.log(`${((Date.now() - t0) / 1000).toFixed(1)}s ${m}`)
 const pause = ms => new Promise(r => setTimeout(r, ms))
 mkdirSync('out', { recursive: true })
 rmSync('out/scene.mp4', { force: true })
 
-const device = (await android.devices()).find(d => d.serial() === SERIAL)
-device.setDefaultTimeout(30000)
-adb('shell', 'settings', 'put', 'system', 'show_touches', '1')
-// The on-screen keyboard covers and moves the buttons.
-adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0')
+const within = (ms, what, p) => Promise.race([p, pause(ms).then(() => { throw new Error(`${what} took over ${ms / 1000} s`) })])
+
+// Opens the app fresh and connects the test driver. Only this start is tried again; a scene never is.
+async function start() {
+  log('start: clear the app'); adb('shell', 'pm', 'clear', PKG)
+  adb('shell', 'settings', 'put', 'system', 'show_touches', '1')
+  // The on-screen keyboard covers and moves the buttons.
+  adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0')
+  log('start: open the app'); adb('shell', 'am', 'start', '-W', '-n', `${PKG}/com.maksimowiczm.foodyou.MainActivity`)
+  log('start: find the phone')
+  const device = (await within(20000, 'finding the phone', android.devices())).find(d => d.serial() === SERIAL)
+  device.setDefaultTimeout(30000)
+  log('start: driver')
+  await within(75000, 'starting the driver', device.wait({ text: 'Agree & Continue' }, { timeout: 70000 }))
+  log('driver ready')
+  return device
+}
+let device
+for (let attempt = 1; !device; attempt++) {
+  try { device = await start() } catch (e) {
+    log(`START FAILED (${attempt} of 3): ${e.message.split('\n')[0]}`)
+    if (attempt === 3) process.exit(2)
+    for (const p of ['com.microsoft.playwright.androiddriver', 'com.microsoft.playwright.androiddriver.test'])
+      try { adb('shell', 'am', 'force-stop', p) } catch {}
+  }
+}
 let recorder, filmStart, ok = false
 const cues = []
 const say = text => { if (film) cues.push({ at: Date.now() - filmStart, text }) }
 const beat = ms => film ? pause(ms) : undefined
 try {
-  // Start the app fresh and go through the welcome screens.
-  adb('shell', 'pm', 'clear', PKG)
-  adb('shell', 'am', 'start', '-W', '-n', `${PKG}/com.maksimowiczm.foodyou.MainActivity`)
-  // The first command also starts the test driver, which is slow on a new emulator.
-  await device.wait({ text: 'Agree & Continue' }, { timeout: 120000 }); log('driver ready')
   await device.tap({ text: 'Agree & Continue' }); log('welcome')
   await device.tap({ text: 'Skip' }); log('no backup')
   await device.wait({ text: 'External services' })
@@ -67,6 +83,6 @@ if (recorder) {
     writeFileSync('out/cues.json', JSON.stringify(cues, null, 2))
   }
 }
-await device.close()
+await within(10000, 'closing', device.close()).catch(e => log(e.message))
 log(ok ? 'PASS' : 'FAIL')
 process.exit(ok ? 0 : 1)

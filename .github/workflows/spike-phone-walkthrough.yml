@@ -8,7 +8,7 @@ permissions:
 jobs:
   scene:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
       ANDROID_AVD_HOME: /home/runner/.android/avd
     strategy:
@@ -68,14 +68,14 @@ jobs:
         env: { DEVICE: emulator-5554 }
         run: |
           failed=0
-          for i in 1 2 3 4 5 6 7 8 9 10; do echo "check run $i"; timeout 180 node run.mjs || failed=$((failed + 1)); done
-          echo "failed check runs: $failed of 10"
+          for i in $(seq 15); do echo "check run $i"; timeout -k 5 400 node run.mjs || failed=$((failed + 1)); done
+          echo "failed check runs: $failed of 15"
           [ "$failed" = 0 ]
       - name: Film run
         if: ${{ !cancelled() }}
         working-directory: walkthroughs
         env: { DEVICE: emulator-5554 }
-        run: timeout 180 node run.mjs --film
+        run: timeout -k 5 400 node run.mjs --film
       - name: Emulator log
         if: failure()
         run: tail -30 emu.log
