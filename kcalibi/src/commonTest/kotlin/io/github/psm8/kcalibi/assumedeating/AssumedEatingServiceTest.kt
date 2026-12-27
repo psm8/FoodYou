@@ -252,7 +252,7 @@ class AssumedEatingServiceTest {
 
         val remembered = service.observeHabits().first().choiceFor(rice.id)
 
-        assertTrue(food("Rice", grams(5000.0)).needsUsePeriod(remembered))
+        assertTrue(food("Rice", grams(5000.0)).needsUsePeriod(remembered, dailyGoal = null))
         assertEquals(dinner.id, portions().single().mealId)
     }
 

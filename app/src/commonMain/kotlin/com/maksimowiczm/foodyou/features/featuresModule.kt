@@ -16,6 +16,7 @@ import com.maksimowiczm.foodyou.features.stash.stash
 import com.maksimowiczm.foodyou.features.userproduct.userProduct
 import com.maksimowiczm.foodyou.features.userrecipe.userRecipe
 import io.github.psm8.kcalibi.features.assumedeating.assumedEating
+import io.github.psm8.kcalibi.features.dailygoal.dailyGoal
 import io.github.psm8.kcalibi.features.leftovercheck.leftoverCheck
 import org.koin.dsl.module
 
@@ -36,5 +37,6 @@ val featuresModule = module {
     settings()
     stash()
     assumedEating()
+    dailyGoal()
     leftoverCheck()
 }

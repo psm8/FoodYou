@@ -23,6 +23,7 @@ import com.maksimowiczm.foodyou.preferences.domain.HomeCardsOrderPreference
 import com.maksimowiczm.foodyou.preferences.domain.UserPreferencesRepository
 import com.maksimowiczm.foodyou.preferences.domain.observe
 import com.maksimowiczm.foodyou.stash.application.StashService
+import io.github.psm8.kcalibi.dailygoal.DailyGoalService
 import io.github.psm8.kcalibi.features.assumedeating.DayFoodQuery
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -46,6 +47,7 @@ class HomeViewModel(
     mealPlanService: MealPlanService,
     private val appProfileManager: AppProfileManager,
     private val dayFoodQuery: DayFoodQuery,
+    private val dailyGoalService: DailyGoalService,
     accountService: AccountService,
     private val foodDiaryService: FoodDiaryService,
     private val quickFoodDiaryService: QuickFoodDiaryService,
@@ -127,7 +129,10 @@ class HomeViewModel(
                 activeMeal,
                 observedMealPlan,
             ) { profiles, selectedProfileId, date, activeMeal, mealPlan ->
-                dayFoodQuery.observe(selectedProfileId, date).map { dayFood ->
+                combine(
+                    dayFoodQuery.observe(selectedProfileId, date),
+                    dailyGoalService.observeGoals(selectedProfileId),
+                ) { dayFood, dailyGoals ->
                     val homeEntries = dayFood.logged
                     val mealIds = mealPlan.meals.map { it.id.value }.toSet()
 
@@ -162,6 +167,7 @@ class HomeViewModel(
                         date = date,
                         meals = meals,
                         activeMealId = activeMeal?.id,
+                        dailyGoals = dailyGoals,
                     )
                 }
             }

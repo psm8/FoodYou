@@ -11,6 +11,7 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.fooddiary.domain.QuickFoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import io.github.psm8.kcalibi.assumedeating.AssumedPortion
+import io.github.psm8.kcalibi.dailygoal.DailyGoals
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.serialization.Serializable
@@ -24,6 +25,7 @@ data class HomeUiState(
     val activeMealId: MealId? = null,
     val homeCardsOrder: List<HomeCard> = HomeCard.defaultOrder,
     val stashCard: StashCardUiState? = null,
+    val dailyGoals: DailyGoals = DailyGoals(),
     val hasPhotoServer: Boolean = false,
 ) {
     val selectedProfile = profiles.singleOrNull { it.id == selectedProfileId }

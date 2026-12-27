@@ -506,4 +506,13 @@
     <string name="question_discard_check">Leave without saving? What you entered will be lost.</string>
     <string name="description_added_to_past_meals" description="%1$s is an amount of food, such as 50 g">%1$s will be added to your diary, to the meals since the last check</string>
 
+    <string name="headline_daily_goal" description="How many calories the user wants to stay under each day">Daily goal</string>
+    <string name="action_set_daily_goal">Set a daily goal</string>
+    <string name="action_change_daily_goal">Change the daily goal</string>
+    <string name="action_remove_daily_goal" description="Button next to Cancel and Save">Remove</string>
+    <string name="description_daily_goal">Counts from today on. Earlier days keep the goal they had.</string>
+    <string name="neutral_calories_of_goal" description="%1$s is a number and %2$s the goal, such as 2500 of 2000 kcal">%1$s of %2$s</string>
+    <string name="neutral_including_assumed" description="%1$s is the part of the calories the user has not logged, such as 1300 kcal">including %1$s assumed eaten</string>
+    <string name="error_value_at_most" description="%1$s is the largest value, such as 10000 kcal">At most %1$s</string>
+
 </resources>

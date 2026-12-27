@@ -3,8 +3,10 @@
 package io.github.psm8.kcalibi.assumedeating
 
 import com.maksimowiczm.foodyou.common.Decider
+import com.maksimowiczm.foodyou.common.domain.Energy
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.kilocalories
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlan
@@ -53,12 +55,15 @@ internal val FoodSnapshotId.tracked: FoodSnapshotId.Tracked?
             is FoodSnapshotId.Anonymous -> trackedId
         }
 
-private const val KILOCALORIES_WORTH_ASKING = 2000
+private val energyWorthAsking = 2000.kilocalories
 
-/** Whether the user has to say how long this purchase lasts. */
-fun MeasuredFoodSnapshot.needsUsePeriod(remembered: UseChoice): Boolean {
+/**
+ * Whether the user has to say how long this purchase lasts: it has more calories than the goal of
+ * the day, or than a usual day when there is no goal.
+ */
+fun MeasuredFoodSnapshot.needsUsePeriod(remembered: UseChoice, dailyGoal: Energy?): Boolean {
     val energy = measuredNutritionFacts.energy.value ?: return false
-    return remembered.period == null && energy.kilocalories > KILOCALORIES_WORTH_ASKING
+    return remembered.period == null && energy > (dailyGoal ?: energyWorthAsking)
 }
 
 sealed interface EatingHabitsCommand {
