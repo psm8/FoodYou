@@ -34,9 +34,7 @@ internal data class OpenFoodFactsProductNetwork(
     val localizedGenericNames: Map<String, String> = emptyMap(),
     val brands: List<String>? = null,
     val brandsTags: List<String>? = null,
-    val categories: String? = null,
     val categoriesTags: List<String>? = null,
-    val labels: String? = null,
     val labelsTags: List<String>? = null,
     val countriesTags: List<String>? = null,
     val originsTags: List<String>? = null,
@@ -268,9 +266,7 @@ internal object OpenFoodFactsProductNetworkSerializer : KSerializer<OpenFoodFact
             localizedGenericNames = localizedGenericNames,
             brands = arrayOrLiteral(element["brands"]),
             brandsTags = arrayOrLiteral(element["brands_tags"]),
-            categories = element["categories"]?.jsonPrimitive?.contentOrNull,
             categoriesTags = arrayOrLiteral(element["categories_tags"]),
-            labels = element["labels"]?.jsonPrimitive?.contentOrNull,
             labelsTags = arrayOrLiteral(element["labels_tags"]),
             countriesTags = arrayOrLiteral(element["countries_tags"]),
             originsTags = arrayOrLiteral(element["origins_tags"]),
@@ -340,8 +336,6 @@ internal object OpenFoodFactsProductNetworkSerializer : KSerializer<OpenFoodFact
                 putStringList("ingredients_analysis_tags", value.ingredientsAnalysisTags)
                 putStringList("lc", value.lc)
 
-                value.categories?.let { put("categories", it) }
-                value.labels?.let { put("labels", it) }
                 value.lang?.let { put("lang", it) }
                 value.quantity?.let { put("quantity", it) }
                 value.servingSize?.let { put("serving_size", it) }
