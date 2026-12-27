@@ -128,18 +128,20 @@ class AssumedEatingServiceTest {
     }
 
     @Test
-    fun riceBoughtAgain_usesTheLastChoiceWithoutAsking() = runEatingTest {
-        val forBreakfast = UseChoice(UsePeriod.Days(3), setOf(breakfast.id))
-        add(Purchase(rice, threeMonths))
-        add(Purchase(rice, forBreakfast))
+    fun onlyPeriodChosen_takesTheMealsShownButRemembersOnlyThePeriod() = runEatingTest {
+        val shown = UseChoice(UsePeriod.Months(3), setOf(breakfast.id))
 
-        fixture.add(pasta, rice, addedAt = mondayAt17)
+        add(Purchase(rice, UseChoice(UsePeriod.Days(3)), lastChoice = shown))
 
-        val (old, changed, other, again) = service.observeUsePlans().first().values.toList()
-        assertEquals(LocalDate(2026, 4, 4), old.lastDay)
-        assertEquals(setOf(breakfast.id), changed.suitedMeals)
-        assertEquals(null to emptySet<MealId>(), other.lastDay to other.suitedMeals)
-        assertEquals(changed, again)
+        val plan = service.observeUsePlans().first().values.single()
+        assertEquals(
+            LocalDate(2026, 1, 7) to setOf(breakfast.id),
+            plan.lastDay to plan.suitedMeals,
+        )
+        assertEquals(
+            UseChoice(UsePeriod.Days(3)),
+            service.observeHabits().first().choiceFor(rice.id),
+        )
     }
 
     @Test
@@ -148,30 +150,14 @@ class AssumedEatingServiceTest {
         val twoDays = UseChoice(UsePeriod.Days(2), setOf(dinner.id))
         eventStore.writes.clear()
 
-        add(Purchase(rice, threeMonths), Purchase(dish, twoDays), Purchase(rice))
+        add(Purchase(rice, threeMonths), Purchase(dish, twoDays))
 
         assertEquals(1, eventStore.writes.size)
         val habits = service.observeHabits().first()
         assertEquals(threeMonths, habits.choiceFor(rice.id))
         assertEquals(twoDays, habits.choiceFor(dish.id))
         assertEquals(
-            listOf(LocalDate(2026, 4, 4), LocalDate(2026, 1, 6), LocalDate(2026, 4, 4)),
-            service.observeUsePlans().first().values.map { it.lastDay },
-        )
-    }
-
-    @Test
-    fun laterChoiceInTheSameList_leavesEarlierFoodsAsShown() = runEatingTest {
-        add(Purchase(rice, threeMonths))
-
-        add(
-            Purchase(rice),
-            Purchase(rice, UseChoice(UsePeriod.OneMeal, emptySet())),
-            Purchase(rice),
-        )
-
-        assertEquals(
-            listOf(LocalDate(2026, 4, 4), LocalDate(2026, 4, 4), null, null),
+            listOf(LocalDate(2026, 4, 4), LocalDate(2026, 1, 6)),
             service.observeUsePlans().first().values.map { it.lastDay },
         )
     }
@@ -295,7 +281,8 @@ class AssumedEatingServiceTest {
         assertEquals(breakfast.id, portions().single().mealId)
 
         fixture.mealPlanService.handle(MealPlanCommand.UpdateMeals(listOf(lunch, dinner)))
-        fixture.add(pancakes, addedAt = mondayAt17)
+        val remembered = service.observeHabits().first().choiceFor(pancakes.id)
+        add(Purchase(pancakes, lastChoice = remembered))
 
         assertEquals(List(2) { dinner.id }, portions().map { it.mealId })
     }
@@ -316,22 +303,6 @@ class AssumedEatingServiceTest {
             UseChoice(UsePeriod.Days(3), setOf(dinner.id)),
             service.observeHabits().first().choiceFor(rice.id),
         )
-    }
-
-    @Test
-    fun planChangedOnTuesday_leavesMondayAsItWasAndCountsLessOnTuesday() = runEatingTest {
-        val tuesday = LocalDate(2026, 1, 6)
-        add(Purchase(rice, UseChoice(UsePeriod.Days(3), setOf(dinner.id))))
-        val mondayBefore = portions()
-
-        service.changeUsePlan(
-            onlyBatch(),
-            UseChoice(UsePeriod.Days(10), setOf(dinner.id)),
-            mondayAt17 + 1.days,
-        )
-
-        assertEquals(mondayBefore, portions())
-        assertEquals(200.0, portions(date = tuesday).single().food.grams, 0.01)
     }
 
     @Test

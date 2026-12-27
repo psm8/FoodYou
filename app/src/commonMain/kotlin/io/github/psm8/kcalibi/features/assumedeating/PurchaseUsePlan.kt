@@ -17,6 +17,7 @@ import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.shared.ui.saveable.jsonSaver
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.assumedeating.EatingHabits
+import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.UseChoice
 import io.github.psm8.kcalibi.assumedeating.defaultUsePeriod
 import io.github.psm8.kcalibi.assumedeating.needsUsePeriod
@@ -32,9 +33,8 @@ internal class PurchaseUsePlan(
 ) {
     private var form by form
 
-    /** Only what the user chose in this dialog. */
-    val choice: UseChoice
-        get() = form.choice
+    // An open period stays open in the last choice, so that the question still comes later.
+    fun purchase(food: MeasuredFoodSnapshot) = Purchase(food, form.choice, lastChoice = last)
 
     fun isCompleteFor(food: MeasuredFoodSnapshot): Boolean =
         form.isComplete(mustChoosePeriod = food.needsUsePeriod(last))

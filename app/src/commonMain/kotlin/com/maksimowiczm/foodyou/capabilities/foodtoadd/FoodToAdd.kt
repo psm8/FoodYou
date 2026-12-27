@@ -18,6 +18,7 @@ import kotlinx.serialization.Serializable
  *
  * @property readyWeight what a whole recipe weighs once cooked, null for any other food.
  * @property useChoice how long it lasts and which meals it suits, as far as the user chose.
+ * @property lastChoice what the user was shown for the rest when setting the amount.
  */
 @Serializable
 data class FoodToAdd(
@@ -26,6 +27,7 @@ data class FoodToAdd(
     // Adding food to a stash keeps this class in saved state, which can be older than these fields.
     val readyWeight: Weight? = null,
     val useChoice: UseChoice = UseChoice(),
+    val lastChoice: UseChoice = UseChoice(),
 )
 
 /**

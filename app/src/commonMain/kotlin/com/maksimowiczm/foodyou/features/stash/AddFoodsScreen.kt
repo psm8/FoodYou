@@ -48,7 +48,6 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.maksimowiczm.foodyou.capabilities.foodbrowsing.SearchViewModel
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
-import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.features.userrecipe.FoodPicker
 import com.maksimowiczm.foodyou.shared.ui.component.DiscardChangesDialog
 import com.maksimowiczm.foodyou.shared.ui.extension.LaunchedCollectWithLifecycle
@@ -60,6 +59,7 @@ import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.assumedeating.EatingHabits
+import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.UseChoice
 import io.github.psm8.kcalibi.features.assumedeating.rememberPurchaseUsePlan
 import kotlinx.coroutines.launch
@@ -145,8 +145,8 @@ fun AddFoodsScreen(
                 open = open,
                 lastChoice = { viewModel.lastChoice(open, it) },
                 onDismissRequest = viewModel::close,
-                onConfirm = { snapshot, useChoice ->
-                    viewModel.confirm(snapshot, useChoice)
+                onConfirm = {
+                    viewModel.confirm(it)
                     if (open.index == null) {
                         searchText.clearText()
                         searchViewModel.search(null)
@@ -192,7 +192,7 @@ private fun OpenFoodDialog(
     open: OpenFood,
     lastChoice: (EatingHabits) -> UseChoice,
     onDismissRequest: () -> Unit,
-    onConfirm: (MeasuredFoodSnapshot, UseChoice) -> Unit,
+    onConfirm: (Purchase) -> Unit,
 ) {
     val (snapshot, isLiquid) = open.food
     val usePlan = rememberPurchaseUsePlan(lastChoice) ?: return
@@ -206,7 +206,7 @@ private fun OpenFoodDialog(
         food = snapshot,
         isLiquid = isLiquid,
         onDismissRequest = onDismissRequest,
-        onConfirm = { onConfirm(it, usePlan.choice) },
+        onConfirm = { onConfirm(usePlan.purchase(it)) },
         canConfirm = usePlan::isCompleteFor,
         moreInput = { usePlan.Input(it) },
     )

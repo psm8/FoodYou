@@ -9,7 +9,6 @@ import com.maksimowiczm.foodyou.common.domain.food.Quantity
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
 import com.maksimowiczm.foodyou.shared.ui.extension.LaunchedCollectWithLifecycle
 import foodyou.app.generated.resources.*
-import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.features.assumedeating.rememberPurchaseUsePlan
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -49,7 +48,7 @@ internal fun AddToStashDialog(
         onConfirm = {
             if (!isSaving) {
                 isSaving = true
-                viewModel.add(Purchase(it, usePlan.choice), stashId)
+                viewModel.add(usePlan.purchase(it), stashId)
             }
         },
         canConfirm = usePlan::isCompleteFor,

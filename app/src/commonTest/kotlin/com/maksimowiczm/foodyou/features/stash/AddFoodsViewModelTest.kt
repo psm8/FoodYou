@@ -19,6 +19,7 @@ import com.maksimowiczm.foodyou.stash.domain.BatchAddedEvent
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import io.github.psm8.kcalibi.assumedeating.EatingHabits
+import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.UseChoice
 import io.github.psm8.kcalibi.assumedeating.UseChoiceRememberedEvent
 import io.github.psm8.kcalibi.assumedeating.UsePeriod
@@ -36,6 +37,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.daysUntil
 
 class AddFoodsViewModelTest {
     private val stashId = StashId()
@@ -63,7 +65,7 @@ class AddFoodsViewModelTest {
         listOf(milk, bread, cheese).forEach { viewModel.add(it, grams = 100) }
 
         viewModel.openAdded(1)
-        viewModel.confirm(measured(bread, 250), useChoice = UseChoice())
+        viewModel.confirm(Purchase(measured(bread, 250)))
         viewModel.remove(0)
         viewModel.save(stashId)
 
@@ -79,13 +81,54 @@ class AddFoodsViewModelTest {
         viewModel.add(milk, grams = 100, week)
 
         viewModel.openAdded(0)
-        viewModel.confirm(measured(milk, 200), useChoice = UseChoice())
+        viewModel.confirm(Purchase(measured(milk, 200)))
         viewModel.save(stashId)
 
         assertEquals(
             listOf(UseChoiceRememberedEvent(milk, week)),
             eventStore.stored.filterIsInstance<UseChoiceRememberedEvent>(),
         )
+    }
+
+    @Test
+    fun save_earlierEntryRemoved_untouchedOneKeepsWhatItShowed() = runTest {
+        val viewModel = viewModel()
+        viewModel.add(milk, grams = 100, UseChoice(UsePeriod.Days(7)))
+        viewModel.add(milk, grams = 5000)
+
+        viewModel.remove(0)
+        viewModel.save(stashId)
+
+        assertEquals(listOf<Int?>(7), eventStore.plannedDays())
+        assertEquals(emptyList(), eventStore.remembered())
+    }
+
+    @Test
+    fun save_earlierEntryChangedToOneMeal_untouchedOneKeepsWhatItShowed() = runTest {
+        val viewModel = viewModel()
+        viewModel.add(milk, grams = 100, UseChoice(UsePeriod.Days(7)))
+        viewModel.add(milk, grams = 5000)
+
+        viewModel.openAdded(0)
+        viewModel.confirm(Purchase(measured(milk, 100), UseChoice(UsePeriod.OneMeal)))
+        viewModel.save(stashId)
+
+        assertEquals(listOf(null, 7), eventStore.plannedDays())
+        assertEquals(listOf(UseChoice(UsePeriod.OneMeal)), eventStore.remembered())
+    }
+
+    @Test
+    fun save_earlierEntryChangedTo3Days_remembers3DaysAndNotTheUntouchedOne() = runTest {
+        val viewModel = viewModel()
+        viewModel.add(milk, grams = 100, UseChoice(UsePeriod.OneMeal))
+        viewModel.add(milk, grams = 5000)
+
+        viewModel.openAdded(0)
+        viewModel.confirm(Purchase(measured(milk, 100), UseChoice(UsePeriod.Days(3))))
+        viewModel.save(stashId)
+
+        assertEquals(listOf(3, null), eventStore.plannedDays())
+        assertEquals(listOf(UseChoice(UsePeriod.Days(3))), eventStore.remembered())
     }
 
     @Test
@@ -99,16 +142,14 @@ class AddFoodsViewModelTest {
     }
 
     @Test
-    fun lastChoice_openedAgain_ignoresLaterFoodsAndAddsItsOwn() = runTest {
-        val remembered =
-            EatingHabits(useChoices = mapOf(milk to UseChoice(UsePeriod.Days(3), emptySet())))
-        val meals = setOf(MealId())
+    fun lastChoice_openedAgain_isWhatItShowedWithThePeriodStillOpen() = runTest {
+        val onlyMeals = UseChoice(suitedMeals = setOf(MealId()))
         val viewModel = viewModel()
-        viewModel.add(milk, grams = 100, UseChoice(suitedMeals = meals))
-        viewModel.add(milk, grams = 100, UseChoice(UsePeriod.OneMeal))
+        viewModel.add(milk, grams = 100, habits = EatingHabits(mapOf(milk to onlyMeals)))
+        viewModel.add(milk, grams = 100, UseChoice(UsePeriod.Days(3)))
         viewModel.openAdded(0)
 
-        assertEquals(UseChoice(UsePeriod.Days(3), meals), viewModel.lastChoice(remembered))
+        assertEquals(onlyMeals, viewModel.lastChoice())
     }
 
     private fun AddFoodsViewModel.lastChoice(habits: EatingHabits = EatingHabits()) =
@@ -279,9 +320,10 @@ class AddFoodsViewModelTest {
         id: FoodSnapshotId.Tracked,
         grams: Int,
         useChoice: UseChoice = UseChoice(),
+        habits: EatingHabits = EatingHabits(),
     ) {
         open(id)
-        confirm(measured(id, grams), useChoice)
+        confirm(Purchase(measured(id, grams), useChoice, lastChoice(habits)))
     }
 
     private fun measured(id: FoodSnapshotId.Tracked, grams: Int) =
@@ -297,6 +339,15 @@ class AddFoodsViewModelTest {
             quantity = FoodSnapshotQuantity.Weight(grams.grams, null, null),
         )
 }
+
+/** How many days each use plan covers, null for one meal. */
+private fun FakeEventStore.plannedDays() =
+    stored.filterIsInstance<UsePlanSetEvent>().map { plan ->
+        plan.lastDay?.let { plan.start.date.daysUntil(it) + 1 }
+    }
+
+private fun FakeEventStore.remembered() =
+    stored.filterIsInstance<UseChoiceRememberedEvent>().map { it.choice }
 
 private fun FakeEventStore.addedFoods() =
     stored.filterIsInstance<BatchAddedEvent>().map {

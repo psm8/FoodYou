@@ -31,8 +31,15 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 
-/** @property choice what the user chose for it. The rest is taken from the last choice. */
-data class Purchase(val food: MeasuredFoodSnapshot, val choice: UseChoice = UseChoice())
+/**
+ * @property choice what the user chose for it. Only this is remembered.
+ * @property lastChoice what the user was shown, used for what [choice] leaves open.
+ */
+data class Purchase(
+    val food: MeasuredFoodSnapshot,
+    val choice: UseChoice = UseChoice(),
+    val lastChoice: UseChoice = UseChoice(),
+)
 
 class AssumedEatingService(
     private val eventStore: EventStore,
@@ -44,22 +51,13 @@ class AssumedEatingService(
     /**
      * Adds foods to a stash like [StashService.addFoods] and assumes them eaten. The batches, their
      * use plans and the choices to remember are stored in one write: a batch left without a plan
-     * would never count as eaten. A choice applies to the same food further down the list, too.
+     * would never count as eaten.
      */
     suspend fun addFoods(purchases: List<Purchase>, stashId: StashId?, addedAt: Instant) =
         keepRunning {
-            val habitsBefore =
-                purchases.runningFold(loadHabits()) { habits, (food, choice) ->
-                    habits.choosing(food.id, choice)
-                }
-            val choices =
-                purchases.zip(habitsBefore) { (food, choice), habits ->
-                    choice.or(habits.choiceFor(food.id))
-                }
-
             stashService.addFoods(purchases.map { it.food }, stashId, addedAt) { batches ->
-                batches.zip(choices) { batch, choice ->
-                    setPlan(batch.id, addedAt = addedAt, at = addedAt, choice)
+                batches.zip(purchases) { batch, (_, choice, lastChoice) ->
+                    setPlan(batch.id, addedAt = addedAt, at = addedAt, choice.or(lastChoice))
                 } + remember(purchases.map { (food, choice) -> food.id to choice })
             }
         }
