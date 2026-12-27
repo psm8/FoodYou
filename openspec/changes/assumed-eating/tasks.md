@@ -10,3 +10,4 @@
 - [ ] #104 feat(assumed-eating): check what is left with a photo
 - [ ] #87 feat(assumed-eating): subtract an optional packaging weight
 - [ ] #105 feat(assumed-eating): take a dish's ingredients out of the stash
+- [ ] #141 test(walkthroughs): perform and film assumed eating in the app
