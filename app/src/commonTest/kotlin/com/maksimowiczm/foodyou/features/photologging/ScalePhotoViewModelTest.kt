@@ -132,7 +132,7 @@ class ScalePhotoViewModelTest {
         val viewModel = takePhoto()
 
         viewModel.pickFood(stew.id)
-        viewModel.changeAmount(45.0)
+        viewModel.changeAmount("45")
         viewModel.selectMeal(breakfast.id)
         viewModel.selectDateTime(thursdayAt13)
         viewModel.save(isTracked = true)
@@ -225,9 +225,9 @@ class ScalePhotoViewModelTest {
         server.answer = Err(PhotoServerError.NoConnection)
         val viewModel = takePhoto()
         viewModel.pickFood(stew.id)
-        viewModel.changeAmount(200.0)
+        viewModel.changeAmount("200")
 
-        server.answer = Ok(Recognition(RecognisedFood.UnknownMeal, null))
+        server.answer = Ok(Recognition(RecognisedFood.UnknownMeal, null, isWithoutScale = false))
         viewModel.readPhoto()
 
         assertEquals(stew, viewModel.state().food)
@@ -256,7 +256,7 @@ class ScalePhotoViewModelTest {
         assertTrue(viewModel.state().isWeightUnread)
         assertNull(viewModel.state().measuredFood)
 
-        viewModel.changeAmount(30.0)
+        viewModel.changeAmount("30")
 
         assertFalse(viewModel.state().isWeightUnread)
         assertEquals(grams(30.0), viewModel.state().measuredFood?.quantity)
@@ -264,7 +264,8 @@ class ScalePhotoViewModelTest {
 
     @Test
     fun openPhoto_unknownMealAt350g_keepsTheWeightForThePickedRecipe() = runTest {
-        server.answer = Ok(Recognition(RecognisedFood.UnknownMeal, 350.grams))
+        server.answer =
+            Ok(Recognition(RecognisedFood.UnknownMeal, 350.grams, isWithoutScale = false))
         val viewModel = takePhoto()
 
         assertNull(viewModel.state().food)
@@ -293,7 +294,7 @@ class ScalePhotoViewModelTest {
         assertEquals(PhotoReading.Failed(PhotoServerError.NoConnection), viewModel.state().reading)
 
         viewModel.pickFood(stew.id)
-        viewModel.changeAmount(200.0)
+        viewModel.changeAmount("200")
         viewModel.save(isTracked = true)
 
         assertEquals(grams(200.0), loggedEntries().single().snapshot.quantity)
@@ -301,7 +302,8 @@ class ScalePhotoViewModelTest {
 
     @Test
     fun pickScanned_barcodeOfOwnProduct_picksIt() = runTest {
-        server.answer = Ok(Recognition(RecognisedFood.UnknownPackage, 80.grams))
+        server.answer =
+            Ok(Recognition(RecognisedFood.UnknownPackage, 80.grams, isWithoutScale = false))
         val viewModel = takePhoto()
 
         viewModel.pickScanned("9")
@@ -376,6 +378,59 @@ class ScalePhotoViewModelTest {
         viewModel.pickFood(toast.id)
 
         assertEquals(ServingQuantity(1.0), viewModel.state().loggedQuantity)
+    }
+
+    @Test
+    fun changeAmount_unusableTextWithoutAScale_blocksSavingUntilTheFieldIsBlank() = runTest {
+        listedFoods = listOf(sandwich)
+        server.answer = recognised(sandwich, grams = null, isWithoutScale = true)
+        val viewModel = photograph()
+
+        viewModel.changeAmount("200,5")
+        assertNull(viewModel.state().foodToSave)
+
+        viewModel.changeAmount("")
+        assertEquals(ServingQuantity(1.0), viewModel.state().foodToSave?.quantity?.toQuantity())
+    }
+
+    @Test
+    fun changeAmount_to200gAfterServingWasChosen_logsTheWeight() = runTest {
+        listedFoods = listOf(sandwich)
+        server.answer = recognised(sandwich, 137.0)
+        val viewModel = photograph()
+        viewModel.chooseServing(true)
+
+        viewModel.changeAmount("200")
+
+        assertEquals(200.grams.toAbsoluteQuantity(), viewModel.state().loggedQuantity)
+    }
+
+    @Test
+    fun changeAmount_sameAmountWhenTheFormReopens_keepsTheChosenWeight() = runTest {
+        listedFoods = listOf(sandwich)
+        server.answer = recognised(sandwich, 137.0)
+        val viewModel = photograph()
+        viewModel.chooseServing(false)
+
+        viewModel.changeAmount("137")
+
+        assertEquals(137.grams.toAbsoluteQuantity(), viewModel.state().loggedQuantity)
+    }
+
+    @Test
+    fun readPhoto_againReadsAnotherWeight_forgetsTheChosenServing() = runTest {
+        listedFoods = listOf(sandwich)
+        loadable[sandwich.id] = sandwich
+        server.answer = Err(PhotoServerError.NoConnection)
+        val viewModel = photograph()
+        viewModel.pickFood(sandwich.id)
+        viewModel.changeAmount("137")
+        viewModel.chooseServing(true)
+
+        server.answer = recognised(sandwich, 200.0)
+        viewModel.readPhoto()
+
+        assertEquals(200.grams.toAbsoluteQuantity(), viewModel.state().loggedQuantity)
     }
 
     /** A photo taken on Friday at 13:00 with 100 g of ham in the stash since Monday. */
@@ -455,11 +510,17 @@ class ScalePhotoViewModelTest {
     private val FoodToAdd.id: FoodSnapshotId.Tracked
         get() = snapshot.id as FoodSnapshotId.Tracked
 
-    private fun recognised(food: FoodToAdd, grams: Double?, isUnsure: Boolean = false) =
+    private fun recognised(
+        food: FoodToAdd,
+        grams: Double?,
+        isUnsure: Boolean = false,
+        isWithoutScale: Boolean = false,
+    ) =
         Ok(
             Recognition(
                 RecognisedFood.Listed(food.id, isUnsure),
                 grams?.grams,
+                isWithoutScale,
             )
         )
 

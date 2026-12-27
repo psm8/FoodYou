@@ -3,16 +3,11 @@ package com.maksimowiczm.foodyou.photologging.domain
 import com.maksimowiczm.foodyou.common.domain.Weight
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 
-/**
- * What a scale photo shows.
- *
- * @property weight null when it cannot be read or there is no scale.
- * @property isWithoutScale whether there is no scale on the photo.
- */
+/** What a scale photo shows. [weight] is null when it cannot be read or there is no scale. */
 data class Recognition(
     val food: RecognisedFood,
     val weight: Weight?,
-    val isWithoutScale: Boolean = false,
+    val isWithoutScale: Boolean,
 )
 
 sealed interface RecognisedFood {

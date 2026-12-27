@@ -4,7 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.foodToAdd
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.toFoodToAdd
 import com.maksimowiczm.foodyou.common.Err
 import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.Result
@@ -14,7 +14,6 @@ import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareEncrypted
 import com.maksimowiczm.foodyou.common.domain.crypto.encryptString
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
-import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.photologging.domain.ListedFood
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServer
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerCredentials
@@ -23,7 +22,6 @@ import com.maksimowiczm.foodyou.photologging.domain.PhotoServerError
 import com.maksimowiczm.foodyou.photologging.domain.Recognition
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipe
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
-import com.maksimowiczm.foodyou.userrecipe.domain.toSnapshot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.updateAndGet
 
@@ -78,24 +76,17 @@ internal fun recipe(
     servings: Double,
     ingredients: List<MeasuredFoodSnapshot>,
     readyWeight: Weight? = null,
-): FoodToAdd {
-    val recipe =
-        UserRecipe(
+): FoodToAdd =
+    UserRecipe(
             id = UserRecipeId(),
             name = FoodName(fallback = name),
             note = null,
             image = null,
             servings = servings,
             components = ingredients,
+            readyWeight = readyWeight,
         )
-    return foodToAdd(
-            food = recipe.toSnapshot(),
-            servingQuantity = recipe.servingWeight.toAbsoluteQuantity(),
-            packageQuantity = recipe.totalWeight.toAbsoluteQuantity(),
-            isLiquid = false,
-        )
-        .copy(readyWeight = readyWeight)
-}
+        .toFoodToAdd()
 
 /** The real one can be opened only once in a process. */
 internal class InMemoryPreferences : DataStore<Preferences> {

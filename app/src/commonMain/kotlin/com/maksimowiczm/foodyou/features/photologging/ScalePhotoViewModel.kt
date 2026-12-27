@@ -73,10 +73,19 @@ internal class ScalePhotoViewModel(
         val isFoodUnsure: Boolean = false,
         val isLoadingFood: Boolean = false,
         val amount: Double? = null,
+        val isAmountInvalid: Boolean = false,
         val isServingChosen: Boolean? = null,
         val mealId: MealId? = null,
         val stashSource: StashSource? = null,
     ) {
+        /** Servings or weight chosen for another amount say nothing about this one. */
+        fun withAmount(amount: Double?, isInvalid: Boolean) =
+            copy(
+                amount = amount,
+                isAmountInvalid = isInvalid,
+                isServingChosen = isServingChosen.takeIf { amount == this.amount },
+            )
+
         /** What was chosen for another food says nothing about this one. */
         fun withFood(food: FoodToAdd, isUnsure: Boolean): OpenPhoto {
             val isSameFood = food.snapshot.id == this.food?.snapshot?.id
@@ -123,6 +132,7 @@ internal class ScalePhotoViewModel(
             isFoodUnsure = isFoodUnsure,
             isLoadingFood = isLoadingFood,
             amount = amount,
+            isAmountInvalid = isAmountInvalid,
             isServingChosen = isServingChosen,
             profileId = profileId,
             meals = mealPlan.meals,
@@ -162,11 +172,9 @@ internal class ScalePhotoViewModel(
         recognition: Recognition,
         foods: List<FoodToAdd>,
     ): OpenPhoto {
+        val answered = copy(reading = PhotoReading.Done(recognition))
         val read =
-            copy(
-                reading = PhotoReading.Done(recognition),
-                amount = recognition.weight?.grams ?: amount,
-            )
+            recognition.weight?.let { answered.withAmount(it.grams, isInvalid = false) } ?: answered
         val listed = recognition.food as? RecognisedFood.Listed ?: return read
         return read.withFood(foods.first { it.snapshot.id == listed.id }, listed.isUnsure)
     }
@@ -191,8 +199,11 @@ internal class ScalePhotoViewModel(
         }
     }
 
-    fun changeAmount(amount: Double?) = openPhoto.update {
-        it?.copy(amount = amount)
+    fun changeAmount(text: String) {
+        val amount = text.toDoubleOrNull()
+        openPhoto.update {
+            it?.withAmount(amount, isInvalid = amount == null && text.isNotBlank())
+        }
     }
 
     /** Logs a recipe as whole servings, or else by its weight. */

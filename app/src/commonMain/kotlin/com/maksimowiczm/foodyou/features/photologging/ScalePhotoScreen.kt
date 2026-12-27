@@ -39,7 +39,6 @@ import com.maksimowiczm.foodyou.capabilities.fooddetails.QuantityInput
 import com.maksimowiczm.foodyou.capabilities.fooddetails.rememberQuantityFormField
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.ServingQuantity
-import com.maksimowiczm.foodyou.common.getOrNull
 import com.maksimowiczm.foodyou.features.diary.DiaryDateTimePicker
 import com.maksimowiczm.foodyou.features.diary.rememberIsTracked
 import com.maksimowiczm.foodyou.features.stash.StashSourceInput
@@ -196,7 +195,7 @@ private fun EatenFoodForm(
     onSearch: () -> Unit,
     onCreateRecipe: () -> Unit,
     onBarcodeScan: (String) -> Unit,
-    onAmount: (Double?) -> Unit,
+    onAmount: (String) -> Unit,
     onChooseServing: (Boolean) -> Unit,
     onSelectMeal: (MealId) -> Unit,
     onSelectDateTime: (LocalDateTime) -> Unit,
@@ -217,7 +216,7 @@ private fun EatenFoodForm(
     val formField =
         rememberQuantityFormField(defaultValue = remember { state.amount?.formatCompact() })
     LaunchedEffect(formField.textFieldState.text) {
-        onAmount(formField.textFieldState.text.toString().toDoubleOrNull())
+        onAmount(formField.textFieldState.text.toString())
     }
     QuantityInput(
         selectedType = state.amountType,
@@ -261,18 +260,12 @@ private fun PortionChoice(state: ScalePhotoUiState, onChooseServing: (Boolean) -
         }
 
     val portion = state.portion ?: return
-    val servings =
-        ServingQuantity(portion.servings)
-            .stringResource(
-                packageQuantity = null,
-                servingQuantity = state.food?.snapshot?.quantity?.servingQuantity,
-            )
-            .getOrNull() ?: return
+    val servingQuantity = state.food?.snapshot?.quantity?.servingQuantity ?: return
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(
             selected = state.isServingUsed,
             onClick = { onChooseServing(true) },
-            label = { Text(servings) },
+            label = { Text(ServingQuantity(portion.servings).stringResource(servingQuantity)) },
         )
         FilterChip(
             selected = !state.isServingUsed,
@@ -280,7 +273,7 @@ private fun PortionChoice(state: ScalePhotoUiState, onChooseServing: (Boolean) -
             label = { Text(portion.weight.stringResource()) },
         )
     }
-    if (state.food?.readyWeight != null)
+    if (state.food.readyWeight != null)
         Text(
             text =
                 stringResource(

@@ -7,6 +7,9 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantityUpdateSer
 import com.maksimowiczm.foodyou.common.domain.food.InitialQuantityCalculator
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.PackageQuantity
+import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
+import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipe
+import com.maksimowiczm.foodyou.userrecipe.domain.toSnapshot
 import kotlinx.serialization.Serializable
 
 /**
@@ -18,6 +21,7 @@ import kotlinx.serialization.Serializable
 data class FoodToAdd(
     val snapshot: MeasuredFoodSnapshot,
     val isLiquid: Boolean,
+    // Adding food to a stash keeps this class in saved state, which can be older than this field.
     val readyWeight: Weight? = null,
 )
 
@@ -49,3 +53,12 @@ internal fun foodToAdd(
         isLiquid = isLiquid,
     )
 }
+
+internal fun UserRecipe.toFoodToAdd(): FoodToAdd =
+    foodToAdd(
+            food = toSnapshot(),
+            servingQuantity = servingWeight.toAbsoluteQuantity(),
+            packageQuantity = totalWeight.toAbsoluteQuantity(),
+            isLiquid = false,
+        )
+        .copy(readyWeight = readyWeight)

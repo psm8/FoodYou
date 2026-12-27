@@ -104,6 +104,7 @@ class ScalePhotoUiStateTest {
             isFoodUnsure = false,
             isLoadingFood = false,
             amount = amount,
+            isAmountInvalid = false,
             isServingChosen = null,
             profileId = ProfileId(),
             meals = listOf(meal),

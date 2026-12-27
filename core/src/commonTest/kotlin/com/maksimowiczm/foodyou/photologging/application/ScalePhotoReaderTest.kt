@@ -21,7 +21,7 @@ import kotlinx.coroutines.test.runTest
 
 class ScalePhotoReaderTest {
     private val photo = byteArrayOf(1, 2, 3)
-    private val recognition = Recognition(RecognisedFood.UnknownMeal, null)
+    private val recognition = Recognition(RecognisedFood.UnknownMeal, null, isWithoutScale = false)
 
     /** The address and key of each photo sent. */
     private val sent = mutableListOf<Pair<String, String>>()

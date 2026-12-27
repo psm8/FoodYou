@@ -67,7 +67,13 @@ class ScalePhotoIntegrationTest {
         val hamId = FoodSnapshotId.UserProduct(ham.id.value)
         val server =
             FakePhotoServer(
-                Ok(Recognition(RecognisedFood.Listed(hamId, isUnsure = false), 30.grams))
+                Ok(
+                    Recognition(
+                        RecognisedFood.Listed(hamId, isUnsure = false),
+                        30.grams,
+                        isWithoutScale = false,
+                    )
+                )
             )
         val fakes = module {
             single<PhotoServer> { server }
@@ -117,7 +123,13 @@ class ScalePhotoIntegrationTest {
         val recipeId = FoodSnapshotId.UserRecipe(recipe.id.value)
         val server =
             FakePhotoServer(
-                Ok(Recognition(RecognisedFood.Listed(recipeId, isUnsure = false), 300.grams))
+                Ok(
+                    Recognition(
+                        RecognisedFood.Listed(recipeId, isUnsure = false),
+                        300.grams,
+                        isWithoutScale = false,
+                    )
+                )
             )
         val fakes = module {
             single<PhotoServer> { server }

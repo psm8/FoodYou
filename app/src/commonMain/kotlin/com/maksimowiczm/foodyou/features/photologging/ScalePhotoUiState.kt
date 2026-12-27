@@ -37,6 +37,7 @@ sealed interface PhotoReading {
  * @property isFoodUnsure whether another food than the recognised [food] can fit too.
  * @property isLoadingFood whether the user picked another food that is still loading.
  * @property amount what the scale shows in [amountType], null when it is not known.
+ * @property isAmountInvalid whether text that is no number was entered instead of [amount].
  * @property isServingChosen whether the user chose servings over the weight of a recipe, null when
  *   the user chose neither.
  * @property chosenStashSource null when the user chose none.
@@ -49,6 +50,7 @@ data class ScalePhotoUiState(
     val isFoodUnsure: Boolean,
     val isLoadingFood: Boolean,
     val amount: Double?,
+    val isAmountInvalid: Boolean,
     val isServingChosen: Boolean?,
     val profileId: ProfileId,
     val meals: List<Meal>,
@@ -67,13 +69,14 @@ data class ScalePhotoUiState(
         (amountOnScale as? AbsoluteQuantity.Weight)?.let { food?.recipePortionOrNull(it.weight) }
 
     /** Whether [portion] is logged as servings instead of its weight. */
-    val isServingUsed: Boolean = isServingChosen ?: (portion?.isUsualServing == true)
+    val isServingUsed: Boolean = isServingChosen ?: (portion?.isNearWholeServings == true)
 
     /** Whether one serving is suggested because a recipe was photographed away from the scale. */
     val isServingWithoutScale: Boolean =
         reading is PhotoReading.Done &&
             reading.recognition.isWithoutScale &&
             amount == null &&
+            !isAmountInvalid &&
             food?.recipeServingWeight != null
 
     val isWeightUnread: Boolean =
