@@ -116,12 +116,7 @@ links() {
 
 audit() {
   step "audit: zizmor workflow security audit (offline)"
-  local files=() f
-  for f in .github/workflows/*.yml; do
-    # These two are outside the shared checks (also in actionlint.sh and check-workflows-call-ci-local.mjs).
-    case "$f" in */docs.yml | */release-apk.yml) ;; *) files+=("$f") ;; esac
-  done
-  run_tool zizmor "$ZIZMOR_IMAGE" --offline "${files[@]}"
+  run_tool zizmor "$ZIZMOR_IMAGE" --offline .github/workflows/*.yml
 }
 
 docs() {

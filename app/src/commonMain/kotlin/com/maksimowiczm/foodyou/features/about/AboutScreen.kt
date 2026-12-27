@@ -42,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -55,6 +56,7 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -150,6 +152,23 @@ fun AboutScreen(
                     },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(16.dp))
+            TextButton(onClick = { uriHandler.openUri(appConfig.originalAppUri) }) {
+                Text(
+                    text = stringResource(Res.string.description_based_on_food_you),
+                    textAlign = TextAlign.Center,
+                )
+            }
+            TextButton(onClick = { uriHandler.openUri(appConfig.licenseUri) }) {
+                Text(stringResource(Res.string.headline_gpl_license))
+            }
+            Text(
+                text = stringResource(Res.string.description_personal_project),
+                modifier = Modifier.widthIn(max = 400.dp).padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(32.dp))
             AboutButtons(

@@ -3,7 +3,7 @@ package com.maksimowiczm.foodyou.app.infrastructure
 import com.maksimowiczm.foodyou.common.infrastructure.network.NetworkConfig
 
 /**
- * Central configuration for the FoodYou application.
+ * Central configuration for the Kcalibi application.
  *
  * @param versionName The current app version name (e.g. "1.2.3")
  */
@@ -15,6 +15,8 @@ class FoodYouConfig(val versionName: String) : NetworkConfig {
     val foodDataCentralPrivacyPolicyUri = "https://www.usda.gov/privacy-policy"
     val foodDataCentralObtainApiKeyUri = "https://fdc.nal.usda.gov/api-key-signup"
     val sourceCodeUri = "https://github.com/psm8/FoodYou"
+    val originalAppUri = "https://github.com/maksimowiczm/FoodYou"
+    val licenseUri = "https://www.gnu.org/licenses/gpl-3.0.html"
     val featureRequestUri = "https://github.com/psm8/FoodYou/issues"
     val bugReportUri = "https://github.com/psm8/FoodYou/issues"
     val changelogUri = "https://github.com/psm8/FoodYou/releases"

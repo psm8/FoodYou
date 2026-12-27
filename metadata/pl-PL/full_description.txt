@@ -1,16 +1,11 @@
-<b>Food You</b> to nowoczesna, otwartoźródłowa aplikacja do śledzenia odżywiania, zaprojektowana w stylu Material You. Pomaga śledzić nie tylko kalorie, ale także całkowite spożycie składników odżywczych — dzięki wiarygodnym danym dotyczącym żywności i elastycznemu, modułowemu interfejsowi.
+Kcalibi to dziennik jedzenia, który liczy kalorie, makroskładniki, witaminy i minerały.
 
-<b>Funkcje:</b>
 <ul>
-    <li><b>Material You Design:</b> Dynamiczny motyw, który dostosowuje się do Twojego urządzenia, zapewniając płynne wrażenia wizualne.</li>
-    <li><b>Zewnętrzne bazy danych żywności:</b> dostęp do danych żywieniowych z Open Food Facts, USDA FoodCentral i Swiss Food Composition Database.</li>
-    <li><b>Pełne monitorowanie składników odżywczych:</b> Monitoruj kalorie, makroelementy, witaminy, minerały i wiele więcej.</li>
-    <li><b>Tworzenie przepisów:</b> łącz produkty spożywcze w spersonalizowane przepisy z automatycznym obliczaniem wartości odżywczych.</li>
-    <li><b>Cele dzienne:</b> ustalaj i realizuj spersonalizowane cele żywieniowe.</li>
-    <li><b>Modułowy ekran główny:</b> Dostosuj swój ekran główny za pomocą kart dostosowanych do Twoich potrzeb.</li>
-
+    <li>Wyszukuj jedzenie w bazach Open Food Facts, USDA FoodData Central i Swiss Food Composition Database.</li>
+    <li>Dodawaj własne produkty i przepisy.</li>
+    <li>Zapisuj, jakie jedzenie masz w domu lub w pracy. To, co wpiszesz do dziennika, zostanie od niego odjęte.</li>
 </ul>
 
-Zacznij już dziś monitorować swoją dietę dzięki Food You — bez reklam, bez śledzenia, w pełni po Twojej stronie.
+Aplikacja powstała na podstawie Food You, którego autorem jest Mateusz Maksimowicz.
 
-Ikona aplikacji stworzona przez <a href="https://icons8.com/" target="_blank" rel="nofollow noopener noreferrer">Icons8</a>
+Kcalibi to prywatny projekt, w większości napisany z użyciem AI. Jest udostępniany bez gwarancji, nie jest powiązany z autorem Food You ani przez niego popierany.

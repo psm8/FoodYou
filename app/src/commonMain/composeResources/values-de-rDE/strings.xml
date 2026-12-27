@@ -226,7 +226,6 @@
     <string name="headline_welcome_user_message" description="Must be short welcome message">Hi, %1$s!</string>
     <string name="headline_privacy">Datenschutz</string>
     <string name="headline_sponsor">Spenden</string>
-    <string name="description_sponsor">Unterstütze die Entwicklung der App</string>
     <string name="action_switch_profile">Profil wechseln</string>
     <string name="action_add_profile">Profil hinzufügen</string>
     <string name="action_refresh">Aktualisieren</string>

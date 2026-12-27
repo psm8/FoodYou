@@ -249,7 +249,6 @@
     <string name="headline_welcome_user_message" description="Must be short welcome message">Привет, %1$s!</string>
     <string name="headline_privacy">Конфиденциальность</string>
     <string name="headline_sponsor">Спонсор</string>
-    <string name="description_sponsor">Поддержите приложение в развитии</string>
     <string name="action_switch_profile">Сменить профиль</string>
     <string name="action_add_profile">Добавить профиль</string>
     <string name="action_refresh">Обновить</string>

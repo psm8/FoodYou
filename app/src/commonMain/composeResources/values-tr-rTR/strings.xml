@@ -233,7 +233,6 @@
     <string name="headline_welcome_user_message" description="Must be short welcome message">Selam, %1$s!</string>
     <string name="headline_privacy">Gizlilik</string>
     <string name="headline_sponsor">Destek ol</string>
-    <string name="description_sponsor">Uygulamanın gelişimine katkıda bulunun</string>
     <string name="action_switch_profile">Profil değiştir</string>
     <string name="action_add_profile">Profil ekle</string>
     <string name="action_refresh">Yenile</string>
