@@ -5,7 +5,6 @@ import com.maksimowiczm.foodyou.common.event.DomainEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.stash.domain.BatchId
-import io.github.psm8.kcalibi.assumedeating.FoodTakenOutEvent
 import io.github.psm8.kcalibi.assumedeating.OldDaysLoggedEvent
 import io.github.psm8.kcalibi.assumedeating.OtherFoodMealChosenEvent
 import io.github.psm8.kcalibi.assumedeating.ScalePhotoSavedEvent
@@ -18,6 +17,7 @@ import io.github.psm8.kcalibi.assumedeating.UseChoiceRememberedEvent
 import io.github.psm8.kcalibi.assumedeating.UsePeriod
 import io.github.psm8.kcalibi.assumedeating.UsePlanRestartedEvent
 import io.github.psm8.kcalibi.assumedeating.UsePlanSetEvent
+import io.github.psm8.kcalibi.assumedeating.UsedInDishEvent
 import io.github.psm8.kcalibi.dailygoal.DailyGoalRemovedEvent
 import io.github.psm8.kcalibi.dailygoal.DailyGoalSetEvent
 import kotlin.test.Test
@@ -80,17 +80,17 @@ class AssumedEatingEventMappingTest {
     }
 
     @Test
-    fun foodTakenOut_keepsStoredFormat() {
+    fun usedInDish_keepsStoredFormat() {
         assertStored(
             """
             {
-                "type": "kcalibi.food-taken-out",
+                "type": "kcalibi.used-in-dish",
                 "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
                 "at": "2026-01-10T17:00",
                 "grams": 500.0
             }
             """,
-            FoodTakenOutEvent(batchId, start, grams = 500.0),
+            UsedInDishEvent(batchId, start, grams = 500.0),
         )
     }
 

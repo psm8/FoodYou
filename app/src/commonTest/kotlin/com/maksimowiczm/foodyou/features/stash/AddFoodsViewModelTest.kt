@@ -1,5 +1,6 @@
 package com.maksimowiczm.foodyou.features.stash
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.SavedStateHandle
 import com.maksimowiczm.foodyou.account.application.AccountService
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
@@ -21,6 +22,7 @@ import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.BatchAddedEvent
+import com.maksimowiczm.foodyou.stash.domain.EntryStashes
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import io.github.psm8.kcalibi.assumedeating.EatingHabits
@@ -30,6 +32,7 @@ import io.github.psm8.kcalibi.assumedeating.UseChoiceRememberedEvent
 import io.github.psm8.kcalibi.assumedeating.UsePeriod
 import io.github.psm8.kcalibi.assumedeating.UsePlanSetEvent
 import io.github.psm8.kcalibi.assumedeating.needsUsePeriod
+import io.github.psm8.kcalibi.features.assumedeating.DishIngredients
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -281,6 +284,39 @@ class AddFoodsViewModelTest {
         assertEquals(
             listOf(dishes[0].food, dishes[2].food),
             viewModel.cookedBefore(viewModel.openFood.value!!),
+        )
+    }
+
+    @Test
+    fun remove_dishThatTookAllMilk_leavesItToTheNextDish() = runTest {
+        assumedEatingService.addFoods(
+            listOf(Purchase(measured(milk, 500), lastChoice = UseChoice())),
+            stashId = null,
+            Clock.System.now(),
+        )
+        val viewModel = viewModel()
+        // As in the dialog, when the user changes nothing.
+        suspend fun add(dish: Purchase) {
+            viewModel.open(bread)
+            val stashes =
+                EntryStashes(
+                    stashService.observeStashes().first(),
+                    stashService.observeBatches().first(),
+                    released = emptySet(),
+                )
+            val cookedBefore = viewModel.cookedBefore(viewModel.openFood.value!!)
+            val ingredients = DishIngredients(stashes, cookedBefore, mutableStateOf(null))
+            viewModel.confirm(dish.copy(takesIngredients = ingredients.areTakenFor(dish.food)))
+        }
+        add(dish(milkGrams = 500, takesIngredients = false))
+        add(dish(milkGrams = 300, takesIngredients = false))
+
+        viewModel.remove(0)
+        viewModel.save(null)
+
+        assertEquals(
+            listOf(measured(milk, 200).quantity, measured(milk, 300).quantity),
+            stashService.observeBatches().first().map { it.amountLeft },
         )
     }
 

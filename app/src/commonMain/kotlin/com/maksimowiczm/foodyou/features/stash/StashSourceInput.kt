@@ -24,8 +24,10 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.shared.ui.saveable.jsonSaver
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
+import com.maksimowiczm.foodyou.stash.domain.EntryStashes
 import com.maksimowiczm.foodyou.stash.domain.StashSource
 import com.maksimowiczm.foodyou.stash.domain.afterSaving
+import com.maksimowiczm.foodyou.stash.domain.cook
 import com.maksimowiczm.foodyou.stash.domain.preview
 import foodyou.app.generated.resources.*
 import kotlinx.datetime.LocalDateTime
@@ -39,6 +41,25 @@ import org.koin.core.parameter.parametersOf
 internal data class FoodFromStash(val food: MeasuredFoodSnapshot, val chosen: StashSource?)
 
 /**
+ * The foods saved together with an entry that take from the stashes before it: the new dishes that
+ * were [cooked], and then the foods that were [eaten].
+ */
+internal data class SavedBefore(
+    val cooked: List<MeasuredFoodSnapshot> = emptyList(),
+    val eaten: List<FoodFromStash> = emptyList(),
+)
+
+/** The stashes after the foods [before] an entry took theirs. */
+internal fun EntryStashes.after(
+    before: SavedBefore,
+    timeZone: TimeZone,
+    entryOf: (MeasuredFoodSnapshot) -> FoodDiaryEntry,
+): EntryStashes =
+    before.eaten.fold(cook(before.cooked).after) { left, (food, chosen) ->
+        left.afterSaving(entryOf(food), chosen, timeZone)
+    }
+
+/**
  * Shows which stash the diary entry takes its [food] from. Shows nothing when no stash has the
  * food.
  *
@@ -46,7 +67,6 @@ internal data class FoodFromStash(val food: MeasuredFoodSnapshot, val chosen: St
  * @param savedEntry the entry before this edit, null for a new one.
  * @param chosen the source picked in this form, null when the user picked none.
  * @param onChoose gets null to go back to what happens without a pick.
- * @param savedBefore the foods saved together with this one that take from the stashes first.
  */
 @Composable
 internal fun StashSourceInput(
@@ -57,7 +77,7 @@ internal fun StashSourceInput(
     chosen: StashSource?,
     onChoose: (StashSource?) -> Unit,
     modifier: Modifier = Modifier,
-    savedBefore: List<FoodFromStash> = emptyList(),
+    savedBefore: SavedBefore = SavedBefore(),
 ) {
     val entryId = remember(savedEntry?.id) { savedEntry?.id ?: FoodDiaryEntryId() }
     val viewModel: StashSourceViewModel = koinViewModel { parametersOf(entryId) }
@@ -80,10 +100,8 @@ internal fun StashSourceInput(
                     timestamp = dateTime.toInstant(timeZone),
                     mealId = null,
                 )
-            savedBefore
-                .fold(entryStashes) { left, (food, chosen) ->
-                    left.afterSaving(entry(FoodDiaryEntryId(), food), chosen, timeZone)
-                }
+            entryStashes
+                .after(savedBefore, timeZone) { entry(FoodDiaryEntryId(), it) }
                 .preview(
                     entry = entry(entryId, food),
                     saved = savedEntry,

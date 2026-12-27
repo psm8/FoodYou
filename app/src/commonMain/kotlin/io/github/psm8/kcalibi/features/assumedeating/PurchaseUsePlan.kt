@@ -40,7 +40,7 @@ internal class PurchaseUsePlan(
 
     // An open period stays open in the last choice, so that the question still comes later.
     fun purchase(food: MeasuredFoodSnapshot) =
-        Purchase(food, form.choice, lastChoice = last, ingredients?.answerFor(food))
+        Purchase(food, form.choice, lastChoice = last, ingredients?.areTakenFor(food) == true)
 
     fun isCompleteFor(food: MeasuredFoodSnapshot): Boolean =
         form.isComplete(mustChoosePeriod = food.mustChoosePeriod())
@@ -101,11 +101,11 @@ internal fun rememberPurchaseUsePlan(
 ): PurchaseUsePlan? {
     val viewModel: UsePlanViewModel = koinViewModel()
     val stashes = koinViewModel<DishIngredientsViewModel>().stashes.collectAsStateWithLifecycle()
-    val isAccepted = rememberSaveable { mutableStateOf(tookIngredients ?: true) }
+    val answer = rememberSaveable { mutableStateOf(tookIngredients) }
     val form =
         rememberSaveable(stateSaver = jsonSaver<UsePlanForm>()) { mutableStateOf(UsePlanForm()) }
     val state = viewModel.uiState.collectAsStateWithLifecycle().value ?: return null
-    val ingredients = DishIngredients(stashes.value ?: return null, cookedBefore, isAccepted)
+    val ingredients = DishIngredients(stashes.value ?: return null, cookedBefore, answer)
     return PurchaseUsePlan(
         lastChoice(state.habits),
         state,

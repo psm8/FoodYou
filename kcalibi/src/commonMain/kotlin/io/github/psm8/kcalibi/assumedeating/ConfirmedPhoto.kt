@@ -57,10 +57,6 @@ sealed interface ConfirmedPhoto {
     ) : ConfirmedPhoto
 }
 
-/** The new food that takes its ingredients out of the stashes. */
-internal fun List<ConfirmedPhoto>.dishes(): List<ConfirmedPhoto.New> =
-    filterIsInstance<ConfirmedPhoto.New>().filter { it.purchase.takesIngredients == true }
-
 /** Less than this between the scale and the stash is inaccuracy and not food. */
 private val scaleTolerance = 5.grams
 
@@ -106,8 +102,13 @@ fun EntryStashes.compare(
     timeZone: TimeZone,
 ): StashComparison {
     val eaten = photos.filterIsInstance<ConfirmedPhoto.Eaten>().map { it.entry }
+    val takingIngredients =
+        photos
+            .filterIsInstance<ConfirmedPhoto.New>()
+            .map { it.purchase }
+            .filter { it.takesIngredients }
     val held =
-        cook(photos.dishes().map { it.purchase.food })
+        cook(takingIngredients.map { it.food })
             .after
             .afterSaving(eaten, timeZone)
             .batches

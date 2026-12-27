@@ -21,8 +21,8 @@ import kotlinx.serialization.Serializable
  * @property readyWeight what a whole recipe weighs once cooked, null for any other food.
  * @property useChoice how long it lasts and which meals it suits, as far as the user chose.
  * @property lastChoice what the user was shown for the rest when setting the amount.
- * @property takesIngredients whether a dish takes its ingredients out of the stashes, null when
- *   that was not offered.
+ * @property takesIngredients whether a dish takes its ingredients out of the stashes, null until
+ *   its amount is set.
  * @property batchId the batch it becomes, null before it is put into a list. A list that is saved
  *   again has the same ones, so nothing is added twice.
  */
@@ -38,13 +38,15 @@ data class FoodToAdd(
     val batchId: BatchId? = null,
 )
 
-internal fun FoodToAdd.toPurchase() = Purchase(snapshot, useChoice, lastChoice, takesIngredients)
+internal fun FoodToAdd.toPurchase() =
+    Purchase(snapshot, useChoice, lastChoice, takesIngredients == true)
 
-/** The dishes among the foods that take their ingredients out of the stashes. */
-internal fun List<FoodToAdd>.dishes(): List<MeasuredFoodSnapshot> = filter {
-    it.takesIngredients == true
+/** The foods whose ingredients are taken out of the stashes. */
+internal fun List<FoodToAdd>.takingIngredients(): List<MeasuredFoodSnapshot> = map {
+    it.toPurchase()
 }
-    .map { it.snapshot }
+    .filter { it.takesIngredients }
+    .map { it.food }
 
 /**
  * Starts with one package when the size is known, because that is how food is bought. For a recipe

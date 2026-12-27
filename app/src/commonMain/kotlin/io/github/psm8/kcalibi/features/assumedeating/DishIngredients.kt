@@ -14,7 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.maksimowiczm.foodyou.common.domain.food.CompositeFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.QuantityFormatter.stringResource
@@ -22,7 +24,6 @@ import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.EntryStashes
 import foodyou.app.generated.resources.*
-import io.github.psm8.kcalibi.assumedeating.IngredientOffer
 import io.github.psm8.kcalibi.assumedeating.offerIngredients
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 internal class DishIngredientsViewModel(stashService: StashService) : ViewModel() {
     /** Null until they are loaded. */
@@ -52,20 +54,23 @@ internal class DishIngredientsViewModel(stashService: StashService) : ViewModel(
 internal class DishIngredients(
     private val stashes: EntryStashes,
     private val cookedBefore: List<MeasuredFoodSnapshot>,
-    isAccepted: MutableState<Boolean>,
+    answer: MutableState<Boolean?>,
 ) {
-    private var isAccepted by isAccepted
+    private var answer by answer
 
-    private fun offerFor(food: MeasuredFoodSnapshot): IngredientOffer? =
-        stashes.offerIngredients(food, cookedBefore)
+    private val isAccepted: Boolean
+        get() = answer ?: true
 
-    /** Null when nothing was asked, so that nothing leaves a stash unseen. */
-    fun answerFor(food: MeasuredFoodSnapshot): Boolean? = offerFor(food)?.let { isAccepted }
+    /**
+     * Whether the [food] is a dish that takes its ingredients: yes until the user declines. Also
+     * when there is nothing to take, because that can change with the dishes before this one.
+     */
+    fun areTakenFor(food: MeasuredFoodSnapshot): Boolean =
+        food.snapshot is CompositeFoodSnapshot && isAccepted
 
     @Composable
     fun Input(food: MeasuredFoodSnapshot) {
-        val offer = offerFor(food) ?: return
-        val nameSelector = LocalFoodNameSelector.current
+        val offer = stashes.offerIngredients(food, cookedBefore) ?: return
 
         Row(
             modifier =
@@ -73,7 +78,7 @@ internal class DishIngredients(
                     .toggleable(
                         value = isAccepted,
                         role = Role.Checkbox,
-                        onValueChange = { isAccepted = it },
+                        onValueChange = { answer = it },
                     )
                     .padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -87,15 +92,7 @@ internal class DishIngredients(
                     )
                 )
                 offer.ingredients.forEach {
-                    Text(
-                        text =
-                            stringResource(
-                                Res.string.neutral_food_and_amount,
-                                it.snapshot.headline(nameSelector),
-                                it.quantity.stringResource(),
-                            ),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                    Text(text = it.nameAndAmount(), style = MaterialTheme.typography.bodyMedium)
                 }
                 if (offer.isShort)
                     Text(
@@ -106,3 +103,24 @@ internal class DishIngredients(
         }
     }
 }
+
+/**
+ * Says in a list of new foods what the [dish] takes out of the stashes after the dishes in
+ * [cookedBefore], which can have changed since the user was asked. Shows nothing when that is
+ * nothing.
+ */
+@Composable
+internal fun UsedIngredients(dish: MeasuredFoodSnapshot, cookedBefore: List<MeasuredFoodSnapshot>) {
+    val stashes = koinViewModel<DishIngredientsViewModel>().stashes.collectAsStateWithLifecycle()
+    val offer = stashes.value?.offerIngredients(dish, cookedBefore) ?: return
+    val ingredients = offer.ingredients.map { it.nameAndAmount() }
+    Text(stringResource(Res.string.neutral_ingredients_taken_out, ingredients.joinToString()))
+}
+
+@Composable
+private fun MeasuredFoodSnapshot.nameAndAmount(): String =
+    stringResource(
+        Res.string.neutral_food_and_amount,
+        snapshot.headline(LocalFoodNameSelector.current),
+        quantity.stringResource(),
+    )

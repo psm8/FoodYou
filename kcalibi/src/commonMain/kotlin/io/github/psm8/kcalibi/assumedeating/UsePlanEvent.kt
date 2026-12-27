@@ -36,8 +36,8 @@ data class UsePlanRestartedEvent(
 
 /** A dish used [grams] of the batch at [at], so they are not assumed eaten any more. */
 @Serializable
-@SerialName("kcalibi.food-taken-out")
-data class FoodTakenOutEvent(
+@SerialName("kcalibi.used-in-dish")
+data class UsedInDishEvent(
     val batchId: BatchId,
     val at: LocalDateTime,
     val grams: Double,

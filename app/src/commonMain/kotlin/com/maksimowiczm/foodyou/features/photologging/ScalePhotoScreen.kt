@@ -307,7 +307,7 @@ fun ScalePhotoScreen(
                                 savedEntry = null,
                                 chosen = photo.chosenStashSource,
                                 onChoose = { viewModel.chooseStashSource(photo.id, it) },
-                                savedBefore = state.eatenBefore(photo),
+                                savedBefore = state.savedBefore(photo),
                             )
                     }
                 }

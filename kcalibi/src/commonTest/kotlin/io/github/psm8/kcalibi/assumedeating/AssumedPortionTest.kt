@@ -115,7 +115,7 @@ class AssumedPortionTest {
             val plansAfter =
                 AssumedBatch(batch, usePlans, skips)
                     .after(
-                        UsePlanCommand.TakeOut(
+                        UsePlanCommand.UseInDish(
                             batch.id,
                             at.toInstant(TimeZone.UTC),
                             TimeZone.UTC,
@@ -123,7 +123,7 @@ class AssumedPortionTest {
                         )
                     )
                     .usePlans
-            val cookedAt = plansAfter.last().takenOut.single().at
+            val cookedAt = plansAfter.last().usedInDishes.single().at
             batch = batch.eat(FoodDiaryEntryId(), used)
             val after = portions(batch, plansAfter, meals, skips)
 

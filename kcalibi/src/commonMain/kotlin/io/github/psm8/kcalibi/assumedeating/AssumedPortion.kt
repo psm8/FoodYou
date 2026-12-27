@@ -58,8 +58,8 @@ private data class MealAmount(val meal: MealOnDay, val grams: Double)
  * out again here instead of being stored. The next plan spreads what is left after that.
  *
  * A meal that was over when a dish used some of the batch keeps its share in the same way. When the
- * dish used more than the later meals had, the meals before it cannot have got that much, so all of
- * them get less.
+ * dish used more than the later meals had, the rest comes from the meals before it, the latest one
+ * first. So logging the oldest ones never changes a later one.
  *
  * A skipped meal gets nothing, which leaves more for the later ones. When the last meal of a plan
  * is skipped, the next suited meal that is not gets everything.
@@ -70,27 +70,33 @@ private data class MealAmount(val meal: MealOnDay, val grams: Double)
  */
 private fun spread(assumed: AssumedBatch, meals: AssumedMeals): List<MealAmount> {
     val (_, usePlans, skips) = assumed
-    var amounts = emptyList<MealAmount>()
-    var remaining = assumed.gramsLeft + usePlans.sumOf { it.gramsTakenOut }
+    val amounts = mutableListOf<MealAmount>()
+    var remaining = assumed.gramsLeft + usePlans.sumOf { it.gramsUsedInDishes }
 
-    fun takeOut(grams: Double) {
+    fun useInDish(grams: Double) {
         remaining -= grams
         // Also when only a rounding error remains, or every later meal would get a part of it.
-        if (remaining < negligibleWeight.grams) {
-            val given = amounts.sumOf { it.grams }
-            amounts = amounts.map { it.copy(grams = it.grams * (given + remaining) / given) }
-            remaining = 0.0
+        while (remaining < negligibleWeight.grams && amounts.isNotEmpty()) {
+            val latest = amounts.removeAt(amounts.lastIndex)
+            val kept = remaining + latest.grams
+            if (kept < negligibleWeight.grams) remaining = kept
+            else {
+                amounts += latest.copy(grams = kept)
+                remaining = 0.0
+                return
+            }
         }
+        remaining = remaining.coerceAtLeast(0.0)
     }
 
     usePlans.forEachIndexed { index, plan ->
         val order = meals.mealsOf(plan)
         val changedAt = usePlans.getOrNull(index + 1)?.start
-        val takenOut = plan.takenOut.toMutableList()
+        val usedInDishes = plan.usedInDishes.toMutableList()
         for ((mealIndex, meal) in order.meals.withIndex()) {
             if (plan.loggedBefore != null && meal.date < plan.loggedBefore) continue
-            while (takenOut.isNotEmpty() && !meal.isOverAt(takenOut.first().at)) {
-                takeOut(takenOut.removeAt(0).grams)
+            while (usedInDishes.isNotEmpty() && !meal.isOverAt(usedInDishes.first().at)) {
+                useInDish(usedInDishes.removeAt(0).grams)
             }
             if (remaining <= 0) break
             // Before the check for the next plan: a skipped all-day meal can still go on while the
@@ -102,10 +108,10 @@ private fun spread(assumed: AssumedBatch, meals: AssumedMeals): List<MealAmount>
             remaining -= share
             amounts += MealAmount(meal, share)
         }
-        takenOut.forEach { takeOut(it.grams) }
+        usedInDishes.forEach { useInDish(it.grams) }
     }
     return amounts
 }
 
-private val UsePlan.gramsTakenOut: Double
-    get() = takenOut.sumOf { it.grams }
+private val UsePlan.gramsUsedInDishes: Double
+    get() = usedInDishes.sumOf { it.grams }

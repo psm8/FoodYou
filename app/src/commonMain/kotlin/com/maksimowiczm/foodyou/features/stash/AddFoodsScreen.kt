@@ -47,6 +47,8 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.maksimowiczm.foodyou.capabilities.foodbrowsing.SearchViewModel
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.takingIngredients
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.toPurchase
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.features.userrecipe.FoodPicker
@@ -62,6 +64,7 @@ import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.assumedeating.EatingHabits
 import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.UseChoice
+import io.github.psm8.kcalibi.features.assumedeating.UsedIngredients
 import io.github.psm8.kcalibi.features.assumedeating.rememberPurchaseUsePlan
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
@@ -291,13 +294,23 @@ private fun FoodsToAddSheet(
 ) {
     ModalBottomSheet(onDismissRequest = onDismissRequest) {
         LazyColumn {
-            itemsIndexed(foods) { index, (snapshot) ->
+            itemsIndexed(foods) { index, food ->
+                val snapshot = food.snapshot
                 ListItem(
                     headlineContent = {
                         Text(snapshot.snapshot.headline(LocalFoodNameSelector.current))
                     },
                     modifier = Modifier.clickable { onClick(index) },
-                    supportingContent = { Text(snapshot.quantity.stringResource()) },
+                    supportingContent = {
+                        Column {
+                            Text(snapshot.quantity.stringResource())
+                            if (food.toPurchase().takesIngredients)
+                                UsedIngredients(
+                                    dish = snapshot,
+                                    cookedBefore = foods.take(index).takingIngredients(),
+                                )
+                        }
+                    },
                     trailingContent = {
                         IconButton(
                             onClick = { onRemove(index) },

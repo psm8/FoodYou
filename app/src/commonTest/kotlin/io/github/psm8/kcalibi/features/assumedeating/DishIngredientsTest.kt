@@ -15,8 +15,8 @@ import com.maksimowiczm.foodyou.stash.domain.EntryStashes
 import com.maksimowiczm.foodyou.stash.domain.Stash
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
@@ -46,19 +46,17 @@ class DishIngredientsTest {
         )
 
     @Test
-    fun answer_isYesUntilDeclinedAndStaysWithTheUserWhenTheStashChanges() {
-        val isAccepted = mutableStateOf(true)
-        fun answer(vararg foods: MeasuredFoodSnapshot, cookedBefore: MeasuredFoodSnapshot? = null) =
-            DishIngredients(stashes(*foods), listOfNotNull(cookedBefore), isAccepted)
-                .answerFor(stew)
+    fun areTaken_yesUntilDeclinedAlsoWhenThereIsNothingToTakeYet() {
+        val answer = mutableStateOf<Boolean?>(null)
+        fun ingredients(vararg foods: MeasuredFoodSnapshot) =
+            DishIngredients(stashes(*foods), cookedBefore = emptyList(), answer)
 
-        assertEquals(true, answer(pasta))
-        isAccepted.value = false
-        assertEquals(false, answer(pasta))
-        assertEquals(false, answer(pasta, pasta))
-        // Nothing is asked, so nothing is answered.
-        assertNull(answer())
-        assertNull(answer(pasta, cookedBefore = stew))
+        assertTrue(ingredients(pasta).areTakenFor(stew))
+        assertTrue(ingredients().areTakenFor(stew))
+        assertFalse(ingredients(pasta).areTakenFor(pasta))
+
+        answer.value = false
+        assertFalse(ingredients(pasta).areTakenFor(stew))
     }
 
     private fun stashes(vararg foods: MeasuredFoodSnapshot) =

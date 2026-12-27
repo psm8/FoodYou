@@ -83,6 +83,7 @@ class CheckBatchesTest {
             stash.checkBatches(
                 diary::creationOf,
                 listOf(NewDiaryEntry(eaten(bread(30.0)), null)),
+                addedAt = friday,
             ) { open, _ ->
                 checked = open.map { it.amountLeft }
                 val gone = listOf(eaten(bread(350.0)))
@@ -98,9 +99,11 @@ class CheckBatchesTest {
     fun checkBatches_moreEatenBeforeTheCheckThanThereWas_leavesWhatTheCheckSays() = runStashTest {
         add(bread(10.0))
 
-        stash.checkBatches(diary::creationOf, listOf(NewDiaryEntry(eaten(bread(30.0)), null))) {
-            open,
-            _ ->
+        stash.checkBatches(
+            diary::creationOf,
+            listOf(NewDiaryEntry(eaten(bread(30.0)), null)),
+            addedAt = friday,
+        ) { open, _ ->
             BatchChecksToStore(
                 listOf(BatchCheck(open.single(), emptyList(), 50.grams)),
                 emptyList(),
@@ -183,7 +186,7 @@ class CheckBatchesTest {
         entries: List<FoodDiaryEntryCommand.Create>,
         leftGrams: Double,
     ) =
-        stash.checkBatches(diary::creationOf) { open, _ ->
+        stash.checkBatches(diary::creationOf, addedAt = friday) { open, _ ->
             BatchChecksToStore(
                 listOf(BatchCheck(open[batch], entries, leftGrams.grams)),
                 emptyList(),
@@ -192,7 +195,7 @@ class CheckBatchesTest {
 
     /** Entries without a check. */
     private suspend fun StashFixture.save(vararg entries: NewDiaryEntry) =
-        stash.checkBatches(diary::creationOf, entries.toList()) { _, _ ->
+        stash.checkBatches(diary::creationOf, entries.toList(), addedAt = friday) { _, _ ->
             BatchChecksToStore(emptyList(), emptyList())
         }
 

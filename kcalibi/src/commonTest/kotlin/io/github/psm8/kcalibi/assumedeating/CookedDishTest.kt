@@ -92,14 +92,15 @@ class CookedDishTest {
     }
 
     @Test
-    fun moreCookedThanTheComingDinnersHave_lowersThePastOnesEvenly() = fixture.runConnectedTest {
-        fixture.add(pasta(700.0), aWeekOfDinners, mondayAt8)
+    fun moreCookedThanTheComingDinnersHave_takesItFromTheLatestPastOnes() =
+        fixture.runConnectedTest {
+            fixture.add(pasta(700.0), aWeekOfDinners, mondayAt8)
 
-        fixture.cook(stew, instant("2026-01-09T12:00"))
+            fixture.cook(stew, instant("2026-01-09T12:00"))
 
-        // 400 g was assumed for 4 past dinners, but only 200 g can have been eaten.
-        assertEquals(List(4) { 5 + it to 50 }, fixture.pastaByDay())
-    }
+            // 400 g was assumed for 4 past dinners, but only 200 g can have been eaten.
+            assertEquals(listOf(5 to 100, 6 to 100), fixture.pastaByDay())
+        }
 
     @Test
     fun cookedTwice_lowersOnlyTheDinnersAfterEachTime() = fixture.runConnectedTest {
@@ -130,6 +131,43 @@ class CookedDishTest {
             before,
             logged.map { (day, food) -> day to food.grams.roundToInt() } + fixture.pastaByDay(),
         )
+    }
+
+    @Test
+    fun oldDayLoggedAfterTwoDishesUsedMoreThanWasComing_everyDayStaysAsItWas() =
+        fixture.runConnectedTest {
+            fixture.add(pasta(1000.0), UseChoice(UsePeriod.Days(4), setOf(dinner.id)), mondayAt8)
+            fixture.cook(
+                recipe(grams(250.0), pasta(250.0)),
+                instant("2026-01-08T12:00"),
+            )
+            fixture.cook(
+                recipe(grams(300.0), pasta(300.0)),
+                instant("2026-01-09T12:00"),
+            )
+            assertEquals(listOf(5 to 250, 6 to 200), fixture.pastaByDay())
+
+            fixture.service.logOldDays(instant("2026-01-13T12:00"))
+            testScheduler.runCurrent()
+
+            assertEquals(listOf(250), fixture.logged().map { it.snapshot.grams.roundToInt() })
+            assertEquals(listOf(6 to 200), fixture.pastaByDay())
+        }
+
+    @Test
+    fun planChangedOnTheFirstDayAfterCooking_countsWhatTheDishUsed() = fixture.runConnectedTest {
+        fixture.add(pasta(1400.0), aWeekOfDinners, mondayAt8)
+        fixture.cook(stew, instant("2026-01-05T12:00"))
+        val pasta = fixture.stashService.observeBatches().first().first().id
+
+        fixture.service.changeUsePlan(
+            pasta,
+            UseChoice(UsePeriod.Days(2), setOf(breakfast.id, dinner.id)),
+            instant("2026-01-05T13:00"),
+        )
+
+        // Breakfast was over before the dish, so it has a quarter of all the pasta.
+        assertEquals(350, fixture.portions().first { it.food.isPasta }.food.grams.roundToInt())
     }
 
     @Test
@@ -206,6 +244,26 @@ class CookedDishTest {
     }
 
     @Test
+    fun appKilledRightAfterACheckWithNewFood_savingAgainFindsTheFoodOnce() =
+        fixture.runConnectedTest {
+            fixture.add(pasta(1000.0), oneDinner, mondayAt17)
+            val rice = food("Rice", grams(300.0))
+            val new = NewFood(BatchId(), purchase(rice, oneDinner, false), fixture.home())
+            val checks = listOf(pastaLeft(400.0))
+            fixture.eventStore.isKilledAfterWrite = true
+            assertFailsWith<IllegalStateException> {
+                fixture.service.checkFoods(checks, wednesdayAt12, isTracked = true, listOf(new))
+            }
+
+            val reopened = fixture.reopened()
+            repeat(2) {
+                reopened.service.checkFoods(checks, wednesdayAt12, isTracked = true, listOf(new))
+            }
+
+            assertEquals(listOf("Pasta" to 400, "Rice" to 300), reopened.leftByName())
+        }
+
+    @Test
     fun photosOfTheDishAPlateOfItAndTheLeftPasta_countEachOnceInAnyOrder() {
         listOf(0, 1, 2).forEach { rotation ->
             val fixture = EatingFixture(breakfast, dinner)
@@ -242,7 +300,7 @@ class CookedDishTest {
                 ConfirmedPhoto.New(
                     FoodDiaryEntryId(),
                     null,
-                    purchase(pasta(1000.0), oneDinner, null),
+                    purchase(pasta(1000.0), oneDinner, false),
                 ),
                 ConfirmedPhoto.New(FoodDiaryEntryId(), null, purchase(stew, oneDinner, true)),
             ),
@@ -315,14 +373,14 @@ class CookedDishTest {
     private fun purchase(
         food: MeasuredFoodSnapshot,
         choice: UseChoice,
-        takesIngredients: Boolean?,
+        takesIngredients: Boolean,
     ) = Purchase(food, choice, UseChoice(), takesIngredients)
 
     private suspend fun EatingFixture.add(
         food: MeasuredFoodSnapshot,
         choice: UseChoice,
         at: Instant,
-    ) = service.addFoods(listOf(purchase(food, choice, null)), stashId = null, at)
+    ) = service.addFoods(listOf(purchase(food, choice, false)), stashId = null, at)
 
     private suspend fun EatingFixture.cook(
         dish: MeasuredFoodSnapshot,

@@ -164,50 +164,53 @@ class StashService(
      *
      * A food whose id in [ids] was added before is left out, so that adding a list can be repeated.
      *
-     * The ingredients of the foods in [dishes] are taken out of the stashes as [cook] does.
-     * [alongside] can give more commands for the added foods. All of it is stored in one write.
+     * The ingredients of the foods in [takingIngredients] are taken out of the stashes as [cook]
+     * does. [alongside] can give more commands for the added foods. All of it is stored in one
+     * write.
      */
     suspend fun addFoods(
         snapshots: List<MeasuredFoodSnapshot>,
         stashId: StashId?,
         addedAt: Instant,
         ids: List<BatchId> = snapshots.map { BatchId() },
-        dishes: Set<BatchId> = emptySet(),
+        takingIngredients: Set<BatchId> = emptySet(),
         alongside: (AddedFoods) -> List<StreamCommand> = { emptyList() },
     ) {
         runCommand {
             val batches =
                 ids.zip(snapshots) { id, food ->
-                    BatchCommand.Add(id, stashId ?: StashId(), food, addedAt)
+                    NewBatch(id, food, stashId, takesIngredients = id in takingIngredients)
                 }
             val added = withoutKnown(batches)
             if (added.isEmpty()) return@runCommand
 
-            val (used, after) =
-                openStashes().cook(added.filter { it.id in dishes }.map { it.snapshot })
+            val (used, after) = openStashes().cook(added.takingIngredients())
             val corrections =
                 after.batches
                     .filter { it.id in used }
                     .map { batchDecider.forStream(batchStream(it.id), it.leftByDishes()) }
             handleTogether(
-                addToStashes(added, after.stashes) +
+                addToStashes(added, after.stashes, addedAt) +
                     corrections +
-                    alongside(AddedFoods(added, used))
+                    alongside(AddedFoods(added.map { it.id }.toSet(), used))
             )
         }
     }
 
     /** The app can have been killed before a known batch reached the read model. */
-    private suspend fun withoutKnown(batches: List<BatchCommand.Add>): List<BatchCommand.Add> {
+    private suspend fun withoutKnown(batches: List<NewBatch>): List<NewBatch> {
         val (known, new) =
             batches.partition { eventStore.load<BatchEvent>(batchStream(it.id)).any() }
         known.forEach { projection.refresh(batchStream(it.id)) }
         return new
     }
 
+    private fun List<NewBatch>.takingIngredients() = filter { it.takesIngredients }.map { it.food }
+
     private fun addToStashes(
-        batches: List<BatchCommand.Add>,
+        batches: List<NewBatch>,
         stashes: List<Stash>,
+        addedAt: Instant,
     ): List<StreamCommand> {
         if (batches.isEmpty()) return emptyList()
 
@@ -219,7 +222,10 @@ class StashService(
             )
         val addBatches = batches.map { batch ->
             val stashId = stashes.find { it.id == batch.stashId }?.id ?: otherwise
-            batchDecider.forStream(batchStream(batch.id), batch.copy(stashId = stashId))
+            batchDecider.forStream(
+                batchStream(batch.id),
+                BatchCommand.Add(batch.id, stashId, batch.food, addedAt),
+            )
         }
         return if (stashes.isEmpty()) listOf(createHome) + addBatches else addBatches
     }
@@ -243,23 +249,24 @@ class StashService(
      * the rest of each batch what is really left. All of it is stored in one write: a check that
      * was interrupted either never happened or finds nothing gone when it is repeated.
      *
-     * The [dishes] are added in the same write. Those not added before take their ingredients out
-     * first, then the entries [eatenBefore] take their food. [check] gets the batches that had food
-     * left, oldest first, with what these leave. The dishes are not among them.
+     * The [newBatches] are added in the same write. Those not added before take their ingredients
+     * out first, then the entries [eatenBefore] take their food. [check] gets the batches that had
+     * food left, oldest first, with what these leave. The new ones are not among them.
      */
     suspend fun checkBatches(
         creationOf: (FoodDiaryEntryCommand.Create) -> StreamCommand,
         eatenBefore: List<NewDiaryEntry> = emptyList(),
-        dishes: List<BatchCommand.Add> = emptyList(),
+        newBatches: List<NewBatch> = emptyList(),
+        addedAt: Instant,
         check: suspend (List<Batch>, AddedFoods) -> BatchChecksToStore,
     ) {
         runCommand {
-            val added = withoutKnown(dishes)
+            val added = withoutKnown(newBatches)
             val withFood = observeBatches().first().map { it.id }.toSet()
-            val (used, afterCooking) = openStashes().cook(added.map { it.snapshot })
+            val (used, afterCooking) = openStashes().cook(added.takingIngredients())
             val (sources, stashes) = takeInOrder(eatenBefore, afterCooking)
             val batches = stashes.batches.filter { it.id in withFood }
-            val (checks, alongside) = check(batches, AddedFoods(added, used))
+            val (checks, alongside) = check(batches, AddedFoods(added.map { it.id }.toSet(), used))
 
             val eatenIds = eatenBefore.map { it.command.id }
             val checksById = checks.associateBy { it.batch.id }
@@ -286,7 +293,11 @@ class StashService(
             val entries =
                 (eatenBefore.map { it.command } + checks.flatMap { it.eaten }).map(creationOf)
             handleTogether(
-                addToStashes(added, stashes.stashes) + changes + choices + entries + alongside
+                addToStashes(added, stashes.stashes, addedAt) +
+                    changes +
+                    choices +
+                    entries +
+                    alongside
             )
         }
     }

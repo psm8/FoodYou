@@ -4,8 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.dishes
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.scannedFoodId
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.takingIngredients
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.toPurchase
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
@@ -146,7 +146,7 @@ internal class AddFoodsViewModel(
 
     /** The dishes that take their ingredients out before the [open] food does. */
     fun cookedBefore(open: OpenFood): List<MeasuredFoodSnapshot> =
-        foods.value.take(open.index ?: foods.value.size).dishes()
+        foods.value.take(open.index ?: foods.value.size).takingIngredients()
 
     fun remove(index: Int) = foods.update { it.filterIndexed { i, _ -> i != index } }
 
@@ -159,9 +159,8 @@ internal class AddFoodsViewModel(
                 purchases = foods.value.map { it.toPurchase() },
                 stashId = stashId,
                 addedAt = Clock.System.now(),
-                ids = foods.value.map { it.batchId ?: BatchId() },
+                ids = foods.value.map { checkNotNull(it.batchId) },
             )
-            // Foods restored after saving would be added a second time.
             foods.value = emptyList()
             eventChannel.send(AddFoodsUiEvent.Saved)
         }

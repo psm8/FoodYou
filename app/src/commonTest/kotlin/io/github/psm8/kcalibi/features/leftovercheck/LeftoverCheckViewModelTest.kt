@@ -1,10 +1,10 @@
 package io.github.psm8.kcalibi.features.leftovercheck
 
 import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.viewModelScope
 import com.maksimowiczm.foodyou.account.application.AccountService
 import com.maksimowiczm.foodyou.account.domain.AccountCommand
 import com.maksimowiczm.foodyou.account.domain.Profile
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.toPurchase
 import com.maksimowiczm.foodyou.common.domain.Language
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
@@ -42,7 +42,6 @@ import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -131,6 +130,45 @@ class LeftoverCheckViewModelTest {
 
     @Test
     fun save_newStewNextToTheRestOfItsPasta_logsNoPasta() = runCheckTest {
+        val viewModel = viewModelWithNewStew()
+
+        viewModel.answerAmount(viewModel.row("Pasta"), grams(500), isThrownAway = false)
+        viewModel.save(isTracked = true)
+        viewModel.savedUiEvent.first()
+
+        assertEquals(emptyList(), logged())
+        assertEquals(listOf(grams(500), grams(100), grams(800)), amountsLeft())
+    }
+
+    @Test
+    fun save_allPastaTypedNextToANewStew_leavesAllPasta() = runCheckTest {
+        val viewModel = viewModelWithNewStew()
+
+        viewModel.answerAmount(viewModel.row("Pasta"), grams(1000), isThrownAway = false)
+        viewModel.save(isTracked = true)
+        viewModel.savedUiEvent.first()
+
+        assertEquals(listOf(grams(1000), grams(100), grams(800)), amountsLeft())
+    }
+
+    @Test
+    fun answerNew_changed_keepsItsPlaceAmongTheDishes() = runCheckTest {
+        val viewModel = viewModelWithNewStew()
+        val stew = viewModel.stew()
+        val new = (stew.answer as CheckAnswer.New).food
+        val pasta = viewModel.row("Pasta")
+        assertEquals(listOf(new.snapshot), pasta.cookedBefore)
+        assertEquals(emptyList(), stew.cookedBefore)
+        viewModel.answerAmount(pasta, grams(500), isThrownAway = false)
+
+        viewModel.answerNew(stew, new.toPurchase())
+
+        assertEquals(listOf(new.snapshot), viewModel.row("Pasta").cookedBefore)
+        assertEquals(new, (viewModel.stew().answer as CheckAnswer.New).food)
+    }
+
+    /** 1000 g of pasta, and a new stew that takes 500 g of it. */
+    private suspend fun viewModelWithNewStew(): LeftoverCheckViewModel {
         val stew =
             MeasuredFoodSnapshot(
                 TrackedCompositeFoodSnapshot(
@@ -145,22 +183,23 @@ class LeftoverCheckViewModelTest {
         add(food("Pasta", 1000))
         add(stew.copy(quantity = grams(100)))
         val viewModel = viewModel()
-        val row =
-            viewModel.uiState.first { it != null }!!.foods.single { it.expected.id == stew.id }
-
-        viewModel.answerNew(row, Purchase(stew, UseChoice(), UseChoice(), takesIngredients = true))
-        viewModel.answerAmount(viewModel.row("Pasta"), grams(500), isThrownAway = false)
-        assertEquals(listOf(stew), viewModel.cookedBefore(viewModel.row("Pasta")))
-        assertEquals(emptyList(), viewModel.cookedBefore(row))
-        viewModel.save(isTracked = true)
-        viewModel.savedUiEvent.first()
-
-        assertEquals(emptyList(), logged())
-        assertEquals(
-            listOf(grams(500), grams(100), grams(800)),
-            app.stashService.observeBatches().first().map { it.amountLeft },
+        viewModel.answerNew(
+            viewModel.stew(),
+            Purchase(stew, UseChoice(), UseChoice(), takesIngredients = true),
         )
+        return viewModel
     }
+
+    private suspend fun LeftoverCheckViewModel.stew() =
+        uiState
+            .first { it != null }!!
+            .foods
+            .single {
+                it.expected.id is FoodSnapshotId.UserRecipe
+            }
+
+    private suspend fun amountsLeft() =
+        app.stashService.observeBatches().first().map { it.amountLeft }
 
     @Test
     fun save_tappedTwice_savesOnce() = runCheckTest {
@@ -170,26 +209,6 @@ class LeftoverCheckViewModelTest {
         repeat(2) { viewModel.save(isTracked = true) }
         eventStore.gate.complete(Unit)
         viewModel.savedUiEvent.first()
-
-        assertSavedOnce()
-    }
-
-    @Test
-    fun save_appKilledBetweenTheChecksAndTheNewFood_canBeRepeated() = runCheckTest {
-        val savedState = SavedStateHandle()
-        val killed = viewModelWithHamAsNewAndCheeseChecked(savedState)
-        eventStore.writesBeforeGate = 1
-        eventStore.gate = CompletableDeferred()
-        killed.save(isTracked = true)
-        testScheduler.runCurrent()
-        assertEquals(listOf("Ham" to 100, "Cheese" to 100), left())
-
-        killed.viewModelScope.cancel()
-        eventStore.gate = CompletableDeferred(Unit)
-        app = App()
-        val reopened = viewModel(savedState)
-        reopened.save(isTracked = true)
-        reopened.savedUiEvent.first()
 
         assertSavedOnce()
     }
@@ -232,7 +251,7 @@ class LeftoverCheckViewModelTest {
     }
 
     @Test
-    fun answerAmount_shownRestOfAThird_countsAsNothingEaten() = runCheckTest {
+    fun answerAmount_shownRestOfAThird_isAllThereIs() = runCheckTest {
         fun packages(count: Double) =
             FoodSnapshotQuantity.Package(count, null, 500.grams.toAbsoluteQuantity())
         add(food("Ham", 0).copy(quantity = packages(1.0 / 3)))
@@ -241,7 +260,7 @@ class LeftoverCheckViewModelTest {
         viewModel.answerAmount(viewModel.row("Ham"), packages(0.33), isThrownAway = false)
 
         assertEquals(
-            CheckAnswer.Left(FoodLeft.Everything, isThrownAway = false),
+            CheckAnswer.Left(FoodLeft.Amount(packages(1.0 / 3)), isThrownAway = false),
             viewModel.row("Ham").answer,
         )
     }

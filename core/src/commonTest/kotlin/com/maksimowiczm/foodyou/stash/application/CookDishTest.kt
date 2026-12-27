@@ -10,7 +10,6 @@ import com.maksimowiczm.foodyou.stash.bread
 import com.maksimowiczm.foodyou.stash.cheese
 import com.maksimowiczm.foodyou.stash.domain.BatchAmountCorrectedEvent
 import com.maksimowiczm.foodyou.stash.domain.BatchCheck
-import com.maksimowiczm.foodyou.stash.domain.BatchCommand
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashCorrectionReason
 import com.maksimowiczm.foodyou.stash.domain.StashId
@@ -24,7 +23,6 @@ import com.maksimowiczm.foodyou.stash.weight
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlinx.coroutines.flow.first
 
 /** Toast has two parts of bread and one of cheese. */
 class CookDishTest {
@@ -135,7 +133,7 @@ class CookDishTest {
             stashId = null,
             friday,
             ids,
-            dishes = setOf(ids[1]),
+            takingIngredients = setOf(ids[1]),
         )
 
         assertEquals(listOf(1000, 300), gramsLeft())
@@ -181,9 +179,8 @@ class CookDishTest {
         leftGrams: Double,
     ): Int {
         var found = 0
-        val stashId = stash.observeStashes().first().single().id
-        val add = BatchCommand.Add(BatchId(), stashId, dish, friday)
-        stash.checkBatches(diary::creationOf, dishes = listOf(add)) { open, _ ->
+        val add = NewBatch(BatchId(), dish, stashId = null, takesIngredients = true)
+        stash.checkBatches(diary::creationOf, emptyList(), listOf(add), friday) { open, _ ->
             found = open.single().amountLeft.absoluteQuantity.forceWeight().grams.roundToInt()
             BatchChecksToStore(
                 listOf(BatchCheck(open.single(), emptyList(), leftGrams.grams)),
@@ -197,7 +194,14 @@ class CookDishTest {
         vararg dishes: MeasuredFoodSnapshot,
         stashId: StashId? = null,
         ids: List<BatchId> = dishes.map { BatchId() },
-    ) = stash.addFoods(dishes.toList(), stashId, addedAt = friday, ids, dishes = ids.toSet())
+    ) =
+        stash.addFoods(
+            dishes.toList(),
+            stashId,
+            addedAt = friday,
+            ids,
+            takingIngredients = ids.toSet(),
+        )
 
     private suspend fun StashFixture.gramsLeft() = leftByStash().map { it.second }
 
