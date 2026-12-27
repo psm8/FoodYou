@@ -8,12 +8,15 @@ import com.maksimowiczm.foodyou.account.domain.FavoriteFoodId
 import com.maksimowiczm.foodyou.account.domain.Profile
 import com.maksimowiczm.foodyou.app.application.AppProfileManager
 import com.maksimowiczm.foodyou.common.Ok
+import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
+import com.maksimowiczm.foodyou.common.domain.food.ServingQuantity
 import com.maksimowiczm.foodyou.common.domain.food.forceWeight
+import com.maksimowiczm.foodyou.common.domain.food.toQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.features.home.integration.HomeDao
 import com.maksimowiczm.foodyou.features.photologging.FakePhotoServer
@@ -38,6 +41,10 @@ import com.maksimowiczm.foodyou.userproduct.domain.UserProduct
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductCommand
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import com.maksimowiczm.foodyou.userproduct.domain.toSnapshot
+import com.maksimowiczm.foodyou.userrecipe.application.UserRecipeService
+import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipe
+import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeCommand
+import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -60,7 +67,13 @@ class ScalePhotoIntegrationTest {
         val hamId = FoodSnapshotId.UserProduct(ham.id.value)
         val server =
             FakePhotoServer(
-                Ok(Recognition(RecognisedFood.Listed(hamId, isUnsure = false), 30.grams))
+                Ok(
+                    Recognition(
+                        RecognisedFood.Listed(hamId, isUnsure = false),
+                        30.grams,
+                        isWithoutScale = false,
+                    )
+                )
             )
         val fakes = module {
             single<PhotoServer> { server }
@@ -94,8 +107,67 @@ class ScalePhotoIntegrationTest {
         }
     }
 
+    @Test
+    fun photo_of_300_g_cooked_from_a_recipe_takes_one_serving_of_rice() = runTest {
+        val rice = product("Rice")
+        val recipe =
+            UserRecipe(
+                id = UserRecipeId(),
+                name = FoodName(fallback = "Boiled rice"),
+                note = null,
+                image = null,
+                servings = 4.0,
+                components = listOf(rice.weighing(800.0)),
+                readyWeight = 1200.grams,
+            )
+        val recipeId = FoodSnapshotId.UserRecipe(recipe.id.value)
+        val server =
+            FakePhotoServer(
+                Ok(
+                    Recognition(
+                        RecognisedFood.Listed(recipeId, isUnsure = false),
+                        300.grams,
+                        isWithoutScale = false,
+                    )
+                )
+            )
+        val fakes = module {
+            single<PhotoServer> { server }
+            single<DataStore<Preferences>> { InMemoryPreferences() }
+        }
+        runKoin(fakes) {
+            val profileId = setUpProfileWithTomatoAsFavorite()
+            get<PhotoServerCredentialsRepository>().save(credentials(crypto = get()))
+            get<UserProductService>().handle(rice.id, UserProductCommand.Create(rice))
+            get<UserRecipeService>().handle(recipe.id, UserRecipeCommand.Create(recipe))
+            get<AccountService>()
+                .handle(
+                    AccountCommand.AddFavoriteFood(profileId, FavoriteFoodId.Recipe(recipeId.id))
+                )
+            get<StashService>()
+                .addFoods(
+                    snapshots = listOf(rice.weighing(1000.0)),
+                    stashId = null,
+                    addedAt = Clock.System.now() - 1.days,
+                )
+
+            val viewModel: ScalePhotoViewModel = get()
+            viewModel.openPhoto(byteArrayOf(1, 2, 3))
+
+            val state = viewModel.uiState.first { it?.reading is PhotoReading.Done }!!
+            assertEquals(ServingQuantity(1.0), state.measuredFood?.quantity?.toQuantity())
+
+            viewModel.save(isTracked = true)
+
+            val _ =
+                get<StashService>().observeBatches().first { batches ->
+                    abs(batches.single().gramsLeft() - 800.0) < 0.001
+                }
+        }
+    }
+
     /** Bread was logged before, so it is among the foods sent as well. */
-    private suspend fun Koin.setUpProfileWithTomatoAsFavorite() {
+    private suspend fun Koin.setUpProfileWithTomatoAsFavorite(): ProfileId {
         val profile =
             Profile(
                 name = "Me",
@@ -128,6 +200,7 @@ class ScalePhotoIntegrationTest {
             )
         val today = now.toLocalDateTime(TimeZone.currentSystemDefault()).date
         val _ = get<HomeDao>().observeEntries(profile.id.value, today).first { it.isNotEmpty() }
+        return profile.id
     }
 
     private fun Batch.gramsLeft() = amountLeft.absoluteQuantity.forceWeight().grams

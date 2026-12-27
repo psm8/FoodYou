@@ -1,15 +1,29 @@
 package com.maksimowiczm.foodyou.capabilities.foodtoadd
 
+import com.maksimowiczm.foodyou.common.domain.Weight
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantityUpdateService
 import com.maksimowiczm.foodyou.common.domain.food.InitialQuantityCalculator
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.PackageQuantity
+import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
+import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipe
+import com.maksimowiczm.foodyou.userrecipe.domain.toSnapshot
 import kotlinx.serialization.Serializable
 
-/** A food that was chosen but is not saved yet. */
-@Serializable data class FoodToAdd(val snapshot: MeasuredFoodSnapshot, val isLiquid: Boolean)
+/**
+ * A food that was chosen but is not saved yet.
+ *
+ * @property readyWeight what a whole recipe weighs once cooked, null for any other food.
+ */
+@Serializable
+data class FoodToAdd(
+    val snapshot: MeasuredFoodSnapshot,
+    val isLiquid: Boolean,
+    // Adding food to a stash keeps this class in saved state, which can be older than this field.
+    val readyWeight: Weight? = null,
+)
 
 /**
  * Starts with one package when the size is known, because that is how food is bought. For a recipe
@@ -39,3 +53,12 @@ internal fun foodToAdd(
         isLiquid = isLiquid,
     )
 }
+
+internal fun UserRecipe.toFoodToAdd(): FoodToAdd =
+    foodToAdd(
+            food = toSnapshot(),
+            servingQuantity = servingWeight.toAbsoluteQuantity(),
+            packageQuantity = totalWeight.toAbsoluteQuantity(),
+            isLiquid = false,
+        )
+        .copy(readyWeight = readyWeight)

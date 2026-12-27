@@ -28,7 +28,7 @@ class CreateRecipeViewModel(
         if (!isLocked.compareAndSet(expect = false, update = true)) return
 
         viewModelScope.launch {
-            val (name, note, imageBytes, servings, components) =
+            val (name, note, imageBytes, servings, components, readyWeight) =
                 recipeFormTransformer.transform(form, state)
 
             val id = UserRecipeId()
@@ -43,6 +43,7 @@ class CreateRecipeViewModel(
                         image = imageBytes?.let { blobStorage.store(it) },
                         servings = servings,
                         components = components,
+                        readyWeight = readyWeight,
                     )
                 ),
             )

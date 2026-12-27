@@ -30,6 +30,10 @@ _Avoid_: Cooked weight, yield
 One serving of a recipe as written, logged even when the scale shows slightly more or less.
 _Avoid_: Named portion, standard portion
 
+**Recipe portion**:
+A weighed amount of a recipe. Logged as whole servings when it is close enough to them, otherwise by its weight.
+_Avoid_: Portion size, helping
+
 **Listed food**:
 One of up to 50 foods and recipes sent with a **Scale photo**, because the photo most likely shows one of them. Taken from the **Stashes**, then favorites, then the diary.
 _Avoid_: Known food, candidate

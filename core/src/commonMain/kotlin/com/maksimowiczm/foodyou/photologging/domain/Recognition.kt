@@ -4,7 +4,11 @@ import com.maksimowiczm.foodyou.common.domain.Weight
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 
 /** What a scale photo shows. [weight] is null when it cannot be read or there is no scale. */
-data class Recognition(val food: RecognisedFood, val weight: Weight?)
+data class Recognition(
+    val food: RecognisedFood,
+    val weight: Weight?,
+    val isWithoutScale: Boolean,
+)
 
 sealed interface RecognisedFood {
     /** @property isUnsure whether another food can fit too. */
