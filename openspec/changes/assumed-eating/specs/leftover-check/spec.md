@@ -47,6 +47,22 @@ The system SHALL treat a scale photo of a food in the stash as a leftover check 
 - **WHEN** no photo server is set up
 - **THEN** the check button opens the check by hand
 
+### Requirement: Packaging weight is optional
+As a person who weighs food in its pack, I want the pack's weight subtracted when it is known, so that the amount is right.
+The system SHALL let the user store a packaging weight for any food and never require it. It SHALL subtract it when packaging is visible, and show this with a way to switch it off. Without one it SHALL use the weight shown and say that packaging may be included.
+
+#### Scenario: packaging weight is known
+- **WHEN** ham with a 12 g packaging weight is photographed in its pack at 82 g
+- **THEN** the row shows 70 g and that 12 g was subtracted
+
+#### Scenario: packaging weight is unknown
+- **WHEN** ham without a packaging weight is photographed in its pack at 82 g
+- **THEN** the row shows 82 g and says that packaging may be included
+
+#### Scenario: food is out of its pack
+- **WHEN** ham with a packaging weight is photographed on a plate
+- **THEN** nothing is subtracted
+
 ### Requirement: Tell new food from leftovers
 As a person who bought the same food again, I want to add it instead, so that it is not taken for leftovers.
 The system SHALL offer "add as new" for each checked food. It SHALL preselect it for food that is not in the stash.
