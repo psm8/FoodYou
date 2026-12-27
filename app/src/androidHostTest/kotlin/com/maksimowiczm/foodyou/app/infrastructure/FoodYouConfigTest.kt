@@ -1,0 +1,42 @@
+package com.maksimowiczm.foodyou.app.infrastructure
+
+import java.net.URI
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class FoodYouConfigTest {
+
+    // Read by reflection, so that a link added later is checked too.
+    private val texts: Map<String, String> =
+        FoodYouConfig("1.2.3").let { config ->
+            FoodYouConfig::class
+                .java
+                .declaredMethods
+                .filter { it.returnType == String::class.java && it.parameterCount == 0 }
+                .associate { it.name to it.invoke(config) as String }
+        }
+
+    @Test
+    fun `no text contains an address of the original project`() {
+        // The first one is in its GitHub owner, website and email.
+        val originalAddresses = listOf("maksimowicz", "crowdin.com/project/food-you")
+
+        val found = texts.filterValues { text ->
+            originalAddresses.any { text.contains(it, ignoreCase = true) }
+        }
+
+        assertEquals(emptyMap(), found)
+    }
+
+    @Test
+    fun `every link is a valid https address`() {
+        val links = texts - setOf("getVersionName", "getUserAgent")
+
+        val invalid = links.filterValues { link ->
+            val uri = runCatching { URI(link) }.getOrNull()
+            uri?.scheme != "https" || uri.host == null
+        }
+
+        assertEquals(emptyMap(), invalid)
+    }
+}
