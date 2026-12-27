@@ -26,6 +26,7 @@ internal fun Module.photoLogging() {
             get(),
             get(),
             get(),
+            get(),
             now = { LocalDateTime.now() },
         )
     }

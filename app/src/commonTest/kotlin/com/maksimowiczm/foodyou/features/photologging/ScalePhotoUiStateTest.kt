@@ -14,6 +14,7 @@ import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.toQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
+import com.maksimowiczm.foodyou.common.domain.milliliters
 import com.maksimowiczm.foodyou.features.stash.FoodFromStash
 import com.maksimowiczm.foodyou.features.stash.after
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
@@ -115,6 +116,47 @@ class ScalePhotoUiStateTest {
     }
 
     @Test
+    fun stewLeftAt650gInA50gContainer_is400gOfIngredients() {
+        val state = state(stew, amount = 650.0, purpose = PhotoPurpose.Left).inAPackOf(50.0)
+
+        assertEquals(400.0, state.weightToSave!!.grams, absoluteTolerance = 0.001)
+    }
+
+    @Test
+    fun stewEatenAt350gInA50gContainer_isOneServing() {
+        val state = state(stew, amount = 350.0).inAPackOf(50.0)
+
+        assertEquals(ServingQuantity(1.0), state.measuredFood?.quantity?.toQuantity())
+        assertEquals(1.0, state.portion?.servings)
+    }
+
+    @Test
+    fun milkAt232gInA32gCarton_is200Millilitres() {
+        val milk = slicedBread().copy(isLiquid = true)
+
+        assertEquals(
+            FoodSnapshotQuantity.Volume(200.milliliters, 135.grams.toAbsoluteQuantity(), null),
+            state(milk, amount = 232.0).inAPackOf(32.0).measuredFood?.quantity,
+        )
+    }
+
+    @Test
+    fun packAsHeavyAsTheScaleShows_cannotBeSavedUntilTheUserDecides() {
+        val state = state(slicedBread(), amount = 82.0).inAPackOf(82.0)
+
+        assertFalse(state.isComplete)
+        assertEquals(82.grams, state.copy(isSubtractionChosen = false).weightToSave)
+    }
+
+    @Test
+    fun sandwichInItsPackWithoutAScale_isOneServingWithNothingToSubtract() {
+        val state = state(sandwich, amount = null, isWithoutScale = true).inAPackOf(12.0)
+
+        assertEquals(ServingQuantity(1.0), state.measuredFood?.quantity?.toQuantity())
+        assertNull(state.packaging)
+    }
+
+    @Test
     fun sandwichLeftWithoutAScale_hasNoWeight() {
         val state =
             state(sandwich, amount = null, isWithoutScale = true, purpose = PhotoPurpose.Left)
@@ -178,6 +220,16 @@ class ScalePhotoUiStateTest {
 
     private val ScalePhotoUiState.weightToSave: Weight?
         get() = (measuredFood?.quantity as? FoodSnapshotQuantity.Weight)?.absoluteWeight
+
+    /** The same photo with packaging of this many [grams] seen on the scale. */
+    private fun ScalePhotoUiState.inAPackOf(grams: Double): ScalePhotoUiState {
+        val recognition = (reading as PhotoReading.Done).recognition
+        return copy(
+            reading =
+                PhotoReading.Done(recognition.copy(weight = amount?.grams, hasPackaging = true)),
+            packagingWeight = grams.grams,
+        )
+    }
 
     private fun state(
         food: FoodToAdd,

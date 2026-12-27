@@ -32,6 +32,8 @@ import com.maksimowiczm.foodyou.stash.domain.StashSource
 import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.PurposeAndStash
 import io.github.psm8.kcalibi.assumedeating.StashComparison
+import io.github.psm8.kcalibi.packaging.PackagingOnScale
+import io.github.psm8.kcalibi.packaging.packagingOnScale
 import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.Serializable
 
@@ -98,6 +100,9 @@ data class PhotoListUiState(
  * @property purchase the food to add as new with how long it lasts, null while that is open.
  * @property isSaved whether it was saved before the app was closed. Changes come too late then.
  * @property comparison null when the photo is not compared with a stash.
+ * @property packagingWeight what the empty pack of the [food] weighs, null when that is not known.
+ * @property isSubtractionChosen whether the user chose to subtract the packaging, null when the
+ *   user did not choose.
  */
 @Immutable
 data class ScalePhotoUiState(
@@ -116,6 +121,8 @@ data class ScalePhotoUiState(
     val purchase: Purchase?,
     val isSaved: Boolean,
     val comparison: StashComparison? = null,
+    val packagingWeight: Weight? = null,
+    val isSubtractionChosen: Boolean? = null,
 ) {
     val isEaten: Boolean = purposeAndStash?.purpose == PhotoPurpose.Eaten
 
@@ -123,11 +130,27 @@ data class ScalePhotoUiState(
     val amountType: QuantityType =
         if (food?.isLiquid == true) QuantityType.Milliliter else QuantityType.Gram
 
-    private val amountOnScale: Quantity? = amountType.toQuantityOrNull(amount)
+    private val weightOnScale: Weight? =
+        (QuantityType.Gram.toQuantityOrNull(amount) as? AbsoluteQuantity.Weight)?.weight
+
+    /** Null when the photo shows none, and while the food or the weight is not known. */
+    val packaging: PackagingOnScale? =
+        if (food == null || weightOnScale == null) null
+        else
+            packagingOnScale(
+                shown = weightOnScale,
+                recognition = (reading as? PhotoReading.Done)?.recognition,
+                packagingWeight = packagingWeight,
+                isSubtractionChosen = isSubtractionChosen,
+            )
+
+    /** The food alone, without its packaging. */
+    private val foodOnScale: Quantity? =
+        amountType.toQuantityOrNull(if (packaging == null) amount else packaging.foodWeight?.grams)
 
     /** The weighed portion of a recipe, null for any other food. */
     val portion: RecipePortion? =
-        (amountOnScale as? AbsoluteQuantity.Weight)?.let { food?.recipePortionOrNull(it.weight) }
+        (foodOnScale as? AbsoluteQuantity.Weight)?.let { food?.recipePortionOrNull(it.weight) }
 
     /** Whether [portion] is logged as servings instead of its weight. Only food eaten can be. */
     val isServingUsed: Boolean =
@@ -153,7 +176,7 @@ data class ScalePhotoUiState(
     private val quantity: Quantity? =
         when {
             isServingWithoutScale -> ServingQuantity(1.0)
-            portion == null -> amountOnScale
+            portion == null -> foodOnScale
             isServingUsed -> ServingQuantity(portion.servings)
             else -> portion.weight.toAbsoluteQuantity()
         }

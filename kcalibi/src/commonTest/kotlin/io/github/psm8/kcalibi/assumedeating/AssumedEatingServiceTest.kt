@@ -5,6 +5,7 @@ import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
+import com.maksimowiczm.foodyou.common.event.InMemoryEventNotifier
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
@@ -18,6 +19,7 @@ import com.maksimowiczm.foodyou.userproduct.domain.UserProductDeletedEvent
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeDeletedEvent
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
+import io.github.psm8.kcalibi.packaging.PackagingWeightService
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -266,7 +268,11 @@ class AssumedEatingServiceTest {
                 FoodSnapshotId.UserRecipe(recipe.value),
             )
         add(*ids.map { purchase(rice.withId(it), threeMonths) }.toTypedArray())
-        val handler = ForgetDeletedFoodHandler(service)
+        val handler =
+            ForgetDeletedFoodHandler(
+                service,
+                PackagingWeightService(fixture.eventStore, InMemoryEventNotifier()),
+            )
 
         handler.handle(UserProductDeletedEvent(product, DeleteStrategy.Delete))
         assertEquals(ids.drop(1).toSet(), service.observeHabits().first().useChoices.keys)

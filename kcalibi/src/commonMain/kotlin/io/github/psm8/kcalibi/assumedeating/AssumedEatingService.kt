@@ -27,6 +27,8 @@ import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.negligibleWeight
+import io.github.psm8.kcalibi.packaging.PackagingWeight
+import io.github.psm8.kcalibi.packaging.storePackagingWeights
 import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
@@ -182,28 +184,33 @@ class AssumedEatingService(
      * then food eaten in a chosen meal, then the rest is compared with what is left. New food is
      * never part of that. So no photo counts for another one of the same food.
      *
-     * Everything is stored in one write, also which photos it came from. Photos saved before are
-     * left out, even if they mean something else now. So saving can be repeated after it was
-     * interrupted. What is gone is logged as in [checkFoods].
+     * Everything is stored in one write, also which photos it came from and the [packagingWeights]
+     * entered with them. Photos saved before are left out, even if they mean something else now. So
+     * saving can be repeated after it was interrupted. What is gone is logged as in [checkFoods].
      */
-    suspend fun savePhotos(photos: List<ConfirmedPhoto>, at: Instant, isTracked: Boolean) =
-        keepRunning {
-            val saved = savedPhotos(photos.map { it.id })
-            val unsaved = photos.filterNot { it.id in saved }
-            if (unsaved.isNotEmpty())
-                saveChecks(
-                    at,
-                    isTracked,
-                    eatenBefore = unsaved.filterIsInstance<ConfirmedPhoto.Eaten>().map { it.entry },
-                    alongside = unsaved.map { markSaved(it.id) },
-                    newFoods =
-                        unsaved.filterIsInstance<ConfirmedPhoto.New>().map {
-                            NewFood(newBatchId(it.id), it.purchase, it.stashId)
-                        },
-                ) { batches, meals, now ->
-                    checkPhotos(unsaved, batches, meals, now, TimeZone.currentSystemDefault())
-                }
-        }
+    suspend fun savePhotos(
+        photos: List<ConfirmedPhoto>,
+        at: Instant,
+        isTracked: Boolean,
+        packagingWeights: List<PackagingWeight> = emptyList(),
+    ) = keepRunning {
+        val saved = savedPhotos(photos.map { it.id })
+        val unsaved = photos.filterNot { it.id in saved }
+        if (unsaved.isNotEmpty())
+            saveChecks(
+                at,
+                isTracked,
+                eatenBefore = unsaved.filterIsInstance<ConfirmedPhoto.Eaten>().map { it.entry },
+                alongside =
+                    unsaved.map { markSaved(it.id) } + storePackagingWeights(packagingWeights),
+                newFoods =
+                    unsaved.filterIsInstance<ConfirmedPhoto.New>().map {
+                        NewFood(newBatchId(it.id), it.purchase, it.stashId)
+                    },
+            ) { batches, meals, now ->
+                checkPhotos(unsaved, batches, meals, now, TimeZone.currentSystemDefault())
+            }
+    }
 
     /** The batch that new food on the photo with this [id] becomes. */
     private fun newBatchId(id: FoodDiaryEntryId) = BatchId(id.id)

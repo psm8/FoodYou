@@ -11,6 +11,7 @@ internal data class RecognitionNetwork(
     val photoId: Uuid,
     val food: FoodNetwork,
     val scale: ScaleNetwork,
+    val packaging: Boolean,
 )
 
 @Serializable
