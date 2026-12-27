@@ -216,7 +216,6 @@ fun HomeScreen(
             when (it) {
                 is HomeFoodState.Id.FoodDiary -> onEntry(it.value)
                 is HomeFoodState.Id.QuickAdd -> onQuickEntry(it.value)
-                is HomeFoodState.Id.Assumed -> Unit
             }
         },
         onDeleteFood = viewModel::deleteFood,

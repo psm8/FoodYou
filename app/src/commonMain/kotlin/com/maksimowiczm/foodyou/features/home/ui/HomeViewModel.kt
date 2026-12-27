@@ -209,9 +209,6 @@ class HomeViewModel(
                         id.value,
                         QuickFoodDiaryEntryCommand.Update { null },
                     )
-
-                // It is not in the diary.
-                is HomeFoodState.Id.Assumed -> Unit
             }
         }
     }

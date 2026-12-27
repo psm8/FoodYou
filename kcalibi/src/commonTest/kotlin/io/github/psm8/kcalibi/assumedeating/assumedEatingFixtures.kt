@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.yield
 import kotlinx.datetime.LocalTime
 
 internal fun meal(name: String, start: LocalTime, end: LocalTime) =
@@ -82,11 +83,9 @@ internal class FakeBatchRepository : BatchRepository {
     override suspend fun findUsedBy(diaryEntryId: FoodDiaryEntryId): List<Batch> =
         batches.value.values.filter { diaryEntryId in it.taken }
 
-    override suspend fun findIn(stashId: StashId): List<Batch> =
-        batches.value.values.filter { it.stashId == stashId }
+    override suspend fun findIn(stashId: StashId) = error("Not used")
 
-    override suspend fun findOf(foodId: FoodSnapshotId.Tracked): List<Batch> =
-        batches.value.values.filter { it.snapshot.id == foodId }
+    override suspend fun findOf(foodId: FoodSnapshotId.Tracked) = error("Not used")
 
     override suspend fun save(batch: Batch) = batches.update { it + (batch.id to batch) }
 }
@@ -97,7 +96,11 @@ internal class FakeEventStore : EventStore {
     /** The events of each write. */
     val writes = mutableListOf<List<DomainEvent>>()
 
-    override suspend fun load(stream: String): Iterable<DomainEvent> = events.value.ofStream(stream)
+    override suspend fun load(stream: String): Iterable<DomainEvent> {
+        // Suspends like the real store, so commands that are not serialized interleave.
+        yield()
+        return events.value.ofStream(stream)
+    }
 
     override fun observe(stream: String): Flow<Iterable<DomainEvent>> = events.map {
         it.ofStream(stream)

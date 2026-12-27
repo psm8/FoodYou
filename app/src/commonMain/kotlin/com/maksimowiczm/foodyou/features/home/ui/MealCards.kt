@@ -157,7 +157,9 @@ private fun MealCard(
         rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf<HomeFoodState.Id?>(null) }
     val selectedFood =
         remember(selectedFoodId, state.foods) {
-            state.foods.singleOrNull { it.id == selectedFoodId }
+            state.foods.filterIsInstance<HomeFoodState.Logged>().singleOrNull {
+                it.id == selectedFoodId
+            }
         }
     if (selectedFood != null)
         AlertDialog(

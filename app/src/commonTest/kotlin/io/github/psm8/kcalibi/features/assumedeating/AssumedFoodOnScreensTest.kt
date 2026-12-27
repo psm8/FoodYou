@@ -43,6 +43,8 @@ import com.maksimowiczm.foodyou.preferences.domain.HomeCardsOrderPreference
 import com.maksimowiczm.foodyou.preferences.domain.UserPreferences
 import com.maksimowiczm.foodyou.preferences.domain.UserPreferencesRepository
 import com.maksimowiczm.foodyou.stash.application.StashService
+import com.maksimowiczm.foodyou.stash.domain.StashId
+import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -108,20 +110,25 @@ class AssumedFoodOnScreensTest {
     }
 
     @Test
-    fun stashList_marksOnlyFoodWithAUsePlan() = runScreenTest {
+    fun stashList_marksOnlyFoodWithAUsePlanInItsOwnStash() = runScreenTest {
+        val work = StashId()
         stashService.addFoods(listOf(salad(100)), stashId = null, Clock.System.now())
         assumedEatingService.addFoods(listOf(salad(300)), stashId = null, Clock.System.now())
 
-        val stash =
-            StashListViewModel(stashService, assumedEatingService)
-                .stashes
-                .first { it != null }!!
-                .single()
+        stashService.handle(StashListCommand.Create(work, "Work"))
+        assumedEatingService.addFoods(listOf(salad(500)), work, Clock.System.now())
 
-        assertEquals(2, stash.batches.size)
+        val stashes =
+            StashListViewModel(stashService, assumedEatingService).stashes.first { it != null }!!
+
+        val (plain, assumedAtHome, assumedAtWork) = stashService.observeBatches().first()
         assertEquals(
-            listOf(salad(300)),
-            stash.batches.filter { it.id in stash.assumedBatches }.map { it.snapshot },
+            listOf(listOf(plain, assumedAtHome), listOf(assumedAtWork)),
+            stashes.map { it.batches },
+        )
+        assertEquals(
+            listOf(setOf(assumedAtHome.id), setOf(assumedAtWork.id)),
+            stashes.map { it.assumedBatches },
         )
     }
 

@@ -37,7 +37,11 @@ class AssumedEatingService(
         stashService.addFoods(snapshots, stashId, addedAt) { batch ->
             usePlanDecider.forStream(
                 usePlanStream(batch.id),
-                UsePlanCommand.Create(batch.id, start = batch.addedAt),
+                UsePlanCommand.Create(
+                    batch.id,
+                    batch.addedAt,
+                    TimeZone.currentSystemDefault(),
+                ),
             )
         }
     }
@@ -54,12 +58,7 @@ class AssumedEatingService(
                 else
                     usePlans
                         .flatMap { (batch, usePlan) ->
-                            assumedPortions(
-                                batch,
-                                usePlan,
-                                mealPlan,
-                                TimeZone.currentSystemDefault(),
-                            )
+                            assumedPortions(batch, usePlan, mealPlan)
                         }
                         .filter { it.date == date }
             }

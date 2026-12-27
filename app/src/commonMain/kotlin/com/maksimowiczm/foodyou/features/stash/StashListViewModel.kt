@@ -35,7 +35,15 @@ class StashListViewModel(
                 assumedEatingService.observeAssumedBatches(),
             ) { stashes, batches, assumedBatches ->
                 val batchesByStash = batches.groupBy { it.stashId }
-                stashes.map { StashUiState(it, batchesByStash[it.id].orEmpty(), assumedBatches) }
+                stashes.map { stash ->
+                    val stashBatches = batchesByStash[stash.id].orEmpty()
+                    StashUiState(
+                        stash = stash,
+                        batches = stashBatches,
+                        assumedBatches =
+                            assumedBatches intersect stashBatches.map { it.id }.toSet(),
+                    )
+                }
             }
             .stateIn(
                 scope = viewModelScope,
