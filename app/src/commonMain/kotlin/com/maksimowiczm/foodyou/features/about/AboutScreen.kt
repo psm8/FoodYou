@@ -6,8 +6,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.MarqueeSpacing
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,8 +29,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -244,20 +243,6 @@ private fun AboutButtons(
 
 @Composable
 private fun ContributorsRow(modifier: Modifier = Modifier) {
-    val listState = rememberLazyListState()
-    val density = LocalDensity.current
-    val speedPxPerSecond = with(density) { 40.dp.toPx() }
-
-    LaunchedEffect(Unit) {
-        var last = withFrameNanos { it }
-        while (true) {
-            val now = withFrameNanos { it }
-            val deltaSeconds = (now - last) / 1_000_000_000f
-            last = now
-            listState.scrollBy(speedPxPerSecond * deltaSeconds)
-        }
-    }
-
     val shuffledContributors = rememberSaveable(saver = jsonSaver()) { contributors.shuffled() }
 
     val colorScheme = MaterialTheme.colorScheme
@@ -302,15 +287,20 @@ private fun ContributorsRow(modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.brand.titleLarge.copy(brush = brush),
         )
         Spacer(Modifier.height(8.dp))
-        LazyRow(
-            state = listState,
-            userScrollEnabled = false,
+        Row(
             horizontalArrangement = Arrangement.spacedBy(24.dp),
-            modifier = Modifier.fillMaxWidth(),
+            modifier =
+                Modifier.fillMaxWidth()
+                    .basicMarquee(
+                        iterations = Int.MAX_VALUE,
+                        repeatDelayMillis = 0,
+                        spacing = MarqueeSpacing(24.dp),
+                        velocity = 40.dp,
+                    ),
         ) {
-            items(count = Int.MAX_VALUE) { i ->
+            shuffledContributors.forEach { contributor ->
                 Text(
-                    text = shuffledContributors[i % shuffledContributors.size],
+                    text = contributor,
                     style = MaterialTheme.typography.brand.bodyLarge,
                     maxLines = 1,
                 )
