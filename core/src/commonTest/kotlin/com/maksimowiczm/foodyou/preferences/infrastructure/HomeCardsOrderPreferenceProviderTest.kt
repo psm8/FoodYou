@@ -17,7 +17,7 @@ class HomeCardsOrderPreferenceProviderTest {
     @Test
     fun observe_storedByVersionWithOtherCards_keepsOrderAndAddsMissingCardsLast() = runTest {
         mapOf(
-                // Moved back to what was the default then: still an order the user chose.
+                // The default order before there was a goal card: still an order the user chose.
                 "Calendar,Stash,MealCards" to
                     listOf(
                         HomeCard.Calendar,
