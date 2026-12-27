@@ -1,4 +1,4 @@
-Kcalibi is a food diary with calories, macronutrients, vitamins and minerals.
+<b>Kcalibi</b> is a food diary with calories, macronutrients, vitamins and minerals.
 
 <ul>
     <li>Find food in Open Food Facts, USDA FoodData Central and the Swiss Food Composition Database.</li>
