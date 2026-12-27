@@ -14,6 +14,9 @@ interface FoodDataCentralRepository {
         onNewProduct: suspend (Set<FoodDataCentralProduct>) -> Unit,
     ): Flow<PagingData<FoodDataCentralProduct>>
 
+    /** The first foods without a brand that match the [query]. Throws when the request fails. */
+    suspend fun searchUnbranded(query: String, apiKey: String?): List<FoodDataCentralProduct>
+
     fun count(parameters: FoodDataCentralSearchParameters): Flow<Int>
 
     fun observe(

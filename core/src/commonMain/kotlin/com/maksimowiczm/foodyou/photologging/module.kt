@@ -1,5 +1,6 @@
 package com.maksimowiczm.foodyou.photologging
 
+import com.maksimowiczm.foodyou.photologging.application.LooseFoodFinder
 import com.maksimowiczm.foodyou.photologging.application.ScalePhotoReader
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServer
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerCredentialsRepository
@@ -19,4 +20,5 @@ internal fun Module.photoLogging() {
     factory { HttpPhotoServer(get(httpClientQualifier), get()) }.bind<PhotoServer>()
     factoryOf(::PhotoServerCredentialsRepositoryImpl).bind<PhotoServerCredentialsRepository>()
     factoryOf(::ScalePhotoReader)
+    factoryOf(::LooseFoodFinder)
 }

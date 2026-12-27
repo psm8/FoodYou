@@ -41,6 +41,8 @@ import com.maksimowiczm.foodyou.userproduct.domain.toSnapshot
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlinx.coroutines.flow.first
@@ -91,6 +93,44 @@ class ScalePhotoIntegrationTest {
                 get<StashService>().observeBatches().first { batches ->
                     abs(batches.single().gramsLeft() - 70.0) < 0.001
                 }
+        }
+    }
+
+    @Test
+    fun tomato_at_120_g_is_looked_up_and_listed_with_the_next_photo_once_logged() = runTest {
+        val server = FakePhotoServer(Ok(Recognition(RecognisedFood.Loose("tomato"), 120.grams)))
+        val fakes = module {
+            single<PhotoServer> { server }
+            single<DataStore<Preferences>> { InMemoryPreferences() }
+        }
+        runKoin(fakes) {
+            setUpProfileWithTomatoAsFavorite()
+            get<PhotoServerCredentialsRepository>().save(credentials(crypto = get()))
+
+            val viewModel: ScalePhotoViewModel = get()
+            viewModel.openPhoto(byteArrayOf(1, 2, 3))
+
+            val state = viewModel.uiState.first { it?.foodToSave != null }!!
+            val rawTomato = state.food!!.snapshot
+            assertEquals("Tomato, raw", rawTomato.snapshot.name.english)
+            assertEquals(
+                120.0,
+                state.measuredFood?.quantity?.absoluteQuantity?.forceWeight()?.grams,
+            )
+            assertTrue(state.otherLooseFoods.isNotEmpty())
+            assertFalse(server.listed.single().any { it.id == rawTomato.id })
+
+            viewModel.save(isTracked = true)
+            val _ =
+                get<HomeDao>().observeEntries(state.profileId.value, state.dateTime.date).first {
+                    it.size == 2
+                }
+
+            val nextPhoto: ScalePhotoViewModel = get()
+            nextPhoto.openPhoto(byteArrayOf(4, 5, 6))
+            val _ = nextPhoto.uiState.first { it?.reading is PhotoReading.Done }
+
+            assertEquals("Tomato, raw", server.listed.last().find { it.id == rawTomato.id }?.name)
         }
     }
 

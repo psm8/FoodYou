@@ -84,6 +84,24 @@ internal class FoodDataCentralRepositoryImpl(
             }
     }
 
+    override suspend fun searchUnbranded(
+        query: String,
+        apiKey: String?,
+    ): List<FoodDataCentralProduct> =
+        networkDataSource
+            .queryProducts(
+                query = query,
+                page = 1,
+                pageSize = UNBRANDED_PAGE_SIZE,
+                apiKey = apiKey,
+                dataTypes =
+                    (FoodDataCentralSearchParameters.DataType.entries -
+                            FoodDataCentralSearchParameters.DataType.Branded)
+                        .map { it.filter },
+            )
+            .foods
+            .map { mapper.foodDataCentralProduct(mapper.foodDataCentralProductEntity(it)) }
+
     override fun count(parameters: FoodDataCentralSearchParameters): Flow<Int> {
         return when (parameters.query) {
             is FoodDataCentralUrlSearchQuery -> dao.observeCountByFdcId(parameters.query.fdcId)
@@ -159,4 +177,9 @@ internal class FoodDataCentralRepositoryImpl(
 
     private fun Set<FoodDataCentralSearchParameters.DataType>?.orAll() =
         this ?: FoodDataCentralSearchParameters.DataType.entries
+
+    private companion object {
+        /** The most one request can return. Results are sorted by data type, not by relevance. */
+        const val UNBRANDED_PAGE_SIZE = 200
+    }
 }

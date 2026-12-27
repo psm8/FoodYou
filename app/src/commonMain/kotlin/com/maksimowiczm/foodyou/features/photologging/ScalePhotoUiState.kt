@@ -8,6 +8,7 @@ import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
 import com.maksimowiczm.foodyou.common.domain.food.toQuantityOrNull
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
+import com.maksimowiczm.foodyou.photologging.domain.LooseFood
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerError
 import com.maksimowiczm.foodyou.photologging.domain.Recognition
 import com.maksimowiczm.foodyou.stash.domain.StashSource
@@ -23,7 +24,8 @@ sealed interface PhotoReading {
 
 /**
  * @property isFoodUnsure whether another food than the recognised [food] can fit too.
- * @property isLoadingFood whether the user picked another food that is still loading.
+ * @property isLoadingFood whether a loose food is looked up or a picked food is still loading.
+ * @property looseFoods the matches for a recognised loose food, best first.
  * @property amount how much of [food] there is in [amountType], null when it is not known.
  * @property chosenStashSource null when the user chose none.
  */
@@ -34,6 +36,7 @@ data class ScalePhotoUiState(
     val food: FoodToAdd?,
     val isFoodUnsure: Boolean,
     val isLoadingFood: Boolean,
+    val looseFoods: List<LooseFood>,
     val amount: Double?,
     val profileId: ProfileId,
     val meals: List<Meal>,
@@ -47,6 +50,8 @@ data class ScalePhotoUiState(
 
     val isWeightUnread: Boolean =
         reading is PhotoReading.Done && reading.recognition.weight == null && amount == null
+
+    val otherLooseFoods: List<LooseFood> = looseFoods.filter { it.id != food?.snapshot?.id }
 
     /** The food with its amount in the form, null while the food or a usable amount is missing. */
     val measuredFood: MeasuredFoodSnapshot? =

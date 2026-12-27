@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -42,6 +43,7 @@ import com.maksimowiczm.foodyou.features.diary.rememberIsTracked
 import com.maksimowiczm.foodyou.features.stash.StashSourceInput
 import com.maksimowiczm.foodyou.features.userrecipe.FoodPicker
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
+import com.maksimowiczm.foodyou.photologging.domain.LooseFood
 import com.maksimowiczm.foodyou.photologging.domain.RecognisedFood
 import com.maksimowiczm.foodyou.shared.ui.barcodescanner.FullScreenCameraBarcodeScanner
 import com.maksimowiczm.foodyou.shared.ui.component.ArrowBackIconButton
@@ -170,6 +172,7 @@ fun ScalePhotoScreen(
                 EatenFoodForm(
                     state = state,
                     onRetry = viewModel::readPhoto,
+                    onPickFood = viewModel::pickFood,
                     onSearch = { showSearch = true },
                     onCreateRecipe = onCreateRecipe,
                     onBarcodeScan = viewModel::pickScanned,
@@ -187,6 +190,7 @@ fun ScalePhotoScreen(
 private fun EatenFoodForm(
     state: ScalePhotoUiState,
     onRetry: () -> Unit,
+    onPickFood: (FoodSnapshotId.Tracked) -> Unit,
     onSearch: () -> Unit,
     onCreateRecipe: () -> Unit,
     onBarcodeScan: (String) -> Unit,
@@ -206,6 +210,7 @@ private fun EatenFoodForm(
     }
 
     FoodChoice(state, onSearch, onCreateRecipe, onBarcodeScan)
+    if (state.otherLooseFoods.isNotEmpty()) OtherMatches(state.otherLooseFoods, onPickFood)
 
     val formField =
         rememberQuantityFormField(defaultValue = remember { state.amount?.formatCompact() })
@@ -293,6 +298,23 @@ private fun FoodChoice(
             FilledTonalButton(onClick = onCreateRecipe, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(Res.string.headline_create_recipe))
             }
+    }
+}
+
+@Composable
+private fun OtherMatches(foods: List<LooseFood>, onPick: (FoodSnapshotId.Tracked) -> Unit) {
+    val nameSelector = LocalFoodNameSelector.current
+    Text(
+        text = stringResource(Res.string.headline_other_matches),
+        style = MaterialTheme.typography.labelLarge,
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        foods.forEach {
+            SuggestionChip(
+                onClick = { onPick(it.id) },
+                label = { Text(nameSelector.select(it.name)) },
+            )
+        }
     }
 }
 

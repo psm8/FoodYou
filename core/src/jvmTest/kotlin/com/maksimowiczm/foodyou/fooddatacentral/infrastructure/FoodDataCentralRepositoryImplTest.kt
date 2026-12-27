@@ -25,6 +25,7 @@ import kotlin.test.assertIs
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -34,6 +35,8 @@ class FoodDataCentralRepositoryImplTest {
         Room.inMemoryDatabaseBuilder<FoodDataCentralDatabase>()
             .setDriver(BundledSQLiteDriver())
             .build()
+
+    private val requests = mutableListOf<HttpUrl>()
 
     @AfterTest fun tearDown() = database.close()
 
@@ -71,6 +74,36 @@ class FoodDataCentralRepositoryImplTest {
         assertEquals(0.7, loaded.value.nutritionFacts.proteins.value?.grams)
     }
 
+    @Test
+    fun searchUnbranded_tomato_asksForEveryDataTypeButBranded() = runTest {
+        val answer =
+            """
+            {
+              "totalHits": 1,
+              "currentPage": 1,
+              "totalPages": 1,
+              "foods": [
+                {
+                  "fdcId": 1,
+                  "description": "Tomato, roma",
+                  "dataType": "Foundation",
+                  "foodNutrients": []
+                }
+              ]
+            }
+            """
+
+        val found = repository(answeringHttpClient(answer)).searchUnbranded("tomato", null)
+
+        assertEquals(listOf("Tomato, roma"), found.map { it.name })
+        val request = requests.single()
+        assertEquals("tomato", request.queryParameter("query"))
+        assertEquals(
+            "Foundation,Survey (FNDDS),SR Legacy",
+            request.queryParameter("dataType"),
+        )
+    }
+
     private suspend fun load(networkError: Exception) = load(failingHttpClient(networkError))
 
     private suspend fun load(client: HttpClient) =
@@ -98,6 +131,7 @@ class FoodDataCentralRepositoryImplTest {
             install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
             engine {
                 addInterceptor { chain ->
+                    requests += chain.request().url
                     Response.Builder()
                         .request(chain.request())
                         .protocol(Protocol.HTTP_1_1)

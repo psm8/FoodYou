@@ -30,6 +30,7 @@ import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealAddedEvent
 import com.maksimowiczm.foodyou.photologging.application.ScalePhotoReader
 import com.maksimowiczm.foodyou.photologging.domain.ListedFood
+import com.maksimowiczm.foodyou.photologging.domain.LooseFood
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerError
 import com.maksimowiczm.foodyou.photologging.domain.RecognisedFood
 import com.maksimowiczm.foodyou.photologging.domain.Recognition
@@ -74,6 +75,17 @@ class ScalePhotoViewModelTest {
     private val milk = food(FoodSnapshotId.OpenFoodFacts("2"), "Milk", isLiquid = true)
     private val stew = food(FoodSnapshotId.UserRecipe(Uuid.random()), "Stew")
     private val ownProduct = food(FoodSnapshotId.UserProduct(Uuid.random()), "Own product")
+
+    private val rawTomato = food(FoodSnapshotId.SwissFoodComposition(1), "Tomato, raw")
+    private val driedTomato = food(FoodSnapshotId.SwissFoodComposition(2), "Tomato, dried")
+
+    /** What looking up each loose food finds, held back until [lookUpGate] opens. */
+    private val looseFoods =
+        mapOf(
+            "tomato" to
+                listOf(rawTomato, driedTomato).map { LooseFood(it.id, it.snapshot.snapshot.name) }
+        )
+    private val lookUpGate = CompletableDeferred<Unit>()
 
     /** What loading a food gives, held back until [loadGate] opens. */
     private val loadable = mutableMapOf<FoodSnapshotId, FoodToAdd>()
@@ -308,6 +320,56 @@ class ScalePhotoViewModelTest {
         assertEquals(ham, viewModel.state().food)
     }
 
+    @Test
+    fun openPhoto_looseTomatoAt120g_selectsTheBestMatchAndOffersTheOther() = runTest {
+        lookUpGate.complete(Unit)
+        server.answer = Ok(Recognition(RecognisedFood.Loose("tomato"), 120.grams))
+        val viewModel = takePhoto()
+
+        assertEquals(rawTomato, viewModel.state().food)
+        assertEquals(grams(120.0), viewModel.state().foodToSave?.quantity)
+        assertEquals(listOf(driedTomato.id), viewModel.state().otherLooseFoods.map { it.id })
+
+        viewModel.pickFood(driedTomato.id)
+
+        assertEquals(driedTomato, viewModel.state().food)
+        assertEquals(grams(120.0), viewModel.state().foodToSave?.quantity)
+        assertEquals(listOf(rawTomato.id), viewModel.state().otherLooseFoods.map { it.id })
+    }
+
+    @Test
+    fun save_tomatoStillLookedUpAfterStewWasPicked_doesNotLogTheStew() = runTest {
+        server.answer = Err(PhotoServerError.NoConnection)
+        val viewModel = takePhoto()
+        viewModel.pickFood(stew.id)
+        server.answer = Ok(Recognition(RecognisedFood.Loose("tomato"), 120.grams))
+        viewModel.readPhoto()
+
+        assertTrue(viewModel.state().isLoadingFood)
+        viewModel.save(isTracked = true)
+        assertEquals(emptyList(), loggedEntries())
+
+        lookUpGate.complete(Unit)
+        assertEquals(rawTomato, viewModel.state().food)
+        viewModel.save(isTracked = true)
+        assertEquals(rawTomato.snapshot.snapshot, loggedEntries().single().snapshot.snapshot)
+    }
+
+    @Test
+    fun openPhoto_looseFoodNotFound_saysSoAndKeepsTheWeightForThePickedFood() = runTest {
+        lookUpGate.complete(Unit)
+        server.answer = Ok(Recognition(RecognisedFood.Loose("durian"), 120.grams))
+        val viewModel = takePhoto()
+
+        assertEquals(ScalePhotoUiEvent.FoodUnavailable, viewModel.uiEvents.first())
+        assertNull(viewModel.state().food)
+        assertEquals(120.0, viewModel.state().amount)
+
+        viewModel.pickFood(stew.id)
+
+        assertEquals(grams(120.0), viewModel.state().foodToSave?.quantity)
+    }
+
     /** A photo taken on Friday at 13:00 with 100 g of ham in the stash since Monday. */
     private suspend fun TestScope.takePhoto(): ScalePhotoViewModel {
         val _ =
@@ -318,7 +380,9 @@ class ScalePhotoViewModelTest {
         testScheduler.runCurrent()
         stashService.addFoods(listOf(ham.snapshot), stashId = null, addedAt = monday.instant())
 
-        listOf(ham, milk, stew, ownProduct).forEach { loadable[it.id] = it }
+        listOf(ham, milk, stew, ownProduct, rawTomato, driedTomato).forEach {
+            loadable[it.id] = it
+        }
         val viewModel =
             ScalePhotoViewModel(
                 photoReader =
@@ -337,6 +401,10 @@ class ScalePhotoViewModelTest {
                     (ownProduct.snapshot.id as FoodSnapshotId.UserProduct).takeIf {
                         barcode == "9"
                     }
+                },
+                findLooseFood = {
+                    lookUpGate.await()
+                    looseFoods[it].orEmpty()
                 },
                 foodDiaryService = diaryService,
                 stashService = stashService,

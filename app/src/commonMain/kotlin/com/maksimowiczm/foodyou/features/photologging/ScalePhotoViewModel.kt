@@ -19,6 +19,7 @@ import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlan
 import com.maksimowiczm.foodyou.mealplan.domain.mealAt
 import com.maksimowiczm.foodyou.photologging.application.ScalePhotoReader
+import com.maksimowiczm.foodyou.photologging.domain.LooseFood
 import com.maksimowiczm.foodyou.photologging.domain.RecognisedFood
 import com.maksimowiczm.foodyou.photologging.domain.Recognition
 import com.maksimowiczm.foodyou.photologging.domain.toListedFood
@@ -54,6 +55,7 @@ internal class ScalePhotoViewModel(
     private val loadListedFoods: suspend () -> List<FoodToAdd>,
     private val loadFood: suspend (FoodSnapshotId.Tracked) -> RemoteData<FoodToAdd>,
     private val findUserProduct: suspend (barcode: String) -> FoodSnapshotId.UserProduct?,
+    private val findLooseFood: suspend (name: String) -> List<LooseFood>,
     private val foodDiaryService: FoodDiaryService,
     private val stashService: StashService,
     mealPlanService: MealPlanService,
@@ -71,6 +73,7 @@ internal class ScalePhotoViewModel(
         val food: FoodToAdd? = null,
         val isFoodUnsure: Boolean = false,
         val isLoadingFood: Boolean = false,
+        val looseFoods: List<LooseFood> = emptyList(),
         val amount: Double? = null,
         val mealId: MealId? = null,
         val stashSource: StashSource? = null,
@@ -117,6 +120,7 @@ internal class ScalePhotoViewModel(
             food = food,
             isFoodUnsure = isFoodUnsure,
             isLoadingFood = isLoadingFood,
+            looseFoods = looseFoods,
             amount = amount,
             profileId = profileId,
             meals = mealPlan.meals,
@@ -148,6 +152,8 @@ internal class ScalePhotoViewModel(
                     onError = { open?.copy(reading = PhotoReading.Failed(it)) },
                 )
             }
+            val food = result.getOrNull()?.food
+            if (food is RecognisedFood.Loose) pickLooseFood(food.name)
         }
     }
 
@@ -170,6 +176,13 @@ internal class ScalePhotoViewModel(
     /** Picks the food with this [barcode], the user's own product first. */
     fun pickScanned(barcode: String) = pick {
         if (barcode.all(Char::isDigit)) scannedFoodId(barcode, findUserProduct) else null
+    }
+
+    /** Picks the best match for the English [name] and keeps the others to choose from. */
+    private fun pickLooseFood(name: String) = pick {
+        val found = findLooseFood(name)
+        openPhoto.update { it?.copy(looseFoods = found) }
+        found.firstOrNull()?.id
     }
 
     private fun pick(findId: suspend () -> FoodSnapshotId.Tracked?) {

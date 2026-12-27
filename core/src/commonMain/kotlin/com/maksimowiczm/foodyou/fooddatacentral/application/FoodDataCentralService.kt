@@ -1,6 +1,8 @@
 package com.maksimowiczm.foodyou.fooddatacentral.application
 
 import androidx.paging.PagingData
+import com.maksimowiczm.foodyou.common.Err
+import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.Result
 import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareCrypto
@@ -14,6 +16,7 @@ import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralProductUpd
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralRepository
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralSearchParameters
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralSettingsRepository
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -46,6 +49,22 @@ class FoodDataCentralService(
                     }
                 },
             )
+        }
+    }
+
+    /**
+     * The first foods without a brand, such as fruit, that match the [query]. None when the user
+     * does not allow remote searches.
+     */
+    suspend fun searchUnbranded(query: String): Result<List<FoodDataCentralProduct>, Exception> {
+        val settings = settingsRepository.observe().first()
+        if (!settings.remoteEnabled) return Ok(emptyList())
+        return try {
+            Ok(repository.searchUnbranded(query, settings.apiKey?.decryptString(crypto)))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Err(e)
         }
     }
 

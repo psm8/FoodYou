@@ -33,6 +33,10 @@ abstract class SwissFoodCompositionDao {
     abstract fun observe(id: Long): Flow<SwissFoodCompositionEntity?>
 
     @RewriteQueriesToDropUnusedColumns
+    @Query("SELECT * FROM SwissFoodComposition")
+    abstract suspend fun getNames(): List<SwissFoodCompositionName>
+
+    @RewriteQueriesToDropUnusedColumns
     @Query(
         """
         SELECT s.*, $SIMPLE_NAME_SELECT as simpleName
