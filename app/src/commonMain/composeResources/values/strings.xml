@@ -272,7 +272,7 @@
     <string name="description_random_theme">A random theme will be applied each time the app is started</string>
 
     <string name="headline_terms_of_use">Terms of use</string>
-    <string name="onboarding_privacy_tip">This app is open-source and respects your privacy. All personal data stays on your device.</string>
+    <string name="onboarding_privacy_tip">This app is open-source and respects your privacy. Your personal data stays on your device unless you set up a service that needs it, such as a photo server.</string>
 
     <string name="headline_add_profile">Add profile</string>
     <string name="headline_how_do_you_want_to_be_called">How do you want to be called?</string>
@@ -419,5 +419,32 @@
     <string name="neutral_wrong_count" description="Reason why less food is left">Wrong count</string>
     <string name="description_added_to_diary" description="%1$s is an amount of food, such as 50 g">%1$s will be added to your diary</string>
     <string name="error_food_not_loaded">Could not load this food</string>
+
+    <string name="headline_photo_server" description="A server that reads the food and weight from photos">Photo server</string>
+    <string name="description_photo_server">Reads the food and weight from photos of food on a scale. The server keeps the photos and passes them to an AI provider.</string>
+    <string name="description_photo_server_credentials">The address and key are encrypted and stored only on your device.</string>
+    <string name="headline_server_address">Server address</string>
+    <string name="neutral_server_address">Starts with https://</string>
+    <string name="headline_server_key" description="Secret key that gives access to the photo server">Key</string>
+    <string name="action_set_up_photo_server">Set up</string>
+    <string name="action_remove_photo_server" description="Stops using the photo server">Remove</string>
+    <string name="error_photo_server_not_set_up">The photo server has to be set up again. Remove it in the privacy settings first.</string>
+    <string name="error_photo_server_wrong_key">The key of the photo server is wrong</string>
+    <string name="error_photo_server_daily_limit">The photo server has read as many photos as it can today</string>
+    <string name="error_photo_server_no_connection">No connection to the photo server</string>
+    <string name="error_photo_server_failed">The photo server failed or took too long</string>
+    <string name="headline_scale_photo" description="A photo of food on a scale">Scale photo</string>
+    <string name="action_take_scale_photo">Photograph food on a scale</string>
+    <string name="neutral_scale_photo_camera_request">Allow access to your camera to photograph food on a scale</string>
+    <string name="error_photo_not_taken">Could not take the photo</string>
+    <string name="neutral_reading_photo">Reading the food and weight…</string>
+    <string name="warning_food_unsure" description="The recognised food may be wrong">Another food can fit this photo too. Check that this is the right one.</string>
+    <string name="error_weight_not_read">The weight could not be read. Enter it yourself.</string>
+    <string name="neutral_unknown_meal">This meal is not one of your recipes</string>
+    <string name="neutral_unknown_package">This product is not one of your foods yet</string>
+    <string name="neutral_loose_food" description="%1$s is the English name of a food, such as apple">This looks like: %1$s</string>
+    <string name="action_choose_food">Choose food</string>
+    <string name="action_choose_another_food">Choose another food</string>
+    <string name="action_choose_recipe">Choose recipe</string>
 
 </resources>

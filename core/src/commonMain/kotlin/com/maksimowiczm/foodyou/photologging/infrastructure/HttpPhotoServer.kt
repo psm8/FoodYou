@@ -1,0 +1,170 @@
+package com.maksimowiczm.foodyou.photologging.infrastructure
+
+import com.maksimowiczm.foodyou.common.Err
+import com.maksimowiczm.foodyou.common.Ok
+import com.maksimowiczm.foodyou.common.Result
+import com.maksimowiczm.foodyou.common.domain.grams
+import com.maksimowiczm.foodyou.common.infrastructure.network.NetworkConfig
+import com.maksimowiczm.foodyou.common.infrastructure.room.FoodSnapshotIdConverter
+import com.maksimowiczm.foodyou.photologging.domain.ListedFood
+import com.maksimowiczm.foodyou.photologging.domain.PhotoServer
+import com.maksimowiczm.foodyou.photologging.domain.PhotoServerCredentials
+import com.maksimowiczm.foodyou.photologging.domain.PhotoServerError
+import com.maksimowiczm.foodyou.photologging.domain.RecognisedFood
+import com.maksimowiczm.foodyou.photologging.domain.Recognition
+import io.ktor.client.HttpClient
+import io.ktor.client.network.sockets.SocketTimeoutException
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.forms.MultiPartFormDataContent
+import io.ktor.client.request.forms.formData
+import io.ktor.client.request.get
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import io.ktor.http.userAgent
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.io.IOException
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+
+/** The server answers within 25 seconds once it has the photo. */
+private val ANSWER_TIMEOUT = 35.seconds
+
+/** Leaves time to send the photo over a slow connection as well. */
+private val REQUEST_TIMEOUT = 60.seconds
+
+private val CONNECT_TIMEOUT = 10.seconds
+
+internal fun photoServerHttpClient() = HttpClient {
+    // On by default. A redirect would send the key to an address the user did not enter.
+    followRedirects = false
+    install(HttpTimeout) {
+        connectTimeoutMillis = CONNECT_TIMEOUT.inWholeMilliseconds
+        socketTimeoutMillis = ANSWER_TIMEOUT.inWholeMilliseconds
+        requestTimeoutMillis = REQUEST_TIMEOUT.inWholeMilliseconds
+    }
+}
+
+internal class HttpPhotoServer(
+    private val client: HttpClient,
+    private val networkConfig: NetworkConfig,
+) : PhotoServer {
+    // The server can add fields to its answer.
+    private val json = Json { ignoreUnknownKeys = true }
+
+    // The server keeps these ids, so they are the ones the app stores itself.
+    private val idConverter = FoodSnapshotIdConverter()
+
+    override suspend fun checkKey(
+        credentials: PhotoServerCredentials.Decrypted
+    ): Result<Unit, PhotoServerError> =
+        call(credentials) {
+            val response = client.get("${credentials.address}/key") { authorize(credentials) }
+            if (response.status == HttpStatusCode.NoContent) Ok() else Err(response.toError())
+        }
+
+    override suspend fun recognise(
+        credentials: PhotoServerCredentials.Decrypted,
+        photo: ByteArray,
+        foods: List<ListedFood>,
+    ): Result<Recognition, PhotoServerError> =
+        call(credentials) {
+            val foodsById = foods.associateBy { idConverter.fromId(it.id) }
+            val response =
+                client.post("${credentials.address}/recognitions") {
+                    authorize(credentials)
+                    setBody(
+                        requestBody(
+                            photo,
+                            foodsById.map { (id, it) -> ListedFoodNetwork(id, it.name) },
+                        )
+                    )
+                }
+            if (response.status == HttpStatusCode.OK) parse(response.bodyAsText(), foodsById)
+            else Err(response.toError())
+        }
+
+    private fun HttpRequestBuilder.authorize(credentials: PhotoServerCredentials.Decrypted) {
+        userAgent(networkConfig.userAgent)
+        bearerAuth(credentials.key)
+    }
+
+    private fun requestBody(photo: ByteArray, foods: List<ListedFoodNetwork>) =
+        MultiPartFormDataContent(
+            formData {
+                append(
+                    "photo",
+                    photo,
+                    headersOf(
+                        HttpHeaders.ContentType to listOf(ContentType.Image.JPEG.toString()),
+                        HttpHeaders.ContentDisposition to listOf("filename=\"photo.jpg\""),
+                    ),
+                )
+                append(
+                    "foods",
+                    json.encodeToString(foods),
+                    headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                )
+            }
+        )
+
+    private suspend fun <T> call(
+        credentials: PhotoServerCredentials.Decrypted,
+        block: suspend () -> Result<T, PhotoServerError>,
+    ): Result<T, PhotoServerError> {
+        // No header can hold another character, and the error about it would show the key.
+        if (!credentials.key.all { it in '!'..'~' }) return Err(PhotoServerError.WrongKey)
+
+        return try {
+            block()
+        } catch (_: HttpRequestTimeoutException) {
+            Err(PhotoServerError.ServerFailed)
+        } catch (_: SocketTimeoutException) {
+            Err(PhotoServerError.ServerFailed)
+        } catch (_: IOException) {
+            Err(PhotoServerError.NoConnection)
+        }
+    }
+
+    private fun HttpResponse.toError(): PhotoServerError =
+        when (status) {
+            HttpStatusCode.Unauthorized -> PhotoServerError.WrongKey
+            HttpStatusCode.TooManyRequests -> PhotoServerError.DailyLimitReached
+            else -> PhotoServerError.ServerFailed
+        }
+
+    /** An answer the app does not understand counts as a failure of the server. */
+    private fun parse(
+        answer: String,
+        foodsById: Map<String, ListedFood>,
+    ): Result<Recognition, PhotoServerError> {
+        val recognition =
+            try {
+                json.decodeFromString<RecognitionNetwork>(answer)
+            } catch (_: SerializationException) {
+                return Err(PhotoServerError.ServerFailed)
+            }
+        val food =
+            when (val food = recognition.food) {
+                is FoodNetwork.Listed ->
+                    RecognisedFood.Listed(
+                        id = foodsById[food.id]?.id ?: return Err(PhotoServerError.ServerFailed),
+                        isUnsure = food.unsure,
+                    )
+                is FoodNetwork.Loose -> RecognisedFood.Loose(food.name)
+                FoodNetwork.PackagedProduct -> RecognisedFood.UnknownPackage
+                FoodNetwork.UnknownMeal -> RecognisedFood.UnknownMeal
+            }
+        // A scale zeroed with a container on it shows less than zero once that is lifted.
+        val grams = (recognition.scale as? ScaleNetwork.Weight)?.grams?.takeIf { it >= 0 }
+        return Ok(Recognition(food, grams?.grams))
+    }
+}

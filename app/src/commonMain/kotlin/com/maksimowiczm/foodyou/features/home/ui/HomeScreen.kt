@@ -11,13 +11,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CornerSize
@@ -25,6 +30,8 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuOpen
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -130,6 +137,7 @@ fun HomeScreen(
     onQuickEntry: (QuickFoodDiaryEntryId) -> Unit,
     onStashes: () -> Unit,
     onAddToStash: () -> Unit,
+    onScalePhoto: () -> Unit,
     initialQuery: String?,
     modifier: Modifier = Modifier,
 ) {
@@ -213,8 +221,29 @@ fun HomeScreen(
         onDeleteFood = viewModel::deleteFood,
         onStashes = onStashes,
         onAddToStash = onAddToStash,
+        onScalePhoto = onScalePhoto,
         modifier = modifier,
     )
+}
+
+@Composable
+private fun ScalePhotoButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    FloatingActionButton(
+        onClick = onClick,
+        modifier =
+            modifier
+                .windowInsetsPadding(
+                    WindowInsets.systemBars
+                        .union(WindowInsets.displayCutout)
+                        .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+                )
+                .padding(16.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.PhotoCamera,
+            contentDescription = stringResource(Res.string.action_take_scale_photo),
+        )
+    }
 }
 
 @OptIn(ExperimentalAnimationApi::class)
@@ -248,6 +277,7 @@ fun HomeScreenContent(
     onDeleteFood: (HomeFoodState.Id) -> Unit,
     onStashes: () -> Unit,
     onAddToStash: () -> Unit,
+    onScalePhoto: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -348,6 +378,17 @@ fun HomeScreenContent(
                         alignment = Alignment.BottomEnd,
                     ),
         )
+        if (uiState.hasPhotoServer)
+            ScalePhotoButton(
+                onClick = onScalePhoto,
+                modifier =
+                    Modifier.zIndex(200f)
+                        .align(Alignment.BottomEnd)
+                        .animateFloatingActionButton(
+                            visible = !isSearching.value && latestEvent == null,
+                            alignment = Alignment.BottomEnd,
+                        ),
+            )
         Scaffold(
             modifier = modifier,
             topBar = {
@@ -507,7 +548,11 @@ fun HomeScreenContent(
                                             else -> homeProgressAnimatable.value
                                         }
                                 },
-                            contentPadding = contentPadding.add(vertical = 8.dp),
+                            contentPadding =
+                                contentPadding.add(
+                                    top = 8.dp,
+                                    bottom = if (uiState.hasPhotoServer) 88.dp else 8.dp,
+                                ),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             uiState.homeCardsOrder.forEach {
@@ -689,6 +734,7 @@ private fun HomeScreenPreview() {
             onDeleteFood = {},
             onStashes = {},
             onAddToStash = {},
+            onScalePhoto = {},
         )
     }
 }

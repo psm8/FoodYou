@@ -8,6 +8,7 @@ import com.maksimowiczm.foodyou.features.meal.meal
 import com.maksimowiczm.foodyou.features.onboarding.onboarding
 import com.maksimowiczm.foodyou.features.openfoodfacts.openFoodFacts
 import com.maksimowiczm.foodyou.features.personalization.personalization
+import com.maksimowiczm.foodyou.features.photologging.photoLogging
 import com.maksimowiczm.foodyou.features.privacy.privacy
 import com.maksimowiczm.foodyou.features.profile.profile
 import com.maksimowiczm.foodyou.features.settings.settings
@@ -27,6 +28,7 @@ val featuresModule = module {
     userRecipe()
     foodDataCentral()
     openFoodFacts()
+    photoLogging()
     privacy()
     profile()
     settings()

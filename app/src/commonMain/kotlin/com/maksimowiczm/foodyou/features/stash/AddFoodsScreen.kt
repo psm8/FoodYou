@@ -46,9 +46,10 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.maksimowiczm.foodyou.capabilities.foodbrowsing.SearchViewModel
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
-import com.maksimowiczm.foodyou.features.userrecipe.IngredientSearchScreen
+import com.maksimowiczm.foodyou.features.userrecipe.FoodPicker
 import com.maksimowiczm.foodyou.shared.ui.component.DiscardChangesDialog
 import com.maksimowiczm.foodyou.shared.ui.extension.LaunchedCollectWithLifecycle
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
@@ -171,22 +172,10 @@ fun AddFoodsScreen(
         // The search has its own top bar, and the bottom bar keeps clear of the system itself.
         contentWindowInsets = WindowInsets(),
     ) { contentPadding ->
-        IngredientSearchScreen(
-            recipeId = null,
-            onBack = { if (isBackBlocked) onBlockedBack() else onBack() },
-            onFoodDataCentralProduct = { id, _ ->
-                viewModel.open(FoodSnapshotId.FoodDataCentral(id.fdcId))
-            },
-            onOpenFoodFactsProduct = { id, _ ->
-                viewModel.open(FoodSnapshotId.OpenFoodFacts(id.barcode))
-            },
-            onUserProduct = { id, _ -> viewModel.open(FoodSnapshotId.UserProduct(id.value)) },
-            onUserRecipe = { id, _ -> viewModel.open(FoodSnapshotId.UserRecipe(id.value)) },
-            onSwissFoodCompositionProduct = { id, _ ->
-                viewModel.open(FoodSnapshotId.SwissFoodComposition(id.value))
-            },
-            placeholder = stringResource(Res.string.action_search_foods),
+        FoodPicker(
             textFieldState = searchText,
+            onPick = viewModel::open,
+            onBack = { if (isBackBlocked) onBlockedBack() else onBack() },
             searchViewModel = searchViewModel,
             onBarcodeScan = viewModel::openScanned,
             modifier = Modifier.padding(contentPadding).consumeWindowInsets(contentPadding),

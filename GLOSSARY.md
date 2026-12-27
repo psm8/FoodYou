@@ -30,6 +30,22 @@ _Avoid_: Cooked weight, yield
 One serving of a recipe as written, logged even when the scale shows slightly more or less.
 _Avoid_: Named portion, standard portion
 
+**Listed food**:
+One of up to 50 foods and recipes sent with a **Scale photo**, because the photo most likely shows one of them. Taken from the **Stashes**, then favorites, then the diary.
+_Avoid_: Known food, candidate
+
+**Loose food**:
+Food without a pack or a recipe, such as an apple, that is not a **Listed food**.
+_Avoid_: Raw food, unpackaged product
+
+**Recognition**:
+What the **Photo server** reads from a **Scale photo**: the food and its weight. Nothing is logged before the user confirms it.
+_Avoid_: Scan result, prediction
+
+**Photo server**:
+The server that reads the food and the weight from a **Scale photo**. Without its address and key, which the user sets, there is no photo logging.
+_Avoid_: AI server, backend
+
 ### Stash
 
 **Stash**:
