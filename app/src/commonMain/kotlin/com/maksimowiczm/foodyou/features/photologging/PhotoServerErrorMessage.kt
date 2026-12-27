@@ -11,5 +11,6 @@ internal val PhotoServerError.message: StringResource
             PhotoServerError.WrongKey -> Res.string.error_photo_server_wrong_key
             PhotoServerError.DailyLimitReached -> Res.string.error_photo_server_daily_limit
             PhotoServerError.NoConnection -> Res.string.error_photo_server_no_connection
+            PhotoServerError.Refused,
             PhotoServerError.ServerFailed -> Res.string.error_photo_server_failed
         }

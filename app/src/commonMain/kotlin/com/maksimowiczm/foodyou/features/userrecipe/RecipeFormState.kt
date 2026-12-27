@@ -16,15 +16,19 @@ import org.jetbrains.compose.resources.stringResource
 class RecipeFormState(
     val name: FormField,
     val servings: FormField,
+    val readyWeight: FormField,
     val note: FormField,
     private val defaultImageUri: String?,
     val imageUri: MutableState<String?>,
 ) {
-    val isValid: Boolean by derivedStateOf { name.isValid && servings.isValid && note.isValid }
+    val isValid: Boolean by derivedStateOf {
+        name.isValid && servings.isValid && readyWeight.isValid && note.isValid
+    }
 
     val isModified: Boolean by derivedStateOf {
         name.isModified ||
             servings.isModified ||
+            readyWeight.isModified ||
             note.isModified ||
             imageUri.value != defaultImageUri
     }
@@ -52,12 +56,22 @@ fun rememberRecipeFormState(recipe: UserRecipe?): RecipeFormState {
             }
         }
 
+    val readyWeight =
+        rememberFormField(defaultValue = recipe?.readyWeight?.grams?.formatCompact()) {
+            ifPresent {
+                validateDouble {
+                    constrain(invalidNumber) { it != null }
+                    constrain(valueMustBePositive) { it?.let { it > 0 } ?: true }
+                }
+            }
+        }
+
     val note = rememberFormField(recipe?.note)
 
     val imageUri = recipe?.image?.let { LocalBlobResolver.current.resolve(it).value }
     val imageUriState = rememberSaveable(imageUri) { mutableStateOf(imageUri) }
 
-    return remember(name, servings, note, imageUriState, imageUri) {
-        RecipeFormState(name, servings, note, imageUri, imageUriState)
+    return remember(name, servings, readyWeight, note, imageUriState, imageUri) {
+        RecipeFormState(name, servings, readyWeight, note, imageUri, imageUriState)
     }
 }

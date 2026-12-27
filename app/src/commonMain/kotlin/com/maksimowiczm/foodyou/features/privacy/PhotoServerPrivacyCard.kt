@@ -3,6 +3,7 @@ package com.maksimowiczm.foodyou.features.privacy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,10 +11,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
@@ -21,15 +26,27 @@ import androidx.compose.ui.unit.dp
 import foodyou.app.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
-/** Says where scale photos go, and sets up or removes the photo server. */
+/** Says where scale photos go, sets up or removes the photo server and deletes its photos. */
 @Composable
 fun PhotoServerPrivacyCard(
     isSetUp: Boolean,
+    isDeletingPhotos: Boolean,
     onSetUp: () -> Unit,
     onRemove: () -> Unit,
+    onDeletePhotos: () -> Unit,
     shape: Shape,
     modifier: Modifier = Modifier,
 ) {
+    var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
+    if (showDeleteDialog)
+        DeletePhotosDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            onDelete = {
+                showDeleteDialog = false
+                onDeletePhotos()
+            },
+        )
+
     PrivacyCard(
         title = {
             Row(
@@ -59,18 +76,48 @@ fun PhotoServerPrivacyCard(
     ) {
         Column {
             Text(stringResource(Res.string.description_photo_server))
+            if (isDeletingPhotos) {
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(Res.string.neutral_photos_not_deleted_yet))
+            }
             Spacer(Modifier.height(8.dp))
-            Chip(
-                onClick = if (isSetUp) onRemove else onSetUp,
-                label = {
-                    Text(
-                        stringResource(
-                            if (isSetUp) Res.string.action_remove_photo_server
-                            else Res.string.action_set_up_photo_server
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip(
+                    onClick = if (isSetUp) onRemove else onSetUp,
+                    label = {
+                        Text(
+                            stringResource(
+                                if (isSetUp) Res.string.action_remove_photo_server
+                                else Res.string.action_set_up_photo_server
+                            )
                         )
+                    },
+                )
+                if (isSetUp && !isDeletingPhotos)
+                    Chip(
+                        onClick = { showDeleteDialog = true },
+                        label = { Text(stringResource(Res.string.action_delete_all_photos)) },
                     )
-                },
-            )
+            }
         }
     }
+}
+
+@Composable
+private fun DeletePhotosDialog(onDismissRequest: () -> Unit, onDelete: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = {
+            TextButton(onClick = onDelete, shapes = ButtonDefaults.shapes()) {
+                Text(stringResource(Res.string.action_delete))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) {
+                Text(stringResource(Res.string.action_cancel))
+            }
+        },
+        title = { Text(stringResource(Res.string.question_delete_all_photos)) },
+        text = { Text(stringResource(Res.string.description_delete_all_photos)) },
+    )
 }

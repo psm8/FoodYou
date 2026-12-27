@@ -10,6 +10,7 @@ import com.maksimowiczm.foodyou.photologging.domain.ListedFood
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServer
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerCredentials
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerError
+import com.maksimowiczm.foodyou.photologging.domain.PhotoUpdate
 import com.maksimowiczm.foodyou.photologging.domain.RecognisedFood
 import com.maksimowiczm.foodyou.photologging.domain.Recognition
 import io.ktor.client.HttpClient
@@ -18,21 +19,24 @@ import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.delete
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.get
+import io.ktor.client.request.parameter
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.http.userAgent
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.io.IOException
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 /** The server answers within 25 seconds once it has the photo. */
@@ -92,6 +96,42 @@ internal class HttpPhotoServer(
             else Err(response.toError())
         }
 
+    override suspend fun send(
+        credentials: PhotoServerCredentials.Decrypted,
+        update: PhotoUpdate,
+    ): Result<Unit, PhotoServerError> =
+        call(credentials) {
+            val photos = "${credentials.address}/photos"
+            val response =
+                when (update) {
+                    is PhotoUpdate.Confirm ->
+                        client.put("$photos/${update.photoId}") {
+                            authorize(credentials)
+                            setBody(requestBody(update))
+                        }
+
+                    is PhotoUpdate.DeletePhotosOf ->
+                        client.delete("$photos/by-food") {
+                            authorize(credentials)
+                            parameter("foodId", idConverter.fromId(update.foodId))
+                        }
+
+                    PhotoUpdate.DeleteAll -> client.delete(photos) { authorize(credentials) }
+                }
+            if (response.status == HttpStatusCode.NoContent) Ok() else Err(response.toError())
+        }
+
+    private fun requestBody(confirmation: PhotoUpdate.Confirm): TextContent {
+        val body =
+            ConfirmationNetwork(
+                foodId = idConverter.fromId(confirmation.foodId),
+                diaryEntryId = confirmation.diaryEntryId.id.toString(),
+                grams = confirmation.weight.grams,
+                meaning = "eaten",
+            )
+        return TextContent(json.encodeToString(body), ContentType.Application.Json)
+    }
+
     private fun HttpRequestBuilder.authorize(credentials: PhotoServerCredentials.Decrypted) {
         userAgent(networkConfig.userAgent)
         bearerAuth(credentials.key)
@@ -138,6 +178,8 @@ internal class HttpPhotoServer(
         when (status) {
             HttpStatusCode.Unauthorized -> PhotoServerError.WrongKey
             HttpStatusCode.TooManyRequests -> PhotoServerError.DailyLimitReached
+            HttpStatusCode.BadRequest,
+            HttpStatusCode.Gone -> PhotoServerError.Refused
             else -> PhotoServerError.ServerFailed
         }
 
@@ -149,7 +191,8 @@ internal class HttpPhotoServer(
         val recognition =
             try {
                 json.decodeFromString<RecognitionNetwork>(answer)
-            } catch (_: SerializationException) {
+            } catch (_: IllegalArgumentException) {
+                // Also what a photoId that is no UUID throws.
                 return Err(PhotoServerError.ServerFailed)
             }
         val food =
@@ -165,6 +208,13 @@ internal class HttpPhotoServer(
             }
         // A scale zeroed with a container on it shows less than zero once that is lifted.
         val grams = (recognition.scale as? ScaleNetwork.Weight)?.grams?.takeIf { it >= 0 }
-        return Ok(Recognition(food, grams?.grams))
+        return Ok(
+            Recognition(
+                photoId = recognition.photoId,
+                food = food,
+                weight = grams?.grams,
+                isWithoutScale = recognition.scale == ScaleNetwork.Missing,
+            )
+        )
     }
 }

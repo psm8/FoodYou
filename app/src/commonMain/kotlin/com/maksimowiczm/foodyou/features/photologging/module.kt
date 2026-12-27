@@ -15,10 +15,13 @@ internal fun Module.photoLogging() {
         val loader = get<FoodToAddLoader>()
         ScalePhotoViewModel(
             get(),
+            get(),
+            get(),
             get<ListedFoodsLoader>()::load,
             loader::load,
             loader::findUserProduct,
             get<LooseFoodFinder>()::find,
+            get(),
             get(),
             get(),
             get(),

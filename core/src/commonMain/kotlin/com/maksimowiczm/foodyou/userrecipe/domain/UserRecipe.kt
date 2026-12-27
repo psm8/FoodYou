@@ -14,11 +14,16 @@ import com.maksimowiczm.foodyou.common.domain.food.TrackedCompositeFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.allComponentIdentities
 import com.maksimowiczm.foodyou.common.domain.food.nutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.totalWeight
+import com.maksimowiczm.foodyou.common.domain.grams
 import kotlin.uuid.Uuid
 import kotlinx.serialization.Serializable
 
 @Serializable data class UserRecipeId(val value: Uuid = Uuid.random())
 
+/**
+ * @property readyWeight what the whole recipe weighs once cooked, null when that is not known to
+ *   differ from [totalWeight].
+ */
 @Serializable
 data class UserRecipe(
     val id: UserRecipeId,
@@ -27,10 +32,12 @@ data class UserRecipe(
     val image: BlobDigest?,
     val servings: Double,
     val components: List<MeasuredFoodSnapshot>,
+    val readyWeight: Weight? = null,
 ) {
     init {
         require(note == null || note.isNotBlank()) { "Note cannot be blank" }
         require(servings > 0) { "Servings must be positive number" }
+        require(readyWeight == null || readyWeight > 0.grams) { "Ready weight must be positive" }
         require(FoodSnapshotId.UserRecipe(id.value) !in components.allComponentIdentities) {
             "Circular dependency: Recipe cannot contain itself in its components"
         }

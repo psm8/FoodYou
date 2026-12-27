@@ -2,9 +2,10 @@ package com.maksimowiczm.foodyou.photologging.domain
 
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
+import kotlinx.serialization.Serializable
 
 /** An entry of a food database that fits a loose food. */
-data class LooseFoodMatch(val id: FoodSnapshotId.Tracked, val name: FoodName)
+@Serializable data class LooseFoodMatch(val id: FoodSnapshotId.Tracked, val name: FoodName)
 
 private const val MAX_MATCHES = 6
 

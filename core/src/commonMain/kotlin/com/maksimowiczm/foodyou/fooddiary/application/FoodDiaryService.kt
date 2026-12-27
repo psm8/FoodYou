@@ -7,8 +7,10 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotUpdateService
 import com.maksimowiczm.foodyou.common.domain.food.TrackedFoodSnapshot
 import com.maksimowiczm.foodyou.common.event.EventNotifier
 import com.maksimowiczm.foodyou.common.event.EventStore
+import com.maksimowiczm.foodyou.common.event.StreamCommand
 import com.maksimowiczm.foodyou.common.event.asEventSink
 import com.maksimowiczm.foodyou.common.event.asHandler
+import com.maksimowiczm.foodyou.common.event.forStream
 import com.maksimowiczm.foodyou.common.load
 import com.maksimowiczm.foodyou.common.observe
 import com.maksimowiczm.foodyou.common.plus
@@ -44,6 +46,10 @@ class FoodDiaryService(
     suspend fun handle(id: FoodDiaryEntryId, command: FoodDiaryEntryCommand) {
         val _ = commandHandler(stream(id), command)
     }
+
+    /** Creates an entry in one write with other streams, see `handleTogether`. */
+    fun creationOf(command: FoodDiaryEntryCommand.Create): StreamCommand =
+        foodDiaryDecider.forStream(stream(command.id), command)
 
     fun observe(id: FoodDiaryEntryId): Flow<FoodDiaryEntry?> =
         eventStore.observe<FoodDiaryEntryEvent>(stream(id)).map { it.toFoodDiaryEntry() }
