@@ -34,7 +34,7 @@ internal class EatingFixture(
     val stashService = StashService(eventStore, notifier, batches)
     val mealPlanService = MealPlanService(eventStore, notifier)
     private val accountService = AccountService(eventStore, notifier)
-    private val diaryService = FoodDiaryService(eventStore, notifier, NoReferences, NoReferences)
+    val diaryService = FoodDiaryService(eventStore, notifier, NoReferences, NoReferences)
     val service =
         AssumedEatingService(
             eventStore,

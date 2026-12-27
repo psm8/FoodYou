@@ -58,6 +58,10 @@ private data class MealShare(val meal: MealOnDay, val share: Double)
  *
  * A skipped meal gets nothing, which leaves more for the later ones. When the last meal of a plan
  * is skipped, the next suited meal that is not gets everything.
+ *
+ * Meals whose portions are logged as old days get nothing either, but still count as meals that
+ * have passed. What is left in the batch is less by what they got, so the later portions stay the
+ * same.
  */
 private fun shares(
     usePlans: UsePlans,
@@ -69,6 +73,7 @@ private fun shares(
         val order = meals.mealsOf(plan)
         val changedAt = usePlans.getOrNull(index + 1)?.start
         for ((mealIndex, meal) in order.meals.withIndex()) {
+            if (plan.loggedBefore != null && meal.date < plan.loggedBefore) continue
             if (remaining <= 0) break
             // Before the check for the next plan: a skipped all-day meal can still go on while the
             // meal that got its food is over.

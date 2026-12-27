@@ -4,6 +4,7 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.event.DomainEvent
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.stash.domain.BatchId
+import io.github.psm8.kcalibi.assumedeating.OldDaysLoggedEvent
 import io.github.psm8.kcalibi.assumedeating.OtherFoodMealChosenEvent
 import io.github.psm8.kcalibi.assumedeating.Skip
 import io.github.psm8.kcalibi.assumedeating.SkipAddedEvent
@@ -70,6 +71,20 @@ class AssumedEatingEventMappingTest {
             }
             """,
             UsePlanRestartedEvent(batchId, start, setOf(meal)),
+        )
+    }
+
+    @Test
+    fun oldDaysLogged_keepsStoredFormat() {
+        assertStored(
+            """
+            {
+                "type": "kcalibi.old-days-logged",
+                "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
+                "before": "2026-01-10"
+            }
+            """,
+            OldDaysLoggedEvent(batchId, before = LocalDate(2026, 1, 10)),
         )
     }
 

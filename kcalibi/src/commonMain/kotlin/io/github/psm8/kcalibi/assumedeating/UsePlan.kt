@@ -21,6 +21,9 @@ import kotlinx.datetime.toLocalDateTime
  *
  * [loggedMeals] are meals on the day of [start] that get nothing more, because a leftover check
  * logged food for them before they were over.
+ *
+ * Everything assumed for the days before [loggedBefore] is in the diary, so nothing is assumed
+ * there again. It is the same in all plans of a batch.
  */
 data class UsePlan(
     val start: LocalDateTime,
@@ -28,6 +31,7 @@ data class UsePlan(
     val suitedMeals: Set<MealId>,
     val isDayOfPurchase: Boolean,
     val loggedMeals: Set<MealId> = emptySet(),
+    val loggedBefore: LocalDate? = null,
 )
 
 sealed interface UsePlanCommand {
@@ -53,6 +57,9 @@ sealed interface UsePlanCommand {
         val timeZone: TimeZone,
         val loggedMealId: MealId?,
     ) : UsePlanCommand
+
+    /** Says that the diary has everything assumed on the days [before] this one. */
+    data class LogOldDays(val batchId: BatchId, val before: LocalDate) : UsePlanCommand
 }
 
 /** The use plans a batch has had, oldest first. Past meals still follow the earlier ones. */
@@ -62,6 +69,7 @@ fun UsePlans.decide(command: UsePlanCommand): List<UsePlanEvent> =
     when (command) {
         is UsePlanCommand.SetPlan -> setPlan(command)
         is UsePlanCommand.Restart -> restart(command)
+        is UsePlanCommand.LogOldDays -> logOldDays(command)
     }
 
 private fun UsePlans.setPlan(command: UsePlanCommand.SetPlan): List<UsePlanEvent> {
@@ -103,14 +111,28 @@ private fun UsePlans.restart(command: UsePlanCommand.Restart): List<UsePlanEvent
     return if (apply(event) == this) emptyList() else listOf(event)
 }
 
+private fun UsePlans.logOldDays(command: UsePlanCommand.LogOldDays): List<UsePlanEvent> {
+    val first = firstOrNull() ?: return emptyList()
+    val firstAssumedDay = maxOf(first.start.date, first.loggedBefore ?: first.start.date)
+    return if (command.before <= firstAssumedDay) emptyList()
+    else listOf(OldDaysLoggedEvent(command.batchId, command.before))
+}
+
 private fun UsePlan.toEvent(batchId: BatchId) =
     UsePlanSetEvent(batchId, start, lastDay, suitedMeals, isDayOfPurchase)
 
 fun UsePlans.apply(event: UsePlanEvent): UsePlans =
     when (event) {
         is UsePlanSetEvent -> {
-            val plan = UsePlan(event.start, event.lastDay, event.suitedMeals, event.isDayOfPurchase)
             val first = firstOrNull()
+            val plan =
+                UsePlan(
+                    event.start,
+                    event.lastDay,
+                    event.suitedMeals,
+                    event.isDayOfPurchase,
+                    loggedBefore = first?.loggedBefore,
+                )
             if (first?.start?.date == event.start.date)
                 listOf(plan.copy(loggedMeals = first.loggedMeals))
             else this + plan
@@ -124,6 +146,8 @@ fun UsePlans.apply(event: UsePlanEvent): UsePlans =
                     loggedMeals = event.loggedMeals,
                 )
             }
+
+        is OldDaysLoggedEvent -> map { it.copy(loggedBefore = event.before) }
     }
 
 fun Iterable<UsePlanEvent>.toUsePlans(): UsePlans =

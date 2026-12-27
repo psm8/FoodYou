@@ -9,6 +9,7 @@ import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.toCommands
+import kotlin.test.assertEquals
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -59,6 +60,11 @@ internal class Shelf(val meals: AssumedMeals) {
 
     fun skip(batch: Int, skip: Skip) = change(batch) { it.copy(skips = it.skips + skip) }
 
+    fun undoSkip(skipped: Pair<Int, Meal>) =
+        change(0) {
+            it.copy(skips = it.skips - Skip(LocalDate(2026, 1, skipped.first), skipped.second.id))
+        }
+
     fun eat(batch: Int, grams: Double) =
         change(batch) {
             it.copy(batch = it.batch.eat(FoodDiaryEntryId(), grams))
@@ -67,14 +73,29 @@ internal class Shelf(val meals: AssumedMeals) {
     fun check(at: String, left: FoodLeft, isThrownAway: Boolean = false): List<CheckResult> {
         val open = batches.filterNot { it.batch.isClosed }
         val checked = checkLeftovers(open, left, isThrownAway, meals, LocalDateTime.parse(at))
-        checked.forEach { result ->
-            logged += result.eaten
-            change(batches.indexOfFirst { it.batch.id == result.batch.id }) { it.after(result, at) }
+        store(checked) { check ->
+            UsePlanCommand.Restart(check.batch.id, instant(at), TimeZone.UTC, check.loggedMealId)
         }
         return checked
     }
 
-    private fun AssumedBatch.after(check: CheckResult, at: String): AssumedBatch {
+    fun logOldDays(at: String) {
+        val today = LocalDateTime.parse(at).date
+        val open = batches.filterNot { it.batch.isClosed }
+        store(logOldDays(open, meals, today)) {
+            UsePlanCommand.LogOldDays(it.batch.id, firstRecentDay(today))
+        }
+    }
+
+    private fun store(checked: List<CheckResult>, changePlan: (CheckResult) -> UsePlanCommand) =
+        checked.forEach { result ->
+            logged += result.eaten
+            change(batches.indexOfFirst { it.batch.id == result.batch.id }) {
+                it.after(result).plan(changePlan(result))
+            }
+        }
+
+    private fun AssumedBatch.after(check: CheckResult): AssumedBatch {
         val changed =
             check.toBatchCheck(profileId, TimeZone.UTC, isTracked = true).toCommands().fold(
                 batch
@@ -82,7 +103,6 @@ internal class Shelf(val meals: AssumedMeals) {
                 batch.after(command)
             }
         return copy(batch = changed)
-            .plan(UsePlanCommand.Restart(batch.id, instant(at), TimeZone.UTC, check.loggedMealId))
     }
 
     fun portions(): List<AssumedPortion> = batches.flatMap { portionsOf(it) }
@@ -98,4 +118,17 @@ internal class Shelf(val meals: AssumedMeals) {
         copy(usePlans = usePlans.decide(command).fold(usePlans, UsePlans::apply))
 
     private fun instant(at: String) = LocalDateTime.parse(at).toInstant(TimeZone.UTC)
+}
+
+/** Equal up to rounding: what is left is divided again after some of it was logged. */
+internal fun assertSamePortions(
+    expected: List<AssumedPortion>,
+    actual: List<AssumedPortion>,
+    message: String? = null,
+) {
+    fun List<AssumedPortion>.meals() = map { Triple(it.batchId, it.date, it.mealId) }
+    assertEquals(expected.meals(), actual.meals(), message)
+    expected.zip(actual).forEach { (one, other) ->
+        assertEquals(one.food.grams, other.food.grams, 0.01, message)
+    }
 }

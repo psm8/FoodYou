@@ -33,3 +33,8 @@ data class UsePlanRestartedEvent(
     val start: LocalDateTime,
     val loggedMeals: Set<MealId>,
 ) : UsePlanEvent
+
+/** The diary has everything that was assumed for the days [before] this one. */
+@Serializable
+@SerialName("kcalibi.old-days-logged")
+data class OldDaysLoggedEvent(val batchId: BatchId, val before: LocalDate) : UsePlanEvent

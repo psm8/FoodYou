@@ -144,6 +144,9 @@ internal class FakeEventStore : EventStore {
     /** Kills the app right after the next write, before anything hears of it. */
     var isKilledAfterWrite = false
 
+    /** Makes writes fail before anything is stored. */
+    var isWriteFailing = false
+
     override suspend fun load(stream: String): Iterable<DomainEvent> = events.value.ofStream(stream)
 
     override fun observe(stream: String): Flow<Iterable<DomainEvent>> = events.map {
@@ -156,6 +159,7 @@ internal class FakeEventStore : EventStore {
         }
 
     override suspend fun publishAll(eventsByStream: Map<String, List<DomainEvent>>) {
+        check(!isWriteFailing) { "The disk is full" }
         writes += eventsByStream.values.flatten()
         events.update { it + eventsByStream.flatMap { (stream, new) -> new.map { stream to it } } }
         if (isKilledAfterWrite) {
