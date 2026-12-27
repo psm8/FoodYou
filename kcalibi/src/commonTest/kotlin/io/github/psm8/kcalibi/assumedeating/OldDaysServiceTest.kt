@@ -171,7 +171,7 @@ class OldDaysServiceTest {
     /** The logged and the assumed food of each day that has any. */
     private suspend fun EatingFixture.kilocaloriesByDay(): Map<Int, Int> {
         val assumed = portions().map { it.date.day to it.food.kilocalories }
-        val eaten = fixture.logged().map { it.day to it.snapshot.kilocalories }
+        val eaten = logged().map { it.day to it.snapshot.kilocalories }
         return (assumed + eaten).groupBy({ it.first }, { it.second }).mapValues {
             it.value.sum().roundToInt()
         }
