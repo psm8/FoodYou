@@ -489,7 +489,7 @@
 
     <string name="headline_leftover_check" description="Title of the list where the user says what food is left, and the button that opens it">Check what is left</string>
     <string name="description_leftover_check">Say what is really left. What is gone is added to your diary, to the meals since the last check. Foods you leave out stay as they are.</string>
-    <string name="neutral_no_food_to_check">No food to check</string>
+    <string name="neutral_no_food_to_check">There is no food here to check</string>
     <string name="action_nothing_eaten" description="All of the food is still there">Nothing eaten</string>
     <string name="action_all_gone" description="All of the food was eaten">All gone</string>
     <string name="action_all_thrown_away">All thrown away</string>

@@ -294,7 +294,7 @@
     <string name="action_undo">Cofnij</string>
     <string name="headline_leftover_check">Sprawdź, co zostało</string>
     <string name="description_leftover_check">Zaznacz, ile naprawdę zostało. To, czego brakuje, trafi do dziennika, do posiłków od ostatniego sprawdzenia. Pominięte produkty pozostaną bez zmian.</string>
-    <string name="neutral_no_food_to_check">Brak jedzenia do sprawdzenia</string>
+    <string name="neutral_no_food_to_check">Nie ma tu jedzenia do sprawdzenia</string>
     <string name="action_nothing_eaten">Nic nie zjedzono</string>
     <string name="action_all_gone">Wszystko zjedzone</string>
     <string name="action_all_thrown_away">Wszystko wyrzucone</string>
