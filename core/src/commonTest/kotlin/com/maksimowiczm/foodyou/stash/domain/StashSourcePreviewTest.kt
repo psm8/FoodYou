@@ -424,6 +424,26 @@ class StashSourcePreviewTest {
         assertTrue(stashes.previewSaved(unsynced, edited = saved).isShort)
     }
 
+    @Test
+    fun afterSaving_firstEntryUsesUpHome_nextOneIsTakenFromWork() {
+        val stashes = stashes(batch(bread(100.0), home), batch(bread(500.0), work))
+        assertEquals(fromHome, stashes.previewNew(entry(100.0)).selected)
+
+        val left = stashes.afterSaving(entry(100.0), chosen = null, TimeZone.UTC)
+
+        assertEquals(fromWork, left.previewNew(entry(100.0)).selected)
+    }
+
+    @Test
+    fun afterSaving_firstEntryTakesFromTheChosenStash_nextOneIsShortOnlyThere() {
+        val stashes = stashes(batch(bread(100.0), home), batch(bread(100.0), work))
+
+        val left = stashes.afterSaving(entry(80.0), fromWork, TimeZone.UTC)
+
+        assertTrue(left.previewNew(entry(30.0), fromWork).isShort)
+        assertFalse(left.previewNew(entry(30.0), fromHome).isShort)
+    }
+
     private fun packagesOf(grams: Int, count: Double) =
         bread(FoodSnapshotQuantity.Package(count, null, grams.grams.toAbsoluteQuantity()))
 

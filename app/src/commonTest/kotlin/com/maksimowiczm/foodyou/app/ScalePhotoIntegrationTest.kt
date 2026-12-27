@@ -2,12 +2,15 @@ package com.maksimowiczm.foodyou.app
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.lifecycle.SavedStateHandle
 import com.maksimowiczm.foodyou.account.application.AccountService
 import com.maksimowiczm.foodyou.account.domain.AccountCommand
 import com.maksimowiczm.foodyou.account.domain.FavoriteFoodId
 import com.maksimowiczm.foodyou.account.domain.Profile
 import com.maksimowiczm.foodyou.app.application.AppProfileManager
+import com.maksimowiczm.foodyou.common.Err
 import com.maksimowiczm.foodyou.common.Ok
+import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
@@ -19,6 +22,7 @@ import com.maksimowiczm.foodyou.features.home.integration.HomeDao
 import com.maksimowiczm.foodyou.features.photologging.FakePhotoServer
 import com.maksimowiczm.foodyou.features.photologging.InMemoryPreferences
 import com.maksimowiczm.foodyou.features.photologging.PhotoReading
+import com.maksimowiczm.foodyou.features.photologging.ScalePhotoUiEvent
 import com.maksimowiczm.foodyou.features.photologging.ScalePhotoViewModel
 import com.maksimowiczm.foodyou.features.photologging.credentials
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
@@ -26,9 +30,13 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
+import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlanCommand
+import com.maksimowiczm.foodyou.photologging.application.PhotoUpdateService
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServer
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerCredentialsRepository
+import com.maksimowiczm.foodyou.photologging.domain.PhotoServerError
+import com.maksimowiczm.foodyou.photologging.domain.PhotoUpdate
 import com.maksimowiczm.foodyou.photologging.domain.RecognisedFood
 import com.maksimowiczm.foodyou.photologging.domain.Recognition
 import com.maksimowiczm.foodyou.stash.application.StashService
@@ -43,11 +51,14 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.koin.core.Koin
+import org.koin.core.parameter.parametersOf
 import org.koin.dsl.module
 
 class ScalePhotoIntegrationTest {
@@ -56,46 +67,87 @@ class ScalePhotoIntegrationTest {
     private val tomato = product("Tomato")
 
     @Test
-    fun photo_of_ham_at_30_g_lowers_a_batch_of_100_g_to_70_g() = runTest {
-        val hamId = FoodSnapshotId.UserProduct(ham.id.value)
-        val server =
-            FakePhotoServer(
-                Ok(Recognition(RecognisedFood.Listed(hamId, isUnsure = false), 30.grams))
-            )
+    fun bread_ham_and_tomato_confirmed_together_land_in_one_meal_and_leave_the_stash() = runTest {
+        val foods = listOf(bread, ham, tomato)
+        val weights = listOf(80.0, 30.0, 120.0)
+        val answers =
+            foods.zip(weights) { food, grams ->
+                Recognition(
+                    Uuid.random(),
+                    RecognisedFood.Listed(food.snapshotId, isUnsure = false),
+                    grams.grams,
+                )
+            }
+        val server = FakePhotoServer(Err(PhotoServerError.ServerFailed))
         val fakes = module {
             single<PhotoServer> { server }
             single<DataStore<Preferences>> { InMemoryPreferences() }
         }
         runKoin(fakes) {
-            setUpProfileWithTomatoAsFavorite()
+            val (profileId, mealId, today) = setUpProfileWithTomatoAsFavorite()
             get<PhotoServerCredentialsRepository>().save(credentials(crypto = get()))
             get<StashService>()
                 .addFoods(
-                    snapshots = listOf(ham.weighing(100.0)),
+                    snapshots = foods.map { it.weighing(200.0) },
                     stashId = null,
                     addedAt = Clock.System.now() - 1.days,
                 )
 
-            val viewModel: ScalePhotoViewModel = get()
-            viewModel.openPhoto(byteArrayOf(1, 2, 3))
+            val viewModel = get<ScalePhotoViewModel> { parametersOf(SavedStateHandle()) }
+            answers.forEachIndexed { index, answer ->
+                server.answer = Ok(answer)
+                viewModel.addPhoto(byteArrayOf(1, 2, 3))
+                val _ =
+                    viewModel.uiState.first {
+                        it?.photos?.getOrNull(index)?.reading is PhotoReading.Done
+                    }
+            }
 
-            val state = viewModel.uiState.first { it?.reading is PhotoReading.Done }!!
-            assertEquals(listOf("Ham", "Tomato", "Bread"), server.listed.single().map { it.name })
-            assertEquals(hamId, state.food?.snapshot?.id)
-            assertEquals(30.0, state.amount)
-            assertEquals(100.0, get<StashService>().observeBatches().first().single().gramsLeft())
+            val photos = viewModel.uiState.first { it?.canSave == true }!!.photos
+            assertEquals(
+                setOf("Bread", "Ham", "Tomato"),
+                server.listed.first().map { it.name }.toSet(),
+            )
+            assertEquals(foods.map { it.snapshotId }, photos.map { it.food?.snapshot?.id })
+            assertEquals(weights, photos.map { it.amount })
 
             viewModel.save(isTracked = true)
+            assertEquals(ScalePhotoUiEvent.Saved, viewModel.uiEvents.first())
 
+            val entries =
+                get<HomeDao>().observeEntries(profileId.value, today).first { it.size == 4 }
+            assertEquals(4, entries.size)
+            photos.forEach {
+                val entry = get<FoodDiaryService>().observe(it.id).first()
+                assertEquals(mealId, entry?.mealId)
+            }
+
+            // The bread logged before the stash was filled took nothing from it.
+            val left = weights.map { 200.0 - it }.sorted()
             val _ =
                 get<StashService>().observeBatches().first { batches ->
-                    abs(batches.single().gramsLeft() - 70.0) < 0.001
+                    val grams = batches.map { it.gramsLeft() }.sorted()
+                    grams.zip(left).all { (actual, expected) -> abs(actual - expected) < 0.001 }
                 }
+
+            val _ = get<PhotoUpdateService>().observeWaiting().first { it.isEmpty() }
+            assertEquals<List<PhotoUpdate>>(
+                photos.indices.map {
+                    PhotoUpdate.Confirm(
+                        photoId = answers[it].photoId,
+                        foodId = foods[it].snapshotId,
+                        weight = weights[it].grams,
+                        diaryEntryId = photos[it].id,
+                    )
+                },
+                server.updates,
+            )
         }
     }
 
     /** Bread was logged before, so it is among the foods sent as well. */
-    private suspend fun Koin.setUpProfileWithTomatoAsFavorite() {
+    private suspend fun Koin.setUpProfileWithTomatoAsFavorite():
+        Triple<ProfileId, MealId, LocalDate> {
         val profile =
             Profile(
                 name = "Me",
@@ -128,7 +180,11 @@ class ScalePhotoIntegrationTest {
             )
         val today = now.toLocalDateTime(TimeZone.currentSystemDefault()).date
         val _ = get<HomeDao>().observeEntries(profile.id.value, today).first { it.isNotEmpty() }
+        return Triple(profile.id, meal.id, today)
     }
+
+    private val UserProduct.snapshotId
+        get() = FoodSnapshotId.UserProduct(id.value)
 
     private fun Batch.gramsLeft() = amountLeft.absoluteQuantity.forceWeight().grams
 

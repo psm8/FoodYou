@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralSettingsRepository
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsSettingsRepository
+import com.maksimowiczm.foodyou.photologging.application.PhotoUpdateService
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerCredentialsRepository
+import com.maksimowiczm.foodyou.photologging.domain.PhotoUpdate
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,17 +20,21 @@ class PrivacyViewModel(
     private val openFoodFacts: OpenFoodFactsSettingsRepository,
     private val foodDataCentral: FoodDataCentralSettingsRepository,
     private val photoServer: PhotoServerCredentialsRepository,
+    private val photoUpdates: PhotoUpdateService,
 ) : ViewModel() {
     private val _foodSearchPreferences =
-        combine(foodDataCentral.observe(), openFoodFacts.observe(), photoServer.observe()) {
-            usda,
-            off,
-            photoServer ->
+        combine(
+            foodDataCentral.observe(),
+            openFoodFacts.observe(),
+            photoServer.observe(),
+            photoUpdates.observeWaiting(),
+        ) { usda, off, photoServer, waiting ->
             PrivacyPreferences(
                 allowOpenFoodFacts = off.remoteEnabled,
                 allowFoodDataCentralUSDA = usda.remoteEnabled,
                 isOpenFoodFactsSignedIn = off.credentials != null,
                 isPhotoServerSetUp = photoServer != null,
+                isDeletingPhotos = PhotoUpdate.DeleteAll in waiting,
             )
         }
 
@@ -70,5 +76,9 @@ class PrivacyViewModel(
 
     fun removePhotoServer() {
         viewModelScope.launch { photoServer.save(null) }
+    }
+
+    fun deleteAllPhotos() {
+        viewModelScope.launch { photoUpdates.add(listOf(PhotoUpdate.DeleteAll)) }
     }
 }

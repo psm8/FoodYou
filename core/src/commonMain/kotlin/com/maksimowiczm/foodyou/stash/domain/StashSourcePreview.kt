@@ -106,6 +106,25 @@ fun EntryStashes.preview(
     )
 }
 
+/** What the next entry finds once the new [entry] is saved with the [chosen] source. */
+fun EntryStashes.afterSaving(
+    entry: FoodDiaryEntry,
+    chosen: StashSource?,
+    timeZone: TimeZone,
+): EntryStashes {
+    val source = preview(entry, saved = null, chosen, timeZone).toStore ?: StashSource.Automatic
+    val scope = BatchScope.FromSource(source)
+    val taken = allocate(entry, scope, stashes, batches, timeZone).taken
+    return copy(
+        batches =
+            batches.map { batch ->
+                val food = TakenFood(taken[batch.id] ?: return@map batch, entry.timestamp)
+                val events = batch.decide(BatchCommand.SetTaken(entry.id, food))
+                events.fold(batch) { state, event -> checkNotNull(state.apply(event)) }
+            }
+    )
+}
+
 /** Stashes that have the food, and those whose closed batch already fed the entry. */
 private fun EntryStashes.stashesFor(
     entry: FoodDiaryEntry,

@@ -105,8 +105,10 @@ fun PrivacyScreen(
                 val isSetUp = foodSearchPreferences.isPhotoServerSetUp
                 PhotoServerPrivacyCard(
                     isSetUp = isSetUp,
+                    isDeletingPhotos = foodSearchPreferences.isDeletingPhotos,
                     onSetUp = onPhotoServer,
                     onRemove = viewModel::removePhotoServer,
+                    onDeletePhotos = viewModel::deleteAllPhotos,
                     shape = PrivacyCardDefaults.shape(3, 4, isSetUp),
                 )
             }

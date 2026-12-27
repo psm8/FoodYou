@@ -1,11 +1,17 @@
 package com.maksimowiczm.foodyou.photologging.infrastructure
 
+import kotlin.uuid.Uuid
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable internal data class ListedFoodNetwork(val id: String, val name: String)
 
-@Serializable internal data class RecognitionNetwork(val food: FoodNetwork, val scale: ScaleNetwork)
+@Serializable
+internal data class RecognitionNetwork(
+    val photoId: Uuid,
+    val food: FoodNetwork,
+    val scale: ScaleNetwork,
+)
 
 @Serializable
 internal sealed interface FoodNetwork {

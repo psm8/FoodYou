@@ -42,6 +42,14 @@ _Avoid_: Raw food, unpackaged product
 What the **Photo server** reads from a **Scale photo**: the food and its weight. Nothing is logged before the user confirms it.
 _Avoid_: Scan result, prediction
 
+**Photo list**:
+The **Scale photos** taken together, each with its food and weight. The user confirms them at once, for one meal and day.
+_Avoid_: Batch, queue
+
+**Photo update**:
+What the **Photo server** has to be told about photos it keeps: which food and weight one really shows, or which ones to delete. It waits on the phone until it is delivered.
+_Avoid_: Sync, message
+
 **Photo server**:
 The server that reads the food and the weight from a **Scale photo**. Without its address and key, which the user sets, there is no photo logging.
 _Avoid_: AI server, backend
