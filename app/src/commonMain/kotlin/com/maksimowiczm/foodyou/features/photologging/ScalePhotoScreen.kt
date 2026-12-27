@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -46,6 +47,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import coil3.compose.AsyncImage
 import com.maksimowiczm.foodyou.capabilities.foodbrowsing.SearchViewModel
+import com.maksimowiczm.foodyou.capabilities.foodbrowsing.fooddatacentral.messageOrNull
 import com.maksimowiczm.foodyou.capabilities.fooddetails.QuantityInput
 import com.maksimowiczm.foodyou.capabilities.fooddetails.rememberQuantityFormField
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
@@ -55,7 +57,9 @@ import com.maksimowiczm.foodyou.features.diary.rememberIsTracked
 import com.maksimowiczm.foodyou.features.stash.FoodFromStash
 import com.maksimowiczm.foodyou.features.stash.StashSourceInput
 import com.maksimowiczm.foodyou.features.userrecipe.FoodPicker
+import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralApiError
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
+import com.maksimowiczm.foodyou.photologging.domain.LooseFoodMatch
 import com.maksimowiczm.foodyou.photologging.domain.RecognisedFood
 import com.maksimowiczm.foodyou.shared.ui.barcodescanner.FullScreenCameraBarcodeScanner
 import com.maksimowiczm.foodyou.shared.ui.component.ArrowBackIconButton
@@ -71,6 +75,7 @@ import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import foodyou.app.generated.resources.*
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateTime
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -106,22 +111,21 @@ fun ScalePhotoScreen(
 
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val unavailableMessage = stringResource(Res.string.error_food_not_loaded)
-    val photoLostMessage = stringResource(Res.string.error_photo_not_taken)
-    // Launched, because showing it suspends and would hold back the next event.
-    fun showMessage(message: String) = scope.launch {
-        snackbarHostState.currentSnackbarData?.dismiss()
-        val _ = snackbarHostState.showSnackbar(message)
-    }
     LaunchedCollectWithLifecycle(viewModel.uiEvents) { event ->
-        when (event) {
-            ScalePhotoUiEvent.Saved -> onBack()
-            ScalePhotoUiEvent.FoodUnavailable -> {
-                val _ = showMessage(unavailableMessage)
+        val message =
+            when (event) {
+                ScalePhotoUiEvent.Saved -> return@LaunchedCollectWithLifecycle onBack()
+                ScalePhotoUiEvent.FoodUnavailable -> Res.string.error_food_not_loaded
+                ScalePhotoUiEvent.PhotoLost -> Res.string.error_photo_not_taken
+                ScalePhotoUiEvent.FoodNotFound -> Res.string.neutral_no_food_found
+                is ScalePhotoUiEvent.FoodSearchFailed ->
+                    (event.error as? FoodDataCentralApiError)?.messageOrNull
+                        ?: Res.string.error_food_search_failed
             }
-            ScalePhotoUiEvent.PhotoLost -> {
-                val _ = showMessage(photoLostMessage)
-            }
+        // Launched, because showing it suspends and would hold back the next event.
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val _ = snackbarHostState.showSnackbar(getString(message))
         }
     }
 
@@ -260,6 +264,7 @@ fun ScalePhotoScreen(
                         EatenFoodForm(
                             state = photo,
                             onRetry = { viewModel.readPhoto(photo.id) },
+                            onPickFood = { viewModel.pickFood(photo.id, it) },
                             onSearch = { searchPhotoId = photo.id },
                             onCreateRecipe = {
                                 recipePhotoId = photo.id
@@ -325,6 +330,7 @@ private fun PhotoRow(
 private fun EatenFoodForm(
     state: ScalePhotoUiState,
     onRetry: () -> Unit,
+    onPickFood: (FoodSnapshotId.Tracked) -> Unit,
     onSearch: () -> Unit,
     onCreateRecipe: () -> Unit,
     onBarcodeScan: (String) -> Unit,
@@ -342,6 +348,7 @@ private fun EatenFoodForm(
     }
 
     FoodChoice(state, onSearch, onCreateRecipe, onBarcodeScan)
+    if (state.otherMatches.isNotEmpty()) OtherMatches(state.otherMatches, onPickFood)
 
     val formField =
         rememberQuantityFormField(defaultValue = remember { state.amount?.formatCompact() })
@@ -446,6 +453,23 @@ private fun FoodChoice(
             FilledTonalButton(onClick = onCreateRecipe, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(Res.string.headline_create_recipe))
             }
+    }
+}
+
+@Composable
+private fun OtherMatches(matches: List<LooseFoodMatch>, onPick: (FoodSnapshotId.Tracked) -> Unit) {
+    val nameSelector = LocalFoodNameSelector.current
+    Text(
+        text = stringResource(Res.string.headline_other_matches),
+        style = MaterialTheme.typography.labelLarge,
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        matches.forEach {
+            SuggestionChip(
+                onClick = { onPick(it.id) },
+                label = { Text(nameSelector.select(it.name)) },
+            )
+        }
     }
 }
 

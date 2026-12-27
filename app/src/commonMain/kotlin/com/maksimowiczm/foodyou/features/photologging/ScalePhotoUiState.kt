@@ -19,6 +19,7 @@ import com.maksimowiczm.foodyou.common.domain.food.totalWeight
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
+import com.maksimowiczm.foodyou.photologging.domain.LooseFoodMatch
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerError
 import com.maksimowiczm.foodyou.photologging.domain.RecipePortion
 import com.maksimowiczm.foodyou.photologging.domain.Recognition
@@ -53,7 +54,8 @@ data class PhotoListUiState(
  * @property id the diary entry the photo becomes.
  * @property photo null until it is stored.
  * @property isFoodUnsure whether another food than the recognised [food] can fit too.
- * @property isLoadingFood whether the user picked another food that is still loading.
+ * @property isLoadingFood whether a loose food is looked up or a picked food is still loading.
+ * @property looseFoodMatches the matches for a recognised loose food, best first.
  * @property amount what the scale shows in [amountType], null when it is not known.
  * @property isAmountInvalid whether text that is no number was entered instead of [amount].
  * @property isServingChosen whether the user chose servings over the weight of a recipe, null when
@@ -68,6 +70,7 @@ data class ScalePhotoUiState(
     val food: FoodToAdd?,
     val isFoodUnsure: Boolean,
     val isLoadingFood: Boolean,
+    val looseFoodMatches: List<LooseFoodMatch>,
     val amount: Double?,
     val isAmountInvalid: Boolean,
     val isServingChosen: Boolean?,
@@ -99,6 +102,8 @@ data class ScalePhotoUiState(
             reading.recognition.weight == null &&
             amount == null &&
             !isServingWithoutScale
+
+    val otherMatches: List<LooseFoodMatch> = looseFoodMatches.filter { it.id != food?.snapshot?.id }
 
     private val eatenQuantity: Quantity? =
         when {

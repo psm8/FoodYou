@@ -1,6 +1,9 @@
 package com.maksimowiczm.foodyou.fooddatacentral.application
 
 import androidx.paging.PagingData
+import co.touchlab.kermit.Logger
+import com.maksimowiczm.foodyou.common.Err
+import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.Result
 import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareCrypto
@@ -25,6 +28,7 @@ class FoodDataCentralService(
     private val settingsRepository: FoodDataCentralSettingsRepository,
     private val eventNotifier: EventNotifier,
     private val crypto: SoftwareCrypto,
+    private val logger: Logger,
 ) {
     fun search(
         parameters: FoodDataCentralSearchParameters,
@@ -36,17 +40,27 @@ class FoodDataCentralService(
                 pageSize = pageSize,
                 remoteEnabled = settings.remoteEnabled,
                 apiKey = settings.apiKey?.decryptString(crypto),
-                onNewProduct = { products ->
-                    if (products.isNotEmpty()) {
-                        eventNotifier.notify(
-                            products.map {
-                                FoodDataCentralProductUpdatedEvent(product = it)
-                            }
-                        )
-                    }
-                },
+                onNewProduct = ::notifyUpdated,
             )
         }
+    }
+
+    /**
+     * The first foods without a brand, such as fruit, that have all words of the [query]. None when
+     * the user does not allow remote searches.
+     */
+    suspend fun searchUnbranded(query: String): Result<List<FoodDataCentralProduct>, Exception> {
+        val settings = settingsRepository.observe().first()
+        if (!settings.remoteEnabled) return Ok(emptyList())
+        val apiKey =
+            try {
+                settings.apiKey?.decryptString(crypto)
+            } catch (e: Exception) {
+                // A backup restores it on another phone, but not the key it is encrypted with.
+                logger.e(e) { "Could not decrypt the API key of FoodData Central" }
+                return Err(FoodDataCentralApiError.ApiKeyInvalid())
+            }
+        return repository.searchUnbranded(query, apiKey, onNewProduct = ::notifyUpdated)
     }
 
     fun count(parameters: FoodDataCentralSearchParameters): Flow<Int> {
@@ -69,6 +83,12 @@ class FoodDataCentralService(
         val apiKey = settingsRepository.observe().map { it.apiKey }.first()?.decryptString(crypto)
         return repository.refresh(id, apiKey).onSuccess {
             eventNotifier.notify(FoodDataCentralProductUpdatedEvent(product = it))
+        }
+    }
+
+    private suspend fun notifyUpdated(products: Set<FoodDataCentralProduct>) {
+        if (products.isNotEmpty()) {
+            eventNotifier.notify(products.map { FoodDataCentralProductUpdatedEvent(product = it) })
         }
     }
 }

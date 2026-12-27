@@ -78,6 +78,7 @@ internal class FoodDataCentralRemoteDataSource(
         pageSize: Int,
         apiKey: String?,
         dataTypes: List<String>?,
+        requireAllWords: Boolean = false,
     ): FoodDataCentralFoodPageResponse {
         return rateLimiter.withRateLimit(
             onRateLimit = {
@@ -94,6 +95,7 @@ internal class FoodDataCentralRemoteDataSource(
                     parameter("api_key", apiKey ?: "DEMO_KEY")
                     parameter("sortBy", "dataType.keyword")
                     parameter("sortOrder", "asc")
+                    if (requireAllWords) parameter("requireAllWords", true)
                     dataTypes?.let { parameter("dataType", dataTypes.joinToString(",")) }
                 }
 

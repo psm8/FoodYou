@@ -2,7 +2,6 @@ package com.maksimowiczm.foodyou.features.photologging
 
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.foodToAdd
-import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.Weight
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
@@ -14,7 +13,7 @@ import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.toQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
-import com.maksimowiczm.foodyou.mealplan.domain.Meal
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.photologging.domain.RecognisedFood
 import com.maksimowiczm.foodyou.photologging.domain.Recognition
 import kotlin.test.Test
@@ -22,7 +21,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.datetime.LocalDateTime
+import kotlin.uuid.Uuid
 
 class ScalePhotoUiStateTest {
     private val bread =
@@ -36,7 +35,6 @@ class ScalePhotoUiStateTest {
     private val sandwich = recipe("Sandwich", servings = 1.0, ingredients = bread(135.0))
     private val stew =
         recipe("Stew", servings = 4.0, ingredients = bread(800.0), readyWeight = 1200.grams)
-    private val meal = Meal(name = "Meal", timeWindow = Meal.TimeWindow.AllDay)
 
     @Test
     fun sandwichWithoutAScale_isOneServingMarkedNoScale() {
@@ -95,21 +93,19 @@ class ScalePhotoUiStateTest {
 
     private fun state(food: FoodToAdd, amount: Double?, isWithoutScale: Boolean = false) =
         ScalePhotoUiState(
-            photo = byteArrayOf(),
+            id = FoodDiaryEntryId(),
+            photo = null,
             reading =
                 PhotoReading.Done(
-                    Recognition(RecognisedFood.UnknownMeal, weight = null, isWithoutScale)
+                    Recognition(Uuid.random(), RecognisedFood.UnknownMeal, null, isWithoutScale)
                 ),
             food = food,
             isFoodUnsure = false,
             isLoadingFood = false,
+            looseFoodMatches = emptyList(),
             amount = amount,
             isAmountInvalid = false,
             isServingChosen = null,
-            profileId = ProfileId(),
-            meals = listOf(meal),
-            selectedMeal = meal,
-            dateTime = LocalDateTime(2026, 1, 9, 13, 0),
             chosenStashSource = null,
         )
 

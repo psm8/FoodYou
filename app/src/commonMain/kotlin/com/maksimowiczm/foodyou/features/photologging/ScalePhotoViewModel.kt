@@ -7,13 +7,17 @@ import co.touchlab.kermit.Logger
 import com.maksimowiczm.foodyou.app.application.AppProfileManager
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.scannedFoodId
+import com.maksimowiczm.foodyou.common.Err
+import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.RemoteData
+import com.maksimowiczm.foodyou.common.Result
 import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.TrackedFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.forceWeight
 import com.maksimowiczm.foodyou.common.fold
 import com.maksimowiczm.foodyou.common.getOrNull
+import com.maksimowiczm.foodyou.common.onError
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
@@ -23,10 +27,12 @@ import com.maksimowiczm.foodyou.mealplan.domain.MealPlan
 import com.maksimowiczm.foodyou.mealplan.domain.mealAt
 import com.maksimowiczm.foodyou.photologging.application.PhotoUpdateService
 import com.maksimowiczm.foodyou.photologging.application.ScalePhotoReader
+import com.maksimowiczm.foodyou.photologging.domain.LooseFoodMatch
 import com.maksimowiczm.foodyou.photologging.domain.PhotoUpdate
 import com.maksimowiczm.foodyou.photologging.domain.RecognisedFood
 import com.maksimowiczm.foodyou.photologging.domain.Recognition
 import com.maksimowiczm.foodyou.photologging.domain.ScalePhotoStorage
+import com.maksimowiczm.foodyou.photologging.domain.fitsRoughly
 import com.maksimowiczm.foodyou.photologging.domain.toListedFood
 import com.maksimowiczm.foodyou.stash.application.NewDiaryEntry
 import com.maksimowiczm.foodyou.stash.application.StashService
@@ -64,6 +70,11 @@ internal sealed interface ScalePhotoUiEvent {
 
     /** A photo could not be stored or is gone, and has left the list. */
     data object PhotoLost : ScalePhotoUiEvent
+
+    /** No food database has the loose food. */
+    data object FoodNotFound : ScalePhotoUiEvent
+
+    data class FoodSearchFailed(val error: Exception) : ScalePhotoUiEvent
 }
 
 /** Logs the food on several scale photos at once. Nothing is saved before [save]. */
@@ -74,6 +85,7 @@ internal class ScalePhotoViewModel(
     private val loadListedFoods: suspend () -> List<FoodToAdd>,
     private val loadFood: suspend (FoodSnapshotId.Tracked) -> RemoteData<FoodToAdd>,
     private val findUserProduct: suspend (barcode: String) -> FoodSnapshotId.UserProduct?,
+    private val findLooseFood: suspend (name: String) -> Result<List<LooseFoodMatch>, Exception>,
     private val foodDiaryService: FoodDiaryService,
     private val stashService: StashService,
     mealPlanService: MealPlanService,
@@ -104,6 +116,7 @@ internal class ScalePhotoViewModel(
         val food: FoodToAdd? = null,
         val isFoodUnsure: Boolean = false,
         val isLoadingFood: Boolean = false,
+        val looseFoodMatches: List<LooseFoodMatch> = emptyList(),
         val amount: Double? = null,
         val isAmountInvalid: Boolean = false,
         val isServingChosen: Boolean? = null,
@@ -128,6 +141,8 @@ internal class ScalePhotoViewModel(
             )
         }
     }
+
+    private data class PickedFood(val id: FoodSnapshotId.Tracked, val isUnsure: Boolean = false)
 
     // Loaded while the user aims the camera, so that the photo does not wait for it.
     private val listedFoods = viewModelScope.async { loadListedFoods() }
@@ -198,6 +213,7 @@ internal class ScalePhotoViewModel(
                         food = it.food,
                         isFoodUnsure = it.isFoodUnsure,
                         isLoadingFood = it.isLoadingFood,
+                        looseFoodMatches = it.looseFoodMatches,
                         amount = it.amount,
                         isAmountInvalid = it.isAmountInvalid,
                         isServingChosen = it.isServingChosen,
@@ -266,6 +282,8 @@ internal class ScalePhotoViewModel(
                     onError = { open.copy(reading = PhotoReading.Failed(it)) },
                 )
             }
+            val food = result.getOrNull()?.food
+            if (food is RecognisedFood.Loose) pickLooseFood(id, food.name)
         }
     }
 
@@ -300,24 +318,59 @@ internal class ScalePhotoViewModel(
         }
     }
 
-    fun pickFood(id: FoodDiaryEntryId, foodId: FoodSnapshotId.Tracked) = pick(id) { foodId }
+    fun pickFood(id: FoodDiaryEntryId, foodId: FoodSnapshotId.Tracked) =
+        pick(id) {
+            Ok(PickedFood(foodId))
+        }
 
     /** Picks the food with this [barcode], the user's own product first. */
     fun pickScanned(id: FoodDiaryEntryId, barcode: String) =
         pick(id) {
-            if (barcode.all(Char::isDigit)) scannedFoodId(barcode, findUserProduct) else null
+            if (barcode.all(Char::isDigit)) Ok(PickedFood(scannedFoodId(barcode, findUserProduct)))
+            else Err(ScalePhotoUiEvent.FoodUnavailable)
         }
 
-    private fun pick(id: FoodDiaryEntryId, findId: suspend () -> FoodSnapshotId.Tracked?) {
+    /** Picks the best match for the English [name] and keeps the others to choose from. */
+    private fun pickLooseFood(id: FoodDiaryEntryId, name: String) =
+        pick(id) {
+            findLooseFood(name)
+                .fold(
+                    onSuccess = { matches ->
+                        update(id) { it.copy(looseFoodMatches = matches) }
+                        matches.firstOrNull()?.let { Ok(PickedFood(it.id, it.fitsRoughly(name))) }
+                            ?: Err(ScalePhotoUiEvent.FoodNotFound)
+                    },
+                    onError = { Err(ScalePhotoUiEvent.FoodSearchFailed(it)) },
+                )
+        }
+
+    /**
+     * Keeps the food as it is when [findFood] or loading the food fails, and tells the user why.
+     */
+    private fun pick(
+        id: FoodDiaryEntryId,
+        findFood: suspend () -> Result<PickedFood, ScalePhotoUiEvent>,
+    ) {
         pickJobs[id]?.cancel()
         update(id) { it.copy(isLoadingFood = true) }
         pickJobs[id] = viewModelScope.launch {
-            val food = findId()?.let { loadFood(it) }?.getOrNull()
-            update(id) {
-                val loaded = it.copy(isLoadingFood = false)
-                if (food == null) loaded else loaded.withFood(food, isUnsure = false)
+            val picked =
+                findFood()
+                    .fold(
+                        onSuccess = { (foodId, isUnsure) ->
+                            loadFood(foodId).getOrNull()?.let { Ok(it to isUnsure) }
+                                ?: Err(ScalePhotoUiEvent.FoodUnavailable)
+                        },
+                        onError = { Err(it) },
+                    )
+            update(id) { open ->
+                val loaded = open.copy(isLoadingFood = false)
+                picked.fold(
+                    onSuccess = { (food, isUnsure) -> loaded.withFood(food, isUnsure) },
+                    onError = { loaded },
+                )
             }
-            if (food == null) eventChannel.send(ScalePhotoUiEvent.FoodUnavailable)
+            val _ = picked.onError { eventChannel.send(it) }
         }
     }
 

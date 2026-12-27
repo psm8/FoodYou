@@ -23,7 +23,8 @@ import kotlinx.coroutines.flow.updateAndGet
 
 /** Reads every photo as [recognition] and answers every update with [answer]. */
 internal class FakePhotoServer : PhotoServer {
-    val recognition = Recognition(Uuid.random(), RecognisedFood.UnknownMeal, null)
+    val recognition =
+        Recognition(Uuid.random(), RecognisedFood.UnknownMeal, null, isWithoutScale = false)
     var answer: (PhotoUpdate) -> Result<Unit, PhotoServerError> = { Ok() }
 
     /** Holds back the answers to updates until it is completed. */

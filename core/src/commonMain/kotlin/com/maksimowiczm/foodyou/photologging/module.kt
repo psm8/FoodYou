@@ -4,6 +4,7 @@ import com.maksimowiczm.foodyou.common.di.applicationCoroutineScope
 import com.maksimowiczm.foodyou.common.event.di.eventHandlerOf
 import com.maksimowiczm.foodyou.photologging.application.DeletePhotosOfProductHandler
 import com.maksimowiczm.foodyou.photologging.application.DeletePhotosOfRecipeHandler
+import com.maksimowiczm.foodyou.photologging.application.LooseFoodFinder
 import com.maksimowiczm.foodyou.photologging.application.PhotoUpdateService
 import com.maksimowiczm.foodyou.photologging.application.ScalePhotoReader
 import com.maksimowiczm.foodyou.photologging.application.SendPhotoUpdatesOnAppLaunchHandler
@@ -33,6 +34,7 @@ internal fun Module.photoLogging() {
     // Not a factory: its locks and the retry live in the instance.
     single { PhotoUpdateService(get(), get(), get(), get(), get(), applicationCoroutineScope()) }
     factoryOf(::ScalePhotoReader)
+    factoryOf(::LooseFoodFinder)
 
     eventHandlerOf(::DeletePhotosOfProductHandler)
     eventHandlerOf(::DeletePhotosOfRecipeHandler)

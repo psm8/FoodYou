@@ -26,6 +26,10 @@ When you save the list, the Application tells the server, for each photo the ser
 it shows, its weight, that it was eaten and the identifier of the diary entry. The server uses this to
 recognize the same food later.
 
+When the server recognizes food without a pack, such as a tomato, that is not among those foods, the
+Application looks up its name in its built-in food database. If the food is not there and you allow
+searching USDA FoodData Central, only the name is sent there.
+
 The server keeps the photos and passes them, with the names of the foods, to an artificial
 intelligence (AI) provider that recognizes the food. How long the photos are kept is decided by
 whoever runs the server.
