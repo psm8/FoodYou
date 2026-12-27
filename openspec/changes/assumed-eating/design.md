@@ -45,6 +45,7 @@ The stash already stores purchases as batches, and diary entries take food from 
 - What is left is compared and stored as weight, never as servings. A cooked dish is converted to the weight of its ingredients once, when the scale is read.
 - The server learns the food and weight of every photo. It has no meaning for new food, which is sent as "left". Only eaten food has a diary entry to send.
 - The camera offers the check by hand before the first photo, also when the permission for the camera is refused. Without a connection the row of a photo can be filled in by hand too.
+- Packaging weight is stored per food, because foods from public databases cannot be edited. It is set in the photo list or on the food's details, and it is subtracted by the app for eaten food and for leftovers.
 - The daily goal is stored with the day it starts on, so past days keep theirs.
 - The current meal card always shows today and follows the clock, whatever day is selected on Home. It cannot add food, because Home adds food to the selected day.
 - The check button is shown without food to check too, so that it stays in one place. The check then says that there is no food to check.
@@ -64,7 +65,7 @@ The stash already stores purchases as batches, and diary entries take food from 
 - [Checking every food becomes as much work as logging] → Only food that is really left needs a check, unchecked food needs nothing, and a skip is one tap. Whether this saves time is judged after two weeks of real use.
 - [Assumed food hides meals eaten out] → Those are still logged by hand. Restaurant receipts are a later change.
 - [Even splits do not match what was eaten on each day] → Accepted: the total is right, and any entry can be changed.
-- [A photo of food in its packaging counts the packaging as food left] → The packaging weight from #87 fixes it. Until then the calories are slightly too low.
+- [A photo of food in its packaging counts the packaging as food left] → A packaging weight (#87) fixes it. Until then the calories are slightly too low.
 - [The phone's clock is far ahead when old days are logged] → Days that have not come yet are logged too, and correcting the clock does not take that back. Nothing counts twice, and the user can delete the entries.
 - [The daily goal is changed while the phone's clock is set back by days] → It applies from that wrong date on, so the later past days get it too. Only the goal shown for those days changes, not their food.
 - [A view of the original app forgets assumed food after an update] → One test compares the day's total on Home, in the diary and on the goal card.
