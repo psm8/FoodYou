@@ -10,6 +10,7 @@ import com.maksimowiczm.foodyou.common.domain.kilocalories
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlan
+import io.github.psm8.kcalibi.tracked
 import kotlinx.serialization.Serializable
 
 /**
@@ -46,14 +47,6 @@ data class EatingHabits(
             it.id == otherFoodMealId && it.timeWindow == Meal.TimeWindow.AllDay
         }
 }
-
-/** The food itself, also for an untracked copy of it. */
-internal val FoodSnapshotId.tracked: FoodSnapshotId.Tracked?
-    get() =
-        when (this) {
-            is FoodSnapshotId.Tracked -> this
-            is FoodSnapshotId.Anonymous -> trackedId
-        }
 
 private val energyWorthAsking = 2000.kilocalories
 

@@ -13,6 +13,7 @@ import com.maksimowiczm.foodyou.stash.domain.EntryStashes
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import com.maksimowiczm.foodyou.stash.domain.StashSource
+import io.github.psm8.kcalibi.packaging.PackagingWeight
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -198,6 +199,7 @@ class ConfirmedPhotosTest {
                     if (isEatenFirst) photos else photos.reversed(),
                     mondayAt18,
                     isTracked = true,
+                    noPackaging,
                 )
 
                 assertEquals(listOf(5 to 200), loggedByDay())
@@ -331,13 +333,15 @@ class ConfirmedPhotosTest {
             mondayAt8,
         )
 
+    private val noPackaging = emptyList<PackagingWeight>()
+
     private suspend fun EatingFixture.home() =
         stashService.observeStashes().first().firstOrNull()?.id ?: StashId()
 
     /** Photos of ham at home, unless they already name another stash. */
     private suspend fun EatingFixture.save(vararg photos: ConfirmedPhoto) {
         val home = home()
-        service.savePhotos(photos.map { it.at(home) }, wednesdayAt9, isTracked = true)
+        service.savePhotos(photos.map { it.at(home) }, wednesdayAt9, isTracked = true, noPackaging)
     }
 
     private fun ConfirmedPhoto.at(home: StashId) =

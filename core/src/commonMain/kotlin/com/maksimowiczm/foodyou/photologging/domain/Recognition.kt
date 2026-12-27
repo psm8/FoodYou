@@ -19,7 +19,7 @@ data class Recognition(
     val food: RecognisedFood,
     val weight: Weight?,
     val isWithoutScale: Boolean,
-    val hasPackaging: Boolean = false,
+    val hasPackaging: Boolean,
 )
 
 @Serializable

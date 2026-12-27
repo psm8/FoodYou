@@ -3,6 +3,7 @@ package io.github.psm8.kcalibi.assumedeating
 import com.maksimowiczm.foodyou.common.domain.kilocalories
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlan
+import io.github.psm8.kcalibi.tracked
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

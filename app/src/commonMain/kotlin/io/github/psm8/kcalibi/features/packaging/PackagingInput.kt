@@ -26,7 +26,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Says what the [packaging] takes off the weight on a photo, with a switch, or that the weight can
- * include it. The food is shown in the [amountType] of the photo.
+ * include it. Its weight can always be entered, because the photo server can miss it. The food is
+ * shown in the [amountType] of the photo.
  */
 @Composable
 internal fun PackagingInput(
@@ -55,13 +56,13 @@ internal fun PackagingInput(
                     text = packaging.label(weight, amountType),
                     modifier = Modifier.weight(1f),
                     color =
-                        if (packaging.foodWeight == null) MaterialTheme.colorScheme.error
+                        if (packaging.isTooHeavy) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Switch(checked = packaging.isSubtracted, onCheckedChange = null)
             }
-        else if (packaging.isSeen)
+        else if (packaging.isIncluded)
             Text(
                 text = stringResource(Res.string.warning_packaging_included),
                 style = MaterialTheme.typography.bodyMedium,
@@ -72,14 +73,13 @@ internal fun PackagingInput(
 
 @Composable
 private fun PackagingOnScale.label(weight: Weight, amountType: QuantityType): String {
-    if (!isSubtracted)
-        return stringResource(Res.string.action_subtract_packaging, weight.stringResource())
+    if (isTooHeavy) return stringResource(Res.string.error_packaging_too_heavy)
     val food = amountType.toQuantityOrNull(foodWeight?.grams) as? AbsoluteQuantity
-    return if (food == null) stringResource(Res.string.error_packaging_too_heavy)
-    else
+    return if (isSubtracted && food != null)
         stringResource(
             Res.string.neutral_packaging_subtracted,
             food.stringResource(),
             weight.stringResource(),
         )
+    else stringResource(Res.string.action_subtract_packaging, weight.stringResource())
 }

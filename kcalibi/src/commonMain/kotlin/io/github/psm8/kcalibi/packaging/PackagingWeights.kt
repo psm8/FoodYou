@@ -9,7 +9,7 @@ import com.maksimowiczm.foodyou.common.Result
 import com.maksimowiczm.foodyou.common.domain.Weight
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.grams
-import io.github.psm8.kcalibi.assumedeating.tracked
+import io.github.psm8.kcalibi.tracked
 import kotlinx.serialization.Serializable
 
 /** What the empty pack of a [food] weighs, null when that is not known. */
@@ -44,20 +44,19 @@ fun parsePackagingWeight(text: String): Result<Weight?, PackagingWeightError> {
     }
 }
 
-/** Weights that are stored already change nothing. */
-data class SetPackagingWeights(val weights: List<PackagingWeight>)
-
-private fun PackagingWeights.decide(command: SetPackagingWeights): List<PackagingWeightEvent> =
-    command.weights
-        .filter { (food, weight) -> of(food) != weight }
-        .map { (food, weight) ->
-            if (weight == null) PackagingWeightRemovedEvent(food)
-            else PackagingWeightSetEvent(food, weight.grams)
-        }
+/** A weight that is stored already changes nothing. */
+private fun PackagingWeights.decide(new: PackagingWeight): List<PackagingWeightEvent> {
+    val (food, weight) = new
+    if (of(food) == weight) return emptyList()
+    return listOf(
+        if (weight == null) PackagingWeightRemovedEvent(food)
+        else PackagingWeightSetEvent(food, weight.grams)
+    )
+}
 
 val packagingWeightsDecider =
-    Decider<SetPackagingWeights, PackagingWeightEvent, PackagingWeights>(
-        decide = { command, state -> state.decide(command) },
+    Decider<PackagingWeight, PackagingWeightEvent, PackagingWeights>(
+        decide = { new, state -> state.decide(new) },
         evolve = { state, event -> state.changedBy(event) },
         initialState = PackagingWeights(),
     )

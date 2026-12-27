@@ -192,7 +192,7 @@ class AssumedEatingService(
         photos: List<ConfirmedPhoto>,
         at: Instant,
         isTracked: Boolean,
-        packagingWeights: List<PackagingWeight> = emptyList(),
+        packagingWeights: List<PackagingWeight>,
     ) = keepRunning {
         val saved = savedPhotos(photos.map { it.id })
         val unsaved = photos.filterNot { it.id in saved }

@@ -149,11 +149,12 @@ class ScalePhotoUiStateTest {
     }
 
     @Test
-    fun sandwichInItsPackWithoutAScale_isOneServingWithNothingToSubtract() {
+    fun sandwichInItsPackWithoutAScale_isOneServingThatCanGetAPackagingWeight() {
         val state = state(sandwich, amount = null, isWithoutScale = true).inAPackOf(12.0)
 
         assertEquals(ServingQuantity(1.0), state.measuredFood?.quantity?.toQuantity())
-        assertNull(state.packaging)
+        assertEquals(12.grams, state.packaging?.weight)
+        assertEquals(false, state.packaging?.isTooHeavy)
     }
 
     @Test
@@ -242,7 +243,13 @@ class ScalePhotoUiStateTest {
             photo = null,
             reading =
                 PhotoReading.Done(
-                    Recognition(Uuid.random(), RecognisedFood.UnknownMeal, null, isWithoutScale)
+                    Recognition(
+                        Uuid.random(),
+                        RecognisedFood.UnknownMeal,
+                        null,
+                        isWithoutScale,
+                        hasPackaging = false,
+                    )
                 ),
             food = food,
             isFoodUnsure = false,
@@ -255,6 +262,8 @@ class ScalePhotoUiStateTest {
             purposeAndStash = PurposeAndStash(purpose, emptyList(), stash = null),
             purchase = null,
             isSaved = false,
+            packagingWeight = null,
+            isSubtractionChosen = null,
         )
 
     private fun bread(grams: Double) =

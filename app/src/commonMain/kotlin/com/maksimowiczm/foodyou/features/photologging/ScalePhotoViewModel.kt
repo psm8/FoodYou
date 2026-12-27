@@ -148,13 +148,12 @@ internal class ScalePhotoViewModel(
         val purchase: Purchase? = null,
         val isSubtractionChosen: Boolean? = null,
     ) {
-        /** What was chosen for another amount says nothing about this one. */
+        /** Servings or weight chosen for another amount say nothing about this one. */
         fun withAmount(amount: Double?, isInvalid: Boolean) =
             copy(
                 amount = amount,
                 isAmountInvalid = isInvalid,
                 isServingChosen = isServingChosen.takeIf { amount == this.amount },
-                isSubtractionChosen = isSubtractionChosen.takeIf { amount == this.amount },
             )
 
         /** What was chosen for another food says nothing about this one. */

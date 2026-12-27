@@ -23,7 +23,7 @@ class PackagingWeightService(private val eventStore: EventStore, eventNotifier: 
     /** A weight must not be lost because the user left the screen right after confirming it. */
     suspend fun set(weight: PackagingWeight) =
         withContext(NonCancellable) {
-            val _ = commandHandler(STREAM, SetPackagingWeights(listOf(weight)))
+            val _ = commandHandler(STREAM, weight)
         }
 
     fun observe(): Flow<PackagingWeights> =
@@ -37,4 +37,4 @@ class PackagingWeightService(private val eventStore: EventStore, eventNotifier: 
 
 /** To store the [weights] in one write with something else. */
 internal fun storePackagingWeights(weights: List<PackagingWeight>): StreamCommand =
-    packagingWeightsDecider.forStream(STREAM, SetPackagingWeights(weights))
+    packagingWeightsDecider.forStream(STREAM, weights)

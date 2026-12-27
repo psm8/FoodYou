@@ -5,78 +5,65 @@ import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.Result
 import com.maksimowiczm.foodyou.common.domain.Weight
 import com.maksimowiczm.foodyou.common.domain.grams
-import com.maksimowiczm.foodyou.photologging.domain.RecognisedFood
-import com.maksimowiczm.foodyou.photologging.domain.Recognition
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
-import kotlin.uuid.Uuid
+import kotlin.test.assertTrue
 
 class PackagingWeightsTest {
-    private val hamInItsPack = photo(hasPackaging = true)
+    private val hamInItsPack =
+        PackagingOnScale(82.grams, isSeen = true, 12.grams, isSubtractionChosen = null)
 
     @Test
-    fun hamAt82gInA12gPack_is70gWith12gSubtracted() =
-        assertEquals(
-            PackagingOnScale(isSeen = true, 12.grams, isSubtracted = true, 70.grams),
-            packagingOnScale(82.grams, hamInItsPack, 12.grams, isSubtractionChosen = null),
-        )
+    fun hamAt82gInA12gPack_is70gUnlessSwitchedOff() {
+        assertTrue(hamInItsPack.isSubtracted)
+        assertEquals(70.grams, hamInItsPack.foodWeight)
 
-    @Test
-    fun hamAt82gInA12gPack_switchedOff_is82g() =
-        assertEquals(
-            PackagingOnScale(isSeen = true, 12.grams, isSubtracted = false, 82.grams),
-            packagingOnScale(82.grams, hamInItsPack, 12.grams, isSubtractionChosen = false),
-        )
-
-    @Test
-    fun hamAt82gInAPackOfUnknownWeight_is82gWithPackagingSeen() =
-        assertEquals(
-            PackagingOnScale(isSeen = true, weight = null, isSubtracted = false, 82.grams),
-            packagingOnScale(82.grams, hamInItsPack, null, isSubtractionChosen = null),
-        )
-
-    @Test
-    fun hamOnAPlate_hasNoPackagingToSubtract() =
-        assertNull(
-            packagingOnScale(
-                82.grams,
-                photo(hasPackaging = false),
-                12.grams,
-                isSubtractionChosen = null,
-            )
-        )
-
-    @Test
-    fun weightTypedInsteadOfTheOneRead_isReducedOnlyWhenTheUserSaysSo() {
-        fun typed(isSubtractionChosen: Boolean?) =
-            packagingOnScale(70.grams, hamInItsPack, 12.grams, isSubtractionChosen)?.foodWeight
-
-        assertEquals(70.grams, typed(isSubtractionChosen = null))
-        assertEquals(58.grams, typed(isSubtractionChosen = true))
+        val switchedOff = hamInItsPack.copy(isSubtractionChosen = false)
+        assertFalse(switchedOff.isSubtracted)
+        assertEquals(82.grams, switchedOff.foodWeight)
     }
 
     @Test
-    fun photoThatWasNotRead_offersToSubtractWithoutClaimingToSeePackaging() {
-        assertEquals(
-            PackagingOnScale(isSeen = false, 12.grams, isSubtracted = false, 82.grams),
-            packagingOnScale(82.grams, recognition = null, 12.grams, isSubtractionChosen = null),
-        )
-        assertEquals(
-            70.grams,
-            packagingOnScale(82.grams, recognition = null, 12.grams, isSubtractionChosen = true)
-                ?.foodWeight,
-        )
+    fun hamAt82gInAPackOfUnknownWeight_is82gWithPackagingIncluded() {
+        val unknown = hamInItsPack.copy(weight = null)
+
+        assertTrue(unknown.isIncluded)
+        assertEquals(82.grams, unknown.foodWeight)
+        assertFalse(hamInItsPack.isIncluded)
+    }
+
+    @Test
+    fun noPackagingSeen_is82gUntilTheUserTurnsTheSwitchOn() {
+        val onAPlate = hamInItsPack.copy(isSeen = false)
+
+        assertFalse(onAPlate.isSubtracted)
+        assertEquals(82.grams, onAPlate.foodWeight)
+        assertFalse(onAPlate.copy(weight = null).isIncluded)
+        assertEquals(70.grams, onAPlate.copy(isSubtractionChosen = true).foodWeight)
     }
 
     @Test
     fun packAsHeavyAsTheScaleShowsOrHeavier_leavesNoFood() {
-        fun foodIn(pack: Weight) =
-            packagingOnScale(82.grams, hamInItsPack, pack, isSubtractionChosen = null)?.foodWeight
+        val almost = hamInItsPack.copy(weight = 81.grams)
+        assertEquals(1.grams, almost.foodWeight)
+        assertFalse(almost.isTooHeavy)
 
-        assertEquals(1.grams, foodIn(81.grams))
-        assertNull(foodIn(82.grams))
-        assertNull(foodIn(100.grams))
+        listOf(82.grams, 100.grams).forEach {
+            val tooHeavy = hamInItsPack.copy(weight = it)
+            assertNull(tooHeavy.foodWeight)
+            assertTrue(tooHeavy.isTooHeavy)
+        }
+    }
+
+    @Test
+    fun scaleNotRead_hasNoFoodWeightAndBlamesNoPackaging() {
+        val unread = hamInItsPack.copy(shown = null)
+
+        assertNull(unread.foodWeight)
+        assertFalse(unread.isTooHeavy)
+        assertFalse(unread.copy(weight = null).isIncluded)
     }
 
     @Test
@@ -93,13 +80,4 @@ class PackagingWeightsTest {
             )
             .forEach { (text, weight) -> assertEquals(weight, parsePackagingWeight(text), text) }
     }
-
-    private fun photo(hasPackaging: Boolean) =
-        Recognition(
-            Uuid.random(),
-            RecognisedFood.UnknownPackage,
-            82.grams,
-            isWithoutScale = false,
-            hasPackaging = hasPackaging,
-        )
 }
