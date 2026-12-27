@@ -17,7 +17,7 @@ data class AssumedPortion(
     val mealId: MealId,
 )
 
-/** A batch with what the user said about eating it. */
+/** A batch with its use plans and skips. */
 data class AssumedBatch(val batch: Batch, val usePlans: UsePlans, val skips: Skips)
 
 /**
@@ -68,12 +68,14 @@ private fun shares(
     usePlans.forEachIndexed { index, plan ->
         val planned = meals.mealsOf(plan)
         val changedAt = usePlans.getOrNull(index + 1)?.start
-        val candidates = planned.asSequence() + meals.mealsAfter(planned.last(), plan.suitedMeals)
-        for ((mealIndex, meal) in candidates.withIndex()) {
-            val isLeftToNextPlan = changedAt != null && !meal.isOverAt(changedAt)
-            if (remaining <= 0 || isLeftToNextPlan) break
+        for ((mealIndex, meal) in planned.meals.withIndex()) {
+            if (remaining <= 0) break
+            // Before the check for the next plan: a skipped all-day meal can still go on while the
+            // meal that got its food is over.
             if (Skip(meal.date, meal.meal.id) in skips) continue
-            val share = remaining / (planned.size - mealIndex).coerceAtLeast(1)
+            val isLeftToNextPlan = changedAt != null && !meal.isOverAt(changedAt)
+            if (isLeftToNextPlan) break
+            val share = remaining / (planned.count - mealIndex).coerceAtLeast(1)
             remaining -= share
             add(MealShare(meal, share))
         }

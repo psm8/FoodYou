@@ -25,10 +25,12 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 
 class AssumedPortionTest {
@@ -122,6 +124,103 @@ class AssumedPortionTest {
             assertEquals(before.take(skipped), after.take(skipped), "seed $seed")
             assertEquals(300.0, after.sumOf { it.food.grams }, 0.01, "seed $seed")
         }
+    }
+
+    @Test
+    fun randomOneMealSkippedAgainAndAgain_movesToTheNextSuitedMealThatIsNotOver() {
+        repeat(500) { seed ->
+            val random = Random(seed)
+            val mealPlan = random.mealPlan().mealPlan
+            val suited = mealPlan.meals.shuffled(random).take(random.nextInt(1..3))
+            val start = random.dateTime()
+            val plan = UsePlan(start, null, suited.map { it.id }.toSet(), random.nextBoolean())
+            val comingMeals =
+                (0..9)
+                    .map { start.date.plus(it, DateTimeUnit.DAY) }
+                    .flatMap { day ->
+                        mealPlan.meals
+                            .filter { it in suited }
+                            .filter { day > start.date || it.end >= start.time.toSecondOfDay() }
+                            .sortedBy { it.end }
+                            .map { Skip(day, it.id) }
+                    }
+            var skips: Skips = emptySet()
+
+            repeat(8) {
+                val portions = portions(batch(), listOf(plan), AssumedMeals(mealPlan), skips)
+                val portion = portions.single().skip
+                if (skips.isNotEmpty())
+                    assertEquals(comingMeals.first { it !in skips }, portion, "seed $seed")
+                skips = skips + portion
+            }
+        }
+    }
+
+    @Test
+    fun saladInSnacksSkippedBeforeDinner_movesToTodaysDinnerAndThenToTomorrow() {
+        val lunch = meal("Lunch", from = 12, until = 15)
+        val dinner = meal("Dinner", from = 18, until = 21)
+        val meals = AssumedMeals(MealPlan(listOf(lunch, dinner, snacks)))
+        val salad = plan("2026-01-10T16:30", UsePeriod.OneMeal)
+
+        assertMeals(salad, "2026-01-10" to snacks, meals = meals)
+        assertMeals(salad, "2026-01-10" to dinner, meals = meals, skips = skips(10 to snacks))
+        assertMeals(
+            salad,
+            "2026-01-11" to lunch,
+            meals = meals,
+            skips = skips(10 to snacks, 10 to dinner),
+        )
+    }
+
+    @Test
+    fun foodBoughtAfterMidnightAndSkipped_movesToTheNextMealOfThatDay() {
+        val food = plan("2026-01-10T01:00", UsePeriod.OneMeal)
+
+        assertMeals(food, "2026-01-10" to nightSnack)
+        assertMeals(food, "2026-01-10" to breakfast, skips = skips(10 to nightSnack))
+        assertMeals(
+            food,
+            "2026-01-11" to breakfast,
+            skips = skips(10 to nightSnack, 10 to breakfast, 10 to dinner),
+        )
+    }
+
+    @Test
+    fun planChangedAfterTheDinnerThatGotSkippedSnacks_keepsThatDinner() {
+        val meals = AssumedMeals(MealPlan(listOf(breakfast, dinner, snacks)))
+        val month = plan("2026-01-10T10:00", UsePeriod.Months(1), breakfast)
+        val oneMeal = laterPlan("2026-01-12T12:00", UsePeriod.OneMeal)
+        val afterDinner = laterPlan("2026-01-12T20:00", UsePeriod.Days(3), dinner)
+        val beforeDinner = laterPlan("2026-01-12T15:00", UsePeriod.Days(3), dinner)
+        fun mealsAfter(change: UsePlan) =
+            portions(batch(), listOf(month, oneMeal, change), meals, skips(12 to snacks))
+                .filter { it.date.day >= 12 }
+                .drop(1)
+                .map { it.date.day to it.mealId }
+
+        assertEquals(listOf(12 to dinner.id), mealsAfter(afterDinner))
+        assertEquals(
+            listOf(12 to dinner.id, 13 to dinner.id, 14 to dinner.id),
+            mealsAfter(beforeDinner),
+        )
+    }
+
+    @Test
+    fun snacksSkippedInsideAPeriod_moveToTheNextDay() {
+        val meals = AssumedMeals(MealPlan(listOf(breakfast, dinner, snacks)))
+
+        assertEquals(
+            listOf(10 to 60, 11 to 80, 11 to 80, 11 to 80),
+            portions(
+                    batch(),
+                    listOf(plan("2026-01-10T12:00", UsePeriod.Days(2))),
+                    meals,
+                    skips(10 to snacks),
+                )
+                .rounded()
+                .map { (date, _, grams) -> date.day to grams },
+        )
     }
 
     @Test
@@ -461,6 +560,15 @@ class AssumedPortionTest {
     private fun skips(vararg skipped: Pair<Int, Meal>): Skips =
         skipped.map { (day, meal) -> Skip(LocalDate(2026, 1, day), meal.id) }.toSet()
 
+    /** In seconds of the day. A meal that lasts all day or runs past midnight ends at midnight. */
+    private val Meal.end: Int
+        get() {
+            val window = timeWindow
+            return if (window is Meal.TimeWindow.Range && window.start <= window.end)
+                window.end.toSecondOfDay()
+            else 24 * 60 * 60
+        }
+
     private val AssumedPortion.skip: Skip
         get() = Skip(date, mealId)
 
@@ -516,10 +624,9 @@ class AssumedPortionTest {
             val portions = portions(batch, plansSoFar, meals, skips)
             val undone = skips.randomOrNull(this).takeIf { nextInt(4) == 0 }
             // The last portion is the one that has to leave its period.
-            val skipped = listOfNotNull(portions.randomOrNull(this), portions.lastOrNull())
-            skips =
-                if (undone != null) skips - undone
-                else skips + skipped.shuffled(this).take(1).map { it.skip }
+            val skipped =
+                listOfNotNull(portions.randomOrNull(this), portions.lastOrNull()).randomOrNull(this)
+            skips = if (undone != null) skips - undone else skips + setOfNotNull(skipped?.skip)
         }
         return skips
     }
