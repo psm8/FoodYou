@@ -10,7 +10,7 @@ interface FoodDataCentralRepository {
         parameters: FoodDataCentralSearchParameters,
         pageSize: Int,
         remoteEnabled: Boolean,
-        apiKey: String?,
+        apiKey: Result<String?, FoodDataCentralApiError>,
         onNewProduct: suspend (Set<FoodDataCentralProduct>) -> Unit,
     ): Flow<PagingData<FoodDataCentralProduct>>
 
@@ -26,7 +26,7 @@ interface FoodDataCentralRepository {
     fun observe(
         id: FoodDataCentralProductId,
         remoteEnabled: Boolean,
-        apiKey: String?,
+        apiKey: Result<String?, FoodDataCentralApiError>,
     ): Flow<RemoteData<FoodDataCentralProduct>>
 
     suspend fun refresh(
