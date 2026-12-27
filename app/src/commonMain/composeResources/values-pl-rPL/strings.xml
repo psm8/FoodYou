@@ -312,6 +312,7 @@
     </plurals>
     <string name="question_discard_check">Wyjść bez zapisywania? Wpisane dane zostaną utracone.</string>
     <string name="description_added_to_past_meals">%1$s trafi do dziennika, do posiłków od ostatniego sprawdzenia</string>
+    <string name="headline_current_meal">Bieżący posiłek</string>
     <string name="headline_daily_goal">Dzienny cel</string>
     <string name="action_set_daily_goal">Ustaw dzienny cel</string>
     <string name="action_change_daily_goal">Zmień dzienny cel</string>

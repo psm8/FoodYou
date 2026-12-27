@@ -7,6 +7,7 @@ import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import io.github.psm8.kcalibi.assumedeating.AssumedPortion
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 
 data class DayFood(val logged: List<HomeEntryEntity>, val assumed: List<AssumedPortion>)
@@ -24,4 +25,8 @@ class DayFoodQuery(
             assumedEatingService.observePortions(profileId, date),
             ::DayFood,
         )
+
+    /** The food of each of the [dates]. */
+    fun observe(profileId: ProfileId, dates: Set<LocalDate>): Flow<Map<LocalDate, DayFood>> =
+        combine(dates.map { date -> observe(profileId, date).map { date to it } }) { it.toMap() }
 }

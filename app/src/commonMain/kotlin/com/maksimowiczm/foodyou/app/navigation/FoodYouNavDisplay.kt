@@ -321,6 +321,7 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         },
                         onStashes = { backStack.add(StashList) },
                         onAddToStash = { backStack.add(StashFoodSearch) },
+                        onCheckLeftovers = { backStack.add(LeftoverCheck) },
                         onScalePhoto = { backStack.add(ScalePhoto) },
                         initialQuery = it.initialQuery,
                     )

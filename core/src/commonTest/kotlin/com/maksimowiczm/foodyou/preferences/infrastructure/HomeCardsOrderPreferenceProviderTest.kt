@@ -24,13 +24,27 @@ class HomeCardsOrderPreferenceProviderTest {
                         HomeCard.Stash,
                         HomeCard.MealCards,
                         HomeCard.Goal,
+                        HomeCard.LeftoverCheck,
+                        HomeCard.CurrentMeal,
                     ),
-                // An unknown card, one stored twice and two missing ones.
+                // Stored when there was a goal card, but no check button or current meal.
+                "MealCards,Goal,Stash,Calendar" to
+                    listOf(
+                        HomeCard.MealCards,
+                        HomeCard.Goal,
+                        HomeCard.Stash,
+                        HomeCard.Calendar,
+                        HomeCard.LeftoverCheck,
+                        HomeCard.CurrentMeal,
+                    ),
+                // An unknown card, one stored twice and four missing ones.
                 "MealCards,Goals,Calendar,MealCards" to
                     listOf(
                         HomeCard.MealCards,
                         HomeCard.Calendar,
                         HomeCard.Goal,
+                        HomeCard.LeftoverCheck,
+                        HomeCard.CurrentMeal,
                         HomeCard.Stash,
                     ),
             )
@@ -46,7 +60,14 @@ class HomeCardsOrderPreferenceProviderTest {
         provider.update { it.move(HomeCard.MealCards, -2) }
 
         assertEquals(
-            listOf(HomeCard.Goal, HomeCard.MealCards, HomeCard.Stash, HomeCard.Calendar),
+            listOf(
+                HomeCard.Goal,
+                HomeCard.LeftoverCheck,
+                HomeCard.CurrentMeal,
+                HomeCard.MealCards,
+                HomeCard.Stash,
+                HomeCard.Calendar,
+            ),
             provider.observe().first().homeCardsOrder,
         )
     }

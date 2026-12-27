@@ -16,8 +16,8 @@ import kotlinx.datetime.plus
 /** The meals food can be assumed for. [otherFoodMeal] gets the food without suited meals. */
 data class AssumedMeals(val mealPlan: MealPlan, val otherFoodMeal: Meal? = null)
 
-internal data class MealOnDay(val date: LocalDate, val meal: Meal) {
-    fun isOverAt(time: LocalDateTime): Boolean =
+data class MealOnDay(val date: LocalDate, val meal: Meal) {
+    internal fun isOverAt(time: LocalDateTime): Boolean =
         date < time.date || date == time.date && meal.isOverAt(time.time)
 }
 

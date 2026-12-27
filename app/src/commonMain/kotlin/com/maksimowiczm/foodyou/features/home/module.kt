@@ -4,12 +4,27 @@ import com.maksimowiczm.foodyou.common.event.di.eventHandlerOf
 import com.maksimowiczm.foodyou.features.home.integration.HomeProjection
 import com.maksimowiczm.foodyou.features.home.integration.QuickHomeProjection
 import com.maksimowiczm.foodyou.features.home.ui.HomeViewModel
+import kotlin.time.Clock
 import org.koin.core.module.Module
-import org.koin.core.module.dsl.viewModelOf
+import org.koin.core.module.dsl.viewModel
 
 internal fun Module.home() {
     eventHandlerOf(::HomeProjection)
     eventHandlerOf(::QuickHomeProjection)
 
-    viewModelOf(::HomeViewModel)
+    viewModel {
+        HomeViewModel(
+            get(),
+            get(),
+            get(),
+            get(),
+            get(),
+            get(),
+            get(),
+            get(),
+            get(),
+            get(),
+            clock = Clock.System,
+        )
+    }
 }

@@ -143,7 +143,7 @@ fun MealCards(
 }
 
 @Composable
-private fun MealCard(
+internal fun MealCard(
     state: HomeMealState,
     shimmer: Shimmer,
     onEntry: (HomeFoodState.Id) -> Unit,

@@ -104,4 +104,6 @@ private fun HomeCard.stringResource(): String =
         HomeCard.MealCards -> stringResource(Res.string.headline_meals)
         HomeCard.Stash -> stringResource(Res.string.headline_stashes)
         HomeCard.Goal -> stringResource(Res.string.headline_daily_goal)
+        HomeCard.LeftoverCheck -> stringResource(Res.string.headline_leftover_check)
+        HomeCard.CurrentMeal -> stringResource(Res.string.headline_current_meal)
     }

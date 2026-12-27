@@ -81,9 +81,11 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
+import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 
 class AssumedFoodOnScreensTest {
@@ -91,6 +93,7 @@ class AssumedFoodOnScreensTest {
     private val first = profile("First")
     private val second = profile("Second")
 
+    private var clock: Clock = Clock.System
     private val eventStore = FakeEventStore()
     private val notifier = InMemoryEventNotifier()
     private val homeDao = FakeHomeDao()
@@ -152,6 +155,48 @@ class AssumedFoodOnScreensTest {
         addAssumed(salad(300))
 
         assertEquals(50.0, mealOnHome(second).kilocalories)
+    }
+
+    @Test
+    fun currentMeal_lunchNotEaten_keepsLoggedFoodAndMovesAssumedFoodToDinner() = runScreenTest {
+        val lunch = meal("Lunch", from = 12, until = 14)
+        val dinner = meal("Dinner", from = 18, until = 20)
+        mealPlanService.handle(MealPlanCommand.UpdateMeals(listOf(lunch, dinner)))
+        clock = clockAt("2026-01-10T13:00")
+        homeDao.entries.value = listOf(loggedToday(first, salad(50)).copy(mealId = lunch.id.value))
+        addAssumed(salad(300))
+        addAssumed(salad(200))
+        val viewModel = SkipViewModel(assumedEatingService)
+
+        val before = home(first)
+        val current = checkNotNull(before.currentMeal)
+        assertEquals(550.0, current.kilocalories)
+        assertEquals(before.meals.first(), current)
+
+        val portions = current.foods.filterIsInstance<HomeFoodState.Assumed>().map { it.portion }
+        viewModel.skip(portions.take(1))
+        assertEquals(250.0, home(first).currentMeal?.kilocalories)
+
+        viewModel.skip(portions)
+        val skipped = home(first)
+        assertEquals(50.0, skipped.currentMeal?.kilocalories)
+        assertEquals(500.0, skipped.meals.last().kilocalories)
+
+        viewModel.undoSkip(portions)
+        assertEquals(before.currentMeal, home(first).currentMeal)
+    }
+
+    @Test
+    fun currentMeal_whileYesterdayIsSelected_isTheOneOfToday() = runScreenTest {
+        val today = loggedToday(first, salad(100))
+        val yesterday = today.date.minus(1, DateTimeUnit.DAY)
+        homeDao.entries.value = listOf(today, loggedToday(first, salad(500)).copy(date = yesterday))
+        addAssumed(salad(300))
+
+        val home = home(first, yesterday)
+
+        assertEquals(400.0, home.currentMeal?.kilocalories)
+        assertEquals(500.0, home.meals.single().kilocalories)
     }
 
     @Test
@@ -270,7 +315,7 @@ class AssumedFoodOnScreensTest {
         assumedEatingService.addFoods(
             listOf(Purchase(food, lastChoice = UseChoice())),
             stashId,
-            Clock.System.now(),
+            clock.now(),
         )
 
     private fun runScreenTest(block: suspend TestScope.() -> Unit) = runTest {
@@ -292,6 +337,7 @@ class AssumedFoodOnScreensTest {
             stashService = stashService,
             preferencesRepository = DefaultCardsOrder,
             photoServerCredentialsRepository = FakeCredentialsRepository(),
+            clock = clock,
         )
 
     private suspend fun home(profile: Profile, date: LocalDate? = null): HomeUiState {
@@ -328,7 +374,7 @@ class AssumedFoodOnScreensTest {
             entryId = Uuid.random(),
             profileId = profile.id.value,
             mealId = snacks.id.value,
-            date = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date,
+            date = clock.now().toLocalDateTime(TimeZone.currentSystemDefault()).date,
             time = LocalTime(12, 0),
             payload = HomeEntryPayload.FoodDiaryEntry(food),
         )
@@ -345,6 +391,18 @@ class AssumedFoodOnScreensTest {
             ),
             FoodSnapshotQuantity.Weight(grams.grams, null, null),
         )
+
+    private fun meal(name: String, from: Int, until: Int) =
+        Meal(
+            name = name,
+            timeWindow = Meal.TimeWindow.Range(LocalTime(from, 0), LocalTime(until, 0)),
+        )
+
+    private fun clockAt(time: String) =
+        object : Clock {
+            override fun now() =
+                LocalDateTime.parse(time).toInstant(TimeZone.currentSystemDefault())
+        }
 
     private fun profile(name: String) =
         Profile(
