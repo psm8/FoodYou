@@ -66,6 +66,12 @@ inline fun <R, E, R2> Result<R, E>.map(transform: (R) -> R2): Result<R2, E> =
         is Error -> Error(error)
     }
 
+fun <R> Result<R, Throwable>.getOrThrow(): R =
+    when (this) {
+        is Error -> throw error
+        is Success -> data
+    }
+
 fun <R> Result<R, *>.expect(message: String): R =
     when (this) {
         is Success -> data
