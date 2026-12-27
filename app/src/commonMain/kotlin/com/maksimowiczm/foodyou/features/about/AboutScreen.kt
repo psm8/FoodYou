@@ -288,7 +288,7 @@ private fun ContributorsRow(modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.height(8.dp))
         Row(
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
             modifier =
                 Modifier.fillMaxWidth()
                     .basicMarquee(
