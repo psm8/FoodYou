@@ -84,6 +84,38 @@ internal class FoodDataCentralRepositoryImpl(
             }
     }
 
+    override suspend fun searchUnbranded(
+        query: String,
+        apiKey: String?,
+        onNewProduct: suspend (Set<FoodDataCentralProduct>) -> Unit,
+    ): Result<List<FoodDataCentralProduct>, Exception> =
+        try {
+            val entities =
+                networkDataSource
+                    .queryProducts(
+                        query = query,
+                        page = 1,
+                        pageSize = UNBRANDED_PAGE_SIZE,
+                        apiKey = apiKey,
+                        dataTypes =
+                            (FoodDataCentralSearchParameters.DataType.entries -
+                                    FoodDataCentralSearchParameters.DataType.Branded)
+                                .map { it.filter },
+                        requireAllWords = true,
+                    )
+                    .foods
+                    .map(mapper::foodDataCentralProductEntity)
+            // Without paging keys, which would make the paged search skip its own first page.
+            val changed = dao.insertProductsWithPagingKeys(entities, keys = emptyList())
+            onNewProduct(changed.map(mapper::foodDataCentralProduct).toSet())
+            Ok(entities.map(mapper::foodDataCentralProduct))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.e(e) { "Could not search FoodData Central for food without a brand" }
+            Err(e)
+        }
+
     override fun count(parameters: FoodDataCentralSearchParameters): Flow<Int> {
         return when (parameters.query) {
             is FoodDataCentralUrlSearchQuery -> dao.observeCountByFdcId(parameters.query.fdcId)
@@ -159,4 +191,9 @@ internal class FoodDataCentralRepositoryImpl(
 
     private fun Set<FoodDataCentralSearchParameters.DataType>?.orAll() =
         this ?: FoodDataCentralSearchParameters.DataType.entries
+
+    private companion object {
+        /** The most one request can return. Results are sorted by data type, not by relevance. */
+        const val UNBRANDED_PAGE_SIZE = 200
+    }
 }

@@ -7,6 +7,7 @@ import androidx.paging.map
 import com.maksimowiczm.foodyou.common.domain.Energy
 import com.maksimowiczm.foodyou.common.domain.EnergyUnit
 import com.maksimowiczm.foodyou.common.domain.Weight
+import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.NutrientValue.Companion.toNutrientValue
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.infrastructure.room.FoodNameMapper
@@ -40,14 +41,16 @@ class SwissFoodCompositionRepositoryImpl(private val dao: SwissFoodCompositionDa
         }
     }
 
-    override fun count(query: String?): Flow<Int> = if (query.isNullOrBlank())
-        dao.observeCount()
-     else
-        dao.observeCountByQuery(query)
-
+    override fun count(query: String?): Flow<Int> =
+        if (query.isNullOrBlank()) dao.observeCount() else dao.observeCountByQuery(query)
 
     override fun observe(id: SwissFoodCompositionProductId): Flow<SwissFoodCompositionProduct?> =
         dao.observe(id.value).map { it?.toDomain() }
+
+    override suspend fun names(): Map<SwissFoodCompositionProductId, FoodName> =
+        dao.getAll().associate {
+            SwissFoodCompositionProductId(it.id) to FoodNameMapper.toFoodName(it.name)
+        }
 }
 
 internal fun SwissFoodNutrientComponentEntity?.toEnergyComponent(

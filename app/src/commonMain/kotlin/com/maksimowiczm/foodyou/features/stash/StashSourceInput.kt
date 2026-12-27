@@ -25,6 +25,7 @@ import com.maksimowiczm.foodyou.shared.ui.saveable.jsonSaver
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import com.maksimowiczm.foodyou.stash.domain.StashSource
+import com.maksimowiczm.foodyou.stash.domain.afterSaving
 import com.maksimowiczm.foodyou.stash.domain.preview
 import foodyou.app.generated.resources.*
 import kotlinx.datetime.LocalDateTime
@@ -34,6 +35,9 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
+/** @property chosen the source picked for the [food], null when the user picked none. */
+internal data class FoodFromStash(val food: MeasuredFoodSnapshot, val chosen: StashSource?)
+
 /**
  * Shows which stash the diary entry takes its [food] from. Shows nothing when no stash has the
  * food.
@@ -42,6 +46,7 @@ import org.koin.core.parameter.parametersOf
  * @param savedEntry the entry before this edit, null for a new one.
  * @param chosen the source picked in this form, null when the user picked none.
  * @param onChoose gets null to go back to what happens without a pick.
+ * @param savedBefore the foods saved together with this one that take from the stashes first.
  */
 @Composable
 internal fun StashSourceInput(
@@ -52,6 +57,7 @@ internal fun StashSourceInput(
     chosen: StashSource?,
     onChoose: (StashSource?) -> Unit,
     modifier: Modifier = Modifier,
+    savedBefore: List<FoodFromStash> = emptyList(),
 ) {
     val entryId = remember(savedEntry?.id) { savedEntry?.id ?: FoodDiaryEntryId() }
     val viewModel: StashSourceViewModel = koinViewModel { parametersOf(entryId) }
@@ -64,21 +70,26 @@ internal fun StashSourceInput(
     if (food == null || entryStashes == null) return
 
     val preview =
-        remember(entryStashes, savedEntry, food, profileIds, dateTime, chosen) {
+        remember(entryStashes, savedEntry, food, profileIds, dateTime, chosen, savedBefore) {
             val timeZone = TimeZone.currentSystemDefault()
-            entryStashes.preview(
-                entry =
-                    FoodDiaryEntry(
-                        id = entryId,
-                        profileIds = profileIds.toSet(),
-                        snapshot = food,
-                        timestamp = dateTime.toInstant(timeZone),
-                        mealId = null,
-                    ),
-                saved = savedEntry,
-                chosen = chosen,
-                timeZone = timeZone,
-            )
+            fun entry(id: FoodDiaryEntryId, food: MeasuredFoodSnapshot) =
+                FoodDiaryEntry(
+                    id = id,
+                    profileIds = profileIds.toSet(),
+                    snapshot = food,
+                    timestamp = dateTime.toInstant(timeZone),
+                    mealId = null,
+                )
+            savedBefore
+                .fold(entryStashes) { left, (food, chosen) ->
+                    left.afterSaving(entry(FoodDiaryEntryId(), food), chosen, timeZone)
+                }
+                .preview(
+                    entry = entry(entryId, food),
+                    saved = savedEntry,
+                    chosen = chosen,
+                    timeZone = timeZone,
+                )
         }
     val notReturned = preview.notReturned.filterNot { it.id in addedAgain }
     if (preview.stashes.isEmpty() && notReturned.isEmpty()) return

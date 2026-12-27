@@ -27,5 +27,6 @@ internal interface FoodNutrient {
     val number: String
     val name: String
     val amount: Double?
-    val unit: String
+    /** Null for a heading such as "Proximates", which has no amount either. */
+    val unit: String?
 }

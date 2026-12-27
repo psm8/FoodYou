@@ -18,6 +18,7 @@ import com.maksimowiczm.foodyou.fooddiary.domain.QuickFoodDiaryEntryMealReposito
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.stash.application.StashFoodDiarySynchronizer
 import com.maksimowiczm.foodyou.stash.application.StashService
+import com.maksimowiczm.foodyou.stash.application.createDiaryEntry
 import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
@@ -126,8 +127,8 @@ internal class StashFixture(val test: TestScope) {
     ): FoodDiaryEntryId {
         val id = FoodDiaryEntryId()
         logged += id
-        stash.chooseSource(FoodDiaryEntry(id, profiles, food, at, mealId), source)
-        diary.handle(id, FoodDiaryEntryCommand.Create(id, profiles, food, mealId, at))
+        val command = FoodDiaryEntryCommand.Create(id, profiles, food, mealId, at)
+        createDiaryEntry(command, source, diary, stash)
         return id
     }
 

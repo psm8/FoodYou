@@ -34,22 +34,7 @@ fun FoodDataCentralErrorCard(
     val uriHandler = LocalUriHandler.current
     val appConfig = LocalAppConfig.current
 
-    val errorText =
-        when (error) {
-            is FoodDataCentralApiError.ProductNotFound -> return
-
-            is FoodDataCentralApiError.ApiKeyDisabled,
-            is FoodDataCentralApiError.ApiKeyInvalid,
-            is FoodDataCentralApiError.ApiKeyIsMissing,
-            is FoodDataCentralApiError.ApiKeyUnauthorized ->
-                stringResource(Res.string.error_api_key_is_invalid)
-
-            is FoodDataCentralApiError.ApiKeyUnverified ->
-                stringResource(Res.string.error_usda_not_verified)
-
-            is FoodDataCentralApiError.RateLimitExceeded ->
-                stringResource(Res.string.error_usda_rate_limit)
-        }
+    val errorText = stringResource(error.messageOrNull ?: return)
 
     var showApiKeyDialog by rememberSaveable { mutableStateOf(false) }
     if (showApiKeyDialog) {

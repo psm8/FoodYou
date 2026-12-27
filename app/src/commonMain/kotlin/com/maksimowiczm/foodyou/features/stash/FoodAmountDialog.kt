@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.maksimowiczm.foodyou.capabilities.fooddetails.QuantityInput
 import com.maksimowiczm.foodyou.capabilities.fooddetails.QuantitySuggestions
 import com.maksimowiczm.foodyou.capabilities.fooddetails.rememberQuantityFormField
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.measuredFoodOrNull
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.AvailableQuantityTypesService
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshot

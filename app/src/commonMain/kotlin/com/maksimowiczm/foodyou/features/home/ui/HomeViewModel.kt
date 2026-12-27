@@ -19,6 +19,7 @@ import com.maksimowiczm.foodyou.fooddiary.domain.QuickFoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.mealplan.domain.activeMeal
+import com.maksimowiczm.foodyou.photologging.domain.PhotoServerCredentialsRepository
 import com.maksimowiczm.foodyou.preferences.domain.HomeCardsOrderPreference
 import com.maksimowiczm.foodyou.preferences.domain.UserPreferencesRepository
 import com.maksimowiczm.foodyou.preferences.domain.observe
@@ -49,6 +50,7 @@ class HomeViewModel(
     private val quickFoodDiaryService: QuickFoodDiaryService,
     stashService: StashService,
     preferencesRepository: UserPreferencesRepository,
+    photoServerCredentialsRepository: PhotoServerCredentialsRepository,
 ) : ViewModel() {
     private val profiles =
         accountService.observe().filterNotNull().map { account -> account.profiles }
@@ -157,6 +159,9 @@ class HomeViewModel(
                 state.copy(homeCardsOrder = order.homeCardsOrder)
             }
             .combine(stashCard) { state, stashCard -> state.copy(stashCard = stashCard) }
+            .combine(photoServerCredentialsRepository.observe()) { state, credentials ->
+                state.copy(hasPhotoServer = credentials != null)
+            }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5.seconds),
