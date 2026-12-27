@@ -48,6 +48,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.maksimowiczm.foodyou.capabilities.foodbrowsing.SearchViewModel
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
+import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.features.userrecipe.FoodPicker
 import com.maksimowiczm.foodyou.shared.ui.component.DiscardChangesDialog
 import com.maksimowiczm.foodyou.shared.ui.extension.LaunchedCollectWithLifecycle
@@ -144,6 +145,7 @@ fun AddFoodsScreen(
             OpenFoodDialog(
                 open = open,
                 lastChoice = { viewModel.lastChoice(open, it) },
+                cookedBefore = viewModel.cookedBefore(open),
                 onDismissRequest = viewModel::close,
                 onConfirm = {
                     viewModel.confirm(it)
@@ -191,11 +193,17 @@ fun AddFoodsScreen(
 private fun OpenFoodDialog(
     open: OpenFood,
     lastChoice: (EatingHabits) -> UseChoice,
+    cookedBefore: List<MeasuredFoodSnapshot>,
     onDismissRequest: () -> Unit,
     onConfirm: (Purchase) -> Unit,
 ) {
     val (snapshot, isLiquid) = open.food
-    val usePlan = rememberPurchaseUsePlan(lastChoice) ?: return
+    val usePlan =
+        rememberPurchaseUsePlan(
+            cookedBefore = cookedBefore,
+            tookIngredients = open.food.takesIngredients,
+            lastChoice = lastChoice,
+        ) ?: return
 
     FoodAmountDialog(
         title = snapshot.snapshot.headline(LocalFoodNameSelector.current),

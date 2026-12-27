@@ -4,13 +4,16 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.dishes
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.scannedFoodId
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.toPurchase
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
+import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.getOrNull
 import com.maksimowiczm.foodyou.shared.ui.saveable.savedState
 import com.maksimowiczm.foodyou.stash.application.StashService
+import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import io.github.psm8.kcalibi.assumedeating.EatingHabits
@@ -117,6 +120,8 @@ internal class AddFoodsViewModel(
                 snapshot = purchase.food,
                 useChoice = purchase.choice.or(food.useChoice),
                 lastChoice = purchase.lastChoice,
+                takesIngredients = purchase.takesIngredients,
+                batchId = food.batchId ?: BatchId(),
             )
         foods.update {
             if (index == null) it + confirmed
@@ -139,6 +144,10 @@ internal class AddFoodsViewModel(
             .choiceFor(food.snapshot.id)
     }
 
+    /** The dishes that take their ingredients out before the [open] food does. */
+    fun cookedBefore(open: OpenFood): List<MeasuredFoodSnapshot> =
+        foods.value.take(open.index ?: foods.value.size).dishes()
+
     fun remove(index: Int) = foods.update { it.filterIndexed { i, _ -> i != index } }
 
     fun save(stashId: StashId?) {
@@ -150,6 +159,7 @@ internal class AddFoodsViewModel(
                 purchases = foods.value.map { it.toPurchase() },
                 stashId = stashId,
                 addedAt = Clock.System.now(),
+                ids = foods.value.map { it.batchId ?: BatchId() },
             )
             // Foods restored after saving would be added a second time.
             foods.value = emptyList()

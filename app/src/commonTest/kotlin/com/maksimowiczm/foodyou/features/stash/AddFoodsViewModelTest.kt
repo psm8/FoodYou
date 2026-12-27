@@ -10,6 +10,7 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.NutrientValue.Companion.toNutrientValue
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
+import com.maksimowiczm.foodyou.common.domain.food.TrackedCompositeFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.domain.kilocalories
@@ -36,6 +37,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -230,6 +232,75 @@ class AddFoodsViewModelTest {
     }
 
     @Test
+    fun save_listRestoredAsItWasBeforeSaving_addsOnlyWhatIsNew() = runTest {
+        val viewModel = viewModel()
+        viewModel.add(milk, grams = 100)
+        val beforeSaving = savedState.keys().associateWith { savedState.get<Any>(it) }
+        viewModel.save(stashId)
+
+        val restored = viewModel(SavedStateHandle(beforeSaving))
+        restored.add(bread, grams = 200)
+        restored.save(stashId)
+
+        assertEquals(listOf(measured(milk, 100), measured(bread, 200)), eventStore.addedFoods())
+    }
+
+    @Test
+    fun save_dishThatTakesItsIngredients_lowersTheStash() = runTest {
+        assumedEatingService.addFoods(
+            listOf(Purchase(measured(milk, 1000), lastChoice = UseChoice())),
+            stashId = null,
+            Clock.System.now(),
+        )
+        val viewModel = viewModel()
+
+        viewModel.open(bread)
+        viewModel.confirm(dish(milkGrams = 300, takesIngredients = true))
+        viewModel.open(bread)
+        viewModel.confirm(dish(milkGrams = 200, takesIngredients = false))
+        viewModel.save(null)
+
+        val left = stashService.observeBatches().first().map { it.amountLeft }
+        assertEquals(measured(milk, 700).quantity, left.first())
+        assertEquals(3, left.size)
+    }
+
+    @Test
+    fun cookedBefore_isWhatTheEarlierDishesInTheListTake() = runTest {
+        val viewModel = viewModel()
+        val dishes = listOf(true, false, true).map { dish(milkGrams = 300, it) }
+        dishes.forEach {
+            viewModel.open(bread)
+            viewModel.confirm(it)
+        }
+
+        viewModel.openAdded(2)
+        assertEquals(listOf(dishes[0].food), viewModel.cookedBefore(viewModel.openFood.value!!))
+
+        viewModel.open(bread)
+        assertEquals(
+            listOf(dishes[0].food, dishes[2].food),
+            viewModel.cookedBefore(viewModel.openFood.value!!),
+        )
+    }
+
+    private fun dish(milkGrams: Int, takesIngredients: Boolean) =
+        Purchase(
+            MeasuredFoodSnapshot(
+                TrackedCompositeFoodSnapshot(
+                    id = FoodSnapshotId.UserRecipe(Uuid.random()),
+                    name = FoodName(fallback = "Dish"),
+                    brand = null,
+                    image = null,
+                    components = listOf(measured(milk, milkGrams)),
+                ),
+                measured(milk, milkGrams).quantity,
+            ),
+            lastChoice = UseChoice(),
+            takesIngredients = takesIngredients,
+        )
+
+    @Test
     fun open_foodThatCannotBeLoaded_isReported() = runTest {
         val viewModel = viewModel()
         failure = RemoteData.NotFound
@@ -338,7 +409,7 @@ class AddFoodsViewModelTest {
         assertEquals(milk, viewModel().openFood.value?.food?.snapshot?.id)
     }
 
-    private fun viewModel() =
+    private fun viewModel(savedStateHandle: SavedStateHandle = savedState) =
         AddFoodsViewModel(
             stashService = stashService,
             assumedEatingService = assumedEatingService,
@@ -347,7 +418,7 @@ class AddFoodsViewModelTest {
                 failure ?: RemoteData.Success(FoodToAdd(measured(id, 1), isLiquid = false))
             },
             findUserProduct = { barcode -> ownProduct.takeIf { barcode == ownBarcode } },
-            savedStateHandle = savedState,
+            savedStateHandle = savedStateHandle,
         )
 
     private fun AddFoodsViewModel.add(

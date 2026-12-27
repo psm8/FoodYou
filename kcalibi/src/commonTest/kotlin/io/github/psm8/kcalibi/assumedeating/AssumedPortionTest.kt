@@ -1,6 +1,7 @@
 package io.github.psm8.kcalibi.assumedeating
 
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
+import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlan
@@ -96,6 +97,43 @@ class AssumedPortionTest {
                 portions.distinctBy { it.date to it.mealId }.size,
                 "seed $seed",
             )
+        }
+    }
+
+    @Test
+    fun randomDishes_portionsAddUpToWhatIsLeftAndEarlierOnesStayWhenTheLaterSuffice() {
+        repeat(500) { seed ->
+            val random = Random(seed)
+            val meals = random.mealPlan()
+            var batch = batch()
+            val usePlans = random.usePlans(meals)
+            val skips = random.skips(batch, usePlans, meals)
+            val before = portions(batch, usePlans, meals, skips)
+            val at = random.dateTime()
+            val used = random.nextDouble(1.0, 299.0)
+
+            val plansAfter =
+                AssumedBatch(batch, usePlans, skips)
+                    .after(
+                        UsePlanCommand.TakeOut(
+                            batch.id,
+                            at.toInstant(TimeZone.UTC),
+                            TimeZone.UTC,
+                            used.grams,
+                        )
+                    )
+                    .usePlans
+            val cookedAt = plansAfter.last().takenOut.single().at
+            batch = batch.eat(FoodDiaryEntryId(), used)
+            val after = portions(batch, plansAfter, meals, skips)
+
+            assertEquals(300 - used, after.sumOf { it.food.grams }, 0.01, "seed $seed")
+            assertTrue(after.all { it.food.grams > 0 }, "seed $seed")
+            fun AssumedPortion.isOver() =
+                MealOnDay(date, meals.mealPlan.meals.first { it.id == mealId }).isOverAt(cookedAt)
+            val past = before.takeWhile { it.isOver() }
+            if (past.sumOf { it.food.grams } < 300 - used)
+                assertSamePortions(past, after.take(past.size), "seed $seed")
         }
     }
 

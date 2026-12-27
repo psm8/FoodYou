@@ -11,6 +11,7 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
+import com.maksimowiczm.foodyou.common.domain.food.TrackedCompositeFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
@@ -38,6 +39,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -124,6 +126,39 @@ class LeftoverCheckViewModelTest {
         assertEquals(
             LocalDate(2026, 1, 13),
             app.assumedEatingService.observeUsePlans().first().getValue(newest).lastDay,
+        )
+    }
+
+    @Test
+    fun save_newStewNextToTheRestOfItsPasta_logsNoPasta() = runCheckTest {
+        val stew =
+            MeasuredFoodSnapshot(
+                TrackedCompositeFoodSnapshot(
+                    id = FoodSnapshotId.UserRecipe(Uuid.random()),
+                    name = FoodName(fallback = "Stew"),
+                    brand = null,
+                    image = null,
+                    components = listOf(food("Pasta", 500), food("Water", 300)),
+                ),
+                grams(800),
+            )
+        add(food("Pasta", 1000))
+        add(stew.copy(quantity = grams(100)))
+        val viewModel = viewModel()
+        val row =
+            viewModel.uiState.first { it != null }!!.foods.single { it.expected.id == stew.id }
+
+        viewModel.answerNew(row, Purchase(stew, UseChoice(), UseChoice(), takesIngredients = true))
+        viewModel.answerAmount(viewModel.row("Pasta"), grams(500), isThrownAway = false)
+        assertEquals(listOf(stew), viewModel.cookedBefore(viewModel.row("Pasta")))
+        assertEquals(emptyList(), viewModel.cookedBefore(row))
+        viewModel.save(isTracked = true)
+        viewModel.savedUiEvent.first()
+
+        assertEquals(emptyList(), logged())
+        assertEquals(
+            listOf(grams(500), grams(100), grams(800)),
+            app.stashService.observeBatches().first().map { it.amountLeft },
         )
     }
 

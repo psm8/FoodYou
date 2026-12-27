@@ -987,6 +987,30 @@ class ScalePhotoViewModelTest {
     }
 
     @Test
+    fun leftoverCheck_newSandwichesTakeHam_theRestIsComparedWithWhatTheyLeave() = runTest {
+        fillStash(ham.weighing(500.0))
+        server.answer = recognised(sandwich, 270.0)
+        listedFoods = listOf(sandwich, ham)
+        val viewModel = photograph(PhotoPurpose.New)
+        val twoSandwiches = checkNotNull(viewModel.photo().foodToSave)
+        viewModel.setPurchase(
+            viewModel.photo().id,
+            Purchase(twoSandwiches, UseChoice(), UseChoice(), takesIngredients = true),
+        )
+
+        viewModel.addNext(recognised(ham, 430.0), PhotoPurpose.Left)
+
+        val state = viewModel.state()
+        val (new, left) = state.photos
+        assertEquals(emptyList(), state.cookedBefore(new))
+        assertEquals(listOf(twoSandwiches), state.cookedBefore(left))
+        assertEquals(430.0, checkNotNull(left.comparison).expected.grams, 0.01)
+        viewModel.save(isTracked = true)
+        assertEquals(ScalePhotoUiEvent.Saved, viewModel.uiEvents.first())
+        assertEquals(emptyList(), loggedEntries())
+    }
+
+    @Test
     fun leftoverCheck_newStewSaved_theClosingScreenStaysAsItWas() = runTest {
         server.answer = Err(PhotoServerError.NoConnection)
         val viewModel = takePhoto(purpose = null)

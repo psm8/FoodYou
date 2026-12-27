@@ -512,6 +512,9 @@
     <string name="warning_more_left_than_expected">This is more than there should be. The weight may include packaging.</string>
     <string name="action_check_without_photo" description="Opens the list where the user types what food is left">Check without a photo</string>
     <string name="neutral_photo_saved">This photo is saved already</string>
+    <string name="action_take_ingredients_out" description="Shown when a cooked dish is added. The food in the dish is no longer in the stash. %1$s are the names of the stashes">Take out the ingredients used (%1$s)</string>
+    <string name="neutral_food_and_amount" description="%1$s is a food, %2$s its amount, such as 500 g">%1$s: %2$s</string>
+    <string name="description_less_than_the_recipe_needs">There is less than the recipe needs. Only this much will be taken out.</string>
     <string name="description_added_to_past_meals" description="%1$s is an amount of food, such as 50 g">%1$s will be added to your diary, to the meals since the last check</string>
 
     <string name="headline_current_meal" description="Card with the food of the meal that fits the time of day">Current meal</string>

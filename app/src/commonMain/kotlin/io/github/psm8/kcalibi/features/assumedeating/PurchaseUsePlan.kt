@@ -25,17 +25,22 @@ import kotlin.time.Clock
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
-/** The use plan in a dialog that adds food. [last] is used where the user changes nothing. */
+/**
+ * The use plan in a dialog that adds food. [last] is used where the user changes nothing. For a
+ * dish it also asks about the [ingredients], unless they are null.
+ */
 @Stable
 internal class PurchaseUsePlan(
     private val last: UseChoice,
     private val state: UsePlanUiState,
     form: MutableState<UsePlanForm>,
+    private val ingredients: DishIngredients?,
 ) {
     private var form by form
 
     // An open period stays open in the last choice, so that the question still comes later.
-    fun purchase(food: MeasuredFoodSnapshot) = Purchase(food, form.choice, lastChoice = last)
+    fun purchase(food: MeasuredFoodSnapshot) =
+        Purchase(food, form.choice, lastChoice = last, ingredients?.answerFor(food))
 
     fun isCompleteFor(food: MeasuredFoodSnapshot): Boolean =
         form.isComplete(mustChoosePeriod = food.mustChoosePeriod())
@@ -52,6 +57,7 @@ internal class PurchaseUsePlan(
         val period = last.period ?: defaultUsePeriod
         val suitedMeals = last.suitedMeals.orEmpty()
 
+        if (food != null) ingredients?.Input(food)
         if (isOpen || mustChoose) {
             // Stays open when a smaller amount makes the question unnecessary.
             LaunchedEffect(Unit) { isOpen = true }
@@ -79,12 +85,31 @@ internal class PurchaseUsePlan(
     }
 }
 
-/** Null until the eating habits are loaded. */
+/**
+ * Null until everything it needs is loaded.
+ *
+ * @param offersIngredients whether a dish can take its ingredients out of the stashes.
+ * @param cookedBefore the dishes saved together with this food that take theirs first.
+ * @param tookIngredients what was answered before for the same dish, null when nothing was.
+ */
 @Composable
-internal fun rememberPurchaseUsePlan(lastChoice: (EatingHabits) -> UseChoice): PurchaseUsePlan? {
+internal fun rememberPurchaseUsePlan(
+    offersIngredients: Boolean = true,
+    cookedBefore: List<MeasuredFoodSnapshot> = emptyList(),
+    tookIngredients: Boolean? = null,
+    lastChoice: (EatingHabits) -> UseChoice,
+): PurchaseUsePlan? {
     val viewModel: UsePlanViewModel = koinViewModel()
+    val stashes = koinViewModel<DishIngredientsViewModel>().stashes.collectAsStateWithLifecycle()
+    val isAccepted = rememberSaveable { mutableStateOf(tookIngredients ?: true) }
     val form =
         rememberSaveable(stateSaver = jsonSaver<UsePlanForm>()) { mutableStateOf(UsePlanForm()) }
     val state = viewModel.uiState.collectAsStateWithLifecycle().value ?: return null
-    return PurchaseUsePlan(lastChoice(state.habits), state, form)
+    val ingredients = DishIngredients(stashes.value ?: return null, cookedBefore, isAccepted)
+    return PurchaseUsePlan(
+        lastChoice(state.habits),
+        state,
+        form,
+        ingredients.takeIf { offersIngredients },
+    )
 }

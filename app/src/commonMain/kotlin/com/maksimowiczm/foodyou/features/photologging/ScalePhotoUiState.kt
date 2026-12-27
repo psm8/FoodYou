@@ -62,6 +62,15 @@ data class PhotoListUiState(
             .mapNotNull { before ->
                 before.measuredFood?.let { FoodFromStash(it, before.chosenStashSource) }
             }
+
+    /** The new dishes that take their ingredients out of the stashes before the [photo] does. */
+    internal fun cookedBefore(photo: ScalePhotoUiState): List<MeasuredFoodSnapshot> =
+        photos
+            .takeWhile { it.id != photo.id }
+            .filter { it.purposeAndStash?.purpose == PhotoPurpose.New && !it.isSaved }
+            .mapNotNull { it.purchase }
+            .filter { it.takesIngredients == true }
+            .map { it.food }
 }
 
 /**

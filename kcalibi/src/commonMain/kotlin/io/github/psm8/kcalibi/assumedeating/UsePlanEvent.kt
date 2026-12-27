@@ -34,6 +34,15 @@ data class UsePlanRestartedEvent(
     val loggedMeals: Set<MealId>,
 ) : UsePlanEvent
 
+/** A dish used [grams] of the batch at [at], so they are not assumed eaten any more. */
+@Serializable
+@SerialName("kcalibi.food-taken-out")
+data class FoodTakenOutEvent(
+    val batchId: BatchId,
+    val at: LocalDateTime,
+    val grams: Double,
+) : UsePlanEvent
+
 /** The diary has everything that was assumed for the days [before] this one. */
 @Serializable
 @SerialName("kcalibi.old-days-logged")

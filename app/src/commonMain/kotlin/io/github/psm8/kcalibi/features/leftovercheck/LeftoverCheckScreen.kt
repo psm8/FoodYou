@@ -89,6 +89,7 @@ fun LeftoverCheckScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         CheckFoodDialog(
             food = openFood,
             lastChoice = { viewModel.lastChoice(openFood, it) },
+            cookedBefore = viewModel.cookedBefore(openFood),
             onDismissRequest = { openFoodId = null },
             onLeft = { left, isThrownAway ->
                 openFoodId = null

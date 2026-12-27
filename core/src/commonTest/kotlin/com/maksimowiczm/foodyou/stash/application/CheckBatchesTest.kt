@@ -83,7 +83,7 @@ class CheckBatchesTest {
             stash.checkBatches(
                 diary::creationOf,
                 listOf(NewDiaryEntry(eaten(bread(30.0)), null)),
-            ) { open ->
+            ) { open, _ ->
                 checked = open.map { it.amountLeft }
                 val gone = listOf(eaten(bread(350.0)))
                 BatchChecksToStore(listOf(BatchCheck(open.single(), gone, 120.grams)), emptyList())
@@ -99,7 +99,8 @@ class CheckBatchesTest {
         add(bread(10.0))
 
         stash.checkBatches(diary::creationOf, listOf(NewDiaryEntry(eaten(bread(30.0)), null))) {
-            open ->
+            open,
+            _ ->
             BatchChecksToStore(
                 listOf(BatchCheck(open.single(), emptyList(), 50.grams)),
                 emptyList(),
@@ -163,18 +164,18 @@ class CheckBatchesTest {
     }
 
     @Test
-    fun addFoods_onlySomeIdsAddedBefore_failsInsteadOfDroppingTheOthers() = runStashTest {
+    fun addFoods_onlySomeIdsAddedBefore_addsTheOthers() = runStashTest {
         val known = BatchId()
         stash.addFoods(listOf(bread(100.0)), stashId = null, addedAt = monday, ids = listOf(known))
 
-        assertFailsWith<IllegalArgumentException> {
-            stash.addFoods(
-                listOf(bread(100.0), cheese(200.0)),
-                stashId = null,
-                addedAt = monday,
-                ids = listOf(known, BatchId()),
-            )
-        }
+        stash.addFoods(
+            listOf(bread(100.0), cheese(200.0)),
+            stashId = null,
+            addedAt = monday,
+            ids = listOf(known, BatchId()),
+        )
+
+        assertEquals(listOf(weight(100.0), weight(200.0)), left())
     }
 
     private suspend fun StashFixture.check(
@@ -182,7 +183,7 @@ class CheckBatchesTest {
         entries: List<FoodDiaryEntryCommand.Create>,
         leftGrams: Double,
     ) =
-        stash.checkBatches(diary::creationOf) { open ->
+        stash.checkBatches(diary::creationOf) { open, _ ->
             BatchChecksToStore(
                 listOf(BatchCheck(open[batch], entries, leftGrams.grams)),
                 emptyList(),
@@ -191,7 +192,7 @@ class CheckBatchesTest {
 
     /** Entries without a check. */
     private suspend fun StashFixture.save(vararg entries: NewDiaryEntry) =
-        stash.checkBatches(diary::creationOf, entries.toList()) {
+        stash.checkBatches(diary::creationOf, entries.toList()) { _, _ ->
             BatchChecksToStore(emptyList(), emptyList())
         }
 

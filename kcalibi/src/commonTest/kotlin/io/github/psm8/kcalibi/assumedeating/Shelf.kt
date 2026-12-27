@@ -43,7 +43,7 @@ internal class Shelf(val meals: AssumedMeals) {
 
     fun changePlan(at: String, choice: UseChoice, batch: Int = 0) =
         change(batch) {
-            it.plan(
+            it.after(
                 UsePlanCommand.SetPlan(
                     it.batch.id,
                     it.batch.addedAt,
@@ -91,7 +91,7 @@ internal class Shelf(val meals: AssumedMeals) {
         checked.forEach { result ->
             logged += result.eaten
             change(batches.indexOfFirst { it.batch.id == result.batch.id }) {
-                it.after(result).plan(changePlan(result))
+                it.after(result).after(changePlan(result))
             }
         }
 
@@ -113,9 +113,6 @@ internal class Shelf(val meals: AssumedMeals) {
     private fun change(batch: Int, transform: (AssumedBatch) -> AssumedBatch) {
         batches = batches.mapIndexed { i, it -> if (i == batch) transform(it) else it }
     }
-
-    private fun AssumedBatch.plan(command: UsePlanCommand) =
-        copy(usePlans = usePlans.decide(command).fold(usePlans, UsePlans::apply))
 
     private fun instant(at: String) = LocalDateTime.parse(at).toInstant(TimeZone.UTC)
 }

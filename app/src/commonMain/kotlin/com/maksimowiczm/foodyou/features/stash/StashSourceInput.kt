@@ -165,6 +165,7 @@ private fun AddAgain(food: MeasuredFoodSnapshot, onAdded: () -> Unit) {
             initialQuantity = food.quantity.toQuantity(),
             onDismissRequest = { showDialog = false },
             onAdded = onAdded,
+            offersIngredients = false,
         )
     }
 }

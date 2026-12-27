@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.dishes
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.toPurchase
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
@@ -25,6 +26,7 @@ import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import io.github.psm8.kcalibi.assumedeating.EatingHabits
 import io.github.psm8.kcalibi.assumedeating.FoodCheck
 import io.github.psm8.kcalibi.assumedeating.FoodLeft
+import io.github.psm8.kcalibi.assumedeating.NewFood
 import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.UseChoice
 import kotlin.time.Duration.Companion.seconds
@@ -159,6 +161,7 @@ internal class LeftoverCheckViewModel(
                 isLiquid = food.isLiquid,
                 useChoice = purchase.choice.or(before?.food?.useChoice ?: UseChoice()),
                 lastChoice = purchase.lastChoice,
+                takesIngredients = purchase.takesIngredients,
             )
         answer(food.id, CheckAnswer.New(before?.batchId ?: BatchId(), added))
     }
@@ -174,9 +177,19 @@ internal class LeftoverCheckViewModel(
     }
 
     /**
-     * Saves the checks in one write and then each new food in one of its own. All of them can be
-     * repeated, so a list that comes back after the app was closed in between can be changed and
-     * saved again.
+     * The other dishes in the list that take their ingredients out. Changing an answer puts it
+     * last.
+     */
+    fun cookedBefore(food: FoodToCheck): List<MeasuredFoodSnapshot> =
+        answers.value
+            .filterNot { it.id == food.id }
+            .mapNotNull { (it.answer as? CheckAnswer.New)?.food }
+            .dishes()
+
+    /**
+     * Saves the checks and the dishes that take ingredients out in one write, and then each other
+     * new food in one of its own. All of them can be repeated, so a list that comes back after the
+     * app was closed in between can be changed and saved again.
      *
      * The checks come first, because they would take new food for leftovers.
      */
@@ -186,15 +199,11 @@ internal class LeftoverCheckViewModel(
         viewModelScope.launch {
             withContext(NonCancellable) {
                 val at = now()
-                assumedEatingService.checkFoods(answers.value.toChecks(), at, isTracked)
-                answers.value.forEach { (id, answer) ->
-                    if (answer is CheckAnswer.New)
-                        assumedEatingService.addFoods(
-                            purchases = listOf(answer.food.toPurchase()),
-                            stashId = id.stashId,
-                            addedAt = at,
-                            ids = listOf(answer.batchId),
-                        )
+                val (dishes, others) =
+                    answers.value.toNewFoods().partition { it.purchase.takesIngredients == true }
+                assumedEatingService.checkFoods(answers.value.toChecks(), at, isTracked, dishes)
+                others.forEach { (id, purchase, stashId) ->
+                    assumedEatingService.addFoods(listOf(purchase), stashId, at, listOf(id))
                 }
                 answers.value = emptyList()
             }
@@ -212,6 +221,10 @@ private fun List<FoodAnswer>.toChecks(): List<FoodCheck> = mapNotNull { (id, ans
     (answer as? CheckAnswer.Left)?.let { (left, isThrownAway) ->
         FoodCheck(id.stashId, id.food, left, isThrownAway)
     }
+}
+
+private fun List<FoodAnswer>.toNewFoods(): List<NewFood> = mapNotNull { (id, answer) ->
+    (answer as? CheckAnswer.New)?.let { NewFood(it.batchId, it.food.toPurchase(), id.stashId) }
 }
 
 /** The newest batch with what is left in all of them. */

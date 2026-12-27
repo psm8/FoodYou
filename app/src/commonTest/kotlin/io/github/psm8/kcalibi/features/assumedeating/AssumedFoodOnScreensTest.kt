@@ -46,6 +46,7 @@ import com.maksimowiczm.foodyou.preferences.domain.HomeCardsOrderPreference
 import com.maksimowiczm.foodyou.preferences.domain.UserPreferences
 import com.maksimowiczm.foodyou.preferences.domain.UserPreferencesRepository
 import com.maksimowiczm.foodyou.stash.application.StashService
+import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
@@ -121,7 +122,7 @@ class AssumedFoodOnScreensTest {
         homeDao.entries.value = listOf(loggedToday(first, salad(50)))
 
         AddToStashViewModel(stashService, assumedEatingService)
-            .add(Purchase(salad(300), lastChoice = UseChoice()), stashId = null)
+            .add(Purchase(salad(300), lastChoice = UseChoice()), stashId = null, BatchId())
 
         val meal = mealOnHome(first)
         assertEquals(
@@ -363,7 +364,12 @@ class AssumedFoodOnScreensTest {
                 dailyGoalService,
             )
         val state = viewModel.uiState.filterNotNull().first()
-        return PurchaseUsePlan(UseChoice(), state, mutableStateOf(UsePlanForm()))
+        return PurchaseUsePlan(
+            UseChoice(),
+            state,
+            mutableStateOf(UsePlanForm()),
+            ingredients = null,
+        )
     }
 
     private val HomeMealState.kilocalories: Double?

@@ -73,7 +73,7 @@ One purchase or preparation of a food in a **Stash**, with the date it was added
 _Avoid_: Stash item, stash entry
 
 **Dish**:
-A cooked recipe kept in a **Stash** as a **Batch** of its own, separate from its ingredients.
+A cooked recipe kept in a **Stash** as a **Batch** of its own, separate from its ingredients. Adding it can take them out of the **Stashes**, which logs nothing.
 _Avoid_: Leftovers, prepared meal
 
 **Stash priority**:
@@ -106,7 +106,7 @@ A change to the amount left in a **Batch** so that it matches the real food, wit
 _Avoid_: Adjustment
 
 **Correction reason**:
-Why the amount left in a **Batch** went down: eaten, thrown away or wrong count. Eaten is stored as a diary entry that takes the food from the **Batch**, or as a **Leftover check** when the **Batch** has a **Use plan**. The others are stored with the **Stash correction**.
+Why the amount left in a **Batch** went down: eaten, thrown away, wrong count or used in a **Dish**. Eaten is stored as a diary entry that takes the food from the **Batch**, or as a **Leftover check** when the **Batch** has a **Use plan**. The others are stored with the **Stash correction**.
 
 ### Assumed eating
 

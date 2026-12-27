@@ -8,6 +8,7 @@ import com.maksimowiczm.foodyou.common.domain.food.InitialQuantityCalculator
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.PackageQuantity
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
+import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipe
 import com.maksimowiczm.foodyou.userrecipe.domain.toSnapshot
 import io.github.psm8.kcalibi.assumedeating.Purchase
@@ -20,6 +21,10 @@ import kotlinx.serialization.Serializable
  * @property readyWeight what a whole recipe weighs once cooked, null for any other food.
  * @property useChoice how long it lasts and which meals it suits, as far as the user chose.
  * @property lastChoice what the user was shown for the rest when setting the amount.
+ * @property takesIngredients whether a dish takes its ingredients out of the stashes, null when
+ *   that was not offered.
+ * @property batchId the batch it becomes, null before it is put into a list. A list that is saved
+ *   again has the same ones, so nothing is added twice.
  */
 @Serializable
 data class FoodToAdd(
@@ -29,9 +34,17 @@ data class FoodToAdd(
     val readyWeight: Weight? = null,
     val useChoice: UseChoice = UseChoice(),
     val lastChoice: UseChoice = UseChoice(),
+    val takesIngredients: Boolean? = null,
+    val batchId: BatchId? = null,
 )
 
-internal fun FoodToAdd.toPurchase() = Purchase(snapshot, useChoice, lastChoice)
+internal fun FoodToAdd.toPurchase() = Purchase(snapshot, useChoice, lastChoice, takesIngredients)
+
+/** The dishes among the foods that take their ingredients out of the stashes. */
+internal fun List<FoodToAdd>.dishes(): List<MeasuredFoodSnapshot> = filter {
+    it.takesIngredients == true
+}
+    .map { it.snapshot }
 
 /**
  * Starts with one package when the size is known, because that is how food is bought. For a recipe

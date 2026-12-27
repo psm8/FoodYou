@@ -3,6 +3,7 @@ package com.maksimowiczm.foodyou.features.stash
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.maksimowiczm.foodyou.stash.application.StashService
+import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import io.github.psm8.kcalibi.assumedeating.Purchase
@@ -31,12 +32,14 @@ class AddToStashViewModel(
     private val eventChannel = Channel<Unit>()
     val addedUiEvent = eventChannel.receiveAsFlow()
 
-    fun add(purchase: Purchase, stashId: StashId?) {
+    /** Adds the food once, also when it is confirmed again with the same [id]. */
+    fun add(purchase: Purchase, stashId: StashId?, id: BatchId) {
         viewModelScope.launch {
             assumedEatingService.addFoods(
                 purchases = listOf(purchase),
                 stashId = stashId,
                 addedAt = Clock.System.now(),
+                ids = listOf(id),
             )
             eventChannel.send(Unit)
         }
