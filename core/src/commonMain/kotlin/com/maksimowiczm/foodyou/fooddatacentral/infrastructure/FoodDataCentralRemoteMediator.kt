@@ -5,7 +5,9 @@ import androidx.paging.LoadType
 import androidx.paging.PagingState
 import androidx.paging.RemoteMediator
 import co.touchlab.kermit.Logger
+import com.maksimowiczm.foodyou.common.Result
 import com.maksimowiczm.foodyou.common.domain.search.SearchQuery
+import com.maksimowiczm.foodyou.common.getOrThrow
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralApiError
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralProduct
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralSearchParameters.DataType
@@ -24,7 +26,7 @@ internal class FoodDataCentralRemoteMediator(
     database: FoodDataCentralDatabase,
     private val remote: FoodDataCentralRemoteDataSource,
     private val mapper: FoodDataCentralProductMapper,
-    private val apiKey: String?,
+    private val apiKey: Result<String?, FoodDataCentralApiError>,
     private val pageSize: Int,
     private val dataTypes: Set<DataType>?,
     logger: Logger,
@@ -57,7 +59,7 @@ internal class FoodDataCentralRemoteMediator(
                                 }
 
                                 val response =
-                                    remote.getProduct(query.fdcId, apiKey).getOrElse {
+                                    remote.getProduct(query.fdcId, apiKey.getOrThrow()).getOrElse {
                                         return if (it is FoodDataCentralApiError.ProductNotFound)
                                             MediatorResult.Success(endOfPaginationReached = true)
                                         else MediatorResult.Error(it)
@@ -84,7 +86,7 @@ internal class FoodDataCentralRemoteMediator(
                 remote.queryProducts(
                     query = query.query,
                     page = page,
-                    apiKey = apiKey,
+                    apiKey = apiKey.getOrThrow(),
                     pageSize = pageSize,
                     dataTypes = dataTypeFilters,
                 )
