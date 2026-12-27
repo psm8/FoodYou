@@ -20,6 +20,7 @@ import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.event.InMemoryEventNotifier
 import com.maksimowiczm.foodyou.features.stash.FakeBatchRepository
 import com.maksimowiczm.foodyou.features.stash.FakeEventStore
+import com.maksimowiczm.foodyou.features.stash.addFoods
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCompositionRepository

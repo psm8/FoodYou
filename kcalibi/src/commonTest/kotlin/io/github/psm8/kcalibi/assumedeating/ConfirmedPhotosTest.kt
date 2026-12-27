@@ -142,36 +142,38 @@ class ConfirmedPhotosTest {
     }
 
     @Test
-    fun appKilledAfterTheFirstWrite_savingAgainLosesAndRepeatsNothing() = fixture.runPhotoTest {
-        addHam(500.0)
-        val cheese = food("Cheese", grams(100.0))
-        service.addFoods(
-            listOf(Purchase(cheese, aWeekOfDinners, UseChoice())),
-            stashId = null,
-            mondayAt8,
-        )
-        val list =
-            arrayOf(
-                new(300.0),
-                left(120.0),
-                eaten(30.0),
-                ConfirmedPhoto.ThrownAway(
-                    FoodDiaryEntryId(),
-                    home(),
-                    cheese.copy(quantity = grams(40.0)),
-                ),
+    fun appKilledRightAfterTheWrite_restoringAndSavingAgainLosesAndRepeatsNothing() =
+        fixture.runPhotoTest {
+            addHam(500.0)
+            val cheese = food("Cheese", grams(100.0))
+            service.addFoods(
+                listOf(Purchase(cheese, aWeekOfDinners, UseChoice())),
+                stashId = null,
+                mondayAt8,
             )
-        eventStore.isKilledAfterWrite = true
-        assertFailsWith<IllegalStateException> { save(*list) }
+            val list =
+                arrayOf(
+                    new(300.0),
+                    left(120.0),
+                    eaten(30.0),
+                    ConfirmedPhoto.ThrownAway(
+                        FoodDiaryEntryId(),
+                        home(),
+                        cheese.copy(quantity = grams(40.0)),
+                    ),
+                )
+            eventStore.isKilledAfterWrite = true
+            assertFailsWith<IllegalStateException> { save(*list) }
 
-        val reopened = fixture.reopened()
-        with(reopened) { it.connectDiary() }
-        repeat(2) { reopened.save(*list) }
-        it.testScheduler.runCurrent()
+            val reopened = fixture.reopened()
+            with(reopened) { it.connectDiary() }
+            reopened.service.restoreSavedFood(list.map { photo -> photo.id })
+            repeat(2) { reopened.save(*list) }
+            it.testScheduler.runCurrent()
 
-        assertEquals(listOf(60, 120, 300), reopened.gramsLeft().sorted())
-        assertEquals(380, loggedByDay().sumOf { it.second })
-    }
+            assertEquals(listOf(60, 120, 300), reopened.gramsLeft().sorted())
+            assertEquals(380, loggedByDay().sumOf { it.second })
+        }
 
     @Test
     fun soupEatenAndLeftInOneList_nextMealGetsTheRestInAnyOrder() {

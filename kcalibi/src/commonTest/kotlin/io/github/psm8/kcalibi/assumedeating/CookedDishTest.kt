@@ -210,11 +210,11 @@ class CookedDishTest {
             val id = BatchId()
             fixture.eventStore.isKilledAfterWrite = true
             assertFailsWith<IllegalStateException> {
-                fixture.cook(stew, wednesdayAt12, ids = listOf(id))
+                fixture.cook(stew, wednesdayAt12, id = id)
             }
 
             val reopened = fixture.reopened()
-            repeat(2) { reopened.cook(stew, wednesdayAt12, ids = listOf(id)) }
+            repeat(2) { reopened.cook(stew, wednesdayAt12, id = id) }
 
             assertEquals(listOf("Pasta" to 900, "Recipe" to 800), reopened.leftByName())
             assertEquals(900, reopened.pastaByDay().sumOf { it.second })
@@ -290,6 +290,23 @@ class CookedDishTest {
             }
         }
     }
+
+    @Test
+    fun appKilledRightAfterSavingAPhotoOfADish_restoringTheListFindsTheDish() =
+        fixture.runConnectedTest {
+            fixture.add(pasta(1000.0), oneDinner, mondayAt17)
+            val photo =
+                ConfirmedPhoto.New(FoodDiaryEntryId(), null, purchase(stew, oneDinner, true))
+            fixture.eventStore.isKilledAfterWrite = true
+            assertFailsWith<IllegalStateException> {
+                fixture.service.savePhotos(listOf(photo), wednesdayAt17, isTracked = true)
+            }
+
+            val reopened = fixture.reopened()
+            repeat(2) { reopened.service.restoreSavedFood(listOf(photo.id)) }
+
+            assertEquals(listOf("Pasta" to 500, "Recipe" to 800), reopened.leftByName())
+        }
 
     @Test
     fun dishAndNewPastaInOnePhotoList_dishTakesOnlyTheOldPasta() = fixture.runConnectedTest {
@@ -387,8 +404,8 @@ class CookedDishTest {
         at: Instant,
         choice: UseChoice = oneDinner,
         takesIngredients: Boolean = true,
-        ids: List<BatchId> = listOf(BatchId()),
-    ) = service.addFoods(listOf(purchase(dish, choice, takesIngredients)), null, at, ids)
+        id: BatchId = BatchId(),
+    ) = service.addFoods(listOf(NewFood(id, purchase(dish, choice, takesIngredients), null)), at)
 
     private suspend fun pastaLeft(grams: Double) =
         FoodCheck(

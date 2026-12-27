@@ -6,7 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.takingIngredients
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.toPurchase
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.toNewFood
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
@@ -18,8 +18,10 @@ import com.maksimowiczm.foodyou.shared.ui.saveable.savedState
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchId
+import com.maksimowiczm.foodyou.stash.domain.EntryStashes
 import com.maksimowiczm.foodyou.stash.domain.Stash
 import com.maksimowiczm.foodyou.stash.domain.StashId
+import com.maksimowiczm.foodyou.stash.domain.cook
 import com.maksimowiczm.foodyou.stash.domain.food
 import com.maksimowiczm.foodyou.stash.domain.withWeight
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
@@ -60,8 +62,8 @@ internal sealed interface CheckAnswer {
 @Serializable internal data class FoodAnswer(val id: StashFoodId, val answer: CheckAnswer)
 
 /**
- * @property expected the food with everything the stash should have of it, in the unit of the
- *   newest batch.
+ * @property expected the food with everything the stash should have of it after the new dishes in
+ *   the list took their ingredients, in the unit of the newest batch.
  * @property answer null while the food is not checked.
  * @property cookedBefore the new dishes in the list that take their ingredients out before this
  *   one.
@@ -105,11 +107,16 @@ internal class LeftoverCheckViewModel(
                 answers,
             ) { stashes, batches, usePlans, chosenStashId, answers ->
                 val stash = stashes.find { it.id == chosenStashId } ?: stashes.firstOrNull()
+                val left =
+                    EntryStashes(stashes, batches, released = emptySet())
+                        .cook(answers.takingIngredients())
+                        .after
+                        .batches
                 LeftoverCheckUiState(
                     stashes = stashes,
                     stashId = stash?.id,
                     foods =
-                        batches
+                        left
                             .filter { it.stashId == stash?.id }
                             .groupBy { StashFoodId(it.stashId, it.snapshot.id.food) }
                             .map { (id, ofFood) ->
@@ -120,10 +127,7 @@ internal class LeftoverCheckViewModel(
                                     isAssumed = ofFood.any { it.id in usePlans },
                                     answer = answers.find { it.id == id }?.answer,
                                     cookedBefore =
-                                        answers
-                                            .takeWhile { it.id != id }
-                                            .mapNotNull { (it.answer as? CheckAnswer.New)?.food }
-                                            .takingIngredients(),
+                                        answers.takeWhile { it.id != id }.takingIngredients(),
                                 )
                             }
                             .sortedByDescending { it.isAssumed },
@@ -152,10 +156,17 @@ internal class LeftoverCheckViewModel(
         else answers.map { if (it.id == id) changed else it }
     }
 
-    /** Says that [left] is what remains of the [food]. */
+    /**
+     * Says that [left] is what remains of the [food]. The amount the list shows means that nothing
+     * was eaten, so it follows when a dish in the list changes. Another one is taken literally.
+     */
     fun answerAmount(food: FoodToCheck, left: FoodSnapshotQuantity, isThrownAway: Boolean) {
-        val exact = left.asAllOfOrNull(food.expected.quantity) ?: left
-        answer(food.id, CheckAnswer.Left(FoodLeft.Amount(exact), isThrownAway))
+        val isEverything = left.asAllOfOrNull(food.expected.quantity) != null
+        answer(
+            food.id,
+            if (isEverything) CheckAnswer.Left(FoodLeft.Everything, isThrownAway = false)
+            else CheckAnswer.Left(FoodLeft.Amount(left), isThrownAway),
+        )
     }
 
     /** Says that the [purchase] is not a leftover of the [food] but was bought again. */
@@ -210,6 +221,11 @@ internal class LeftoverCheckViewModel(
     }
 }
 
+private fun List<FoodAnswer>.takingIngredients(): List<MeasuredFoodSnapshot> {
+    val newFoods = mapNotNull { (it.answer as? CheckAnswer.New)?.food }
+    return newFoods.takingIngredients()
+}
+
 private fun List<FoodAnswer>.toChecks(): List<FoodCheck> = mapNotNull { (id, answer) ->
     (answer as? CheckAnswer.Left)?.let { (left, isThrownAway) ->
         FoodCheck(id.stashId, id.food, left, isThrownAway)
@@ -217,9 +233,7 @@ private fun List<FoodAnswer>.toChecks(): List<FoodCheck> = mapNotNull { (id, ans
 }
 
 private fun List<FoodAnswer>.toNewFoods(): List<NewFood> = mapNotNull { (id, answer) ->
-    (answer as? CheckAnswer.New)?.food?.let {
-        NewFood(checkNotNull(it.batchId), it.toPurchase(), id.stashId)
-    }
+    (answer as? CheckAnswer.New)?.food?.toNewFood(id.stashId)
 }
 
 /** The newest batch with what is left in all of them. */

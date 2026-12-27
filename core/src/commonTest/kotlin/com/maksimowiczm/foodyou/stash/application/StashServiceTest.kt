@@ -9,6 +9,7 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.FakeBatchRepository
 import com.maksimowiczm.foodyou.stash.FakeEventStore
+import com.maksimowiczm.foodyou.stash.addFoods
 import com.maksimowiczm.foodyou.stash.bread
 import com.maksimowiczm.foodyou.stash.domain.BatchRepository
 import com.maksimowiczm.foodyou.stash.domain.BatchState

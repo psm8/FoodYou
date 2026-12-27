@@ -34,6 +34,7 @@ import com.maksimowiczm.foodyou.features.stash.AddToStashViewModel
 import com.maksimowiczm.foodyou.features.stash.FakeBatchRepository
 import com.maksimowiczm.foodyou.features.stash.FakeEventStore
 import com.maksimowiczm.foodyou.features.stash.StashListViewModel
+import com.maksimowiczm.foodyou.features.stash.addFoods
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.application.QuickFoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.domain.QuickFoodDiaryEntryId

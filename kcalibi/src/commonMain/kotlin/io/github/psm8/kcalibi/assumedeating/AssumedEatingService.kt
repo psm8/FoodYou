@@ -60,6 +60,8 @@ data class Purchase(
 /** A [purchase] with the [id] its batch gets, so that adding it can be repeated. */
 data class NewFood(val id: BatchId, val purchase: Purchase, val stashId: StashId?)
 
+private fun NewFood.toNewBatch() = NewBatch(id, purchase.food, stashId, purchase.takesIngredients)
+
 class AssumedEatingService(
     private val eventStore: EventStore,
     private val eventNotifier: EventNotifier,
@@ -69,25 +71,13 @@ class AssumedEatingService(
     private val foodDiaryService: FoodDiaryService,
 ) {
     /**
-     * Adds foods to a stash like [StashService.addFoods] and assumes them eaten. The batches, their
-     * use plans and the choices to remember are stored in one write: a batch left without a plan
-     * would never count as eaten. So is what dishes take out of the stashes. A food whose id in
-     * [ids] was added before is left out.
+     * Adds [foods] like [StashService.addFoods] and assumes them eaten. The batches, their use
+     * plans and the choices to remember are stored in one write: a batch left without a plan would
+     * never count as eaten. So is what dishes take out of the stashes. A food added before is left
+     * out.
      */
-    suspend fun addFoods(
-        purchases: List<Purchase>,
-        stashId: StashId?,
-        addedAt: Instant,
-        ids: List<BatchId> = purchases.map { BatchId() },
-    ) = keepRunning {
-        val foods = ids.zip(purchases) { id, purchase -> NewFood(id, purchase, stashId) }
-        stashService.addFoods(
-            snapshots = purchases.map { it.food },
-            stashId = stashId,
-            addedAt = addedAt,
-            ids = ids,
-            takingIngredients = foods.filter { it.purchase.takesIngredients }.map { it.id }.toSet(),
-        ) { added ->
+    suspend fun addFoods(foods: List<NewFood>, addedAt: Instant) = keepRunning {
+        stashService.addFoods(foods.map { it.toNewBatch() }, addedAt) { added ->
             plan(foods.filter { it.id in added.ids }, addedAt) +
                 added.usedInDishes.map { (id, weight) ->
                     usePlanDecider.forStream(usePlanStream(id), useInDish(id, addedAt, weight))
@@ -192,39 +182,40 @@ class AssumedEatingService(
      * then food eaten in a chosen meal, then the rest is compared with what is left. New food is
      * never part of that. So no photo counts for another one of the same food.
      *
-     * Everything but other new food is stored in one write, and that follows one by one: a new
-     * batch is not found again when the app is killed before the read model has it. All of them
-     * store which photos they came from, and photos saved before are left out, even if they mean
-     * something else now. So saving can be repeated after it was interrupted. What is gone is
-     * logged as in [checkFoods].
+     * Everything is stored in one write, also which photos it came from. Photos saved before are
+     * left out, even if they mean something else now. So saving can be repeated after it was
+     * interrupted. What is gone is logged as in [checkFoods].
      */
     suspend fun savePhotos(photos: List<ConfirmedPhoto>, at: Instant, isTracked: Boolean) =
         keepRunning {
             val saved = savedPhotos(photos.map { it.id })
             val unsaved = photos.filterNot { it.id in saved }
-            val (together, later) =
-                unsaved.partition { it !is ConfirmedPhoto.New || it.purchase.takesIngredients }
-            if (together.isNotEmpty()) savePhotosTogether(together, at, isTracked)
-            later.forEach { savePhotosTogether(listOf(it), at, isTracked) }
+            if (unsaved.isNotEmpty())
+                saveChecks(
+                    at,
+                    isTracked,
+                    eatenBefore = unsaved.filterIsInstance<ConfirmedPhoto.Eaten>().map { it.entry },
+                    alongside = unsaved.map { markSaved(it.id) },
+                    newFoods =
+                        unsaved.filterIsInstance<ConfirmedPhoto.New>().map {
+                            NewFood(newBatchId(it.id), it.purchase, it.stashId)
+                        },
+                ) { batches, meals, now ->
+                    checkPhotos(unsaved, batches, meals, now, TimeZone.currentSystemDefault())
+                }
         }
 
-    private suspend fun savePhotosTogether(
-        photos: List<ConfirmedPhoto>,
-        at: Instant,
-        isTracked: Boolean,
-    ) =
-        saveChecks(
-            at,
-            isTracked,
-            eatenBefore = photos.filterIsInstance<ConfirmedPhoto.Eaten>().map { it.entry },
-            alongside = photos.map { markSaved(it.id) },
-            newFoods =
-                photos.filterIsInstance<ConfirmedPhoto.New>().map {
-                    NewFood(BatchId(), it.purchase, it.stashId)
-                },
-        ) { batches, meals, now ->
-            checkPhotos(photos, batches, meals, now, TimeZone.currentSystemDefault())
-        }
+    /** The batch that new food on the photo with this [id] becomes. */
+    private fun newBatchId(id: FoodDiaryEntryId) = BatchId(id.id)
+
+    /**
+     * Brings new food of the photos with these [ids] into the stash list, for when the app was
+     * killed right after it was saved. Call it when a list of photos is restored: the saved ones
+     * are not saved again.
+     */
+    suspend fun restoreSavedFood(ids: List<FoodDiaryEntryId>) = keepRunning {
+        stashService.restoreBatches(ids.map(::newBatchId))
+    }
 
     /** Which photos with these [ids] are saved. Saving them again changes nothing. */
     suspend fun savedPhotos(ids: List<FoodDiaryEntryId>): Set<FoodDiaryEntryId> =
@@ -271,10 +262,7 @@ class AssumedEatingService(
         val mealPlan = checkNotNull(mealPlanService.observe().first())
         val timeZone = TimeZone.currentSystemDefault()
 
-        val newBatches = newFoods.map { (id, purchase, stashId) ->
-            NewBatch(id, purchase.food, stashId, purchase.takesIngredients)
-        }
-
+        val newBatches = newFoods.map { it.toNewBatch() }
         stashService.checkBatches(foodDiaryService::creationOf, eatenBefore, newBatches, at) {
             batches,
             added ->

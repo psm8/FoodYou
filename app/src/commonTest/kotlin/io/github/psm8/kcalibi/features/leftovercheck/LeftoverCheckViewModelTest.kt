@@ -19,6 +19,7 @@ import com.maksimowiczm.foodyou.common.event.InMemoryEventNotifier
 import com.maksimowiczm.foodyou.features.diary.NoReferences
 import com.maksimowiczm.foodyou.features.stash.FakeBatchRepository
 import com.maksimowiczm.foodyou.features.stash.FakeEventStore
+import com.maksimowiczm.foodyou.features.stash.addFoods
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCreatedEntryEvent
 import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
@@ -152,6 +153,31 @@ class LeftoverCheckViewModelTest {
     }
 
     @Test
+    fun pastaConfirmedAsShownNextToANewStew_isWhatTheStewLeavesUntilItIsGone() = runCheckTest {
+        val viewModel = viewModelWithNewStew()
+        assertEquals(food("Pasta", 500), viewModel.row("Pasta").expected)
+
+        viewModel.answerAmount(viewModel.row("Pasta"), grams(500), isThrownAway = false)
+        viewModel.clearAnswer(viewModel.stew().id)
+        assertEquals(food("Pasta", 1000), viewModel.row("Pasta").expected)
+        viewModel.save(isTracked = true)
+        viewModel.savedUiEvent.first()
+
+        assertEquals(emptyList(), logged())
+        assertEquals(listOf(grams(1000), grams(100)), amountsLeft())
+    }
+
+    @Test
+    fun pasta_stewDeclinesItsIngredients_isShownInFullAgain() = runCheckTest {
+        val viewModel = viewModelWithNewStew()
+        val stew = (viewModel.stew().answer as CheckAnswer.New).food.toPurchase()
+
+        viewModel.answerNew(viewModel.stew(), stew.copy(takesIngredients = false))
+
+        assertEquals(food("Pasta", 1000), viewModel.row("Pasta").expected)
+    }
+
+    @Test
     fun answerNew_changed_keepsItsPlaceAmongTheDishes() = runCheckTest {
         val viewModel = viewModelWithNewStew()
         val stew = viewModel.stew()
@@ -251,7 +277,7 @@ class LeftoverCheckViewModelTest {
     }
 
     @Test
-    fun answerAmount_shownRestOfAThird_isAllThereIs() = runCheckTest {
+    fun answerAmount_shownRestOfAThird_countsAsNothingEaten() = runCheckTest {
         fun packages(count: Double) =
             FoodSnapshotQuantity.Package(count, null, 500.grams.toAbsoluteQuantity())
         add(food("Ham", 0).copy(quantity = packages(1.0 / 3)))
@@ -260,7 +286,7 @@ class LeftoverCheckViewModelTest {
         viewModel.answerAmount(viewModel.row("Ham"), packages(0.33), isThrownAway = false)
 
         assertEquals(
-            CheckAnswer.Left(FoodLeft.Amount(packages(1.0 / 3)), isThrownAway = false),
+            CheckAnswer.Left(FoodLeft.Everything, isThrownAway = false),
             viewModel.row("Ham").answer,
         )
     }

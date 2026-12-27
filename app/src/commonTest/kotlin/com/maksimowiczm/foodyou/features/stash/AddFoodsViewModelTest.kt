@@ -38,6 +38,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
@@ -53,6 +54,11 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 
 class AddFoodsViewModelTest {
     private val stashId = StashId()
@@ -246,6 +252,22 @@ class AddFoodsViewModelTest {
         restored.save(stashId)
 
         assertEquals(listOf(measured(milk, 100), measured(bread, 200)), eventStore.addedFoods())
+    }
+
+    @Test
+    fun save_listStoredBeforeFoodsHadBatchIds_addsItOnce() = runTest {
+        viewModel().add(milk, grams = 100)
+        val stored = Json.parseToJsonElement(savedState.get<String>("foods_to_add")!!).jsonArray
+        val old = JsonArray(stored.map { JsonObject(it.jsonObject - "batchId") }).toString()
+        assertNotEquals(stored.toString(), old)
+
+        val restoredState = SavedStateHandle(mapOf("foods_to_add" to old))
+        val restored = viewModel(restoredState)
+        val beforeSaving = restoredState.keys().associateWith { restoredState.get<Any>(it) }
+        restored.save(stashId)
+        viewModel(SavedStateHandle(beforeSaving)).save(stashId)
+
+        assertEquals(listOf(measured(milk, 100)), eventStore.addedFoods())
     }
 
     @Test

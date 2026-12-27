@@ -6,6 +6,7 @@ import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.assumedeating.NewFood
 import io.github.psm8.kcalibi.assumedeating.Purchase
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
@@ -36,10 +37,8 @@ class AddToStashViewModel(
     fun add(purchase: Purchase, stashId: StashId?, id: BatchId) {
         viewModelScope.launch {
             assumedEatingService.addFoods(
-                purchases = listOf(purchase),
-                stashId = stashId,
+                foods = listOf(NewFood(id, purchase, stashId)),
                 addedAt = Clock.System.now(),
-                ids = listOf(id),
             )
             eventChannel.send(Unit)
         }

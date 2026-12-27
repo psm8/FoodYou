@@ -6,6 +6,7 @@ import com.maksimowiczm.foodyou.common.domain.food.forceWeight
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.domain.milliliters
 import com.maksimowiczm.foodyou.stash.StashFixture
+import com.maksimowiczm.foodyou.stash.addFoods
 import com.maksimowiczm.foodyou.stash.bread
 import com.maksimowiczm.foodyou.stash.cheese
 import com.maksimowiczm.foodyou.stash.domain.BatchAmountCorrectedEvent
@@ -126,15 +127,10 @@ class CookDishTest {
     @Test
     fun breadBoughtInTheSameList_isNotUsed() = runStashTest {
         add(bread(100.0))
-        val ids = listOf(BatchId(), BatchId())
+        val new = NewBatch(BatchId(), bread(1000.0), stashId = null, takesIngredients = false)
+        val dish = NewBatch(BatchId(), toast(300.0), stashId = null, takesIngredients = true)
 
-        stash.addFoods(
-            listOf(bread(1000.0), toast(300.0)),
-            stashId = null,
-            friday,
-            ids,
-            takingIngredients = setOf(ids[1]),
-        )
+        stash.addFoods(listOf(new, dish), addedAt = friday)
 
         assertEquals(listOf(1000, 300), gramsLeft())
     }
@@ -144,7 +140,7 @@ class CookDishTest {
         add(bread(1000.0))
         val id = BatchId()
 
-        repeat(2) { cook(toast(300.0), ids = listOf(id)) }
+        repeat(2) { cook(toast(300.0), id = id) }
 
         assertEquals(listOf(800, 300), gramsLeft())
     }
@@ -193,14 +189,11 @@ class CookDishTest {
     private suspend fun StashFixture.cook(
         vararg dishes: MeasuredFoodSnapshot,
         stashId: StashId? = null,
-        ids: List<BatchId> = dishes.map { BatchId() },
+        id: BatchId? = null,
     ) =
         stash.addFoods(
-            dishes.toList(),
-            stashId,
+            dishes.map { NewBatch(id ?: BatchId(), it, stashId, takesIngredients = true) },
             addedAt = friday,
-            ids,
-            takingIngredients = ids.toSet(),
         )
 
     private suspend fun StashFixture.gramsLeft() = leftByStash().map { it.second }

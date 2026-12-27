@@ -9,8 +9,10 @@ import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.PackageQuantity
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.stash.domain.BatchId
+import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipe
 import com.maksimowiczm.foodyou.userrecipe.domain.toSnapshot
+import io.github.psm8.kcalibi.assumedeating.NewFood
 import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.UseChoice
 import kotlinx.serialization.Serializable
@@ -40,6 +42,10 @@ data class FoodToAdd(
 
 internal fun FoodToAdd.toPurchase() =
     Purchase(snapshot, useChoice, lastChoice, takesIngredients == true)
+
+/** Only for a food that was put into a list, because its batch has an ID since then. */
+internal fun FoodToAdd.toNewFood(stashId: StashId?) =
+    NewFood(checkNotNull(batchId), toPurchase(), stashId)
 
 /** The foods whose ingredients are taken out of the stashes. */
 internal fun List<FoodToAdd>.takingIngredients(): List<MeasuredFoodSnapshot> = map {

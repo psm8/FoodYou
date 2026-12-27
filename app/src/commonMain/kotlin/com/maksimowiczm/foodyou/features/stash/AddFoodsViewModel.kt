@@ -6,7 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.scannedFoodId
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.takingIngredients
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.toPurchase
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.toNewFood
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
@@ -59,7 +59,11 @@ internal class AddFoodsViewModel(
             )
 
     val foods: StateFlow<List<FoodToAdd>>
-        field = savedState(savedStateHandle, FOODS_KEY, emptyList<FoodToAdd>())
+        field =
+            savedState(savedStateHandle, FOODS_KEY, emptyList<FoodToAdd>()).apply {
+                // A list stored by an older version of the app has none.
+                update { foods -> foods.map { it.copy(batchId = it.batchId ?: BatchId()) } }
+            }
 
     val openFood: StateFlow<OpenFood?>
         field = savedState<OpenFood?>(savedStateHandle, OPEN_FOOD_KEY, null)
@@ -156,10 +160,8 @@ internal class AddFoodsViewModel(
 
         viewModelScope.launch {
             assumedEatingService.addFoods(
-                purchases = foods.value.map { it.toPurchase() },
-                stashId = stashId,
+                foods = foods.value.map { it.toNewFood(stashId) },
                 addedAt = Clock.System.now(),
-                ids = foods.value.map { checkNotNull(it.batchId) },
             )
             foods.value = emptyList()
             eventChannel.send(AddFoodsUiEvent.Saved)

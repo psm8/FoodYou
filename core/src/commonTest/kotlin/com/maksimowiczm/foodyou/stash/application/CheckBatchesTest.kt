@@ -7,6 +7,7 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.stash.StashFixture
+import com.maksimowiczm.foodyou.stash.addFoods
 import com.maksimowiczm.foodyou.stash.bread
 import com.maksimowiczm.foodyou.stash.cheese
 import com.maksimowiczm.foodyou.stash.domain.BatchCheck
@@ -158,9 +159,9 @@ class CheckBatchesTest {
     @Test
     fun addFoods_sameIdsAgain_addsThemOnce() = runStashTest {
         val ids = listOf(BatchId(), BatchId())
-        val foods = listOf(bread(100.0), cheese(200.0))
+        val foods = listOf(new(bread(100.0), ids[0]), new(cheese(200.0), ids[1]))
 
-        repeat(2) { stash.addFoods(foods, stashId = null, addedAt = monday, ids = ids) }
+        repeat(2) { stash.addFoods(foods, addedAt = monday) }
 
         assertEquals(ids, batches().map { it.id })
         assertEquals(1, eventStore.storedAtOnce.size)
@@ -168,18 +169,16 @@ class CheckBatchesTest {
 
     @Test
     fun addFoods_onlySomeIdsAddedBefore_addsTheOthers() = runStashTest {
-        val known = BatchId()
-        stash.addFoods(listOf(bread(100.0)), stashId = null, addedAt = monday, ids = listOf(known))
+        val known = new(bread(100.0))
+        stash.addFoods(listOf(known), addedAt = monday)
 
-        stash.addFoods(
-            listOf(bread(100.0), cheese(200.0)),
-            stashId = null,
-            addedAt = monday,
-            ids = listOf(known, BatchId()),
-        )
+        stash.addFoods(listOf(known, new(cheese(200.0))), addedAt = monday)
 
         assertEquals(listOf(weight(100.0), weight(200.0)), left())
     }
+
+    private fun new(food: MeasuredFoodSnapshot, id: BatchId = BatchId()) =
+        NewBatch(id, food, stashId = null, takesIngredients = false)
 
     private suspend fun StashFixture.check(
         batch: Int,

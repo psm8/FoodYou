@@ -3,7 +3,6 @@ package com.maksimowiczm.foodyou.stash.application
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
-import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.TrackedFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.event.EventNotifier
@@ -158,29 +157,20 @@ class StashService(
     }
 
     /**
-     * Adds each food as a new batch to the stash with [stashId], or to the first stash when it is
-     * null or deleted. Creates a stash named "Home" when there is none. Adds nothing when one is
-     * rejected.
+     * Adds the [batches] to their stashes, or to the first stash when that is null or deleted.
+     * Creates a stash named "Home" when there is none. Adds nothing when one is rejected.
      *
-     * A food whose id in [ids] was added before is left out, so that adding a list can be repeated.
+     * A batch added before is left out, so that adding a list can be repeated.
      *
-     * The ingredients of the foods in [takingIngredients] are taken out of the stashes as [cook]
-     * does. [alongside] can give more commands for the added foods. All of it is stored in one
-     * write.
+     * The ingredients of those that take them are taken out of the stashes as [cook] does.
+     * [alongside] can give more commands for the added batches. All of it is stored in one write.
      */
     suspend fun addFoods(
-        snapshots: List<MeasuredFoodSnapshot>,
-        stashId: StashId?,
+        batches: List<NewBatch>,
         addedAt: Instant,
-        ids: List<BatchId> = snapshots.map { BatchId() },
-        takingIngredients: Set<BatchId> = emptySet(),
         alongside: (AddedFoods) -> List<StreamCommand> = { emptyList() },
     ) {
         runCommand {
-            val batches =
-                ids.zip(snapshots) { id, food ->
-                    NewBatch(id, food, stashId, takesIngredients = id in takingIngredients)
-                }
             val added = withoutKnown(batches)
             if (added.isEmpty()) return@runCommand
 
@@ -195,6 +185,14 @@ class StashService(
                     alongside(AddedFoods(added.map { it.id }.toSet(), used))
             )
         }
+    }
+
+    /**
+     * Brings the batches with these [ids] into the read model, for when the app was killed before
+     * they reached it. Ids of no batch are ignored.
+     */
+    suspend fun restoreBatches(ids: List<BatchId>) = runCommand {
+        ids.forEach { projection.refresh(batchStream(it)) }
     }
 
     /** The app can have been killed before a known batch reached the read model. */

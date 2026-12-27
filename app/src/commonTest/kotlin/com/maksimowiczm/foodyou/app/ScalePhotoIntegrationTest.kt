@@ -27,6 +27,7 @@ import com.maksimowiczm.foodyou.features.photologging.PhotoReading
 import com.maksimowiczm.foodyou.features.photologging.ScalePhotoUiEvent
 import com.maksimowiczm.foodyou.features.photologging.ScalePhotoViewModel
 import com.maksimowiczm.foodyou.features.photologging.credentials
+import com.maksimowiczm.foodyou.features.stash.addFoods
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId

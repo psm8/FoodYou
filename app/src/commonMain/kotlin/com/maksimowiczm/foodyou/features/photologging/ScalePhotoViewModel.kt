@@ -211,6 +211,8 @@ internal class ScalePhotoViewModel(
             .launchIn(viewModelScope)
 
     init {
+        val restored = openPhotos().map { it.id }
+        viewModelScope.launch { assumedEatingService.restoreSavedFood(restored) }
         openPhotos().filter { it.reading == PhotoReading.InProgress }.forEach { readPhoto(it.id) }
     }
 
