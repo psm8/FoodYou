@@ -1,11 +1,11 @@
 package com.maksimowiczm.foodyou.stash.application
 
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
-import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.stash.domain.StashSource
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
+
+/** @property source where the entry takes its food from, or automatically when it is null. */
+data class NewDiaryEntry(val command: FoodDiaryEntryCommand.Create, val source: StashSource?)
 
 /** Creates a diary entry that takes its food from [source], or automatically when it is null. */
 suspend fun createDiaryEntry(
@@ -13,18 +13,16 @@ suspend fun createDiaryEntry(
     source: StashSource?,
     foodDiaryService: FoodDiaryService,
     stashService: StashService,
-) {
-    val entry =
-        FoodDiaryEntry(
-            id = command.id,
-            profileIds = command.profileIds,
-            snapshot = command.snapshot,
-            timestamp = command.entryTimestamp,
-            mealId = command.mealId,
-        )
-    // Leaving the screen must not store the source without the entry.
-    withContext(NonCancellable) {
-        stashService.chooseSource(entry, source)
-        foodDiaryService.handle(entry.id, command)
-    }
-}
+) =
+    createDiaryEntries(
+        listOf(NewDiaryEntry(command, source)),
+        foodDiaryService,
+        stashService,
+    )
+
+/** Creates all [entries] or none. They take their food from the stashes in this order. */
+suspend fun createDiaryEntries(
+    entries: List<NewDiaryEntry>,
+    foodDiaryService: FoodDiaryService,
+    stashService: StashService,
+) = stashService.createDiaryEntries(entries, foodDiaryService::creationOf)

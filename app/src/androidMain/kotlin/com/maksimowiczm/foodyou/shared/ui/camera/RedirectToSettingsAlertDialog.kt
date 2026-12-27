@@ -1,4 +1,4 @@
-package com.maksimowiczm.foodyou.shared.ui.barcodescanner
+package com.maksimowiczm.foodyou.shared.ui.camera
 
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -11,6 +11,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun RedirectToSettingsAlertDialog(
+    text: String,
     onDismissRequest: () -> Unit,
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
@@ -29,12 +30,6 @@ internal fun RedirectToSettingsAlertDialog(
             }
         },
         title = { Text(stringResource(Res.string.headline_permission_required)) },
-        text = {
-            Text(
-                stringResource(
-                    Res.string.neutral_barcode_scanner_camera_request_redirect_to_settings
-                )
-            )
-        },
+        text = { Text(text) },
     )
 }

@@ -6,6 +6,7 @@ import androidx.sqlite.execSQL
 import com.maksimowiczm.foodyou.app.infrastructure.room.ReadModelDatabase
 import com.maksimowiczm.foodyou.app.infrastructure.room.ReadModelDatabase.Companion.buildDatabase
 import com.maksimowiczm.foodyou.capabilities.foodbrowsing.userfood.SearchDao
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAddLoader
 import com.maksimowiczm.foodyou.common.domain.DeleteStrategy
 import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
@@ -20,7 +21,6 @@ import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.toQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.getOrNull
-import com.maksimowiczm.foodyou.features.stash.FoodToAddLoader
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId

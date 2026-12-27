@@ -1,6 +1,7 @@
 package com.maksimowiczm.foodyou.features.stash
 
 import androidx.lifecycle.SavedStateHandle
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId

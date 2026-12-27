@@ -1,8 +1,10 @@
 package com.maksimowiczm.foodyou.features.userrecipe
 
 import com.maksimowiczm.foodyou.common.domain.Language
+import com.maksimowiczm.foodyou.common.domain.Weight
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.shared.ui.utility.FoodNameSelector
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.readBytes
@@ -15,6 +17,7 @@ class RecipeFormTransformer(private val foodNameSelector: FoodNameSelector) {
         val imageBytes: ByteArray?,
         val servings: Double,
         val components: List<MeasuredFoodSnapshot>,
+        val readyWeight: Weight?,
     )
 
     suspend fun transform(form: RecipeFormState, uiState: RecipeFormUiState): Result {
@@ -51,6 +54,7 @@ class RecipeFormTransformer(private val foodNameSelector: FoodNameSelector) {
 
         val note = form.note.textFieldState.text.takeIf { it.isNotBlank() }?.toString()
         val servings = form.servings.textFieldState.text.toString().toDouble()
+        val readyWeight = form.readyWeight.textFieldState.text.toString().toDoubleOrNull()?.grams
 
         return Result(
             name = name,
@@ -58,6 +62,7 @@ class RecipeFormTransformer(private val foodNameSelector: FoodNameSelector) {
             imageBytes = form.imageUri.value?.let(::PlatformFile)?.readBytes(),
             servings = servings,
             components = uiState.snapshots,
+            readyWeight = readyWeight,
         )
     }
 }

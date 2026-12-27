@@ -10,16 +10,23 @@ interface FoodDataCentralRepository {
         parameters: FoodDataCentralSearchParameters,
         pageSize: Int,
         remoteEnabled: Boolean,
-        apiKey: String?,
+        apiKey: Result<String?, FoodDataCentralApiError>,
         onNewProduct: suspend (Set<FoodDataCentralProduct>) -> Unit,
     ): Flow<PagingData<FoodDataCentralProduct>>
+
+    /** The first foods without a brand that have all words of the [query]. */
+    suspend fun searchUnbranded(
+        query: String,
+        apiKey: String?,
+        onNewProduct: suspend (Set<FoodDataCentralProduct>) -> Unit,
+    ): Result<List<FoodDataCentralProduct>, Exception>
 
     fun count(parameters: FoodDataCentralSearchParameters): Flow<Int>
 
     fun observe(
         id: FoodDataCentralProductId,
         remoteEnabled: Boolean,
-        apiKey: String?,
+        apiKey: Result<String?, FoodDataCentralApiError>,
     ): Flow<RemoteData<FoodDataCentralProduct>>
 
     suspend fun refresh(

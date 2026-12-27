@@ -64,4 +64,15 @@ abstract class HomeDao {
             """
     )
     abstract fun observeEntries(profileId: Uuid, date: LocalDate): Flow<List<HomeEntryEntity>>
+
+    @Query(
+        """
+            SELECT *
+            FROM HomeEntry
+            WHERE profileId = :profileId
+            ORDER BY date DESC, time DESC
+            LIMIT :limit
+            """
+    )
+    abstract suspend fun loadLatest(profileId: Uuid, limit: Int): List<HomeEntryEntity>
 }

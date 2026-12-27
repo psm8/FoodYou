@@ -1,4 +1,4 @@
-package com.maksimowiczm.foodyou.features.stash
+package com.maksimowiczm.foodyou.capabilities.foodtoadd
 
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId

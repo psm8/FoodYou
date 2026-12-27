@@ -23,6 +23,7 @@ data class HomeUiState(
     val activeMealId: MealId? = null,
     val homeCardsOrder: List<HomeCard> = HomeCard.defaultOrder,
     val stashCard: StashCardUiState? = null,
+    val hasPhotoServer: Boolean = false,
 ) {
     val selectedProfile = profiles.singleOrNull { it.id == selectedProfileId }
     val activeMeal =

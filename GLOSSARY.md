@@ -4,6 +4,64 @@ A food diary app that makes logging nearly automatic: a few photos a day instead
 
 ## Language
 
+### Photo logging
+
+**Scale photo**:
+A picture of food on a scale, from which the food and its weight are read.
+_Avoid_: Scan, food photo
+
+**Photo purpose**:
+What the weight on a **Scale photo** means: eaten, what's left or thrown away.
+_Avoid_: Mode
+
+**Example photo**:
+A confirmed **Scale photo** kept to recognise the same food later.
+_Avoid_: Training data, reference image
+
+**Packaging weight**:
+The weight of a food's empty pack, subtracted when the food is weighed in it. Optional.
+_Avoid_: Tare
+
+**Ready weight**:
+What a whole recipe weighs once cooked, when that differs from its ingredients. Optional.
+_Avoid_: Cooked weight, yield
+
+**Usual serving**:
+One serving of a recipe as written, logged even when the scale shows slightly more or less.
+_Avoid_: Named portion, standard portion
+
+**Recipe portion**:
+A weighed amount of a recipe. Logged as whole servings when it is close enough to them, otherwise by its weight.
+_Avoid_: Portion size, helping
+
+**Listed food**:
+One of up to 50 foods and recipes sent with a **Scale photo**, because the photo most likely shows one of them. Taken from the **Stashes**, then favorites, then the diary.
+_Avoid_: Known food, candidate
+
+**Loose food**:
+Food without a pack or a recipe, such as an apple, that is not a **Listed food**.
+_Avoid_: Raw food, unpackaged product
+
+**Loose food match**:
+An entry of a food database that fits a **Loose food**. The best one is selected and the others can be chosen.
+_Avoid_: Candidate, search result
+
+**Recognition**:
+What the **Photo server** reads from a **Scale photo**: the food and its weight. Nothing is logged before the user confirms it.
+_Avoid_: Scan result, prediction
+
+**Photo list**:
+The **Scale photos** taken together, each with its food and weight. The user confirms them at once, for one meal and day.
+_Avoid_: Batch, queue
+
+**Photo update**:
+What the **Photo server** has to be told about photos it keeps: which food and weight one really shows, or which ones to delete. It waits on the phone until it is delivered.
+_Avoid_: Sync, message
+
+**Photo server**:
+The server that reads the food and the weight from a **Scale photo**. Without its address and key, which the user sets, there is no photo logging.
+_Avoid_: AI server, backend
+
 ### Stash
 
 **Stash**:

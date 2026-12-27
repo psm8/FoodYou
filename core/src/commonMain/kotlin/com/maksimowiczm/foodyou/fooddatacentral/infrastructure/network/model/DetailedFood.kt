@@ -28,7 +28,7 @@ internal data class DetailedFoodNutrient(
     override val name: String
         get() = nutrient.name
 
-    override val unit: String
+    override val unit: String?
         get() = nutrient.unit
 }
 
@@ -36,5 +36,5 @@ internal data class DetailedFoodNutrient(
 internal data class DetailedNutrient(
     @SerialName("number") val number: String,
     @SerialName("name") val name: String,
-    @SerialName("unitName") val unit: String,
+    @SerialName("unitName") val unit: String? = null,
 )
