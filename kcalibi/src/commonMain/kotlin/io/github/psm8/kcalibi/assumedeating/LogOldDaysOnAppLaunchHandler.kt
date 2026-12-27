@@ -24,9 +24,8 @@ class LogOldDaysOnAppLaunchHandler(
     // In the scope, because this never ends and the next events would wait for it.
     override suspend fun handle(event: AppLaunchedEvent) {
         val _ = scope.launch {
-            // Looks at the clock every minute instead of waiting for midnight, because the phone
-            // can
-            // sleep or change its time zone. The zone is read each time for the same reason.
+            // Every minute and not at midnight, because the phone can sleep or change its
+            // time zone. The zone is read each time for the same reason.
             clock
                 .observe(interval = 1.minutes)
                 .distinctUntilChangedBy {

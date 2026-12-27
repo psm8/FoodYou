@@ -49,7 +49,7 @@ data class FoodCheck(
     val isThrownAway: Boolean,
 )
 
-/** Food a leftover check logs in the diary. */
+/** Food a leftover check or an old day logs in the diary. */
 internal data class EatenPortion(
     val food: MeasuredFoodSnapshot,
     val time: LocalDateTime,
@@ -57,8 +57,8 @@ internal data class EatenPortion(
 )
 
 /**
- * One batch after a leftover check. [loggedMealId] is the current meal when food was logged for it
- * before it was over.
+ * One batch after a leftover check or after its old days were logged. [loggedMealId] is the current
+ * meal when food was logged for it before it was over.
  */
 internal data class CheckResult(
     val batch: Batch,
@@ -90,7 +90,10 @@ private const val RECENT_DAYS = 7
 internal fun firstRecentDay(today: LocalDate): LocalDate =
     today.minus(RECENT_DAYS, DateTimeUnit.DAY)
 
-/** Logs the portions of old days where they counted and leaves the rest of each batch as it is. */
+/**
+ * Logs the portions of old days where they counted and leaves the rest of each batch as it is. They
+ * are untracked copies, because later changes to the food must not change an old day.
+ */
 internal fun logOldDays(
     batches: List<AssumedBatch>,
     meals: AssumedMeals,
@@ -119,8 +122,8 @@ internal fun checkLeftovers(
     now: LocalDateTime,
 ): List<CheckResult> {
     val firstDay = firstRecentDay(now.date)
-    val withoutOldDays = logOldDays(batches, meals, now.date)
-    val expected = withoutOldDays.map { it.left.grams }
+    val oldDaysLogged = logOldDays(batches, meals, now.date)
+    val expected = oldDaysLogged.map { it.left.grams }
     val found =
         when (left) {
             FoodLeft.Everything -> batches.sumOf { it.gramsLeft }
@@ -143,7 +146,7 @@ internal fun checkLeftovers(
 
         CheckResult(
             batch = batch.batch,
-            eaten = withoutOldDays[index].eaten + eaten,
+            eaten = oldDaysLogged[index].eaten + eaten,
             left = (expected[index] - gone[index] + added).coerceAtLeast(0.0).grams,
             loggedMealId = current?.id,
         )
@@ -166,7 +169,7 @@ private fun AssumedBatch.portionsBefore(
     val days = start.date..day.minus(1, DateTimeUnit.DAY)
     return assumedPortions(this, meals, days).map { portion ->
         val meal = meals.mealPlan.meals.first { it.id == portion.mealId }
-        EatenPortion(portion.food, MealOnDay(portion.date, meal).time, meal.id)
+        EatenPortion(portion.food.anonymize(), MealOnDay(portion.date, meal).time, meal.id)
     }
 }
 

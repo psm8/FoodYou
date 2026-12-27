@@ -105,8 +105,8 @@ private fun UsePlans.restart(command: UsePlanCommand.Restart): List<UsePlanEvent
     // As for a changed plan.
     val start = maxOf(command.at.toLocalDateTime(command.timeZone), current.start)
     // A later check on the same day must not count the rest in these meals again.
-    val loggedBefore = if (start.date == current.start.date) current.loggedMeals else emptySet()
-    val loggedMeals = loggedBefore + listOfNotNull(command.loggedMealId)
+    val alreadyLogged = if (start.date == current.start.date) current.loggedMeals else emptySet()
+    val loggedMeals = alreadyLogged + listOfNotNull(command.loggedMealId)
     val event = UsePlanRestartedEvent(command.batchId, start, loggedMeals)
     return if (apply(event) == this) emptyList() else listOf(event)
 }

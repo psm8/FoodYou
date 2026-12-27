@@ -1,25 +1,16 @@
 package io.github.psm8.kcalibi.assumedeating
 
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
-import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
-import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCreatedEntryEvent
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.time.Duration.Companion.days
-import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toInstant
-import kotlinx.datetime.toLocalDateTime
 
 class OldDaysServiceTest {
     private val lunch = meal("Lunch", from = 12, until = 14)
@@ -35,13 +26,13 @@ class OldDaysServiceTest {
 
     @Test
     fun saladAssumed8DaysAgo_isAnUntrackedEntryOfTheFirstProfileAndLeavesTheStash() =
-        runOldDaysTest {
+        fixture.runConnectedTest {
             fixture.add(salad, addedAt = mondayAt12)
 
             fixture.service.logOldDays(mondayAt12 + 8.days)
             testScheduler.runCurrent()
 
-            val entry = logged().single()
+            val entry = fixture.logged().single()
             assertEquals(5 to lunch.id, entry.day to entry.mealId)
             assertEquals(setOf(fixture.first.id), entry.profileIds)
             assertEquals(salad.quantity, entry.snapshot.quantity)
@@ -53,7 +44,31 @@ class OldDaysServiceTest {
         }
 
     @Test
-    fun oldDaysLogged_everyDayHasTheSameCaloriesAsBefore() = runOldDaysTest {
+    fun trackedCheckBeforeTheRunOfTheDay_logsOldDaysUntrackedAndRecentOnesTracked() =
+        fixture.runConnectedTest {
+            fixture.addMeat()
+            val batch = fixture.stashService.observeBatches().first().single().id
+
+            fixture.service.checkBatch(
+                batch,
+                grams(300.0),
+                isThrownAway = false,
+                on15th,
+                isTracked = true,
+            )
+
+            val (old, recent) = fixture.logged().partition { it.day < 8 }
+            assertEquals(listOf(5, 6, 7), old.map { it.day })
+            assertEquals((8..14).toList(), recent.map { it.day })
+            assertEquals<List<FoodSnapshotId?>>(
+                List(3) { meat.id },
+                old.map { assertIs<FoodSnapshotId.Anonymous>(it.snapshot.id).trackedId },
+            )
+            assertEquals<List<FoodSnapshotId>>(List(7) { meat.id }, recent.map { it.snapshot.id })
+        }
+
+    @Test
+    fun oldDaysLogged_everyDayHasTheSameCaloriesAsBefore() = fixture.runConnectedTest {
         fixture.addMeat()
         listOf(6, 11).forEach { day ->
             fixture.service.skip(fixture.portions().filter { it.date.day == day })
@@ -64,24 +79,24 @@ class OldDaysServiceTest {
         fixture.service.logOldDays(on15th)
         testScheduler.runCurrent()
 
-        assertEquals(listOf(5, 7), logged().map { it.day })
+        assertEquals(listOf(5, 7), fixture.logged().map { it.day })
         assertEquals(before, fixture.kilocaloriesByDay())
     }
 
     @Test
-    fun runTwiceAtOnce_logsEachDayOnceInOneWrite() = runOldDaysTest {
+    fun runTwiceAtOnce_logsEachDayOnceInOneWrite() = fixture.runConnectedTest {
         fixture.addMeat()
         eventStore.writes.clear()
 
         repeat(2) { launch { fixture.service.logOldDays(on15th) } }
         testScheduler.advanceUntilIdle()
 
-        assertEquals(listOf(5, 6, 7), logged().map { it.day })
+        assertEquals(listOf(5, 6, 7), fixture.logged().map { it.day })
         assertEquals(1, eventStore.writes.count { it.isNotEmpty() })
     }
 
     @Test
-    fun appKilledRightAfterTheWrite_logsNothingTwice() = runOldDaysTest {
+    fun appKilledRightAfterTheWrite_logsNothingTwice() = fixture.runConnectedTest {
         fixture.addMeat()
         val before = fixture.kilocaloriesByDay()
         eventStore.isKilledAfterWrite = true
@@ -92,17 +107,17 @@ class OldDaysServiceTest {
         reopened.service.logOldDays(on15th)
         testScheduler.runCurrent()
 
-        assertEquals(listOf(5, 6, 7), logged().map { it.day })
+        assertEquals(listOf(5, 6, 7), fixture.logged().map { it.day })
         assertEquals(before, reopened.kilocaloriesByDay())
     }
 
     @Test
-    fun entryOfAnOldDayDeleted_spreadsItsFoodOverTheDaysThatAreNotOld() = runOldDaysTest {
+    fun entryOfAnOldDayDeleted_spreadsItsFoodOverTheDaysThatAreNotOld() = fixture.runConnectedTest {
         fixture.addMeat()
         fixture.service.logOldDays(on15th)
         testScheduler.runCurrent()
 
-        val id = logged().first().diaryEntryId
+        val id = fixture.logged().first().diaryEntryId
         fixture.diaryService.handle(id, FoodDiaryEntryCommand.Update { null })
         testScheduler.runCurrent()
         fixture.service.logOldDays(on15th)
@@ -112,15 +127,16 @@ class OldDaysServiceTest {
             (8..17).map { it to 110 },
             fixture.portions().map { it.date.day to it.food.grams.roundToInt() },
         )
-        assertEquals(3, logged().size)
+        assertEquals(3, fixture.logged().size)
     }
 
     @Test
-    fun entryOfAnOldDayHalved_staysAsTheUserMadeIt() = runOldDaysTest {
+    fun entryFrom5YearsAgoHalved_staysAsTheUserMadeIt() = fixture.runConnectedTest {
         fixture.addMeat()
-        fixture.service.logOldDays(on15th)
+        val fiveYearsLater = instant("2031-01-06T08:00")
+        fixture.service.logOldDays(fiveYearsLater)
         testScheduler.runCurrent()
-        val id = logged().first().diaryEntryId
+        val id = fixture.logged().first().diaryEntryId
         val halved = grams(50.0)
 
         fixture.diaryService.handle(
@@ -130,11 +146,11 @@ class OldDaysServiceTest {
             },
         )
         testScheduler.runCurrent()
-        fixture.service.logOldDays(on15th + 1.days)
+        fixture.service.logOldDays(fiveYearsLater + 1.days)
         testScheduler.runCurrent()
 
         assertEquals(halved, fixture.diaryService.observe(id).first()?.snapshot?.quantity)
-        assertEquals(listOf(5, 6, 7, 8), logged().map { it.day })
+        assertEquals((5..17).toList(), fixture.logged().map { it.day })
     }
 
     @Test
@@ -152,36 +168,12 @@ class OldDaysServiceTest {
             mondayAt12,
         )
 
-    private suspend fun EatingFixture.portions() =
-        (1..31).flatMap {
-            service.observePortions(fixture.first.id, LocalDate(2026, 1, it)).first()
-        }
-
     /** The logged and the assumed food of each day that has any. */
     private suspend fun EatingFixture.kilocaloriesByDay(): Map<Int, Int> {
         val assumed = portions().map { it.date.day to it.food.kilocalories }
-        val eaten = logged().map { it.day to it.snapshot.kilocalories }
-        return (assumed + eaten).groupBy({ it.first }, { it.second }).mapValues { (_, kilocalories)
-            ->
-            kilocalories.sum().roundToInt()
+        val eaten = fixture.logged().map { it.day to it.snapshot.kilocalories }
+        return (assumed + eaten).groupBy({ it.first }, { it.second }).mapValues {
+            it.value.sum().roundToInt()
         }
-    }
-
-    private fun logged() =
-        eventStore.writes.flatten().filterIsInstance<FoodDiaryEntryCreatedEntryEvent>()
-
-    private val FoodDiaryEntryCreatedEntryEvent.day: Int
-        get() = entryTimestamp.toLocalDateTime(TimeZone.currentSystemDefault()).day
-
-    private val MeasuredFoodSnapshot.kilocalories: Double
-        get() = checkNotNull(measuredNutritionFacts.energy.value).kilocalories
-
-    private fun instant(time: String): Instant =
-        LocalDateTime.parse(time).toInstant(TimeZone.currentSystemDefault())
-
-    private fun runOldDaysTest(block: suspend TestScope.() -> Unit) = runTest {
-        fixture.setUp()
-        with(fixture) { connectDiary() }
-        block()
     }
 }

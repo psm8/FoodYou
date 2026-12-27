@@ -331,9 +331,9 @@ class LeftoverCheckTest {
                             }
                         assertSamePortions(recent, shelf.portions(), "seed $seed")
                         assertEquals(
-                            old.map { Triple(it.date, it.mealId, it.food) },
+                            old.map { Triple(it.date, it.mealId, it.food.quantity) },
                             shelf.logged.drop(loggedBefore).map {
-                                Triple(it.time.date, it.mealId, it.food)
+                                Triple(it.time.date, it.mealId, it.food.quantity)
                             },
                             "seed $seed",
                         )

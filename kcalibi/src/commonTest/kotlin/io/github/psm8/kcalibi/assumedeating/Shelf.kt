@@ -23,7 +23,7 @@ internal class Shelf(val meals: AssumedMeals) {
     var batches = emptyList<AssumedBatch>()
         private set
 
-    /** What checks have logged. */
+    /** What checks and old days have logged. */
     val logged = mutableListOf<EatenPortion>()
 
     fun mealOf(id: MealId): Meal = meals.mealPlan.meals.single { it.id == id }

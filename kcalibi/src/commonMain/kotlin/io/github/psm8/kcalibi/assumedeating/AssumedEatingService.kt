@@ -120,7 +120,7 @@ class AssumedEatingService(
      * food that was used up meanwhile is left out, because its food is logged already.
      *
      * Everything is logged for the first profile. It follows later changes to the food if
-     * [isTracked].
+     * [isTracked], except on old days.
      */
     suspend fun checkFoods(checks: List<FoodCheck>, at: Instant, isTracked: Boolean) =
         saveChecks(at, isTracked) { batches, meals, now ->

@@ -22,7 +22,7 @@ The stash already stores purchases as batches, and diary entries take food from 
 - When the app opens, and when the day changes while it is open, portions older than 7 days are logged as entries. Running this twice creates no second entry.
 - A day is old when it is more than 7 calendar days before today, so a lunch 7 days ago is still assumed and one 8 days ago is logged. A check uses the same limit.
 - Each batch stores up to which day everything is logged, in the same write as the entries. The portion function gives those days nothing but still counts their meals as passed, so all later portions stay the same. The use plans stay, because starting them again as a check does would lose the changes of the last 7 days. The day is stored for batches without anything to log too, so that a skip undone later does not bring an old day back.
-- Entries made from old days are untracked copies, because an edited or deleted food would otherwise change them. When the user deletes one, its food goes back to the batch if that is still open, and is spread over the meals that are not old.
+- Entries made from old days are untracked copies, also when a check logs them, because an edited or deleted food would otherwise change them. When the user deletes one, its food goes back to the batch if that is still open, and is spread over the meals that are not old.
 - A meal has ended when its time window is over. An all-day meal ends at midnight. Outside all time windows the nearest meal counts as the current one, as in the diary today.
 - The last use plan is remembered for each food. Deleting a food or a meal removes it from there. A plan change counts as a choice too. Only what the user touched is remembered, so choosing just the meals of a food does not answer how long it lasts. A plan whose suited meals are all deleted suits every meal.
 - The all-day meal chosen for food without suited meals applies to all such food at once, as changed meal times do. When it is deleted or no longer lasts all day, the time of day decides again.
@@ -47,4 +47,5 @@ The stash already stores purchases as batches, and diary entries take food from 
 - [Assumed food hides meals eaten out] → Those are still logged by hand. Restaurant receipts are a later change.
 - [Even splits do not match what was eaten on each day] → Accepted: the total is right, and any entry can be changed.
 - [A photo of food in its packaging counts the packaging as food left] → The packaging weight from #87 fixes it. Until then the calories are slightly too low.
+- [The phone's clock is far ahead when old days are logged] → Days that have not come yet are logged too, and correcting the clock does not take that back. Nothing counts twice, and the user can delete the entries.
 - [A view of the original app forgets assumed food after an update] → One test compares the day's total on Home, in the diary and on the goal card.
