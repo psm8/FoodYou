@@ -66,16 +66,16 @@ private fun shares(
 ): List<MealShare> = buildList {
     var remaining = 1.0
     usePlans.forEachIndexed { index, plan ->
-        val planned = meals.mealsOf(plan)
+        val order = meals.mealsOf(plan)
         val changedAt = usePlans.getOrNull(index + 1)?.start
-        for ((mealIndex, meal) in planned.meals.withIndex()) {
+        for ((mealIndex, meal) in order.meals.withIndex()) {
             if (remaining <= 0) break
             // Before the check for the next plan: a skipped all-day meal can still go on while the
             // meal that got its food is over.
             if (Skip(meal.date, meal.meal.id) in skips) continue
             val isLeftToNextPlan = changedAt != null && !meal.isOverAt(changedAt)
             if (isLeftToNextPlan) break
-            val share = remaining / (planned.count - mealIndex).coerceAtLeast(1)
+            val share = remaining / (order.count - mealIndex).coerceAtLeast(1)
             remaining -= share
             add(MealShare(meal, share))
         }

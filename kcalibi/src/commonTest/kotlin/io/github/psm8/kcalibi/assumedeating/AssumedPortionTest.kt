@@ -195,8 +195,7 @@ class AssumedPortionTest {
         val beforeDinner = laterPlan("2026-01-12T15:00", UsePeriod.Days(3), dinner)
         fun mealsAfter(change: UsePlan) =
             portions(batch(), listOf(month, oneMeal, change), meals, skips(12 to snacks))
-                .filter { it.date.day >= 12 }
-                .drop(1)
+                .filter { it.mealId != breakfast.id }
                 .map { it.date.day to it.mealId }
 
         assertEquals(listOf(12 to dinner.id), mealsAfter(afterDinner))

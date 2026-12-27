@@ -28,7 +28,7 @@ internal fun Meal.isOverAt(time: LocalTime): Boolean = lastSecond < time.toSecon
  * The [meals] a plan offers its food to, in order and without an end. The first [count] share it.
  * The ones after them get only what was skipped.
  */
-internal data class PlannedMeals(val meals: Sequence<MealOnDay>, val count: Int)
+internal data class MealOrder(val meals: Sequence<MealOnDay>, val count: Int)
 
 /**
  * On the day of purchase the meals include the one the diary offers at that time, even if it has
@@ -37,7 +37,7 @@ internal data class PlannedMeals(val meals: Sequence<MealOnDay>, val count: Int)
  * A single meal is chosen by the clock and can end after others that are still to come, as an
  * all-day meal does. Those follow it, so that food skipped in it stays on that day.
  */
-internal fun AssumedMeals.mealsOf(plan: UsePlan): PlannedMeals {
+internal fun AssumedMeals.mealsOf(plan: UsePlan): MealOrder {
     val firstDay = plan.start.date
     val time = plan.start.time
     val current = mealPlan.mealAt(time)
@@ -52,13 +52,13 @@ internal fun AssumedMeals.mealsOf(plan: UsePlan): PlannedMeals {
 
     if (plan.lastDay != null) {
         val count = today.size + nextDays.takeWhile { it.date <= plan.lastDay }.count()
-        // Without any when a plan that ends today is changed after its last meal.
-        return PlannedMeals(today.on(firstDay) + nextDays, count.coerceAtLeast(1))
+        // The count is 0 when a plan that ends today is changed after its last meal.
+        return MealOrder(today.on(firstDay) + nextDays, count.coerceAtLeast(1))
     }
 
-    val chosen = today.find { it == current } ?: today.find { time in it } ?: today.firstOrNull()
+    val chosen = today.find { it == current } ?: today.find { time in it }
     val chosenFirst = listOfNotNull(chosen) + today.filterNot { it == chosen }
-    return PlannedMeals(chosenFirst.on(firstDay) + nextDays, count = 1)
+    return MealOrder(chosenFirst.on(firstDay) + nextDays, count = 1)
 }
 
 private fun List<Meal>.on(date: LocalDate): Sequence<MealOnDay> =

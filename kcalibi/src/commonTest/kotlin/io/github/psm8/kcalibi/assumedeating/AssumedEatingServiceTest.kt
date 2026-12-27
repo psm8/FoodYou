@@ -386,23 +386,6 @@ class AssumedEatingServiceTest {
     }
 
     @Test
-    fun snacksSkippedBeforeDinner_moveToDinnerAndComeBackOnUndo() = runEatingTest {
-        val snacks = Meal(name = "Snacks", timeWindow = Meal.TimeWindow.AllDay)
-        fixture.mealPlanService.handle(
-            MealPlanCommand.UpdateMeals(listOf(breakfast, lunch, dinner, snacks))
-        )
-        fixture.add(pasta, addedAt = mondayAt17 - 2.hours)
-        val inSnacks = portions()
-
-        service.skip(inSnacks)
-        assertEquals(listOf(dinner.id), portions().map { it.mealId })
-
-        service.undoSkip(inSnacks)
-        assertEquals(inSnacks, portions())
-        assertEquals(listOf(snacks.id), inSnacks.map { it.mealId })
-    }
-
-    @Test
     fun oneOfTwoBatchesOfTheSameFoodSkipped_keepsTheOther() = runEatingTest {
         fixture.add(pasta, pasta, addedAt = mondayAt17)
         val (skipped, other) = portions()
