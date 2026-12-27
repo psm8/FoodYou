@@ -1,0 +1,40 @@
+# Design
+
+## Context
+
+The stash already stores purchases as batches, and diary entries take food from them. A meal has a time window or lasts all day, and new installations already have an all-day Snacks meal. The original app has Home cards that can be ordered, but no calorie goal.
+
+## Implementation Decisions
+
+- Assumed portions are calculated and kept out of the diary. See ADR-0002
+- The rules live in our own module next to the original's code. See ADR-0003
+- One function turns a batch, its use plan, last check, skips, the meals and the current time into assumed portions. It goes through the meals in order, so a skip changes only later meals.
+- What is left in a batch is what has not been logged. Diary entries, recipes and corrections already lower it, so they lower the assumed portions without extra rules.
+- A use plan stores its end date and not its length, so skipping never extends it. Without a use period it holds one meal, and a skip moves it to the next suited one.
+- A check logs what is gone as diary entries with the batch as their source, one for each meal. The entries, the new last check and any correction upwards are stored so that repeating an interrupted check changes nothing twice.
+- More left than expected is a correction upwards. Entries already logged stay, so the total can be too high but never too low.
+- When the app opens, and when the day changes while it is open, portions older than 7 days are logged as entries. Running this twice creates no second entry.
+- A meal has ended when its time window is over. An all-day meal ends at midnight. Outside all time windows the nearest meal counts as the current one, as in the diary today.
+- The last use plan is remembered for each food. Deleting a food or a meal removes it from there. A plan whose suited meals are all deleted suits every meal.
+- Assumed portions belong to the first profile. Several people eating from one stash is not supported yet.
+- One query gives the logged and assumed food of a day. Home, the diary and the goal use it.
+- The photo list from #82 gets a third result, the leftover check, which is preselected for food in the stash. The AI is offered assumed food first.
+- The daily goal is stored with the day it starts on, so past days keep theirs.
+- The new Home cards join the existing order setting. The default order changes only for users who never changed it.
+
+## Testing Decisions
+
+- The portion function is tested with plain data in the fast core tests, including every scenario with numbers. One test checks over many random plans, skips and checks that portions plus logged food equal what was bought.
+- Checks, skips and the change to diary entries after 7 days are tested as commands and resulting events, each also run twice.
+- Tests set the clock and the time zone. Cases cover midnight, the change to summer time and a meal that runs past midnight.
+- One device test covers the whole flow: add food, skip a meal, check what is left, and see the diary, stash and goal agree.
+- The app is tested with no photo server set up.
+
+## Risks / Trade-offs
+
+- [The day looks hopeless right after shopping] → The goal card shows how much is assumed, and big purchases ask how long they last.
+- [Checking every food becomes as much work as logging] → Only food that is really left needs a check, unchecked food needs nothing, and a skip is one tap. Whether this saves time is judged after two weeks of real use.
+- [Assumed food hides meals eaten out] → Those are still logged by hand. Restaurant receipts are a later change.
+- [Even splits do not match what was eaten on each day] → Accepted: the total is right, and any entry can be changed.
+- [A photo of food in its packaging counts the packaging as food left] → The packaging weight from #87 fixes it. Until then the calories are slightly too low.
+- [A view of the original app forgets assumed food after an update] → One test compares the day's total on Home, in the diary and on the goal card.

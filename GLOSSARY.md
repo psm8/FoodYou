@@ -50,6 +50,30 @@ _Avoid_: Adjustment
 **Correction reason**:
 Why the amount left in a **Batch** went down: eaten, thrown away or wrong count. Eaten is stored as a diary entry that takes the food from the **Batch**, the others with the **Stash correction**.
 
+### Assumed eating
+
+**Assumed portion**:
+Food from a **Batch** that counts as eaten in a meal because nobody has said otherwise. It becomes an ordinary diary entry after 7 days.
+_Avoid_: Planned meal, prediction, default entry
+
+**Use period**:
+The time over which a **Batch** is assumed to be eaten, from one meal to a number of days. Its end does not move when food is skipped.
+_Avoid_: Shelf life, expiry date
+
+**Suited meal**:
+A meal a food may be assumed for, such as breakfast for pancakes. A food without any suits every meal.
+_Avoid_: Default meal, meal slot
+
+**Use plan**:
+The **Use period** and **Suited meals** of a **Batch**. A **Batch** without one is not assumed eaten.
+
+**Leftover check**:
+Saying what is really left of a food, by photo or by hand. What is gone is logged and the rest is assumed for later meals.
+_Avoid_: Proof, inventory
+
+**Skip**:
+Saying that an **Assumed portion** was not eaten, without saying how much is left.
+
 ### Home
 
 **Home card**:
