@@ -93,7 +93,8 @@ internal class ScalePhotoViewModel(
      *   same ones, so it cannot be logged twice.
      * @property isStored whether the photo can be shown.
      * @property food the food to log, null when not known yet.
-     * @property amount in grams, or in millilitres for a liquid: a millilitre counts as a gram.
+     * @property amount what the scale shows, in grams or, for a liquid, in millilitres: a
+     *   millilitre counts as a gram.
      */
     @Serializable
     private data class OpenPhoto(
@@ -104,15 +105,28 @@ internal class ScalePhotoViewModel(
         val isFoodUnsure: Boolean = false,
         val isLoadingFood: Boolean = false,
         val amount: Double? = null,
+        val isAmountInvalid: Boolean = false,
+        val isServingChosen: Boolean? = null,
         val stashSource: StashSource? = null,
     ) {
-        /** A stash source chosen for another food says nothing about this one. */
-        fun withFood(food: FoodToAdd, isUnsure: Boolean) =
+        /** Servings or weight chosen for another amount say nothing about this one. */
+        fun withAmount(amount: Double?, isInvalid: Boolean) =
             copy(
+                amount = amount,
+                isAmountInvalid = isInvalid,
+                isServingChosen = isServingChosen.takeIf { amount == this.amount },
+            )
+
+        /** What was chosen for another food says nothing about this one. */
+        fun withFood(food: FoodToAdd, isUnsure: Boolean): OpenPhoto {
+            val isSameFood = food.snapshot.id == this.food?.snapshot?.id
+            return copy(
                 food = food,
                 isFoodUnsure = isUnsure,
-                stashSource = stashSource.takeIf { food.snapshot.id == this.food?.snapshot?.id },
+                isServingChosen = isServingChosen.takeIf { isSameFood },
+                stashSource = stashSource.takeIf { isSameFood },
             )
+        }
     }
 
     // Loaded while the user aims the camera, so that the photo does not wait for it.
@@ -185,6 +199,8 @@ internal class ScalePhotoViewModel(
                         isFoodUnsure = it.isFoodUnsure,
                         isLoadingFood = it.isLoadingFood,
                         amount = it.amount,
+                        isAmountInvalid = it.isAmountInvalid,
+                        isServingChosen = it.isServingChosen,
                         chosenStashSource = it.stashSource,
                     )
                 },
@@ -263,11 +279,9 @@ internal class ScalePhotoViewModel(
         recognition: Recognition,
         foods: List<FoodToAdd>,
     ): OpenPhoto {
+        val answered = copy(reading = PhotoReading.Done(recognition))
         val read =
-            copy(
-                reading = PhotoReading.Done(recognition),
-                amount = recognition.weight?.grams ?: amount,
-            )
+            recognition.weight?.let { answered.withAmount(it.grams, isInvalid = false) } ?: answered
         val listed = recognition.food as? RecognisedFood.Listed ?: return read
         return read.withFood(foods.first { it.snapshot.id == listed.id }, listed.isUnsure)
     }
@@ -307,9 +321,17 @@ internal class ScalePhotoViewModel(
         }
     }
 
-    fun changeAmount(id: FoodDiaryEntryId, amount: Double?) =
+    fun changeAmount(id: FoodDiaryEntryId, text: String) {
+        val amount = text.toDoubleOrNull()
         update(id) {
-            it.copy(amount = amount)
+            it.withAmount(amount, isInvalid = amount == null && text.isNotBlank())
+        }
+    }
+
+    /** Logs a recipe as whole servings, or else by its weight. */
+    fun chooseServing(id: FoodDiaryEntryId, isServing: Boolean) =
+        update(id) {
+            it.copy(isServingChosen = isServing)
         }
 
     fun chooseStashSource(id: FoodDiaryEntryId, source: StashSource?) =

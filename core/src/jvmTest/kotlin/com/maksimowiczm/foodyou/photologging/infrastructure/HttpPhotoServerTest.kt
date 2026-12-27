@@ -91,7 +91,14 @@ class HttpPhotoServerTest {
         val result = recognise()
 
         assertEquals(
-            Ok(Recognition(photoId, RecognisedFood.Listed(ham.id, isUnsure = true), 30.grams)),
+            Ok(
+                Recognition(
+                    photoId,
+                    RecognisedFood.Listed(ham.id, isUnsure = true),
+                    30.grams,
+                    isWithoutScale = false,
+                )
+            ),
             result,
         )
         val request = requests.single()
@@ -117,25 +124,28 @@ class HttpPhotoServerTest {
         }
 
         assertEquals(
-            Ok(Recognition(photoId, RecognisedFood.Loose("apple"), null)),
+            Ok(Recognition(photoId, RecognisedFood.Loose("apple"), null, isWithoutScale = false)),
             recognised("""{"type": "loose", "name": "apple"}"""),
         )
         assertEquals(
-            Ok(Recognition(photoId, RecognisedFood.UnknownPackage, null)),
+            Ok(Recognition(photoId, RecognisedFood.UnknownPackage, null, isWithoutScale = false)),
             recognised("""{"type": "packaged_product"}"""),
         )
         assertEquals(
-            Ok(Recognition(photoId, RecognisedFood.UnknownMeal, null)),
+            Ok(Recognition(photoId, RecognisedFood.UnknownMeal, null, isWithoutScale = false)),
             recognised("""{"type": "unknown_meal"}"""),
         )
     }
 
     @Test
-    fun recognise_noScaleOnThePhoto_hasNoWeight() = runTest {
+    fun recognise_noScaleOnThePhoto_isWithoutScale() = runTest {
         answer =
             """{"photoId": "$photoId", "food": {"type": "unknown_meal"}, "scale": {"type": "missing"}, "packaging": false}"""
 
-        assertEquals(Ok(Recognition(photoId, RecognisedFood.UnknownMeal, null)), recognise())
+        assertEquals(
+            Ok(Recognition(photoId, RecognisedFood.UnknownMeal, null, isWithoutScale = true)),
+            recognise(),
+        )
     }
 
     @Test
@@ -143,7 +153,10 @@ class HttpPhotoServerTest {
         answer =
             """{"photoId": "$photoId", "food": {"type": "unknown_meal"}, "scale": {"type": "weight", "grams": -12}, "packaging": false}"""
 
-        assertEquals(Ok(Recognition(photoId, RecognisedFood.UnknownMeal, null)), recognise())
+        assertEquals(
+            Ok(Recognition(photoId, RecognisedFood.UnknownMeal, null, isWithoutScale = false)),
+            recognise(),
+        )
     }
 
     @Test

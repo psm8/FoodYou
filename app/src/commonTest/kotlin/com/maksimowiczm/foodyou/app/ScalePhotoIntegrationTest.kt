@@ -16,7 +16,9 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
+import com.maksimowiczm.foodyou.common.domain.food.ServingQuantity
 import com.maksimowiczm.foodyou.common.domain.food.forceWeight
+import com.maksimowiczm.foodyou.common.domain.food.toQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.features.home.integration.HomeDao
 import com.maksimowiczm.foodyou.features.photologging.FakePhotoServer
@@ -46,6 +48,11 @@ import com.maksimowiczm.foodyou.userproduct.domain.UserProduct
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductCommand
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import com.maksimowiczm.foodyou.userproduct.domain.toSnapshot
+import com.maksimowiczm.foodyou.userrecipe.application.UserRecipeService
+import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipe
+import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeCommand
+import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -75,6 +82,7 @@ class ScalePhotoIntegrationTest {
                     Uuid.random(),
                     RecognisedFood.Listed(food.snapshotId, isUnsure = false),
                     grams.grams,
+                    isWithoutScale = false,
                 )
             }
         val server = FakePhotoServer(Err(PhotoServerError.ServerFailed))
@@ -144,6 +152,70 @@ class ScalePhotoIntegrationTest {
                 },
                 server.updates,
             )
+        }
+    }
+
+    @Test
+    fun photo_of_300_g_cooked_from_a_recipe_takes_one_serving_of_rice() = runTest {
+        val rice = product("Rice")
+        val recipe =
+            UserRecipe(
+                id = UserRecipeId(),
+                name = FoodName(fallback = "Boiled rice"),
+                note = null,
+                image = null,
+                servings = 4.0,
+                components = listOf(rice.weighing(800.0)),
+                readyWeight = 1200.grams,
+            )
+        val recipeId = FoodSnapshotId.UserRecipe(recipe.id.value)
+        val server =
+            FakePhotoServer(
+                Ok(
+                    Recognition(
+                        Uuid.random(),
+                        RecognisedFood.Listed(recipeId, isUnsure = false),
+                        300.grams,
+                        isWithoutScale = false,
+                    )
+                )
+            )
+        val fakes = module {
+            single<PhotoServer> { server }
+            single<DataStore<Preferences>> { InMemoryPreferences() }
+        }
+        runKoin(fakes) {
+            val (profileId) = setUpProfileWithTomatoAsFavorite()
+            get<PhotoServerCredentialsRepository>().save(credentials(crypto = get()))
+            get<UserProductService>().handle(rice.id, UserProductCommand.Create(rice))
+            get<UserRecipeService>().handle(recipe.id, UserRecipeCommand.Create(recipe))
+            get<AccountService>()
+                .handle(
+                    AccountCommand.AddFavoriteFood(profileId, FavoriteFoodId.Recipe(recipeId.id))
+                )
+            get<StashService>()
+                .addFoods(
+                    snapshots = listOf(rice.weighing(1000.0)),
+                    stashId = null,
+                    addedAt = Clock.System.now() - 1.days,
+                )
+
+            val viewModel: ScalePhotoViewModel = get()
+            viewModel.addPhoto(byteArrayOf(1, 2, 3))
+
+            val state =
+                viewModel.uiState.first { it?.photos?.single()?.reading is PhotoReading.Done }!!
+            assertEquals(
+                ServingQuantity(1.0),
+                state.photos.single().measuredFood?.quantity?.toQuantity(),
+            )
+
+            viewModel.save(isTracked = true)
+
+            val _ =
+                get<StashService>().observeBatches().first { batches ->
+                    abs(batches.single().gramsLeft() - 800.0) < 0.001
+                }
         }
     }
 

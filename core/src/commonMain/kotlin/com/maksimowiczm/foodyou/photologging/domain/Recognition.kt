@@ -12,7 +12,12 @@ import kotlinx.serialization.Serializable
  * @property weight null when it cannot be read or there is no scale.
  */
 @Serializable
-data class Recognition(val photoId: Uuid, val food: RecognisedFood, val weight: Weight?)
+data class Recognition(
+    val photoId: Uuid,
+    val food: RecognisedFood,
+    val weight: Weight?,
+    val isWithoutScale: Boolean,
+)
 
 @Serializable
 sealed interface RecognisedFood {

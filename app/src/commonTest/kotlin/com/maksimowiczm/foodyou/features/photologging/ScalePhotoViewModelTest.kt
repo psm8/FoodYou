@@ -15,8 +15,12 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
+import com.maksimowiczm.foodyou.common.domain.food.Quantity
+import com.maksimowiczm.foodyou.common.domain.food.ServingQuantity
 import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.forceWeight
+import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
+import com.maksimowiczm.foodyou.common.domain.food.toQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.domain.milliliters
 import com.maksimowiczm.foodyou.common.event.InMemoryEventNotifier
@@ -41,6 +45,7 @@ import com.maksimowiczm.foodyou.photologging.domain.RecognisedFood
 import com.maksimowiczm.foodyou.photologging.domain.Recognition
 import com.maksimowiczm.foodyou.stash.application.StashFoodDiarySynchronizer
 import com.maksimowiczm.foodyou.stash.application.StashService
+import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.StashSource
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -82,6 +87,12 @@ class ScalePhotoViewModelTest {
     private val stew = food(FoodSnapshotId.UserRecipe(Uuid.random()), "Stew")
     private val ownProduct = food(FoodSnapshotId.UserProduct(Uuid.random()), "Own product")
 
+    private val bread = food(FoodSnapshotId.OpenFoodFacts("3"), "Bread")
+
+    /** 100 g of bread and 35 g of ham. */
+    private val sandwich =
+        recipe("Sandwich", 1.0, listOf(bread.weighing(100.0), ham.weighing(35.0)))
+
     /** What loading a food gives, held back until [loadGate] opens. */
     private val loadable = mutableMapOf<FoodSnapshotId, FoodToAdd>()
     private var loadGate = CompletableDeferred(Unit)
@@ -90,6 +101,7 @@ class ScalePhotoViewModelTest {
     private val updates = FakePhotoUpdateRepository()
     private val storage = FakeScalePhotoStorage()
     private val savedState = SavedStateHandle()
+    private var listedFoods = listOf(ham, milk)
     private val server = FakePhotoServer(recognised(ham, 30.0))
     private val eventStore =
         FakeEventStore("MealPlan" to MealAddedEvent(breakfast), "MealPlan" to MealAddedEvent(lunch))
@@ -131,7 +143,7 @@ class ScalePhotoViewModelTest {
         val viewModel = takePhoto()
 
         viewModel.pickFood(viewModel.photo().id, stew.id)
-        viewModel.changeAmount(viewModel.photo().id, 45.0)
+        viewModel.changeAmount(viewModel.photo().id, "45")
         viewModel.selectMeal(breakfast.id)
         viewModel.selectDateTime(thursdayAt13)
         viewModel.save(isTracked = true)
@@ -224,9 +236,10 @@ class ScalePhotoViewModelTest {
         server.answer = Err(PhotoServerError.NoConnection)
         val viewModel = takePhoto()
         viewModel.pickFood(viewModel.photo().id, stew.id)
-        viewModel.changeAmount(viewModel.photo().id, 200.0)
+        viewModel.changeAmount(viewModel.photo().id, "200")
 
-        server.answer = Ok(Recognition(photoId, RecognisedFood.UnknownMeal, null))
+        server.answer =
+            Ok(Recognition(photoId, RecognisedFood.UnknownMeal, null, isWithoutScale = false))
         viewModel.readPhoto(viewModel.photo().id)
 
         assertEquals(stew, viewModel.photo().food)
@@ -257,7 +270,7 @@ class ScalePhotoViewModelTest {
         assertTrue(viewModel.photo().isWeightUnread)
         assertNull(viewModel.photo().measuredFood)
 
-        viewModel.changeAmount(viewModel.photo().id, 30.0)
+        viewModel.changeAmount(viewModel.photo().id, "30")
 
         assertFalse(viewModel.photo().isWeightUnread)
         assertEquals(grams(30.0), viewModel.photo().measuredFood?.quantity)
@@ -265,7 +278,8 @@ class ScalePhotoViewModelTest {
 
     @Test
     fun openPhoto_unknownMealAt350g_keepsTheWeightForThePickedRecipe() = runTest {
-        server.answer = Ok(Recognition(photoId, RecognisedFood.UnknownMeal, 350.grams))
+        server.answer =
+            Ok(Recognition(photoId, RecognisedFood.UnknownMeal, 350.grams, isWithoutScale = false))
         val viewModel = takePhoto()
 
         assertNull(viewModel.photo().food)
@@ -294,7 +308,7 @@ class ScalePhotoViewModelTest {
         assertEquals(PhotoReading.Failed(PhotoServerError.NoConnection), viewModel.photo().reading)
 
         viewModel.pickFood(viewModel.photo().id, stew.id)
-        viewModel.changeAmount(viewModel.photo().id, 200.0)
+        viewModel.changeAmount(viewModel.photo().id, "200")
         viewModel.save(isTracked = true)
 
         assertEquals(grams(200.0), loggedEntries().single().snapshot.quantity)
@@ -302,7 +316,15 @@ class ScalePhotoViewModelTest {
 
     @Test
     fun pickScanned_barcodeOfOwnProduct_picksIt() = runTest {
-        server.answer = Ok(Recognition(photoId, RecognisedFood.UnknownPackage, 80.grams))
+        server.answer =
+            Ok(
+                Recognition(
+                    photoId,
+                    RecognisedFood.UnknownPackage,
+                    80.grams,
+                    isWithoutScale = false,
+                )
+            )
         val viewModel = takePhoto()
 
         viewModel.pickScanned(viewModel.photo().id, "9")
@@ -325,7 +347,9 @@ class ScalePhotoViewModelTest {
     fun save_threePhotos_logsAllForOneMealAndConfirmsEachPhoto() = runTest {
         val viewModel = takePhoto()
         viewModel.addNext(recognised(milk, 200.0))
-        viewModel.addNext(Ok(Recognition(photoId, RecognisedFood.UnknownMeal, 350.grams)))
+        viewModel.addNext(
+            Ok(Recognition(photoId, RecognisedFood.UnknownMeal, 350.grams, isWithoutScale = false))
+        )
         val (first, second, third) = viewModel.state().photos.map { it.id }
         viewModel.pickFood(third, stew.id)
         viewModel.selectMeal(breakfast.id)
@@ -355,7 +379,7 @@ class ScalePhotoViewModelTest {
         viewModel.addNext(Err(PhotoServerError.NoConnection))
         val (read, unread) = viewModel.state().photos.map { it.id }
         viewModel.pickFood(unread, stew.id)
-        viewModel.changeAmount(unread, 200.0)
+        viewModel.changeAmount(unread, "200")
         val _ = viewModel.state()
 
         viewModel.save(isTracked = true)
@@ -420,7 +444,7 @@ class ScalePhotoViewModelTest {
     @Test
     fun photoList_appRestored_keepsItAndReadsTheUnfinishedPhotoAgain() = runTest {
         val viewModel = takePhoto()
-        viewModel.changeAmount(viewModel.photo().id, 45.0)
+        viewModel.changeAmount(viewModel.photo().id, "45")
         server.gate = CompletableDeferred()
         viewModel.addNext(recognised(milk, 200.0))
         val before = viewModel.state().photos
@@ -534,17 +558,136 @@ class ScalePhotoViewModelTest {
         scope.testScheduler.runCurrent()
     }
 
+    @Test
+    fun save_fiveSandwichesOf130To140g_useUpABreadOf500g() = runTest {
+        listedFoods = listOf(sandwich)
+        fillStash(bread.weighing(500.0))
+
+        // Less than five servings together, so by weight some bread would be left.
+        listOf(130.0, 131.0, 133.0, 135.0, 140.0).forEach {
+            server.answer = recognised(sandwich, it)
+            photograph().save(isTracked = true)
+            testScheduler.runCurrent()
+        }
+
+        assertEquals(5, loggedEntries().size)
+        assertEquals(emptyList(), stashService.observeBatches().first())
+    }
+
+    @Test
+    fun save_sandwichAt200g_takesEveryIngredientScaled() = runTest {
+        listedFoods = listOf(sandwich)
+        fillStash(bread.weighing(500.0), ham.weighing(100.0))
+        server.answer = recognised(sandwich, 200.0)
+
+        photograph().save(isTracked = true)
+
+        testScheduler.runCurrent()
+        val left = stashService.observeBatches().first().associate { it.snapshot.id to it.grams }
+        assertEquals(500 - 200 * 100 / 135.0, left.getValue(bread.id), absoluteTolerance = 0.001)
+        assertEquals(100 - 200 * 35 / 135.0, left.getValue(ham.id), absoluteTolerance = 0.001)
+    }
+
+    @Test
+    fun chooseServing_sandwichAt137g_switchesBetweenServingAndWeight() = runTest {
+        listedFoods = listOf(sandwich)
+        server.answer = recognised(sandwich, 137.0)
+        val viewModel = photograph()
+        assertEquals(ServingQuantity(1.0), viewModel.photo().loggedQuantity)
+
+        viewModel.chooseServing(viewModel.photo().id, false)
+        assertEquals(137.grams.toAbsoluteQuantity(), viewModel.photo().loggedQuantity)
+
+        viewModel.chooseServing(viewModel.photo().id, true)
+        assertEquals(ServingQuantity(1.0), viewModel.photo().loggedQuantity)
+    }
+
+    @Test
+    fun pickFood_weightChosenForSandwich_isForgottenForAnotherRecipe() = runTest {
+        val toast = recipe("Toast", 1.0, listOf(bread.weighing(135.0)))
+        loadable[toast.id] = toast
+        listedFoods = listOf(sandwich)
+        server.answer = recognised(sandwich, 137.0)
+        val viewModel = photograph()
+        viewModel.chooseServing(viewModel.photo().id, false)
+
+        viewModel.pickFood(viewModel.photo().id, toast.id)
+
+        assertEquals(ServingQuantity(1.0), viewModel.photo().loggedQuantity)
+    }
+
+    @Test
+    fun changeAmount_unusableTextWithoutAScale_blocksSavingUntilTheFieldIsBlank() = runTest {
+        listedFoods = listOf(sandwich)
+        server.answer = recognised(sandwich, grams = null, isWithoutScale = true)
+        val viewModel = photograph()
+
+        viewModel.changeAmount(viewModel.photo().id, "200,5")
+        assertNull(viewModel.photo().foodToSave)
+
+        viewModel.changeAmount(viewModel.photo().id, "")
+        assertEquals(ServingQuantity(1.0), viewModel.photo().foodToSave?.quantity?.toQuantity())
+    }
+
+    @Test
+    fun changeAmount_to200gAfterServingWasChosen_logsTheWeight() = runTest {
+        listedFoods = listOf(sandwich)
+        server.answer = recognised(sandwich, 137.0)
+        val viewModel = photograph()
+        viewModel.chooseServing(viewModel.photo().id, true)
+
+        viewModel.changeAmount(viewModel.photo().id, "200")
+
+        assertEquals(200.grams.toAbsoluteQuantity(), viewModel.photo().loggedQuantity)
+    }
+
+    @Test
+    fun changeAmount_sameAmountWhenTheFormReopens_keepsTheChosenWeight() = runTest {
+        listedFoods = listOf(sandwich)
+        server.answer = recognised(sandwich, 137.0)
+        val viewModel = photograph()
+        viewModel.chooseServing(viewModel.photo().id, false)
+
+        viewModel.changeAmount(viewModel.photo().id, "137")
+
+        assertEquals(137.grams.toAbsoluteQuantity(), viewModel.photo().loggedQuantity)
+    }
+
+    @Test
+    fun readPhoto_againReadsAnotherWeight_forgetsTheChosenServing() = runTest {
+        listedFoods = listOf(sandwich)
+        loadable[sandwich.id] = sandwich
+        server.answer = Err(PhotoServerError.NoConnection)
+        val viewModel = photograph()
+        viewModel.pickFood(viewModel.photo().id, sandwich.id)
+        viewModel.changeAmount(viewModel.photo().id, "137")
+        viewModel.chooseServing(viewModel.photo().id, true)
+
+        server.answer = recognised(sandwich, 200.0)
+        viewModel.readPhoto(viewModel.photo().id)
+
+        assertEquals(200.grams.toAbsoluteQuantity(), viewModel.photo().loggedQuantity)
+    }
+
     /** A photo taken on Friday at 13:00 with 100 g of ham in the stash since Monday. */
     private suspend fun TestScope.takePhoto(): ScalePhotoViewModel {
+        fillStash(ham.snapshot)
+        listOf(ham, milk, stew, ownProduct).forEach { loadable[it.id] = it }
+        return photograph()
+    }
+
+    /** Food in the stash since Monday, which follows the diary. */
+    private suspend fun TestScope.fillStash(vararg foods: MeasuredFoodSnapshot) {
         val _ =
             notifier.subscribe(
                 backgroundScope,
                 StashFoodDiarySynchronizer(stashService, diaryService),
             )
         testScheduler.runCurrent()
-        stashService.addFoods(listOf(ham.snapshot), stashId = null, addedAt = monday.instant())
+        stashService.addFoods(foods.toList(), stashId = null, addedAt = monday.instant())
+    }
 
-        listOf(ham, milk, stew, ownProduct).forEach { loadable[it.id] = it }
+    private fun TestScope.photograph(): ScalePhotoViewModel {
         val viewModel = viewModel(savedState)
         viewModel.addNext(server.answer)
         return viewModel
@@ -567,7 +710,7 @@ class ScalePhotoViewModelTest {
                     ScalePhotoReader(server, credentials, ReversingCrypto, Logger, photoUpdates),
                 photoUpdates = photoUpdates,
                 photoStorage = storage,
-                loadListedFoods = { listOf(ham, milk) },
+                loadListedFoods = { listedFoods },
                 loadFood = {
                     loadGate.await()
                     RemoteData.Success(loadable.getValue(it))
@@ -607,19 +750,30 @@ class ScalePhotoViewModelTest {
 
     private suspend fun TestScope.hamLeft(): Double {
         testScheduler.runCurrent()
-        val batch = stashService.observeBatches().first().single()
-        return batch.amountLeft.absoluteQuantity.forceWeight().grams
+        return stashService.observeBatches().first().single().grams
     }
+
+    private val Batch.grams: Double
+        get() = amountLeft.absoluteQuantity.forceWeight().grams
+
+    private val ScalePhotoUiState.loggedQuantity: Quantity?
+        get() = measuredFood?.quantity?.toQuantity()
 
     private val FoodToAdd.id: FoodSnapshotId.Tracked
         get() = snapshot.id as FoodSnapshotId.Tracked
 
-    private fun recognised(food: FoodToAdd, grams: Double?, isUnsure: Boolean = false) =
+    private fun recognised(
+        food: FoodToAdd,
+        grams: Double?,
+        isUnsure: Boolean = false,
+        isWithoutScale: Boolean = false,
+    ) =
         Ok(
             Recognition(
                 photoId,
                 RecognisedFood.Listed(food.id, isUnsure),
                 grams?.grams,
+                isWithoutScale,
             )
         )
 
@@ -630,6 +784,8 @@ class ScalePhotoViewModelTest {
         )
 
     private fun LocalDateTime.instant() = toInstant(TimeZone.currentSystemDefault())
+
+    private fun FoodToAdd.weighing(amount: Double) = snapshot.copy(quantity = grams(amount))
 
     private fun grams(amount: Double) = FoodSnapshotQuantity.Weight(amount.grams, null, null)
 

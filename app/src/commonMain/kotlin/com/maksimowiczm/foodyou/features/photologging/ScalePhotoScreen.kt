@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -48,6 +49,7 @@ import com.maksimowiczm.foodyou.capabilities.foodbrowsing.SearchViewModel
 import com.maksimowiczm.foodyou.capabilities.fooddetails.QuantityInput
 import com.maksimowiczm.foodyou.capabilities.fooddetails.rememberQuantityFormField
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
+import com.maksimowiczm.foodyou.common.domain.food.ServingQuantity
 import com.maksimowiczm.foodyou.features.diary.DiaryDateTimePicker
 import com.maksimowiczm.foodyou.features.diary.rememberIsTracked
 import com.maksimowiczm.foodyou.features.stash.FoodFromStash
@@ -61,6 +63,8 @@ import com.maksimowiczm.foodyou.shared.ui.component.DiscardChangesDialog
 import com.maksimowiczm.foodyou.shared.ui.extension.LaunchedCollectWithLifecycle
 import com.maksimowiczm.foodyou.shared.ui.saveable.jsonSaver
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
+import com.maksimowiczm.foodyou.shared.ui.utility.QuantityFormatter.stringResource
+import com.maksimowiczm.foodyou.shared.ui.utility.WeightFormatter.stringResource
 import com.maksimowiczm.foodyou.shared.ui.utility.formatCompact
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
@@ -263,6 +267,7 @@ fun ScalePhotoScreen(
                             },
                             onBarcodeScan = { viewModel.pickScanned(photo.id, it) },
                             onAmount = { viewModel.changeAmount(photo.id, it) },
+                            onChooseServing = { viewModel.chooseServing(photo.id, it) },
                         )
                         StashSourceInput(
                             food = photo.measuredFood,
@@ -323,7 +328,8 @@ private fun EatenFoodForm(
     onSearch: () -> Unit,
     onCreateRecipe: () -> Unit,
     onBarcodeScan: (String) -> Unit,
-    onAmount: (Double?) -> Unit,
+    onAmount: (String) -> Unit,
+    onChooseServing: (Boolean) -> Unit,
 ) {
     if (state.reading is PhotoReading.Failed) {
         Text(
@@ -340,7 +346,7 @@ private fun EatenFoodForm(
     val formField =
         rememberQuantityFormField(defaultValue = remember { state.amount?.formatCompact() })
     LaunchedEffect(formField.textFieldState.text) {
-        onAmount(formField.textFieldState.text.toString().toDoubleOrNull())
+        onAmount(formField.textFieldState.text.toString())
     }
     QuantityInput(
         selectedType = state.amountType,
@@ -349,10 +355,44 @@ private fun EatenFoodForm(
         onSelectType = {},
         onKeyboardAction = {},
     )
+    PortionChoice(state, onChooseServing)
     if (state.isWeightUnread)
         Text(
             text = stringResource(Res.string.error_weight_not_read),
             color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+}
+
+/** Whether a recipe is logged as servings or by its weight. */
+@Composable
+private fun PortionChoice(state: ScalePhotoUiState, onChooseServing: (Boolean) -> Unit) {
+    if (state.isServingWithoutScale)
+        state.measuredFood?.let {
+            Text(stringResource(Res.string.neutral_without_scale, it.quantity.stringResource()))
+        }
+
+    val portion = state.portion ?: return
+    val servingQuantity = state.food?.snapshot?.quantity?.servingQuantity ?: return
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(
+            selected = state.isServingUsed,
+            onClick = { onChooseServing(true) },
+            label = { Text(ServingQuantity(portion.servings).stringResource(servingQuantity)) },
+        )
+        FilterChip(
+            selected = !state.isServingUsed,
+            onClick = { onChooseServing(false) },
+            label = { Text(portion.weight.stringResource()) },
+        )
+    }
+    if (state.food.readyWeight != null)
+        Text(
+            text =
+                stringResource(
+                    Res.string.neutral_ready_weight_converted,
+                    portion.weight.stringResource(),
+                ),
             style = MaterialTheme.typography.bodyMedium,
         )
 }

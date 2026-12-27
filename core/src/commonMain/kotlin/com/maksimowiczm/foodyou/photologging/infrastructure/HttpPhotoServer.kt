@@ -208,6 +208,13 @@ internal class HttpPhotoServer(
             }
         // A scale zeroed with a container on it shows less than zero once that is lifted.
         val grams = (recognition.scale as? ScaleNetwork.Weight)?.grams?.takeIf { it >= 0 }
-        return Ok(Recognition(recognition.photoId, food, grams?.grams))
+        return Ok(
+            Recognition(
+                photoId = recognition.photoId,
+                food = food,
+                weight = grams?.grams,
+                isWithoutScale = recognition.scale == ScaleNetwork.Missing,
+            )
+        )
     }
 }
