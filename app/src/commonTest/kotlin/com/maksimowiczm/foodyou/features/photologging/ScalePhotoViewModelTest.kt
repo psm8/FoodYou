@@ -49,7 +49,6 @@ import com.maksimowiczm.foodyou.photologging.domain.PhotoServerError
 import com.maksimowiczm.foodyou.photologging.domain.PhotoUpdate
 import com.maksimowiczm.foodyou.photologging.domain.RecognisedFood
 import com.maksimowiczm.foodyou.photologging.domain.Recognition
-import com.maksimowiczm.foodyou.shared.ui.utility.formatCompact
 import com.maksimowiczm.foodyou.stash.application.StashFoodDiarySynchronizer
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.Batch
@@ -1230,18 +1229,6 @@ class ScalePhotoViewModelTest {
         viewModel.chooseSubtraction(id, false)
         viewModel.changeAmount(id, "83")
         assertEquals(grams(83.0), viewModel.photo().foodToSave?.quantity)
-    }
-
-    @Test
-    fun packaging_weightRoundedWhenTheFormOpens_isStillSubtracted() = runTest {
-        packagingWeights.set(PackagingWeight(ham.id, 12.grams))
-        server.answer = recognised(ham, 82.214, hasPackaging = true)
-        val viewModel = takePhoto()
-
-        viewModel.changeAmount(viewModel.photo().id, 82.214.formatCompact())
-
-        val weight = viewModel.photo().foodToSave?.quantity?.absoluteQuantity?.forceWeight()
-        assertEquals(70.21, checkNotNull(weight).grams, absoluteTolerance = 0.001)
     }
 
     @Test

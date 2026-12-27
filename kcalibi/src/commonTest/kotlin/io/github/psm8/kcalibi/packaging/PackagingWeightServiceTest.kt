@@ -78,20 +78,21 @@ class PackagingWeightServiceTest {
     }
 
     @Test
-    fun weightOfHamOnTwoPhotos_isStoredOnce() = fixture.runConnectedTest {
+    fun weightOfFoodOnTwoPhotos_isStoredOnce() = fixture.runConnectedTest {
         val cheese = food("Cheese", grams(100.0))
         fixture.add(cheese, addedAt = instant("2026-01-05T08:00"))
         val home = fixture.stashService.observeStashes().first().first().id
+        val food = cheese.id as FoodSnapshotId.Tracked
 
         fixture.service.savePhotos(
             List(2) { ConfirmedPhoto.Left(FoodDiaryEntryId(), home, cheese) },
             instant("2026-01-05T09:00"),
             isTracked = true,
-            List(2) { PackagingWeight(ham, 12.grams) },
+            List(2) { PackagingWeight(food, 12.grams) },
         )
 
         assertEquals(
-            listOf<PackagingWeightEvent>(PackagingWeightSetEvent(ham, 12.0)),
+            listOf<PackagingWeightEvent>(PackagingWeightSetEvent(food, 12.0)),
             fixture.eventStore.writes.flatten().filterIsInstance<PackagingWeightEvent>(),
         )
     }
