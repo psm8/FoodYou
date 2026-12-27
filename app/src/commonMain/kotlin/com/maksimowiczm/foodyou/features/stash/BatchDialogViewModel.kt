@@ -23,6 +23,7 @@ import com.maksimowiczm.foodyou.stash.domain.StashCorrectionReason
 import com.maksimowiczm.foodyou.stash.domain.StashSource
 import com.maksimowiczm.foodyou.stash.domain.goneWhenLeft
 import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -57,6 +58,8 @@ sealed interface BatchDialogMode {
 /**
  * @property firstDate the day the batch was added. Food eaten before it would not be taken from the
  *   batch, so no earlier day can be chosen.
+ * @property isAssumed whether the batch has a use plan. What is gone of it is then logged for the
+ *   meals since the last check and not for [selectedMeal].
  */
 @Immutable
 data class BatchDialogUiState(
@@ -67,11 +70,13 @@ data class BatchDialogUiState(
     val selectedMeal: Meal,
     val dateTime: LocalDateTime,
     val firstDate: LocalDate,
+    val isAssumed: Boolean,
 )
 
 class BatchDialogViewModel(
     private val stashService: StashService,
     private val foodDiaryService: FoodDiaryService,
+    private val assumedEatingService: AssumedEatingService,
     mealPlanService: MealPlanService,
     appProfileManager: AppProfileManager,
     private val now: () -> LocalDateTime,
@@ -92,10 +97,11 @@ class BatchDialogViewModel(
                 stashService.observeBatches(),
                 mealPlanService.observe().filterNotNull(),
                 appProfileManager.observeAppProfileId().filterNotNull(),
-            ) { openBatch, batches, mealPlan, profileId ->
+                assumedEatingService.observeUsePlans(),
+            ) { openBatch, batches, mealPlan, profileId, usePlans ->
                 val batch = batches.find { it.id == openBatch?.batchId }
                 if (openBatch == null || batch == null) null
-                else openBatch.toUiState(batch, mealPlan, profileId)
+                else openBatch.toUiState(batch, mealPlan, profileId, batch.id in usePlans)
             }
             .stateIn(
                 scope = viewModelScope,
@@ -103,7 +109,12 @@ class BatchDialogViewModel(
                 initialValue = null,
             )
 
-    private fun OpenBatch.toUiState(batch: Batch, mealPlan: MealPlan, profileId: ProfileId) =
+    private fun OpenBatch.toUiState(
+        batch: Batch,
+        mealPlan: MealPlan,
+        profileId: ProfileId,
+        isAssumed: Boolean,
+    ) =
         BatchDialogUiState(
             batch = batch,
             mode = mode,
@@ -113,6 +124,7 @@ class BatchDialogViewModel(
                 mealPlan.meals.find { it.id == mealId } ?: mealPlan.mealAt(dateTime.time),
             dateTime = dateTime,
             firstDate = batch.addedAt.toLocalDateTime(TimeZone.currentSystemDefault()).date,
+            isAssumed = isAssumed,
         )
 
     fun openToCorrect(batchId: BatchId) {
@@ -152,6 +164,13 @@ class BatchDialogViewModel(
         viewModelScope.launch {
             if (reason != null) {
                 stashService.correctAmount(state.batch.id, amountLeft, reason)
+            } else if (state.isAssumed) {
+                assumedEatingService.checkBatch(
+                    id = state.batch.id,
+                    left = amountLeft,
+                    at = state.dateTime.toInstant(TimeZone.currentSystemDefault()),
+                    isTracked = isTracked,
+                )
             } else if (gone != null) {
                 logEaten(gone, isTracked, state)
             }

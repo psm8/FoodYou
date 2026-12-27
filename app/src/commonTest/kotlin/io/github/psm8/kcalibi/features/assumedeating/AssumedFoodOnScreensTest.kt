@@ -86,7 +86,14 @@ class AssumedFoodOnScreensTest {
     private val mealPlanService = MealPlanService(eventStore, notifier)
     private val accountService = AccountService(eventStore, notifier)
     private val assumedEatingService =
-        AssumedEatingService(eventStore, notifier, stashService, mealPlanService, accountService)
+        AssumedEatingService(
+            eventStore,
+            notifier,
+            stashService,
+            mealPlanService,
+            accountService,
+            FoodDiaryService(eventStore, notifier, NoReferences, NoReferences),
+        )
 
     @BeforeTest fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 

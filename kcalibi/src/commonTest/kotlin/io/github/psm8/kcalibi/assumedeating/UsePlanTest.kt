@@ -104,6 +104,67 @@ class UsePlanTest {
         assertEquals(listOf(false), plansAfter(firstPlan, sameDay).map { it.isDayOfPurchase })
     }
 
+    @Test
+    fun restarted_keepsOnlyTheEndAndTheMealsOfTheLastPlan() {
+        val plans =
+            plansAfter(
+                set("2026-01-10T12:00:00Z", UsePeriod.Days(3), breakfast),
+                set("2026-01-11T12:00:00Z", UsePeriod.Days(7), dinner),
+                restart("2026-01-13T12:00:00Z", dinner),
+            )
+
+        assertEquals(
+            listOf(
+                UsePlan(
+                    LocalDateTime(2026, 1, 13, 13, 0),
+                    LocalDate(2026, 1, 17),
+                    setOf(dinner),
+                    isDayOfPurchase = false,
+                    loggedMealId = dinner,
+                )
+            ),
+            plans,
+        )
+    }
+
+    @Test
+    fun loggedMeal_countsForTheRestOfThatDayOnly() {
+        val checked =
+            arrayOf(
+                set("2026-01-10T12:00:00Z", UsePeriod.Days(7)),
+                restart("2026-01-10T17:00:00Z", dinner),
+            )
+        val checkedAgain = restart("2026-01-10T17:30:00Z", null)
+        val changed = set("2026-01-10T17:30:00Z", UsePeriod.Days(3))
+        val nextDay = restart("2026-01-11T07:00:00Z", null)
+
+        assertEquals(dinner, plansAfter(*checked, checkedAgain).single().loggedMealId)
+        assertEquals(dinner, plansAfter(*checked, changed).single().loggedMealId)
+        assertEquals(null, plansAfter(*checked, nextDay).single().loggedMealId)
+    }
+
+    @Test
+    fun restartedTwiceAtTheSameTime_changesNothingTheSecondTime() {
+        val restart = restart("2026-01-10T17:00:00Z", dinner)
+        val plans = plansAfter(set("2026-01-10T12:00:00Z", UsePeriod.Days(7)), restart)
+
+        assertEquals(emptyList(), usePlanDecider.decide(restart, plans))
+    }
+
+    @Test
+    fun restartedAfterTravellingWest_startsNoEarlierThanTheCurrentPlan() {
+        val inNewYork =
+            restart("2026-01-10T13:00:00Z", null).copy(timeZone = TimeZone.of("America/New_York"))
+
+        assertEquals(
+            LocalDateTime(2026, 1, 10, 13, 0),
+            plansAfter(set("2026-01-10T12:00:00Z", UsePeriod.Days(7)), inNewYork).single().start,
+        )
+    }
+
+    private fun restart(at: String, loggedMealId: MealId?) =
+        UsePlanCommand.Restart(id, Instant.parse(at), warsaw, loggedMealId)
+
     private fun assertStart(expected: String, addedAt: String) =
         assertEquals(
             listOf(UsePlanSetEvent(id, LocalDateTime.parse(expected), null, setOf(dinner), true)),

@@ -12,6 +12,7 @@ import io.github.psm8.kcalibi.assumedeating.UseChoice
 import io.github.psm8.kcalibi.assumedeating.UseChoiceForgottenEvent
 import io.github.psm8.kcalibi.assumedeating.UseChoiceRememberedEvent
 import io.github.psm8.kcalibi.assumedeating.UsePeriod
+import io.github.psm8.kcalibi.assumedeating.UsePlanRestartedEvent
 import io.github.psm8.kcalibi.assumedeating.UsePlanSetEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -54,6 +55,31 @@ class AssumedEatingEventMappingTest {
             }
             """,
             UsePlanSetEvent(batchId, start, lastDay = null, emptySet(), false),
+        )
+    }
+
+    @Test
+    fun usePlanRestarted_keepsStoredFormat() {
+        assertStored(
+            """
+            {
+                "type": "kcalibi.use-plan-restarted",
+                "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
+                "start": "2026-01-10T17:00",
+                "loggedMealId": {"value": "33333333-3333-3333-3333-333333333333"}
+            }
+            """,
+            UsePlanRestartedEvent(batchId, start, meal),
+        )
+        assertStored(
+            """
+            {
+                "type": "kcalibi.use-plan-restarted",
+                "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
+                "start": "2026-01-10T17:00"
+            }
+            """,
+            UsePlanRestartedEvent(batchId, start, loggedMealId = null),
         )
     }
 

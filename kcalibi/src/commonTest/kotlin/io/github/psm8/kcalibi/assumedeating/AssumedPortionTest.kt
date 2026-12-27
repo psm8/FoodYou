@@ -2,20 +2,12 @@ package io.github.psm8.kcalibi.assumedeating
 
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
-import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
-import com.maksimowiczm.foodyou.common.domain.grams
-import com.maksimowiczm.foodyou.common.domain.milliliters
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlan
 import com.maksimowiczm.foodyou.stash.domain.Batch
-import com.maksimowiczm.foodyou.stash.domain.BatchAmount
-import com.maksimowiczm.foodyou.stash.domain.BatchCommand
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashId
-import com.maksimowiczm.foodyou.stash.domain.TakenFood
-import com.maksimowiczm.foodyou.stash.domain.apply
-import com.maksimowiczm.foodyou.stash.domain.batchDecider
 import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlin.random.nextInt
@@ -559,15 +551,6 @@ class AssumedPortionTest {
     private fun skips(vararg skipped: Pair<Int, Meal>): Skips =
         skipped.map { (day, meal) -> Skip(LocalDate(2026, 1, day), meal.id) }.toSet()
 
-    /** In seconds of the day. A meal that lasts all day or runs past midnight ends at midnight. */
-    private val Meal.end: Int
-        get() {
-            val window = timeWindow
-            return if (window is Meal.TimeWindow.Range && window.start <= window.end)
-                window.end.toSecondOfDay()
-            else 24 * 60 * 60
-        }
-
     private val AssumedPortion.skip: Skip
         get() = Skip(date, mealId)
 
@@ -578,13 +561,6 @@ class AssumedPortionTest {
             snapshot = food("Salad", quantity, kilocaloriesPer100g = KCAL_PER_GRAM * 100),
             addedAt = Instant.parse("2026-01-10T16:00:00Z"),
         )
-
-    private fun Batch.eat(entry: FoodDiaryEntryId, grams: Double): Batch {
-        val taken = TakenFood(BatchAmount(grams = grams), addedAt)
-        return batchDecider.decide(BatchCommand.SetTaken(entry, taken), this).fold(this) { b, e ->
-            checkNotNull(b.apply(e))
-        }
-    }
 
     private fun Random.dateTime() =
         LocalDateTime(2026, nextInt(1..12), nextInt(1..28), nextInt(24), nextInt(60))
@@ -628,26 +604,6 @@ class AssumedPortionTest {
             skips = if (undone != null) skips - undone else skips + setOfNotNull(skipped?.skip)
         }
         return skips
-    }
-
-    private fun Random.mealPlan(): AssumedMeals {
-        fun time() = LocalTime(nextInt(24), nextInt(60))
-        val ranges = List(nextInt(1..5)) { meal("Meal $it", time(), time()) }
-        val snacks = Meal(name = "Snacks", timeWindow = Meal.TimeWindow.AllDay)
-        if (nextBoolean()) return AssumedMeals(MealPlan(ranges))
-        return AssumedMeals(MealPlan(ranges + snacks), snacks.takeIf { nextBoolean() })
-    }
-
-    private fun Random.quantity(): FoodSnapshotQuantity {
-        val size = nextDouble(1.0, 1000.0)
-        val count = nextInt(1..12) / 2.0
-        return listOf(
-                grams(size),
-                FoodSnapshotQuantity.Volume(size.milliliters, null, null),
-                FoodSnapshotQuantity.Package(count, null, size.grams.toAbsoluteQuantity()),
-                FoodSnapshotQuantity.Serving(count, size.grams.toAbsoluteQuantity(), null),
-            )
-            .random(this)
     }
 
     private val MeasuredFoodSnapshot.kilocalories: Double

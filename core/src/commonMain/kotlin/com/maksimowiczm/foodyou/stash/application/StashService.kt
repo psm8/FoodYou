@@ -21,6 +21,7 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchAmount
 import com.maksimowiczm.foodyou.stash.domain.BatchCommand
+import com.maksimowiczm.foodyou.stash.domain.BatchEvent
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.BatchRepository
 import com.maksimowiczm.foodyou.stash.domain.BatchScope
@@ -45,6 +46,7 @@ import com.maksimowiczm.foodyou.stash.domain.preview
 import com.maksimowiczm.foodyou.stash.domain.stashListDecider
 import com.maksimowiczm.foodyou.stash.domain.stashSourceDecider
 import com.maksimowiczm.foodyou.stash.domain.toChosenSource
+import com.maksimowiczm.foodyou.stash.domain.toCommands
 import com.maksimowiczm.foodyou.stash.domain.toStashList
 import kotlin.time.Instant
 import kotlinx.coroutines.NonCancellable
@@ -156,6 +158,8 @@ class StashService(
      * null or deleted. Creates a stash named "Home" when there is none. Adds nothing when one is
      * rejected.
      *
+     * Batches with these [ids] are added only once, so that adding them can be repeated.
+     *
      * [alongside] can give more commands for the new batches, which come in the order of
      * [snapshots]. Their events are stored in the same write.
      */
@@ -163,9 +167,13 @@ class StashService(
         snapshots: List<MeasuredFoodSnapshot>,
         stashId: StashId?,
         addedAt: Instant,
+        ids: List<BatchId> = snapshots.map { BatchId() },
         alongside: (List<BatchCommand.Add>) -> List<StreamCommand> = { emptyList() },
     ) {
         runCommand {
+            // They were stored in one write, so either all of them exist or none.
+            if (ids.any { eventStore.load<BatchEvent>(batchStream(it)).any() }) return@runCommand
+
             val stashes = loadStashes()
             val existingStashId = (stashes.find { it.id == stashId } ?: stashes.firstOrNull())?.id
             val targetStashId = existingStashId ?: StashId()
@@ -175,7 +183,10 @@ class StashService(
                     STASH_LIST_STREAM,
                     StashListCommand.Create(targetStashId, "Home"),
                 )
-            val batches = snapshots.map { BatchCommand.Add(BatchId(), targetStashId, it, addedAt) }
+            val batches =
+                ids.zip(snapshots) { id, food ->
+                    BatchCommand.Add(id, targetStashId, food, addedAt)
+                }
             val addBatches =
                 batches.map { batchDecider.forStream(batchStream(it.id), it) } + alongside(batches)
 
@@ -196,6 +207,27 @@ class StashService(
     ) {
         runCommand {
             val _ = batchHandler(batchStream(id), BatchCommand.Correct(amountLeft, reason))
+        }
+    }
+
+    /**
+     * Logs what a leftover check found to be eaten, with the command from [creationOf], and makes
+     * the rest of each batch what is really left. All of it is stored in one write: a check that
+     * was interrupted either never happened or finds nothing gone when it is repeated.
+     *
+     * [check] gets the batches with food left, oldest first.
+     */
+    suspend fun checkBatches(
+        creationOf: (FoodDiaryEntryCommand.Create) -> StreamCommand,
+        check: suspend (List<Batch>) -> BatchChecks,
+    ) {
+        runCommand {
+            val (checks, alongside) = check(observeBatches().first())
+            val changes = checks.map {
+                batchDecider.forStream(batchStream(it.batch.id), it.toCommands())
+            }
+            val entries = checks.flatMap { it.eaten }.map(creationOf)
+            handleTogether(changes + entries + alongside)
         }
     }
 

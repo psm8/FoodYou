@@ -53,5 +53,5 @@ internal fun Batch.eatenFood(typed: MeasuredFoodSnapshot): MeasuredFoodSnapshot 
     return if (isEverything) typed.copy(quantity = everything) else typed
 }
 
-private val FoodSnapshotQuantity.shownAmount: String
+internal val FoodSnapshotQuantity.shownAmount: String
     get() = toQuantity().amount.formatCompact()

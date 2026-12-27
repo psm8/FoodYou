@@ -21,6 +21,9 @@ internal class FakeEventStore(vararg initial: Pair<String, DomainEvent>) : Event
     /** Holds back writes until it is completed. */
     var gate = CompletableDeferred(Unit)
 
+    /** How many more writes the closed [gate] lets through. */
+    var writesBeforeGate = 0
+
     val stored: List<DomainEvent>
         get() = events.value.map { it.second }
 
@@ -40,7 +43,7 @@ internal class FakeEventStore(vararg initial: Pair<String, DomainEvent>) : Event
         }
 
     override suspend fun publishAll(eventsByStream: Map<String, List<DomainEvent>>) {
-        gate.await()
+        if (writesBeforeGate == 0) gate.await() else writesBeforeGate--
         events.update { it + eventsByStream.flatMap { (stream, new) -> new.map { stream to it } } }
     }
 

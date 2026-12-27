@@ -2,6 +2,7 @@ package com.maksimowiczm.foodyou.features.stash
 
 import androidx.lifecycle.viewModelScope
 import com.maksimowiczm.foodyou.account.application.AccountService
+import com.maksimowiczm.foodyou.account.domain.AccountCommand
 import com.maksimowiczm.foodyou.account.domain.Profile
 import com.maksimowiczm.foodyou.app.application.AppProfileManager
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
@@ -29,6 +30,10 @@ import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashCorrectionReason
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
+import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.assumedeating.Purchase
+import io.github.psm8.kcalibi.assumedeating.UseChoice
+import io.github.psm8.kcalibi.assumedeating.UsePeriod
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -36,6 +41,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -67,6 +74,17 @@ class BatchDialogViewModelTest {
     private val notifier = InMemoryEventNotifier()
     private val stashService = StashService(eventStore, notifier, FakeBatchRepository())
     private val diaryService = FoodDiaryService(eventStore, notifier, NoReferences, NoReferences)
+    private val mealPlanService = MealPlanService(eventStore, notifier)
+    private val accountService = AccountService(eventStore, notifier)
+    private val assumedEatingService =
+        AssumedEatingService(
+            eventStore,
+            notifier,
+            stashService,
+            mealPlanService,
+            accountService,
+            diaryService,
+        )
 
     @BeforeTest fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
@@ -100,6 +118,37 @@ class BatchDialogViewModelTest {
         assertEquals(breakfast.id, entry.mealId)
         assertEquals(wednesday.instant(), entry.entryTimestamp)
         assertEquals(grams(150), left())
+    }
+
+    @Test
+    fun save_eatenFromFoodWithAUsePlan_logsItOverPastMealsAndLeavesTheOtherBatch() = runTest {
+        val viewModel = openCheese()
+        viewModel.close()
+        val planned = addPlannedCheese()
+        viewModel.openToCorrect(planned)
+        testScheduler.runCurrent()
+        assertTrue(viewModel.uiState.value!!.isAssumed)
+
+        viewModel.save(grams(220), isTracked = true)
+
+        // The lunches from Monday to Thursday.
+        assertEquals(List(4) { cheese(20) }, loggedEntries().map { it.snapshot })
+        assertEquals(setOf(lunch.id), loggedEntries().map { it.mealId }.toSet())
+        assertEquals(listOf(grams(200), grams(220)), leftInEach())
+    }
+
+    @Test
+    fun save_foodWithAUsePlanThrownAway_logsNothing() = runTest {
+        val viewModel = openCheese()
+        viewModel.close()
+        viewModel.openToCorrect(addPlannedCheese())
+        testScheduler.runCurrent()
+
+        viewModel.selectReason(CorrectionReason.ThrownAway)
+        viewModel.save(grams(220), isTracked = true)
+
+        assertEquals(emptyList(), loggedEntries())
+        assertEquals(listOf(grams(200), grams(220)), leftInEach())
     }
 
     @Test
@@ -299,6 +348,24 @@ class BatchDialogViewModelTest {
         return stashService.observeBatches().first().last().id
     }
 
+    /** 300 g for lunch, added on Monday just after the other one. */
+    private suspend fun TestScope.addPlannedCheese(): BatchId {
+        accountService.handle(AccountCommand.AddProfile(profile))
+        assumedEatingService.addFoods(
+            listOf(
+                Purchase(
+                    cheese(300),
+                    UseChoice(UsePeriod.Days(7), setOf(lunch.id)),
+                    lastChoice = UseChoice(),
+                )
+            ),
+            stashId = null,
+            addedAt = monday.instant() + 1.minutes,
+        )
+        testScheduler.runCurrent()
+        return stashService.observeBatches().first().last().id
+    }
+
     private suspend fun TestScope.leftInEach(): List<FoodSnapshotQuantity> {
         testScheduler.runCurrent()
         return stashService.observeBatches().first().map { it.amountLeft }
@@ -316,12 +383,12 @@ class BatchDialogViewModelTest {
         testScheduler.runCurrent()
         stashService.addFoods(listOf(added), stashId = null, addedAt = monday.instant())
 
-        val accountService = AccountService(eventStore, notifier)
         val viewModel =
             BatchDialogViewModel(
                 stashService = stashService,
                 foodDiaryService = diaryService,
-                mealPlanService = MealPlanService(eventStore, notifier),
+                assumedEatingService = assumedEatingService,
+                mealPlanService = mealPlanService,
                 appProfileManager = AppProfileManager(accountService, ActiveProfile(profile)),
                 now = { fridayAt13 },
             )

@@ -487,4 +487,23 @@
     <string name="action_mark_all_assumed_as_not_eaten" description="For all food of a meal marked as assumed eaten. Logged food stays">Mark all assumed food as not eaten</string>
     <string name="neutral_moved_to_later_meals" description="Shown after food was marked as not eaten">Not eaten. Moved to later meals.</string>
 
+    <string name="headline_leftover_check" description="Title of the list where the user says what food is left, and the button that opens it">Check what is left</string>
+    <string name="description_leftover_check">Say what is really left. What is gone is added to your diary, to the meals since the last check. Foods you leave out stay as they are.</string>
+    <string name="action_nothing_eaten" description="All of the food is still there">Nothing eaten</string>
+    <string name="action_all_gone" description="All of the food was eaten">All gone</string>
+    <string name="action_all_thrown_away">All thrown away</string>
+    <string name="action_enter_amount" description="Lets the user type how much food is left">Enter amount</string>
+    <string name="neutral_amount_left" description="%1$s is an amount of food, such as 50 g">%1$s left</string>
+    <string name="neutral_amount_left_rest_thrown_away" description="%1$s is an amount of food, such as 50 g">%1$s left, the rest thrown away</string>
+    <string name="neutral_new_amount" description="%1$s is an amount of food that was bought again, such as 50 g">New: %1$s</string>
+    <string name="neutral_rest_was_eaten" description="The typed amount is left">Left, the rest was eaten</string>
+    <string name="neutral_rest_was_thrown_away" description="The typed amount is left">Left, the rest was thrown away</string>
+    <string name="action_add_as_new" description="The typed amount was bought again and is not a leftover">Add as new</string>
+    <plurals name="neutral_foods_checked" description="Number of foods for which the user said how much is left">
+        <item quantity="one">%1$d food checked</item>
+        <item quantity="other">%1$d foods checked</item>
+    </plurals>
+    <string name="question_discard_check">Leave without saving? What you entered will be lost.</string>
+    <string name="description_added_to_past_meals" description="%1$s is an amount of food, such as 50 g">%1$s will be added to your diary, to the meals since the last check</string>
+
 </resources>

@@ -21,6 +21,8 @@ sealed interface SkipCommand {
     data class Add(val batchId: BatchId, val skip: Skip) : SkipCommand
 
     data class Undo(val batchId: BatchId, val skip: Skip) : SkipCommand
+
+    data class UndoAll(val batchId: BatchId) : SkipCommand
 }
 
 fun Skips.decide(command: SkipCommand): List<SkipEvent> =
@@ -32,6 +34,8 @@ fun Skips.decide(command: SkipCommand): List<SkipEvent> =
         is SkipCommand.Undo ->
             if (command.skip in this) listOf(SkipUndoneEvent(command.batchId, command.skip))
             else emptyList()
+
+        is SkipCommand.UndoAll -> map { SkipUndoneEvent(command.batchId, it) }
     }
 
 fun Skips.apply(event: SkipEvent): Skips =

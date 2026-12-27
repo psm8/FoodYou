@@ -292,4 +292,25 @@
     <string name="action_mark_all_assumed_as_not_eaten">Oznacz wszystko uznane za zjedzone jako niezjedzone</string>
     <string name="neutral_moved_to_later_meals">Niezjedzone. Przeniesiono na kolejne posiłki.</string>
     <string name="action_undo">Cofnij</string>
+    <string name="headline_leftover_check">Sprawdź, co zostało</string>
+    <string name="description_leftover_check">Zaznacz, ile naprawdę zostało. To, czego brakuje, trafi do dziennika, do posiłków od ostatniego sprawdzenia. Pominięte produkty pozostaną bez zmian.</string>
+    <string name="action_nothing_eaten">Nic nie zjedzono</string>
+    <string name="action_all_gone">Wszystko zjedzone</string>
+    <string name="action_all_thrown_away">Wszystko wyrzucone</string>
+    <string name="action_enter_amount">Wpisz ilość</string>
+    <string name="neutral_amount_left">Zostało: %1$s</string>
+    <string name="neutral_amount_left_rest_thrown_away">Zostało: %1$s, resztę wyrzucono</string>
+    <string name="neutral_new_amount">Nowe: %1$s</string>
+    <string name="neutral_rest_was_eaten">Tyle zostało, resztę zjedzono</string>
+    <string name="neutral_rest_was_thrown_away">Tyle zostało, resztę wyrzucono</string>
+    <string name="action_add_as_new">Dodaj jako nowe</string>
+    <plurals name="neutral_foods_checked">
+        <item quantity="one">Sprawdzono %1$d produkt</item>
+        <item quantity="few">Sprawdzono %1$d produkty</item>
+        <item quantity="many">Sprawdzono %1$d produktów</item>
+        <item quantity="other">Sprawdzono %1$d produktu</item>
+    </plurals>
+    <string name="question_discard_check">Wyjść bez zapisywania? Wpisane dane zostaną utracone.</string>
+    <string name="description_added_to_past_meals">%1$s trafi do dziennika, do posiłków od ostatniego sprawdzenia</string>
+
 </resources>

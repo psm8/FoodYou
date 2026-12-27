@@ -14,6 +14,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -51,7 +52,12 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-fun StashListScreen(onBack: () -> Unit, onAddFood: () -> Unit, modifier: Modifier = Modifier) {
+fun StashListScreen(
+    onBack: () -> Unit,
+    onAddFood: () -> Unit,
+    onCheckLeftovers: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val viewModel: StashListViewModel = koinViewModel()
     val stashes = viewModel.stashes.collectAsStateWithLifecycle().value
     val batchDialogViewModel: BatchDialogViewModel = koinViewModel()
@@ -87,6 +93,7 @@ fun StashListScreen(onBack: () -> Unit, onAddFood: () -> Unit, modifier: Modifie
             stashes = stashes,
             onBack = onBack,
             onAddFood = onAddFood,
+            onCheckLeftovers = onCheckLeftovers,
             onCreate = viewModel::create,
             onRename = viewModel::rename,
             onChangePriority = viewModel::changePriority,
@@ -103,6 +110,7 @@ private fun StashListScreen(
     stashes: List<StashUiState>,
     onBack: () -> Unit,
     onAddFood: () -> Unit,
+    onCheckLeftovers: () -> Unit,
     onCreate: (String) -> Unit,
     onRename: (StashId, String) -> Unit,
     onChangePriority: (StashId, Int) -> Unit,
@@ -218,6 +226,16 @@ private fun StashListScreen(
                         text = stringResource(Res.string.description_no_stashes),
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
+                }
+            if (stashes.any { it.batches.isNotEmpty() })
+                item {
+                    FilledTonalButton(
+                        onClick = onCheckLeftovers,
+                        shapes = ButtonDefaults.shapes(),
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    ) {
+                        Text(stringResource(Res.string.headline_leftover_check))
+                    }
                 }
             if (stashes.size > 1)
                 item {
