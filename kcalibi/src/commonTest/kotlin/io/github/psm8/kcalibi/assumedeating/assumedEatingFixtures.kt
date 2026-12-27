@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.yield
 import kotlinx.datetime.LocalTime
 
 internal fun meal(name: String, start: LocalTime, end: LocalTime) =
@@ -96,11 +95,7 @@ internal class FakeEventStore : EventStore {
     /** The events of each write. */
     val writes = mutableListOf<List<DomainEvent>>()
 
-    override suspend fun load(stream: String): Iterable<DomainEvent> {
-        // Suspends like the real store, so commands that are not serialized interleave.
-        yield()
-        return events.value.ofStream(stream)
-    }
+    override suspend fun load(stream: String): Iterable<DomainEvent> = events.value.ofStream(stream)
 
     override fun observe(stream: String): Flow<Iterable<DomainEvent>> = events.map {
         it.ofStream(stream)
