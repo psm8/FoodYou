@@ -15,9 +15,11 @@ import com.maksimowiczm.foodyou.common.event.handleTogether
 import com.maksimowiczm.foodyou.common.load
 import com.maksimowiczm.foodyou.common.observe
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.stash.application.BatchChecksToStore
+import com.maksimowiczm.foodyou.stash.application.NewDiaryEntry
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchId
@@ -149,6 +151,50 @@ class AssumedEatingService(
         }
 
     /**
+     * Saves scale photos in any order. Food eaten in a chosen meal leaves the stash first, then the
+     * rest is compared with what is left, and new food is added at the end. So no photo counts for
+     * another one of the same food.
+     *
+     * Everything but new food is stored in one write, together with which photos it came from. Each
+     * new food follows in its own one, with a batch ID made from its photo. So saving can be
+     * repeated after it was interrupted. What is gone is logged as in [checkFoods].
+     */
+    suspend fun savePhotos(photos: List<ConfirmedPhoto>, at: Instant, isTracked: Boolean) =
+        keepRunning {
+            val (new, others) = photos.partition { it is ConfirmedPhoto.New }
+            val unsaved = others.filter {
+                eventStore.load<ScalePhotoEvent>(scalePhotoStream(it.id)).none()
+            }
+            if (unsaved.isNotEmpty())
+                saveChecks(
+                    at,
+                    isTracked,
+                    eatenBefore = unsaved.filterIsInstance<ConfirmedPhoto.Eaten>().map { it.entry },
+                    alongside = unsaved.map { markSaved(it.id) },
+                ) { batches, meals, now ->
+                    val inStash = unsaved.filterIsInstance<ConfirmedPhoto.InStash>()
+                    checkPhotos(inStash, batches, meals, now)
+                }
+
+            new.filterIsInstance<ConfirmedPhoto.New>().forEach {
+                addFoods(listOf(it.purchase), it.stashId, at, listOf(BatchId(it.id.id)))
+            }
+        }
+
+    private fun markSaved(id: FoodDiaryEntryId) =
+        StreamCommand(scalePhotoStream(id)) { listOf(ScalePhotoSavedEvent(id)) }
+
+    /** The food left in any stash, assumed food first and then oldest first. */
+    suspend fun foodsInStashes(): List<FoodSnapshotId> {
+        val assumed = observeUsePlans().first().keys
+        return stashService
+            .observeBatches()
+            .first()
+            .sortedByDescending { it.id in assumed }
+            .map { it.snapshot.id }
+    }
+
+    /**
      * Logs the assumed portions of old days as diary entries, all in one write. Can be repeated.
      * The entries do not follow later changes to the food, because only the user changes old days.
      *
@@ -167,13 +213,15 @@ class AssumedEatingService(
         at: Instant,
         isTracked: Boolean,
         changePlan: (CheckResult, at: Instant, TimeZone) -> UsePlanCommand = ::startAgain,
+        eatenBefore: List<NewDiaryEntry> = emptyList(),
+        alongside: List<StreamCommand> = emptyList(),
         check: (List<AssumedBatch>, AssumedMeals, now: LocalDateTime) -> List<CheckResult>,
     ) = keepRunning {
         val profileId = checkNotNull(accountService.observeAssumedFoodProfile().first())
         val mealPlan = checkNotNull(mealPlanService.observe().first())
         val timeZone = TimeZone.currentSystemDefault()
 
-        stashService.checkBatches(foodDiaryService::creationOf) { batches ->
+        stashService.checkBatches(foodDiaryService::creationOf, eatenBefore) { batches ->
             val meals = AssumedMeals(mealPlan, loadHabits().otherFoodMealIn(mealPlan))
             val assumed = batches.map { batch ->
                 batch.toAssumedBatch { stream -> eventStore.load(stream) }
@@ -182,12 +230,13 @@ class AssumedEatingService(
             BatchChecksToStore(
                 checks = checked.map { it.toBatchCheck(profileId, timeZone, isTracked) },
                 alongside =
-                    checked
-                        .filter { it.left > negligibleWeight }
-                        .map {
-                            val command = changePlan(it, at, timeZone)
-                            usePlanDecider.forStream(usePlanStream(it.batch.id), command)
-                        },
+                    alongside +
+                        checked
+                            .filter { it.startsNewSpread && it.left > negligibleWeight }
+                            .map {
+                                val command = changePlan(it, at, timeZone)
+                                usePlanDecider.forStream(usePlanStream(it.batch.id), command)
+                            },
             )
         }
     }
@@ -286,6 +335,8 @@ class AssumedEatingService(
     private fun usePlanStream(id: BatchId) = "UsePlan-${id.value}"
 
     private fun skipStream(id: BatchId) = "Skip-${id.value}"
+
+    private fun scalePhotoStream(id: FoodDiaryEntryId) = "ScalePhoto-${id.id}"
 
     private companion object {
         private const val HABITS_STREAM = "EatingHabits"

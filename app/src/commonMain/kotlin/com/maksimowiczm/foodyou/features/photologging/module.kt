@@ -26,6 +26,7 @@ internal fun Module.photoLogging() {
             get(),
             get(),
             get(),
+            isLeftoverCheck = get(),
             now = { LocalDateTime.now() },
         )
     }

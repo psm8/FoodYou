@@ -7,6 +7,7 @@ import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.infrastructure.network.NetworkConfig
 import com.maksimowiczm.foodyou.common.infrastructure.room.FoodSnapshotIdConverter
 import com.maksimowiczm.foodyou.photologging.domain.ListedFood
+import com.maksimowiczm.foodyou.photologging.domain.PhotoPurpose
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServer
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerCredentials
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerError
@@ -125,12 +126,22 @@ internal class HttpPhotoServer(
         val body =
             ConfirmationNetwork(
                 foodId = idConverter.fromId(confirmation.foodId),
-                diaryEntryId = confirmation.diaryEntryId.id.toString(),
+                diaryEntryId = confirmation.diaryEntryId?.id?.toString(),
                 grams = confirmation.weight.grams,
-                meaning = "eaten",
+                meaning = confirmation.purpose.meaning,
             )
         return TextContent(json.encodeToString(body), ContentType.Application.Json)
     }
+
+    /** The server only knows what happened to the food. New food is all there, so it is left. */
+    private val PhotoPurpose.meaning: String
+        get() =
+            when (this) {
+                PhotoPurpose.Eaten -> "eaten"
+                PhotoPurpose.Left,
+                PhotoPurpose.New -> "left"
+                PhotoPurpose.ThrownAway -> "thrown_away"
+            }
 
     private fun HttpRequestBuilder.authorize(credentials: PhotoServerCredentials.Decrypted) {
         userAgent(networkConfig.userAgent)

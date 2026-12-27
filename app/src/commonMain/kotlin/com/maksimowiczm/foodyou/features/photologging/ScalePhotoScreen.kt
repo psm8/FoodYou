@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeGesturesPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.clearText
@@ -73,6 +74,7 @@ import com.maksimowiczm.foodyou.shared.ui.utility.formatCompact
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.features.leftovercheck.PhotoPurposeInput
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateTime
 import org.jetbrains.compose.resources.getString
@@ -83,17 +85,21 @@ import org.koin.core.parameter.parametersOf
 /**
  * Takes scale photos, and lists what was read from them to be checked and logged at once.
  *
+ * @param isLeftoverCheck whether the photos show what is left unless the user says otherwise.
+ * @param onCheckByHand leads from a leftover check to the one without photos.
  * @param createdRecipeId a recipe made with [onCreateRecipe], picked as if it had been found.
  */
 @Composable
 fun ScalePhotoScreen(
+    isLeftoverCheck: Boolean,
     onBack: () -> Unit,
+    onCheckByHand: () -> Unit,
     onCreateRecipe: () -> Unit,
     createdRecipeId: UserRecipeId?,
     onCreatedRecipePicked: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val viewModel: ScalePhotoViewModel = koinViewModel()
+    val viewModel: ScalePhotoViewModel = koinViewModel { parametersOf(isLeftoverCheck) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isTracked by rememberIsTracked()
 
@@ -147,6 +153,15 @@ fun ScalePhotoScreen(
                 },
                 onClose = onCloseCamera,
             )
+            // Also works without permission for the camera and without a connection.
+            if (isLeftoverCheck && !hasPhotos)
+                FilledTonalButton(
+                    onClick = onCheckByHand,
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.align(Alignment.TopStart).safeGesturesPadding(),
+                ) {
+                    Text(stringResource(Res.string.action_check_without_photo))
+                }
             // Losing the only photo leads back here.
             SnackbarHost(
                 hostState = snackbarHostState,
@@ -203,7 +218,14 @@ fun ScalePhotoScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(Res.string.headline_scale_photo)) },
+                title = {
+                    Text(
+                        stringResource(
+                            if (isLeftoverCheck) Res.string.headline_leftover_check
+                            else Res.string.headline_scale_photo
+                        )
+                    )
+                },
                 navigationIcon = { ArrowBackIconButton({ showDiscardDialog = true }) },
             )
         },
@@ -243,25 +265,27 @@ fun ScalePhotoScreen(
                     .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            DiaryDateTimePicker(
-                meals = state.meals,
-                selectedMeal = state.selectedMeal,
-                selectedDateTime = state.dateTime,
-                onMealChange = { viewModel.selectMeal(it.id) },
-                onDateChange = {
-                    viewModel.selectDateTime(LocalDateTime(it, state.dateTime.time))
-                },
-                onTimeChange = {
-                    viewModel.selectDateTime(LocalDateTime(state.dateTime.date, it))
-                },
-            )
+            // Only eaten food is logged for a chosen meal and day.
+            if (!isLeftoverCheck || state.photos.any { it.isEaten })
+                DiaryDateTimePicker(
+                    meals = state.meals,
+                    selectedMeal = state.selectedMeal,
+                    selectedDateTime = state.dateTime,
+                    onMealChange = { viewModel.selectMeal(it.id) },
+                    onDateChange = {
+                        viewModel.selectDateTime(LocalDateTime(it, state.dateTime.time))
+                    },
+                    onTimeChange = {
+                        viewModel.selectDateTime(LocalDateTime(state.dateTime.date, it))
+                    },
+                )
             state.photos.forEachIndexed { index, photo ->
                 key(photo.id) {
                     PhotoRow(
                         photo = photo,
                         onRemove = { viewModel.removePhoto(photo.id) },
                     ) {
-                        EatenFoodForm(
+                        FoodForm(
                             state = photo,
                             onRetry = { viewModel.readPhoto(photo.id) },
                             onPickFood = { viewModel.pickFood(photo.id, it) },
@@ -274,20 +298,31 @@ fun ScalePhotoScreen(
                             onAmount = { viewModel.changeAmount(photo.id, it) },
                             onChooseServing = { viewModel.chooseServing(photo.id, it) },
                         )
-                        StashSourceInput(
-                            food = photo.measuredFood,
-                            profileIds = listOf(state.profileId),
-                            dateTime = state.dateTime,
-                            savedEntry = null,
-                            chosen = photo.chosenStashSource,
-                            onChoose = { viewModel.chooseStashSource(photo.id, it) },
-                            savedBefore =
-                                state.photos.take(index).mapNotNull { before ->
-                                    before.measuredFood?.let {
-                                        FoodFromStash(it, before.chosenStashSource)
-                                    }
-                                },
+                        PhotoPurposeInput(
+                            photo = photo,
+                            isMoreThanExpected = state.isMoreThanExpected(photo),
+                            onChoosePurpose = { viewModel.choosePurpose(photo.id, it) },
+                            onChooseStash = { viewModel.chooseStash(photo.id, it) },
+                            onPurchase = { viewModel.setPurchase(photo.id, it) },
                         )
+                        if (photo.isEaten)
+                            StashSourceInput(
+                                food = photo.measuredFood,
+                                profileIds = listOf(state.profileId),
+                                dateTime = state.dateTime,
+                                savedEntry = null,
+                                chosen = photo.chosenStashSource,
+                                onChoose = { viewModel.chooseStashSource(photo.id, it) },
+                                savedBefore =
+                                    state.photos
+                                        .take(index)
+                                        .filter { it.isEaten }
+                                        .mapNotNull { before ->
+                                            before.measuredFood?.let {
+                                                FoodFromStash(it, before.chosenStashSource)
+                                            }
+                                        },
+                            )
                     }
                 }
             }
@@ -327,7 +362,7 @@ private fun PhotoRow(
 }
 
 @Composable
-private fun EatenFoodForm(
+private fun FoodForm(
     state: ScalePhotoUiState,
     onRetry: () -> Unit,
     onPickFood: (FoodSnapshotId.Tracked) -> Unit,
@@ -371,7 +406,7 @@ private fun EatenFoodForm(
         )
 }
 
-/** Whether a recipe is logged as servings or by its weight. */
+/** Whether an eaten recipe is logged as servings or by its weight. */
 @Composable
 private fun PortionChoice(state: ScalePhotoUiState, onChooseServing: (Boolean) -> Unit) {
     if (state.isServingWithoutScale)
@@ -381,18 +416,21 @@ private fun PortionChoice(state: ScalePhotoUiState, onChooseServing: (Boolean) -
 
     val portion = state.portion ?: return
     val servingQuantity = state.food?.snapshot?.quantity?.servingQuantity ?: return
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(
-            selected = state.isServingUsed,
-            onClick = { onChooseServing(true) },
-            label = { Text(ServingQuantity(portion.servings).stringResource(servingQuantity)) },
-        )
-        FilterChip(
-            selected = !state.isServingUsed,
-            onClick = { onChooseServing(false) },
-            label = { Text(portion.weight.stringResource()) },
-        )
-    }
+    if (state.isEaten)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = state.isServingUsed,
+                onClick = { onChooseServing(true) },
+                label = {
+                    Text(ServingQuantity(portion.servings).stringResource(servingQuantity))
+                },
+            )
+            FilterChip(
+                selected = !state.isServingUsed,
+                onClick = { onChooseServing(false) },
+                label = { Text(portion.weight.stringResource()) },
+            )
+        }
     if (state.food.readyWeight != null)
         Text(
             text =

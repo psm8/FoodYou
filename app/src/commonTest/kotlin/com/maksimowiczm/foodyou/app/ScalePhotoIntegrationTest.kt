@@ -35,6 +35,7 @@ import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlanCommand
 import com.maksimowiczm.foodyou.photologging.application.PhotoUpdateService
+import com.maksimowiczm.foodyou.photologging.domain.PhotoPurpose
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServer
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerCredentialsRepository
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerError
@@ -102,7 +103,7 @@ class ScalePhotoIntegrationTest {
                     addedAt = Clock.System.now() - 1.days,
                 )
 
-            val viewModel = get<ScalePhotoViewModel> { parametersOf(SavedStateHandle()) }
+            val viewModel = get<ScalePhotoViewModel> { parametersOf(SavedStateHandle(), false) }
             answers.forEachIndexed { index, answer ->
                 server.answer = Ok(answer)
                 viewModel.addPhoto(byteArrayOf(1, 2, 3))
@@ -150,6 +151,7 @@ class ScalePhotoIntegrationTest {
                         foodId = foods[it].snapshotId,
                         weight = weights[it].grams,
                         diaryEntryId = photos[it].id,
+                        purpose = PhotoPurpose.Eaten,
                     )
                 },
                 server.updates,
@@ -202,7 +204,7 @@ class ScalePhotoIntegrationTest {
                     addedAt = Clock.System.now() - 1.days,
                 )
 
-            val viewModel: ScalePhotoViewModel = get()
+            val viewModel: ScalePhotoViewModel = get { parametersOf(SavedStateHandle(), false) }
             viewModel.addPhoto(byteArrayOf(1, 2, 3))
 
             val state =
@@ -242,7 +244,7 @@ class ScalePhotoIntegrationTest {
             setUpProfileWithTomatoAsFavorite()
             get<PhotoServerCredentialsRepository>().save(credentials(crypto = get()))
 
-            val viewModel: ScalePhotoViewModel = get()
+            val viewModel: ScalePhotoViewModel = get { parametersOf(SavedStateHandle(), false) }
             viewModel.addPhoto(byteArrayOf(1, 2, 3))
 
             val list = viewModel.uiState.first { it?.canSave == true }!!
@@ -262,7 +264,7 @@ class ScalePhotoIntegrationTest {
                     it.size == 2
                 }
 
-            val nextPhoto: ScalePhotoViewModel = get()
+            val nextPhoto: ScalePhotoViewModel = get { parametersOf(SavedStateHandle(), false) }
             nextPhoto.addPhoto(byteArrayOf(4, 5, 6))
             val _ = nextPhoto.uiState.first { it?.photos?.single()?.reading is PhotoReading.Done }
 

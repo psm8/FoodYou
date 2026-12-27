@@ -2,10 +2,12 @@ package com.maksimowiczm.foodyou.app.infrastructure.room
 
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.event.DomainEvent
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import io.github.psm8.kcalibi.assumedeating.OldDaysLoggedEvent
 import io.github.psm8.kcalibi.assumedeating.OtherFoodMealChosenEvent
+import io.github.psm8.kcalibi.assumedeating.ScalePhotoSavedEvent
 import io.github.psm8.kcalibi.assumedeating.Skip
 import io.github.psm8.kcalibi.assumedeating.SkipAddedEvent
 import io.github.psm8.kcalibi.assumedeating.SkipUndoneEvent
@@ -169,6 +171,21 @@ class AssumedEatingEventMappingTest {
                     event,
                 )
             }
+    }
+
+    @Test
+    fun scalePhotoSaved_keepsStoredFormat() {
+        assertStored(
+            """
+            {
+                "type": "kcalibi.scale-photo-saved",
+                "id": {"id": "44444444-4444-4444-4444-444444444444"}
+            }
+            """,
+            ScalePhotoSavedEvent(
+                FoodDiaryEntryId(Uuid.parse("44444444-4444-4444-4444-444444444444"))
+            ),
+        )
     }
 
     @Test

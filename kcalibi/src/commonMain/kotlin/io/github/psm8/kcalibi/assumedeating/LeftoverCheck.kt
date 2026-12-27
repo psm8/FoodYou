@@ -58,13 +58,15 @@ internal data class EatenPortion(
 
 /**
  * One batch after a leftover check or after its old days were logged. [loggedMealId] is the current
- * meal when food was logged for it before it was over.
+ * meal when food was logged for it before it was over. What is left is spread anew if
+ * [startsNewSpread].
  */
 internal data class CheckResult(
     val batch: Batch,
     val eaten: List<EatenPortion>,
     val left: Weight,
     val loggedMealId: MealId?,
+    val startsNewSpread: Boolean = true,
 )
 
 internal fun CheckResult.toBatchCheck(
@@ -154,7 +156,7 @@ internal fun checkLeftovers(
 }
 
 /** What each batch gives of [total], when they hold these [grams]. */
-private fun takeOldestFirst(grams: List<Double>, total: Double): List<Double> {
+internal fun takeOldestFirst(grams: List<Double>, total: Double): List<Double> {
     var needed = total.coerceAtLeast(0.0)
     return grams.map { held ->
         minOf(needed, held.coerceAtLeast(0.0)).also { taken -> needed -= taken }
@@ -190,10 +192,10 @@ private fun AssumedBatch.portion(grams: Double, time: LocalDateTime, meal: Meal)
     return EatenPortion(batch.snapshot.copy(quantity = quantity), time, meal.id)
 }
 
-private val AssumedBatch.gramsLeft: Double
+internal val AssumedBatch.gramsLeft: Double
     get() = batch.amountLeft.absoluteQuantity.forceWeight().grams
 
-private val MeasuredFoodSnapshot.grams: Double
+internal val MeasuredFoodSnapshot.grams: Double
     get() = quantity.absoluteQuantity.forceWeight().grams
 
 /** When the meal starts, or noon when it lasts all day. */

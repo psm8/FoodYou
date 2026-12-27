@@ -12,6 +12,7 @@ import com.maksimowiczm.foodyou.photologging.FakeCredentials
 import com.maksimowiczm.foodyou.photologging.FakePhotoServer
 import com.maksimowiczm.foodyou.photologging.InMemoryPreferences
 import com.maksimowiczm.foodyou.photologging.ReversingCrypto
+import com.maksimowiczm.foodyou.photologging.domain.PhotoPurpose
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerCredentials
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerError
 import com.maksimowiczm.foodyou.photologging.domain.PhotoUpdate
@@ -249,5 +250,5 @@ class PhotoUpdateServiceTest {
         )
 
     private fun confirmation(foodId: FoodSnapshotId.Tracked) =
-        PhotoUpdate.Confirm(Uuid.random(), foodId, 30.grams, FoodDiaryEntryId())
+        PhotoUpdate.Confirm(Uuid.random(), foodId, 30.grams, FoodDiaryEntryId(), PhotoPurpose.Eaten)
 }

@@ -322,7 +322,7 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         onStashes = { backStack.add(StashList) },
                         onAddToStash = { backStack.add(StashFoodSearch) },
                         onCheckLeftovers = { backStack.add(LeftoverCheck) },
-                        onScalePhoto = { backStack.add(ScalePhoto) },
+                        onScalePhoto = { backStack.add(ScalePhoto(isLeftoverCheck = it)) },
                         initialQuery = it.initialQuery,
                     )
                 }
@@ -358,7 +358,12 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                 }
                 entry<ScalePhoto> {
                     ScalePhotoScreen(
+                        isLeftoverCheck = it.isLeftoverCheck,
                         onBack = { backStack.removeLastIf<ScalePhoto>() },
+                        onCheckByHand = {
+                            backStack.removeLastIf<ScalePhoto>()
+                            backStack.add(LeftoverCheck)
+                        },
                         onCreateRecipe = { backStack.add(CreateRecipe()) },
                         createdRecipeId = createdPhotoRecipeId,
                         onCreatedRecipePicked = { createdPhotoRecipeId = null },
@@ -723,7 +728,8 @@ sealed interface FoodYouNavHostRoute : NavKey {
 
     @Serializable data object LeftoverCheck : FoodYouNavHostRoute
 
-    @Serializable data object ScalePhoto : FoodYouNavHostRoute
+    /** A back stack saved by an older version has no [isLeftoverCheck]. */
+    @Serializable data class ScalePhoto(val isLeftoverCheck: Boolean = false) : FoodYouNavHostRoute
 
     @Serializable data object Language : FoodYouNavHostRoute
 

@@ -1,5 +1,6 @@
 package com.maksimowiczm.foodyou.stash.application
 
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
@@ -66,6 +67,56 @@ class CheckBatchesTest {
         check(batch = 0, listOf(eaten(toast(300.0))), leftGrams = 600.0)
 
         assertEquals(listOf(weight(600.0), weight(500.0), weight(500.0)), left())
+    }
+
+    @Test
+    fun checkBatches_30gEatenBeforeTheCheck_isTakenInTheSameWriteAndNotFoundGoneAgain() =
+        runStashTest {
+            add(bread(500.0))
+            val writes = eventStore.storedAtOnce.size
+            var checked = emptyList<FoodSnapshotQuantity>()
+
+            stash.checkBatches(
+                diary::creationOf,
+                listOf(NewDiaryEntry(eaten(bread(30.0)), null)),
+            ) { open ->
+                checked = open.map { it.amountLeft }
+                val gone = listOf(eaten(bread(350.0)))
+                BatchChecksToStore(listOf(BatchCheck(open.single(), gone, 120.grams)), emptyList())
+            }
+
+            assertEquals(listOf(weight(470.0)), checked)
+            assertEquals(writes + 1, eventStore.storedAtOnce.size)
+            assertEquals(listOf(weight(120.0)), left())
+        }
+
+    @Test
+    fun checkBatches_moreEatenBeforeTheCheckThanThereWas_leavesWhatTheCheckSays() = runStashTest {
+        add(bread(10.0))
+
+        stash.checkBatches(diary::creationOf, listOf(NewDiaryEntry(eaten(bread(30.0)), null))) {
+            open ->
+            BatchChecksToStore(
+                listOf(BatchCheck(open.single(), emptyList(), 50.grams)),
+                emptyList(),
+            )
+        }
+
+        assertEquals(listOf(weight(50.0)), left())
+    }
+
+    @Test
+    fun checkBatches_eatenFoodIsInNoStash_isNotTakenFromFoodAddedRightAfter() = runStashTest {
+        add(cheese(100.0))
+        val entry = NewDiaryEntry(eaten(bread(30.0)), null)
+
+        stash.checkBatches(diary::creationOf, listOf(entry)) {
+            BatchChecksToStore(emptyList(), emptyList())
+        }
+        stash.addFoods(listOf(bread(300.0)), stashId = null, addedAt = friday)
+
+        assertEquals(listOf(weight(100.0), weight(300.0)), left())
+        assertEquals(bread(30.0), logged(entry.command.id))
     }
 
     @Test

@@ -8,6 +8,7 @@ import com.maksimowiczm.foodyou.common.infrastructure.network.TestNetworkConfig
 import com.maksimowiczm.foodyou.common.infrastructure.network.failingHttpClient
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.photologging.domain.ListedFood
+import com.maksimowiczm.foodyou.photologging.domain.PhotoPurpose
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerCredentials
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerError
 import com.maksimowiczm.foodyou.photologging.domain.PhotoUpdate
@@ -196,7 +197,9 @@ class HttpPhotoServerTest {
         status = 204
         val entryId = FoodDiaryEntryId()
 
-        assertEquals(Ok(Unit), send(PhotoUpdate.Confirm(photoId, ham.id, 30.5.grams, entryId)))
+        val confirmation =
+            PhotoUpdate.Confirm(photoId, ham.id, 30.5.grams, entryId, PhotoPurpose.Eaten)
+        assertEquals(Ok(Unit), send(confirmation))
 
         val request = requests.single()
         assertEquals("PUT /photos/$photoId", "${request.method} ${request.path}")
@@ -205,6 +208,23 @@ class HttpPhotoServerTest {
         assertEquals(
             """{"foodId":"OPEN_FOOD_FACTS:590","diaryEntryId":"${entryId.id}","grams":30.5,"meaning":"eaten"}""",
             request.body,
+        )
+    }
+
+    @Test
+    fun send_confirmationWithoutADiaryEntry_saysWhatHappenedToTheFood() = runTest {
+        status = 204
+
+        listOf(PhotoPurpose.Left, PhotoPurpose.ThrownAway, PhotoPurpose.New).forEach {
+            assertEquals(Ok(Unit), send(PhotoUpdate.Confirm(photoId, ham.id, 120.grams, null, it)))
+        }
+
+        // The server knows no new food. It was not eaten, so it is left.
+        assertEquals(
+            listOf("left", "thrown_away", "left").map {
+                """{"foodId":"OPEN_FOOD_FACTS:590","diaryEntryId":null,"grams":120.0,"meaning":"$it"}"""
+            },
+            requests.map { it.body },
         )
     }
 

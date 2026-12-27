@@ -13,14 +13,20 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 sealed interface PhotoUpdate {
-    /** What the photo really shows. The food is the one in the photo, whatever was logged. */
+    /**
+     * What the photo really shows. The food is the one in the photo, whatever was logged.
+     *
+     * @property diaryEntryId null when the photo did not become a diary entry.
+     */
     @Serializable
     @SerialName("confirm")
     data class Confirm(
         val photoId: Uuid,
         val foodId: FoodSnapshotId.Tracked,
         val weight: Weight,
-        val diaryEntryId: FoodDiaryEntryId,
+        val diaryEntryId: FoodDiaryEntryId?,
+        // Confirmations stored without a purpose are of eaten food.
+        val purpose: PhotoPurpose = PhotoPurpose.Eaten,
     ) : PhotoUpdate
 
     @Serializable
