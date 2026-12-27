@@ -10,6 +10,8 @@ import com.maksimowiczm.foodyou.features.stash.StashCardUiState
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.fooddiary.domain.QuickFoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
+import com.maksimowiczm.foodyou.stash.domain.BatchId
+import io.github.psm8.kcalibi.assumedeating.AssumedPortion
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.serialization.Serializable
@@ -45,7 +47,6 @@ sealed interface HomeMealState {
 
 sealed interface HomeFoodState {
     val id: Id
-    val time: LocalTime
     val measuredNutritionFacts: NutritionFacts
 
     @Serializable
@@ -53,12 +54,14 @@ sealed interface HomeFoodState {
         @Serializable data class FoodDiary(val value: FoodDiaryEntryId) : Id
 
         @Serializable data class QuickAdd(val value: QuickFoodDiaryEntryId) : Id
+
+        @Serializable data class Assumed(val value: BatchId) : Id
     }
 
     @Immutable
     data class FoodDiaryEntry(
         override val id: Id.FoodDiary,
-        override val time: LocalTime,
+        val time: LocalTime,
         val snapshot: MeasuredFoodSnapshot,
     ) : HomeFoodState {
         override val measuredNutritionFacts = snapshot.measuredNutritionFacts
@@ -67,8 +70,14 @@ sealed interface HomeFoodState {
     @Immutable
     data class QuickAdd(
         override val id: Id.QuickAdd,
-        override val time: LocalTime,
+        val time: LocalTime,
         val name: String,
         override val measuredNutritionFacts: NutritionFacts,
     ) : HomeFoodState
+
+    @Immutable
+    data class Assumed(val portion: AssumedPortion) : HomeFoodState {
+        override val id = Id.Assumed(portion.batchId)
+        override val measuredNutritionFacts = portion.food.measuredNutritionFacts
+    }
 }

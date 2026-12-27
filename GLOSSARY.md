@@ -132,6 +132,10 @@ _Avoid_: Proof, inventory
 **Skip**:
 Saying that an **Assumed portion** was not eaten, without saying how much is left.
 
+**Day's food**:
+The logged food and the **Assumed portions** of one profile on one day. Whatever adds up a day uses both.
+_Avoid_: Diary entries, daily log
+
 ### Home
 
 **Home card**:

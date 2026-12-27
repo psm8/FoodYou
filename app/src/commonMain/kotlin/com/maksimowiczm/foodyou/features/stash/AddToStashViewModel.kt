@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.StashId
+import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.channels.Channel
@@ -14,7 +15,10 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class AddToStashViewModel(private val stashService: StashService) : ViewModel() {
+class AddToStashViewModel(
+    stashService: StashService,
+    private val assumedEatingService: AssumedEatingService,
+) : ViewModel() {
     val stashes =
         stashService
             .observeStashes()
@@ -29,7 +33,7 @@ class AddToStashViewModel(private val stashService: StashService) : ViewModel() 
 
     fun add(snapshot: MeasuredFoodSnapshot, stashId: StashId?) {
         viewModelScope.launch {
-            stashService.addFoods(
+            assumedEatingService.addFoods(
                 snapshots = listOf(snapshot),
                 stashId = stashId,
                 addedAt = Clock.System.now(),

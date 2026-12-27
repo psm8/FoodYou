@@ -12,6 +12,7 @@ import com.maksimowiczm.foodyou.stash.domain.StashListEvent
 import com.maksimowiczm.foodyou.stash.domain.StashSourceEvent
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductEvent
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeEvent
+import io.github.psm8.kcalibi.assumedeating.UsePlanEvent
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -57,6 +58,7 @@ private val roomEventJson = Json {
             subclassesOfSealed<StashListEvent>()
             subclassesOfSealed<BatchEvent>()
             subclassesOfSealed<StashSourceEvent>()
+            subclassesOfSealed<UsePlanEvent>()
         }
     }
     explicitNulls = false

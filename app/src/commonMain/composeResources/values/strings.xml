@@ -458,5 +458,6 @@
     <string name="question_delete_all_photos">Delete all photos?</string>
     <string name="description_delete_all_photos">The photo server will delete every photo you have sent and will no longer use them to recognise your food. Your diary stays the same.</string>
     <string name="neutral_photos_not_deleted_yet">Your photos are still waiting to be deleted on the photo server. Removing the server cancels this.</string>
+    <string name="neutral_assumed_eaten" description="Marks food that counts as eaten although the user has not logged it">Assumed eaten</string>
 
 </resources>

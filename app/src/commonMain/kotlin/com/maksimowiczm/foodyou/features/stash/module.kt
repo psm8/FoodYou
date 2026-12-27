@@ -10,7 +10,7 @@ import org.koin.core.module.dsl.viewModelOf
 internal fun Module.stash() {
     viewModel {
         val loader = get<FoodToAddLoader>()
-        AddFoodsViewModel(get(), loader::load, loader::findUserProduct, get())
+        AddFoodsViewModel(get(), get(), loader::load, loader::findUserProduct, get())
     }
     viewModelOf(::AddToStashViewModel)
     viewModel { BatchDialogViewModel(get(), get(), get(), get(), now = { LocalDateTime.now() }) }

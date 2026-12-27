@@ -6,7 +6,6 @@ import com.maksimowiczm.foodyou.account.application.AccountService
 import com.maksimowiczm.foodyou.app.application.AppProfileManager
 import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.extension.observe
-import com.maksimowiczm.foodyou.features.home.integration.HomeDao
 import com.maksimowiczm.foodyou.features.home.integration.HomeEntryEntity
 import com.maksimowiczm.foodyou.features.home.integration.HomeEntryPayload
 import com.maksimowiczm.foodyou.features.stash.stashCardUiState
@@ -24,6 +23,7 @@ import com.maksimowiczm.foodyou.preferences.domain.HomeCardsOrderPreference
 import com.maksimowiczm.foodyou.preferences.domain.UserPreferencesRepository
 import com.maksimowiczm.foodyou.preferences.domain.observe
 import com.maksimowiczm.foodyou.stash.application.StashService
+import io.github.psm8.kcalibi.features.assumedeating.DayFoodQuery
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -44,7 +44,7 @@ import kotlinx.datetime.toLocalDateTime
 class HomeViewModel(
     mealPlanService: MealPlanService,
     private val appProfileManager: AppProfileManager,
-    private val homeDao: HomeDao,
+    private val dayFoodQuery: DayFoodQuery,
     accountService: AccountService,
     private val foodDiaryService: FoodDiaryService,
     private val quickFoodDiaryService: QuickFoodDiaryService,
@@ -120,7 +120,8 @@ class HomeViewModel(
                 activeMeal,
                 observedMealPlan,
             ) { profiles, selectedProfileId, dateTime, activeMeal, mealPlan ->
-                homeDao.observeEntries(selectedProfileId.value, dateTime.date).map { homeEntries ->
+                dayFoodQuery.observe(selectedProfileId, dateTime.date).map { dayFood ->
+                    val homeEntries = dayFood.logged
                     val mealIds = mealPlan.meals.map { it.id.value }.toSet()
 
                     val linkedMeals =
@@ -131,7 +132,10 @@ class HomeViewModel(
                                 foods =
                                     homeEntries
                                         .filter { it.mealId == meal.id.value }
-                                        .toFoodStates(),
+                                        .toFoodStates() +
+                                        dayFood.assumed
+                                            .filter { it.mealId == meal.id }
+                                            .map(HomeFoodState::Assumed),
                             )
                         }
 
@@ -205,6 +209,9 @@ class HomeViewModel(
                         id.value,
                         QuickFoodDiaryEntryCommand.Update { null },
                     )
+
+                // It is not in the diary.
+                is HomeFoodState.Id.Assumed -> Unit
             }
         }
     }

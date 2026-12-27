@@ -91,6 +91,7 @@ import com.valentinilk.shimmer.Shimmer
 import com.valentinilk.shimmer.ShimmerBounds
 import com.valentinilk.shimmer.rememberShimmer
 import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.features.assumedeating.AssumedFoodListItem
 import kotlin.math.roundToInt
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
@@ -424,6 +425,9 @@ private fun MealCard(
                                                 }
                                             } else null,
                                     )
+
+                                is HomeFoodState.Assumed ->
+                                    AssumedFoodListItem(food.portion.food, shimmer)
 
                                 is HomeFoodState.QuickAdd ->
                                     FoodListItem(

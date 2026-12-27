@@ -11,6 +11,7 @@ import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.getOrNull
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.StashId
+import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
@@ -38,7 +39,8 @@ internal sealed interface AddFoodsUiEvent {
 }
 
 internal class AddFoodsViewModel(
-    private val stashService: StashService,
+    stashService: StashService,
+    private val assumedEatingService: AssumedEatingService,
     private val loadFood: suspend (FoodSnapshotId.Tracked) -> RemoteData<FoodToAdd>,
     private val findUserProduct: suspend (barcode: String) -> FoodSnapshotId.UserProduct?,
     private val savedStateHandle: SavedStateHandle,
@@ -121,7 +123,7 @@ internal class AddFoodsViewModel(
         loadJob?.cancel()
 
         viewModelScope.launch {
-            stashService.addFoods(
+            assumedEatingService.addFoods(
                 snapshots = foods.value.map { it.snapshot },
                 stashId = stashId,
                 addedAt = Clock.System.now(),

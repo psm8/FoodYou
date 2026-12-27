@@ -9,6 +9,7 @@ import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.Stash
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
+import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.WhileSubscribed
@@ -16,13 +17,25 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-@Immutable data class StashUiState(val stash: Stash, val batches: List<Batch>)
+@Immutable
+data class StashUiState(
+    val stash: Stash,
+    val batches: List<Batch>,
+    val assumedBatches: Set<BatchId>,
+)
 
-class StashListViewModel(private val stashService: StashService) : ViewModel() {
+class StashListViewModel(
+    private val stashService: StashService,
+    assumedEatingService: AssumedEatingService,
+) : ViewModel() {
     val stashes =
-        combine(stashService.observeStashes(), stashService.observeBatches()) { stashes, batches ->
+        combine(
+                stashService.observeStashes(),
+                stashService.observeBatches(),
+                assumedEatingService.observeAssumedBatches(),
+            ) { stashes, batches, assumedBatches ->
                 val batchesByStash = batches.groupBy { it.stashId }
-                stashes.map { StashUiState(it, batchesByStash[it.id].orEmpty()) }
+                stashes.map { StashUiState(it, batchesByStash[it.id].orEmpty(), assumedBatches) }
             }
             .stateIn(
                 scope = viewModelScope,

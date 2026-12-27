@@ -31,8 +31,8 @@ report() {
   exit 2
 }
 
-# app depends on core, androidApp on app: a change outside app/ and androidApp/ runs everything.
-tasks=(:core:jvmTest :app:testAndroidHostTest :androidApp:compileDebugKotlin)
+# app depends on core and kcalibi, androidApp on app: a change outside app/ and androidApp/ runs everything.
+tasks=(:core:jvmTest :kcalibi:jvmTest :app:testAndroidHostTest :androidApp:compileDebugKotlin)
 grep -qvE '^(app|androidApp)/' <<<"$changed" || tasks=(:app:testAndroidHostTest :androidApp:compileDebugKotlin)
 grep -qvE '^androidApp/' <<<"$changed" || tasks=(:androidApp:compileDebugKotlin)
 
