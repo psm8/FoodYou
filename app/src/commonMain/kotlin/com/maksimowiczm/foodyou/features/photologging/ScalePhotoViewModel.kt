@@ -3,6 +3,7 @@ package com.maksimowiczm.foodyou.features.photologging
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import co.touchlab.kermit.Logger
 import com.maksimowiczm.foodyou.app.application.AppProfileManager
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.scannedFoodId
@@ -32,6 +33,7 @@ import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.application.createDiaryEntries
 import com.maksimowiczm.foodyou.stash.domain.StashSource
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -59,6 +61,9 @@ internal sealed interface ScalePhotoUiEvent {
     data object Saved : ScalePhotoUiEvent
 
     data object FoodUnavailable : ScalePhotoUiEvent
+
+    /** A photo could not be stored or is gone, and has left the list. */
+    data object PhotoLost : ScalePhotoUiEvent
 }
 
 /** Logs the food on several scale photos at once. Nothing is saved before [save]. */
@@ -86,12 +91,14 @@ internal class ScalePhotoViewModel(
     /**
      * @property id the diary entry the photo becomes. A list restored after it was saved has the
      *   same ones, so it cannot be logged twice.
+     * @property isStored whether the photo can be shown.
      * @property food the food to log, null when not known yet.
      * @property amount in grams, or in millilitres for a liquid: a millilitre counts as a gram.
      */
     @Serializable
     private data class OpenPhoto(
         val id: FoodDiaryEntryId,
+        val isStored: Boolean = false,
         val reading: PhotoReading = PhotoReading.InProgress,
         val food: FoodToAdd? = null,
         val isFoodUnsure: Boolean = false,
@@ -172,7 +179,7 @@ internal class ScalePhotoViewModel(
                 photos.map {
                     ScalePhotoUiState(
                         id = it.id,
-                        photo = photoStorage.resolve(it.id),
+                        photo = photoStorage.resolve(it.id).takeIf { _ -> it.isStored },
                         reading = it.reading,
                         food = it.food,
                         isFoodUnsure = it.isFoodUnsure,
@@ -197,16 +204,16 @@ internal class ScalePhotoViewModel(
 
     /** Adds the photo to the list and reads it while the next one is taken. */
     fun addPhoto(photo: ByteArray) {
-        viewModelScope.launch {
+        val id = FoodDiaryEntryId()
+        // Before it is stored, so that the list cannot be saved without it.
+        photoList.update {
+            val list = it ?: PhotoList(now())
+            list.copy(photos = list.photos + OpenPhoto(id))
+        }
+        read(id) {
             cleanUpJob.join()
-            val id = FoodDiaryEntryId()
-            // Stored first, so that a restored list has all its photos.
             photoStorage.save(id, photo)
-            photoList.update {
-                val list = it ?: PhotoList(now())
-                list.copy(photos = list.photos + OpenPhoto(id))
-            }
-            readPhoto(id)
+            photo
         }
     }
 
@@ -214,13 +221,29 @@ internal class ScalePhotoViewModel(
     fun readPhoto(id: FoodDiaryEntryId) {
         if (isClosed) return
         update(id) { it.copy(reading = PhotoReading.InProgress) }
+        read(id) { photoStorage.load(id) }
+    }
 
+    private fun read(id: FoodDiaryEntryId, open: suspend () -> ByteArray) {
         readJobs[id] = viewModelScope.launch {
+            val photo =
+                try {
+                    open()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Such as a full disk, or a file that is gone when the list is restored.
+                    Logger.e(e) { "Could not store or load a scale photo" }
+                    reportLost(id)
+                    return@launch
+                }
+            update(id) { it.copy(isStored = true) }
+
             val foods = listedFoods.await()
             val listed = foods.mapNotNull {
                 (it.snapshot.snapshot as? TrackedFoodSnapshot)?.toListedFood()
             }
-            val result = photoReader.read(photoStorage.load(id), listed)
+            val result = photoReader.read(photo, listed)
             update(id) { open ->
                 result.fold(
                     onSuccess = { open.filledInFrom(it, foods) },
@@ -228,6 +251,11 @@ internal class ScalePhotoViewModel(
                 )
             }
         }
+    }
+
+    private fun reportLost(id: FoodDiaryEntryId) {
+        removePhoto(id)
+        viewModelScope.launch { eventChannel.send(ScalePhotoUiEvent.PhotoLost) }
     }
 
     /** What the photo does not tell keeps what the user filled in. */
@@ -252,7 +280,7 @@ internal class ScalePhotoViewModel(
             }
         }
         viewModelScope.launch {
-            // It could still be loading the photo.
+            // It could still be storing or loading the photo.
             readJobs.remove(id)?.cancelAndJoin()
             photoStorage.delete(id)
         }
@@ -299,7 +327,7 @@ internal class ScalePhotoViewModel(
     fun save(isTracked: Boolean) {
         val state = uiState.value ?: return
         if (!state.canSave) return
-        // A second tap must not log the food again.
+        // A second tap must not confirm the photos again or leave one more screen.
         if (isClosed) return
         isClosed = true
 
@@ -355,7 +383,7 @@ internal class ScalePhotoViewModel(
     private suspend fun close() {
         keepPhotoListJob.cancelAndJoin()
         val _ = savedStateHandle.remove<String>(PHOTO_LIST_KEY)
-        readJobs.values.forEach { it.cancelAndJoin() }
+        readJobs.values.toList().forEach { it.cancelAndJoin() }
         photoStorage.deleteAllExcept(emptySet())
     }
 

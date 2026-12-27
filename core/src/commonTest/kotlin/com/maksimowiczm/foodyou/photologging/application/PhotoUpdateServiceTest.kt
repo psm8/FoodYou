@@ -8,8 +8,8 @@ import com.maksimowiczm.foodyou.common.domain.DeleteStrategy
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
+import com.maksimowiczm.foodyou.photologging.FakeCredentials
 import com.maksimowiczm.foodyou.photologging.FakePhotoServer
-import com.maksimowiczm.foodyou.photologging.FixedCredentials
 import com.maksimowiczm.foodyou.photologging.InMemoryPreferences
 import com.maksimowiczm.foodyou.photologging.ReversingCrypto
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerCredentials
@@ -25,6 +25,8 @@ import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeDeletedEvent
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CompletableDeferred
@@ -174,6 +176,59 @@ class PhotoUpdateServiceTest {
         assertEquals(listOf<PhotoUpdate>(DeleteAll), server.updates)
     }
 
+    @Test
+    fun add_connectionReturnsLater_isSentWithoutAnythingElseHappening() = runTest {
+        listOf(PhotoServerError.NoConnection, PhotoServerError.ServerFailed).forEach { error ->
+            server.updates.clear()
+            server.answer = { Err(error) }
+            val service = service()
+            service.add(listOf(ham))
+            // More to send must not add a second loop.
+            service.add(listOf(bread))
+            testScheduler.runCurrent()
+
+            server.updates.clear()
+            testScheduler.advanceTimeBy(3.minutes + 1.seconds)
+            assertEquals(3, server.updates.count { it == ham }, "$error")
+
+            server.answer = { Ok() }
+            testScheduler.advanceTimeBy(1.minutes)
+            assertEquals(emptyList(), waiting(), "$error")
+            server.updates.clear()
+            testScheduler.advanceTimeBy(5.minutes)
+            assertEquals(emptyList(), server.updates, "$error")
+        }
+    }
+
+    @Test
+    fun add_onlyTheUserOrTomorrowCanHelp_isNotTriedAgain() = runTest {
+        listOf(PhotoServerError.WrongKey, PhotoServerError.DailyLimitReached).forEach { error ->
+            server.updates.clear()
+            server.answer = { Err(error) }
+
+            service().add(listOf(DeleteAll))
+            testScheduler.advanceTimeBy(5.minutes)
+
+            assertEquals(listOf<PhotoUpdate>(DeleteAll), server.updates, "$error")
+        }
+    }
+
+    @Test
+    fun removeServer_updatesWaiting_neverReachAnotherServer() = runTest {
+        server.gate = CompletableDeferred()
+        val service = service()
+        service.add(listOf(ham, bread))
+        testScheduler.runCurrent()
+
+        service.removeServer()
+        server.gate.complete(Unit)
+        testScheduler.runCurrent()
+        service().sendWaiting()
+
+        assertEquals(emptyList(), waiting())
+        assertEquals(listOf<PhotoUpdate>(ham), server.updates)
+    }
+
     private val hamId: UserProductId
         get() = UserProductId((ham.foodId as FoodSnapshotId.UserProduct).id)
 
@@ -186,7 +241,7 @@ class PhotoUpdateServiceTest {
     private fun TestScope.service(credentials: PhotoServerCredentials? = testCredentials) =
         PhotoUpdateService(
             server,
-            FixedCredentials(credentials),
+            FakeCredentials(credentials),
             PhotoUpdateRepositoryImpl(preferences),
             ReversingCrypto,
             Logger,

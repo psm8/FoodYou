@@ -16,6 +16,7 @@ import com.maksimowiczm.foodyou.common.load
 import com.maksimowiczm.foodyou.common.observe
 import com.maksimowiczm.foodyou.common.plus
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchAmount
@@ -196,11 +197,14 @@ class StashService(
     }
 
     /**
-     * Remembers where new diary entries take their food from, and stores that in one go with their
-     * [creation]. Each entry finds what the ones before it leave. Without a chosen source, the
-     * first stash that has the food is used.
+     * Creates diary entries with the command from [creationOf], and remembers in the same write
+     * where they take their food from. Each entry finds what the ones before it leave. Without a
+     * chosen source, the first stash that has the food is used.
      */
-    suspend fun chooseSources(entries: List<NewDiaryEntry>, creation: List<StreamCommand>) {
+    suspend fun createDiaryEntries(
+        entries: List<NewDiaryEntry>,
+        creationOf: (FoodDiaryEntryCommand.Create) -> StreamCommand,
+    ) {
         runCommand {
             val timeZone = TimeZone.currentSystemDefault()
             var left =
@@ -209,7 +213,7 @@ class StashService(
                     batches = batchRepository.observeOpen().first(),
                     released = emptySet(),
                 )
-            val choices = entries.mapNotNull { (command, chosen) ->
+            val commands = entries.flatMap { (command, chosen) ->
                 val entry =
                     FoodDiaryEntry(
                         id = command.id,
@@ -220,14 +224,15 @@ class StashService(
                     )
                 val source = left.preview(entry, saved = null, chosen, timeZone).toStore
                 left = left.afterSaving(entry, chosen, timeZone)
-                source?.let {
+                val choice = source?.let {
                     stashSourceDecider.forStream(
                         stashSourceStream(entry.id),
                         StashSourceCommand.Choose(entry.id, it, released = emptySet()),
                     )
                 }
+                listOfNotNull(choice, creationOf(command))
             }
-            handleTogether(choices + creation)
+            handleTogether(commands)
         }
     }
 

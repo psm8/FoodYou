@@ -1,6 +1,7 @@
 package com.maksimowiczm.foodyou.features.photologging
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -32,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -100,15 +103,20 @@ fun ScalePhotoScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val unavailableMessage = stringResource(Res.string.error_food_not_loaded)
+    val photoLostMessage = stringResource(Res.string.error_photo_not_taken)
+    // Launched, because showing it suspends and would hold back the next event.
+    fun showMessage(message: String) = scope.launch {
+        snackbarHostState.currentSnackbarData?.dismiss()
+        val _ = snackbarHostState.showSnackbar(message)
+    }
     LaunchedCollectWithLifecycle(viewModel.uiEvents) { event ->
         when (event) {
             ScalePhotoUiEvent.Saved -> onBack()
             ScalePhotoUiEvent.FoodUnavailable -> {
-                // Launched, because showing it suspends and would hold back the next event.
-                scope.launch {
-                    snackbarHostState.currentSnackbarData?.dismiss()
-                    val _ = snackbarHostState.showSnackbar(unavailableMessage)
-                }
+                val _ = showMessage(unavailableMessage)
+            }
+            ScalePhotoUiEvent.PhotoLost -> {
+                val _ = showMessage(photoLostMessage)
             }
         }
     }
@@ -123,14 +131,20 @@ fun ScalePhotoScreen(
             isBackEnabled = hasPhotos,
             onBackCompleted = onCloseCamera,
         )
-        ScalePhotoCamera(
-            onPhoto = {
-                takesNextPhoto = false
-                viewModel.addPhoto(it)
-            },
-            onClose = onCloseCamera,
-            modifier = modifier,
-        )
+        Box(modifier) {
+            ScalePhotoCamera(
+                onPhoto = {
+                    takesNextPhoto = false
+                    viewModel.addPhoto(it)
+                },
+                onClose = onCloseCamera,
+            )
+            // Losing the only photo leads back here.
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding(),
+            )
+        }
         return
     }
 
@@ -281,7 +295,7 @@ private fun PhotoRow(
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(modifier = Modifier.weight(2f)) {
             AsyncImage(
-                model = photo.photo.value,
+                model = photo.photo?.value,
                 contentDescription = null,
                 modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large),
                 contentScale = ContentScale.FillWidth,

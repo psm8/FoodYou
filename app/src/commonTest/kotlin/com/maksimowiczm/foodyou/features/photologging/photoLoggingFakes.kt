@@ -87,7 +87,11 @@ internal class FakePhotoUpdateRepository : PhotoUpdateRepository {
 internal class FakeScalePhotoStorage : ScalePhotoStorage {
     val photos = mutableMapOf<FoodDiaryEntryId, ByteArray>()
 
+    /** Holds back storing a photo until it is completed, also with a failure. */
+    var gate = CompletableDeferred(Unit)
+
     override suspend fun save(id: FoodDiaryEntryId, photo: ByteArray) {
+        gate.await()
         photos[id] = photo
     }
 

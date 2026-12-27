@@ -39,6 +39,7 @@ data class PhotoListUiState(
 
 /**
  * @property id the diary entry the photo becomes.
+ * @property photo null until it is stored.
  * @property isFoodUnsure whether another food than the recognised [food] can fit too.
  * @property isLoadingFood whether the user picked another food that is still loading.
  * @property amount how much of [food] there is in [amountType], null when it is not known.
@@ -47,7 +48,7 @@ data class PhotoListUiState(
 @Immutable
 data class ScalePhotoUiState(
     val id: FoodDiaryEntryId,
-    val photo: FileUri,
+    val photo: FileUri?,
     val reading: PhotoReading,
     val food: FoodToAdd?,
     val isFoodUnsure: Boolean,

@@ -75,7 +75,7 @@ class PrivacyViewModel(
     }
 
     fun removePhotoServer() {
-        viewModelScope.launch { photoServer.save(null) }
+        viewModelScope.launch { photoUpdates.removeServer() }
     }
 
     fun deleteAllPhotos() {

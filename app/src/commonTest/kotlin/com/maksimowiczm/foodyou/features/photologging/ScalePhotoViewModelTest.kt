@@ -63,6 +63,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
+import kotlinx.io.IOException
 
 class ScalePhotoViewModelTest {
     private val monday = LocalDateTime(2026, 1, 5, 18, 0)
@@ -235,6 +236,7 @@ class ScalePhotoViewModelTest {
     @Test
     fun save_tappedTwice_logsTheFoodOnce() = runTest {
         val viewModel = takePhoto()
+        val events = eventsOf(viewModel)
         eventStore.gate = CompletableDeferred()
 
         viewModel.save(isTracked = true)
@@ -242,6 +244,7 @@ class ScalePhotoViewModelTest {
         eventStore.gate.complete(Unit)
 
         assertEquals(1, loggedEntries().size)
+        assertEquals(listOf<ScalePhotoUiEvent>(ScalePhotoUiEvent.Saved), events)
     }
 
     @Test
@@ -457,6 +460,68 @@ class ScalePhotoViewModelTest {
 
         assertEquals(1, loggedEntries().size)
         assertEquals(70.0, hamLeft())
+    }
+
+    @Test
+    fun save_nextPhotoStillBeingStored_waitsForIt() = runTest {
+        val viewModel = takePhoto()
+        storage.gate = CompletableDeferred()
+        viewModel.addNext(recognised(milk, 200.0))
+
+        viewModel.save(isTracked = true)
+        assertEquals(emptyList(), loggedEntries())
+
+        storage.gate.complete(Unit)
+        val _ = viewModel.state()
+        viewModel.save(isTracked = true)
+        assertEquals(2, loggedEntries().size)
+    }
+
+    @Test
+    fun addPhoto_diskFull_isReportedAndKeepsTheOtherPhoto() = runTest {
+        val viewModel = takePhoto()
+        val events = eventsOf(viewModel)
+        storage.gate = CompletableDeferred()
+        storage.gate.completeExceptionally(IOException("No space left"))
+
+        viewModel.addNext(recognised(milk, 200.0))
+
+        assertEquals(ham, viewModel.photo().food)
+        assertEquals(listOf<ScalePhotoUiEvent>(ScalePhotoUiEvent.PhotoLost), events)
+    }
+
+    @Test
+    fun removePhoto_stillBeingStored_isNotReportedAsLost() = runTest {
+        val viewModel = takePhoto()
+        val events = eventsOf(viewModel)
+        storage.gate = CompletableDeferred()
+        viewModel.addNext(recognised(milk, 200.0))
+
+        viewModel.removePhoto(viewModel.state().photos.last().id)
+
+        assertEquals(ham, viewModel.photo().food)
+        assertEquals(emptyList(), events)
+    }
+
+    @Test
+    fun photoList_appRestoredWithoutTheUnreadPhoto_reportsItAndKeepsTheRest() = runTest {
+        val viewModel = takePhoto()
+        server.gate = CompletableDeferred()
+        viewModel.addNext(recognised(milk, 200.0))
+        val (first, second) = viewModel.state().photos.map { it.id }
+        val _ = storage.photos.remove(second)
+
+        val restored = viewModel(savedState.copy())
+
+        assertEquals(first, restored.photo().id)
+        assertEquals(ScalePhotoUiEvent.PhotoLost, restored.uiEvents.first())
+    }
+
+    private fun TestScope.eventsOf(viewModel: ScalePhotoViewModel): List<ScalePhotoUiEvent> {
+        val events = mutableListOf<ScalePhotoUiEvent>()
+        backgroundScope.launch { viewModel.uiEvents.collect { events += it } }
+        testScheduler.runCurrent()
+        return events
     }
 
     /** What the system kept of the app when it closed it. */

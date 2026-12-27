@@ -46,7 +46,7 @@ import com.maksimowiczm.foodyou.userproduct.domain.UserProduct
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductCommand
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import com.maksimowiczm.foodyou.userproduct.domain.toSnapshot
-import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Clock
@@ -54,7 +54,6 @@ import kotlin.time.Duration.Companion.days
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.koin.core.Koin
@@ -84,7 +83,7 @@ class ScalePhotoIntegrationTest {
             single<DataStore<Preferences>> { InMemoryPreferences() }
         }
         runKoin(fakes) {
-            val (profileId, mealId, today) = setUpProfileWithTomatoAsFavorite()
+            val (profileId, mealId) = setUpProfileWithTomatoAsFavorite()
             get<PhotoServerCredentialsRepository>().save(credentials(crypto = get()))
             get<StashService>()
                 .addFoods(
@@ -103,7 +102,9 @@ class ScalePhotoIntegrationTest {
                     }
             }
 
-            val photos = viewModel.uiState.first { it?.canSave == true }!!.photos
+            val list = viewModel.uiState.first { it?.canSave == true }!!
+            val photos = list.photos
+            val day = list.dateTime.date
             assertEquals(
                 setOf("Bread", "Ham", "Tomato"),
                 server.listed.first().map { it.name }.toSet(),
@@ -114,21 +115,22 @@ class ScalePhotoIntegrationTest {
             viewModel.save(isTracked = true)
             assertEquals(ScalePhotoUiEvent.Saved, viewModel.uiEvents.first())
 
-            val entries =
-                get<HomeDao>().observeEntries(profileId.value, today).first { it.size == 4 }
-            assertEquals(4, entries.size)
+            val _ = get<HomeDao>().observeEntries(profileId.value, day).first { it.size == 3 }
             photos.forEach {
                 val entry = get<FoodDiaryService>().observe(it.id).first()
                 assertEquals(mealId, entry?.mealId)
             }
 
-            // The bread logged before the stash was filled took nothing from it.
-            val left = weights.map { 200.0 - it }.sorted()
-            val _ =
+            val batches =
                 get<StashService>().observeBatches().first { batches ->
-                    val grams = batches.map { it.gramsLeft() }.sorted()
-                    grams.zip(left).all { (actual, expected) -> abs(actual - expected) < 0.001 }
+                    batches.all { it.gramsLeft() < 200.0 }
                 }
+            assertEquals(
+                listOf(120, 170, 80),
+                foods.map { food ->
+                    batches.single { it.snapshot.id == food.snapshotId }.gramsLeft().roundToInt()
+                },
+            )
 
             val _ = get<PhotoUpdateService>().observeWaiting().first { it.isEmpty() }
             assertEquals<List<PhotoUpdate>>(
@@ -145,9 +147,11 @@ class ScalePhotoIntegrationTest {
         }
     }
 
-    /** Bread was logged before, so it is among the foods sent as well. */
-    private suspend fun Koin.setUpProfileWithTomatoAsFavorite():
-        Triple<ProfileId, MealId, LocalDate> {
+    /**
+     * Bread was logged before, so it is among the foods sent as well. That was before the stash was
+     * filled, so it takes nothing from it, however late the stash hears of it.
+     */
+    private suspend fun Koin.setUpProfileWithTomatoAsFavorite(): Pair<ProfileId, MealId> {
         val profile =
             Profile(
                 name = "Me",
@@ -166,7 +170,7 @@ class ScalePhotoIntegrationTest {
         }
 
         val entryId = FoodDiaryEntryId()
-        val now = Clock.System.now()
+        val loggedAt = Clock.System.now() - 2.days
         get<FoodDiaryService>()
             .handle(
                 entryId,
@@ -175,12 +179,12 @@ class ScalePhotoIntegrationTest {
                     profileIds = setOf(profile.id),
                     snapshot = bread.weighing(50.0),
                     mealId = meal.id,
-                    entryTimestamp = now,
+                    entryTimestamp = loggedAt,
                 ),
             )
-        val today = now.toLocalDateTime(TimeZone.currentSystemDefault()).date
-        val _ = get<HomeDao>().observeEntries(profile.id.value, today).first { it.isNotEmpty() }
-        return Triple(profile.id, meal.id, today)
+        val day = loggedAt.toLocalDateTime(TimeZone.currentSystemDefault()).date
+        val _ = get<HomeDao>().observeEntries(profile.id.value, day).first { it.isNotEmpty() }
+        return profile.id to meal.id
     }
 
     private val UserProduct.snapshotId

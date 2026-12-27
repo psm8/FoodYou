@@ -4,8 +4,8 @@ import co.touchlab.kermit.Logger
 import com.maksimowiczm.foodyou.common.Err
 import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareEncrypted
+import com.maksimowiczm.foodyou.photologging.FakeCredentials
 import com.maksimowiczm.foodyou.photologging.FakePhotoServer
-import com.maksimowiczm.foodyou.photologging.FixedCredentials
 import com.maksimowiczm.foodyou.photologging.InMemoryPreferences
 import com.maksimowiczm.foodyou.photologging.ReversingCrypto
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerCredentials
@@ -64,7 +64,7 @@ class ScalePhotoReaderTest {
     }
 
     private fun TestScope.reader(credentials: PhotoServerCredentials?): ScalePhotoReader {
-        val repository = FixedCredentials(credentials)
+        val repository = FakeCredentials(credentials)
         return ScalePhotoReader(
             server = server,
             credentialsRepository = repository,

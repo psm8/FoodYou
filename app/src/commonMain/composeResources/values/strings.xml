@@ -451,6 +451,6 @@
     <string name="action_delete_all_photos" description="Deletes the photos on the photo server">Delete all photos</string>
     <string name="question_delete_all_photos">Delete all photos?</string>
     <string name="description_delete_all_photos">The photo server will delete every photo you have sent and will no longer use them to recognise your food. Your diary stays the same.</string>
-    <string name="neutral_photos_not_deleted_yet">Your photos will be deleted as soon as the photo server can be reached.</string>
+    <string name="neutral_photos_not_deleted_yet">Your photos are still waiting to be deleted on the photo server. Removing the server cancels this.</string>
 
 </resources>

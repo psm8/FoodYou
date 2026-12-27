@@ -216,7 +216,7 @@ class HttpPhotoServerTest {
             return send(PhotoUpdate.DeleteAll)
         }
 
-        listOf(400, 410, 415).forEach {
+        listOf(400, 410).forEach {
             assertEquals(Err(PhotoServerError.Refused), errorFor(it), "$it")
         }
         assertEquals(Err(PhotoServerError.WrongKey), errorFor(401))

@@ -179,8 +179,7 @@ internal class HttpPhotoServer(
             HttpStatusCode.Unauthorized -> PhotoServerError.WrongKey
             HttpStatusCode.TooManyRequests -> PhotoServerError.DailyLimitReached
             HttpStatusCode.BadRequest,
-            HttpStatusCode.Gone,
-            HttpStatusCode.UnsupportedMediaType -> PhotoServerError.Refused
+            HttpStatusCode.Gone -> PhotoServerError.Refused
             else -> PhotoServerError.ServerFailed
         }
 

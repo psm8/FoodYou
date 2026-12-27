@@ -32,13 +32,13 @@ whoever runs the server.
 
 You can ask the server to delete all your photos in the privacy settings of the Application. When you
 delete a product or recipe while a server is set up, the Application asks the server to delete the photos
-of that food. If the server cannot be reached, the Application stores what it has to tell the server on
-your device and sends it later. Contact whoever runs the server about copies the AI provider may keep.
+of that food. If the server does not accept what the Application has to tell it, for example because it
+cannot be reached, the Application stores that on your device and sends it later. Contact whoever runs the server about copies the AI provider may keep.
 
 The address and key of the server are stored encrypted on your device, and the key is sent only to that
 server. You can remove them at any time in the privacy settings of the Application, and no more photos
-are sent. Photos sent before stay on the server, so delete them first if you do not want that. Anything
-still waiting to be sent, including deletions, is sent only if you set up a server again.
+are sent. Photos sent before stay on the server, so delete them first if you do not want that. Removing
+the server also drops everything still waiting to be sent to it, including deletions.
 
 ## Third-Party Services
 

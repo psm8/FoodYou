@@ -8,7 +8,6 @@ import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareEncrypted
 import com.maksimowiczm.foodyou.common.domain.crypto.encryptString
 import com.maksimowiczm.foodyou.common.onError
 import com.maksimowiczm.foodyou.common.onSuccess
-import com.maksimowiczm.foodyou.photologging.application.PhotoUpdateService
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServer
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerCredentials
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerCredentialsRepository
@@ -32,7 +31,6 @@ internal class PhotoServerViewModel(
     private val server: PhotoServer,
     private val credentialsRepository: PhotoServerCredentialsRepository,
     private val crypto: SoftwareCrypto,
-    private val photoUpdates: PhotoUpdateService,
 ) : ViewModel() {
     private val savedEventChannel = Channel<PhotoServerSavedUiEvent>()
     val savedEvent = savedEventChannel.receiveAsFlow()
@@ -59,7 +57,6 @@ internal class PhotoServerViewModel(
                             key = SoftwareEncrypted.encryptString(trimmedKey, crypto),
                         )
                     )
-                    photoUpdates.sendWaiting()
                     uiState.value = PhotoServerUiState()
                     savedEventChannel.send(PhotoServerSavedUiEvent)
                 }

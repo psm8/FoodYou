@@ -30,7 +30,7 @@ internal fun Module.photoLogging() {
     factoryOf(::PhotoServerCredentialsRepositoryImpl).bind<PhotoServerCredentialsRepository>()
     factoryOf(::PhotoUpdateRepositoryImpl).bind<PhotoUpdateRepository>()
     factoryOf(::FileKitScalePhotoStorage).bind<ScalePhotoStorage>()
-    // Not a factory: the lock that sends updates one at a time lives in the instance.
+    // Not a factory: its locks and the retry live in the instance.
     single { PhotoUpdateService(get(), get(), get(), get(), get(), applicationCoroutineScope()) }
     factoryOf(::ScalePhotoReader)
 

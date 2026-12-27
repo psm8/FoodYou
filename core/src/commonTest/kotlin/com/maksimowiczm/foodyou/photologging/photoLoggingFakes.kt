@@ -19,7 +19,6 @@ import com.maksimowiczm.foodyou.photologging.domain.Recognition
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.updateAndGet
 
 /** Reads every photo as [recognition] and answers every update with [answer]. */
@@ -57,11 +56,15 @@ internal class FakePhotoServer : PhotoServer {
     }
 }
 
-internal class FixedCredentials(private val credentials: PhotoServerCredentials?) :
+internal class FakeCredentials(credentials: PhotoServerCredentials?) :
     PhotoServerCredentialsRepository {
-    override fun observe() = flowOf(credentials)
+    private val saved = MutableStateFlow(credentials)
 
-    override suspend fun save(credentials: PhotoServerCredentials?) = error("Not used")
+    override fun observe() = saved
+
+    override suspend fun save(credentials: PhotoServerCredentials?) {
+        saved.value = credentials
+    }
 }
 
 internal val testCredentials =

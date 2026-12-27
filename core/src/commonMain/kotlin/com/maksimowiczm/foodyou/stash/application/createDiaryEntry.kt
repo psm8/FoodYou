@@ -25,8 +25,4 @@ suspend fun createDiaryEntries(
     entries: List<NewDiaryEntry>,
     foodDiaryService: FoodDiaryService,
     stashService: StashService,
-) =
-    stashService.chooseSources(
-        entries = entries,
-        creation = entries.map { foodDiaryService.creationOf(it.command) },
-    )
+) = stashService.createDiaryEntries(entries, foodDiaryService::creationOf)
