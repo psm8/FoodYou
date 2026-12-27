@@ -443,6 +443,7 @@
     <string name="neutral_unknown_meal">This meal is not one of your recipes</string>
     <string name="neutral_unknown_package">This product is not one of your foods yet</string>
     <string name="neutral_loose_food" description="%1$s is the English name of a food, such as apple">This looks like: %1$s</string>
+    <string name="error_food_search_failed">Could not search FoodData Central. Check your connection.</string>
     <string name="headline_other_matches" description="Other foods that fit the food on a photo">Other matches</string>
     <string name="action_choose_food">Choose food</string>
     <string name="action_choose_another_food">Choose another food</string>

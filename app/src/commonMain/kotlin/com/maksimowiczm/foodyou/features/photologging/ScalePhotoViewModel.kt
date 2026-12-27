@@ -5,12 +5,16 @@ import androidx.lifecycle.viewModelScope
 import com.maksimowiczm.foodyou.app.application.AppProfileManager
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.scannedFoodId
+import com.maksimowiczm.foodyou.common.Err
+import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.RemoteData
+import com.maksimowiczm.foodyou.common.Result
 import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.TrackedFoodSnapshot
 import com.maksimowiczm.foodyou.common.fold
 import com.maksimowiczm.foodyou.common.getOrNull
+import com.maksimowiczm.foodyou.common.onError
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
@@ -19,7 +23,7 @@ import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlan
 import com.maksimowiczm.foodyou.mealplan.domain.mealAt
 import com.maksimowiczm.foodyou.photologging.application.ScalePhotoReader
-import com.maksimowiczm.foodyou.photologging.domain.LooseFood
+import com.maksimowiczm.foodyou.photologging.domain.LooseFoodMatch
 import com.maksimowiczm.foodyou.photologging.domain.RecognisedFood
 import com.maksimowiczm.foodyou.photologging.domain.Recognition
 import com.maksimowiczm.foodyou.photologging.domain.toListedFood
@@ -47,6 +51,11 @@ internal sealed interface ScalePhotoUiEvent {
     data object Saved : ScalePhotoUiEvent
 
     data object FoodUnavailable : ScalePhotoUiEvent
+
+    /** No food database has the loose food. */
+    data object FoodNotFound : ScalePhotoUiEvent
+
+    data class FoodSearchFailed(val error: Exception) : ScalePhotoUiEvent
 }
 
 /** Logs food from one scale photo. Nothing is saved before [save]. */
@@ -55,7 +64,7 @@ internal class ScalePhotoViewModel(
     private val loadListedFoods: suspend () -> List<FoodToAdd>,
     private val loadFood: suspend (FoodSnapshotId.Tracked) -> RemoteData<FoodToAdd>,
     private val findUserProduct: suspend (barcode: String) -> FoodSnapshotId.UserProduct?,
-    private val findLooseFood: suspend (name: String) -> List<LooseFood>,
+    private val findLooseFood: suspend (name: String) -> Result<List<LooseFoodMatch>, Exception>,
     private val foodDiaryService: FoodDiaryService,
     private val stashService: StashService,
     mealPlanService: MealPlanService,
@@ -73,7 +82,7 @@ internal class ScalePhotoViewModel(
         val food: FoodToAdd? = null,
         val isFoodUnsure: Boolean = false,
         val isLoadingFood: Boolean = false,
-        val looseFoods: List<LooseFood> = emptyList(),
+        val looseFoodMatches: List<LooseFoodMatch> = emptyList(),
         val amount: Double? = null,
         val mealId: MealId? = null,
         val stashSource: StashSource? = null,
@@ -120,7 +129,7 @@ internal class ScalePhotoViewModel(
             food = food,
             isFoodUnsure = isFoodUnsure,
             isLoadingFood = isLoadingFood,
-            looseFoods = looseFoods,
+            looseFoodMatches = looseFoodMatches,
             amount = amount,
             profileId = profileId,
             meals = mealPlan.meals,
@@ -171,30 +180,48 @@ internal class ScalePhotoViewModel(
         return read.withFood(foods.first { it.snapshot.id == listed.id }, listed.isUnsure)
     }
 
-    fun pickFood(id: FoodSnapshotId.Tracked) = pick { id }
+    fun pickFood(id: FoodSnapshotId.Tracked) = pick { Ok(id) }
 
     /** Picks the food with this [barcode], the user's own product first. */
     fun pickScanned(barcode: String) = pick {
-        if (barcode.all(Char::isDigit)) scannedFoodId(barcode, findUserProduct) else null
+        if (barcode.all(Char::isDigit)) Ok(scannedFoodId(barcode, findUserProduct))
+        else Err(ScalePhotoUiEvent.FoodUnavailable)
     }
 
     /** Picks the best match for the English [name] and keeps the others to choose from. */
     private fun pickLooseFood(name: String) = pick {
-        val found = findLooseFood(name)
-        openPhoto.update { it?.copy(looseFoods = found) }
-        found.firstOrNull()?.id
+        findLooseFood(name)
+            .fold(
+                onSuccess = { matches ->
+                    openPhoto.update { it?.copy(looseFoodMatches = matches) }
+                    matches.firstOrNull()?.let { Ok(it.id) } ?: Err(ScalePhotoUiEvent.FoodNotFound)
+                },
+                onError = { Err(ScalePhotoUiEvent.FoodSearchFailed(it)) },
+            )
     }
 
-    private fun pick(findId: suspend () -> FoodSnapshotId.Tracked?) {
+    /** Keeps the food as it is when [findId] or loading the food fails, and tells the user why. */
+    private fun pick(findId: suspend () -> Result<FoodSnapshotId.Tracked, ScalePhotoUiEvent>) {
         pickJob?.cancel()
         openPhoto.update { it?.copy(isLoadingFood = true) }
         pickJob = viewModelScope.launch {
-            val food = findId()?.let { loadFood(it) }?.getOrNull()
-            openPhoto.update {
-                val loaded = it?.copy(isLoadingFood = false)
-                if (food == null) loaded else loaded?.withFood(food, isUnsure = false)
+            val picked =
+                findId()
+                    .fold(
+                        onSuccess = { id ->
+                            loadFood(id).getOrNull()?.let { Ok(it) }
+                                ?: Err(ScalePhotoUiEvent.FoodUnavailable)
+                        },
+                        onError = { Err(it) },
+                    )
+            openPhoto.update { open ->
+                val loaded = open?.copy(isLoadingFood = false)
+                picked.fold(
+                    onSuccess = { loaded?.withFood(it, isUnsure = false) },
+                    onError = { loaded },
+                )
             }
-            if (food == null) eventChannel.send(ScalePhotoUiEvent.FoodUnavailable)
+            val _ = picked.onError { eventChannel.send(it) }
         }
     }
 

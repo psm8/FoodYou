@@ -14,14 +14,14 @@ class LooseFoodInBuiltInDatabaseTest {
                 File("../swiss-food-composition/data/i18n/en.json").readText()
             )
             .map { (id, name) ->
-                LooseFood(
+                LooseFoodMatch(
                     FoodSnapshotId.SwissFoodComposition(id.toLong()),
                     FoodName(english = name, fallback = name),
                 )
             }
 
     @Test
-    fun matching_commonLooseFood_selectsItRaw() {
+    fun matching_commonLooseFood_selectsTheBestEntry() {
         val expected =
             mapOf(
                 "tomato" to "Tomato, raw",
@@ -34,10 +34,40 @@ class LooseFoodInBuiltInDatabaseTest {
                 "onion" to "Onion, raw",
                 "mandarin" to "Mandarin, fresh",
                 "cucumber" to "Cucumber, raw",
+                "orange" to "Orange, fresh",
                 "kiwi" to "Kiwi fruit, raw",
                 "red bell pepper" to "Bell pepper, red, raw",
+                "cherry tomato" to "Tomato, raw",
+                "red onion" to "Onion, raw",
+                "green apple" to "Apple, fresh",
+                "red grapes" to "Grape, green, fresh",
+                "garlic clove" to "Garlic, raw",
+                "salmon fillet" to "Salmon, cultured, raw",
+                "button mushroom" to "Mushroom, raw",
+                "chicken breast" to "Chicken, breast, with skin, raw",
+                "pepper" to "Bell pepper, green, raw",
+                "red pepper" to "Bell pepper, red, raw",
+                "cabbage" to "Chinese cabbage, raw",
+                "lettuce" to "Butterhead lettuce, raw",
+                "peas" to "Green pea, raw",
+                "rice" to "Rice parboiled, raw",
+                "white rice" to "Rice parboiled, raw",
+                "cooked rice" to "Rice parboiled, cooked in salted water (uniodised)",
+                "steamed rice" to "Rice parboiled, cooked in salted water (uniodised)",
+                "boiled egg" to "Chicken egg, whole, hard boiled",
+                "baked potato" to "Potato, new, with skin, boiled (without salt)",
+                "canned tomato" to "Tomato, peeled (pelati), canned",
+                "pasta" to "Pasta with egg, cooked in salted water (uniodised)",
+                "lentils" to "Lentil, split, cooked (without addition of fat and salt)",
+                "chickpeas" to "Chickpea, cooked (without addition of fat and salt)",
+                "tofu" to "Tofu, firm, plain (average)",
+                "pumpkin" to "Pumpkin, raw",
                 "lime" to null,
-                "lettuce" to null,
+                "clove" to null,
+                "egg noodles" to null,
+                "butter lettuce" to null,
+                "macadamia nut" to null,
+                "courgette" to null,
             )
 
         assertEquals(

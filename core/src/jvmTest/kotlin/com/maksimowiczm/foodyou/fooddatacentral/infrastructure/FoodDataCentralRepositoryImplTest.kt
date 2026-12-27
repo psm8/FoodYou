@@ -3,7 +3,9 @@ package com.maksimowiczm.foodyou.fooddatacentral.infrastructure
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import co.touchlab.kermit.Logger
+import com.maksimowiczm.foodyou.common.Err
 import com.maksimowiczm.foodyou.common.RemoteData
+import com.maksimowiczm.foodyou.common.getOrNull
 import com.maksimowiczm.foodyou.common.infrastructure.network.TestNetworkConfig
 import com.maksimowiczm.foodyou.common.infrastructure.network.UnlimitedRate
 import com.maksimowiczm.foodyou.common.infrastructure.network.failingHttpClient
@@ -75,34 +77,57 @@ class FoodDataCentralRepositoryImplTest {
     }
 
     @Test
-    fun searchUnbranded_tomato_asksForEveryDataTypeButBranded() = runTest {
-        val answer =
-            """
-            {
-              "totalHits": 1,
-              "currentPage": 1,
-              "totalPages": 1,
-              "foods": [
-                {
-                  "fdcId": 1,
-                  "description": "Tomato, roma",
-                  "dataType": "Foundation",
-                  "foodNutrients": []
-                }
-              ]
-            }
-            """
+    fun searchUnbranded_redOnion_asksForAllWordsInEveryDataTypeButBranded() = runTest {
+        val _ = repository(answeringHttpClient(foundOnion)).searchUnbranded("red onion", null) {}
 
-        val found = repository(answeringHttpClient(answer)).searchUnbranded("tomato", null)
-
-        assertEquals(listOf("Tomato, roma"), found.map { it.name })
         val request = requests.single()
-        assertEquals("tomato", request.queryParameter("query"))
+        assertEquals("red onion", request.queryParameter("query"))
+        assertEquals("true", request.queryParameter("requireAllWords"))
         assertEquals(
             "Foundation,Survey (FNDDS),SR Legacy",
             request.queryParameter("dataType"),
         )
     }
+
+    @Test
+    fun searchUnbranded_foundOnion_isStoredSoThatPickingItNeedsNoRequest() = runTest {
+        val new = mutableListOf<String>()
+        val client = answeringHttpClient(foundOnion)
+
+        val found = repository(client).searchUnbranded("onion", null) { new += it.map { it.name } }
+
+        assertEquals(listOf("Onions, red, raw"), found.getOrNull()?.map { it.name })
+        assertEquals(listOf("Onions, red, raw"), new)
+        assertEquals("Onions, red, raw", load(client).getOrNull()?.name)
+        assertEquals(1, requests.size)
+    }
+
+    @Test
+    fun searchUnbranded_offline_isAnError() = runTest {
+        val offline = IOException("offline")
+
+        assertEquals(
+            Err(offline),
+            repository(failingHttpClient(offline)).searchUnbranded("onion", null) {},
+        )
+    }
+
+    private val foundOnion =
+        """
+        {
+          "totalHits": 1,
+          "currentPage": 1,
+          "totalPages": 1,
+          "foods": [
+            {
+              "fdcId": 1,
+              "description": "Onions, red, raw",
+              "dataType": "Foundation",
+              "foodNutrients": []
+            }
+          ]
+        }
+        """
 
     private suspend fun load(networkError: Exception) = load(failingHttpClient(networkError))
 

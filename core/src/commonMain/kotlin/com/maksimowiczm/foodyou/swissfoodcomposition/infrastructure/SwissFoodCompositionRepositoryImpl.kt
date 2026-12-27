@@ -48,7 +48,7 @@ class SwissFoodCompositionRepositoryImpl(private val dao: SwissFoodCompositionDa
         dao.observe(id.value).map { it?.toDomain() }
 
     override suspend fun names(): Map<SwissFoodCompositionProductId, FoodName> =
-        dao.getNames().associate {
+        dao.getAll().associate {
             SwissFoodCompositionProductId(it.id) to FoodNameMapper.toFoodName(it.name)
         }
 }

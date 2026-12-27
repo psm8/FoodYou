@@ -1,7 +1,6 @@
 package com.maksimowiczm.foodyou.fooddatacentral.application
 
 import androidx.paging.PagingData
-import com.maksimowiczm.foodyou.common.Err
 import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.Result
@@ -16,7 +15,6 @@ import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralProductUpd
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralRepository
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralSearchParameters
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralSettingsRepository
-import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -39,33 +37,23 @@ class FoodDataCentralService(
                 pageSize = pageSize,
                 remoteEnabled = settings.remoteEnabled,
                 apiKey = settings.apiKey?.decryptString(crypto),
-                onNewProduct = { products ->
-                    if (products.isNotEmpty()) {
-                        eventNotifier.notify(
-                            products.map {
-                                FoodDataCentralProductUpdatedEvent(product = it)
-                            }
-                        )
-                    }
-                },
+                onNewProduct = ::notifyUpdated,
             )
         }
     }
 
     /**
-     * The first foods without a brand, such as fruit, that match the [query]. None when the user
-     * does not allow remote searches.
+     * The first foods without a brand, such as fruit, that have all words of the [query]. None when
+     * the user does not allow remote searches.
      */
     suspend fun searchUnbranded(query: String): Result<List<FoodDataCentralProduct>, Exception> {
         val settings = settingsRepository.observe().first()
         if (!settings.remoteEnabled) return Ok(emptyList())
-        return try {
-            Ok(repository.searchUnbranded(query, settings.apiKey?.decryptString(crypto)))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Err(e)
-        }
+        return repository.searchUnbranded(
+            query = query,
+            apiKey = settings.apiKey?.decryptString(crypto),
+            onNewProduct = ::notifyUpdated,
+        )
     }
 
     fun count(parameters: FoodDataCentralSearchParameters): Flow<Int> {
@@ -88,6 +76,12 @@ class FoodDataCentralService(
         val apiKey = settingsRepository.observe().map { it.apiKey }.first()?.decryptString(crypto)
         return repository.refresh(id, apiKey).onSuccess {
             eventNotifier.notify(FoodDataCentralProductUpdatedEvent(product = it))
+        }
+    }
+
+    private suspend fun notifyUpdated(products: Set<FoodDataCentralProduct>) {
+        if (products.isNotEmpty()) {
+            eventNotifier.notify(products.map { FoodDataCentralProductUpdatedEvent(product = it) })
         }
     }
 }

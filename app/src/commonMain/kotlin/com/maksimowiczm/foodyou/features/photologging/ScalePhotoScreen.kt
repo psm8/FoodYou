@@ -35,6 +35,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import coil3.compose.AsyncImage
+import com.maksimowiczm.foodyou.capabilities.foodbrowsing.fooddatacentral.messageOrNull
 import com.maksimowiczm.foodyou.capabilities.fooddetails.QuantityInput
 import com.maksimowiczm.foodyou.capabilities.fooddetails.rememberQuantityFormField
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
@@ -42,8 +43,9 @@ import com.maksimowiczm.foodyou.features.diary.DiaryDateTimePicker
 import com.maksimowiczm.foodyou.features.diary.rememberIsTracked
 import com.maksimowiczm.foodyou.features.stash.StashSourceInput
 import com.maksimowiczm.foodyou.features.userrecipe.FoodPicker
+import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralApiError
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
-import com.maksimowiczm.foodyou.photologging.domain.LooseFood
+import com.maksimowiczm.foodyou.photologging.domain.LooseFoodMatch
 import com.maksimowiczm.foodyou.photologging.domain.RecognisedFood
 import com.maksimowiczm.foodyou.shared.ui.barcodescanner.FullScreenCameraBarcodeScanner
 import com.maksimowiczm.foodyou.shared.ui.component.ArrowBackIconButton
@@ -56,6 +58,7 @@ import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import foodyou.app.generated.resources.*
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateTime
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -85,17 +88,20 @@ fun ScalePhotoScreen(
 
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val unavailableMessage = stringResource(Res.string.error_food_not_loaded)
     LaunchedCollectWithLifecycle(viewModel.uiEvents) { event ->
-        when (event) {
-            ScalePhotoUiEvent.Saved -> onBack()
-            ScalePhotoUiEvent.FoodUnavailable -> {
-                // Launched, because showing it suspends and would hold back the next event.
-                scope.launch {
-                    snackbarHostState.currentSnackbarData?.dismiss()
-                    val _ = snackbarHostState.showSnackbar(unavailableMessage)
-                }
+        val message =
+            when (event) {
+                ScalePhotoUiEvent.Saved -> return@LaunchedCollectWithLifecycle onBack()
+                ScalePhotoUiEvent.FoodUnavailable -> Res.string.error_food_not_loaded
+                ScalePhotoUiEvent.FoodNotFound -> Res.string.neutral_no_food_found
+                is ScalePhotoUiEvent.FoodSearchFailed ->
+                    (event.error as? FoodDataCentralApiError)?.messageOrNull
+                        ?: Res.string.error_food_search_failed
             }
+        // Launched, because showing it suspends and would hold back the next event.
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val _ = snackbarHostState.showSnackbar(getString(message))
         }
     }
 
@@ -210,7 +216,7 @@ private fun EatenFoodForm(
     }
 
     FoodChoice(state, onSearch, onCreateRecipe, onBarcodeScan)
-    if (state.otherLooseFoods.isNotEmpty()) OtherMatches(state.otherLooseFoods, onPickFood)
+    if (state.otherMatches.isNotEmpty()) OtherMatches(state.otherMatches, onPickFood)
 
     val formField =
         rememberQuantityFormField(defaultValue = remember { state.amount?.formatCompact() })
@@ -302,14 +308,14 @@ private fun FoodChoice(
 }
 
 @Composable
-private fun OtherMatches(foods: List<LooseFood>, onPick: (FoodSnapshotId.Tracked) -> Unit) {
+private fun OtherMatches(matches: List<LooseFoodMatch>, onPick: (FoodSnapshotId.Tracked) -> Unit) {
     val nameSelector = LocalFoodNameSelector.current
     Text(
         text = stringResource(Res.string.headline_other_matches),
         style = MaterialTheme.typography.labelLarge,
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        foods.forEach {
+        matches.forEach {
             SuggestionChip(
                 onClick = { onPick(it.id) },
                 label = { Text(nameSelector.select(it.name)) },

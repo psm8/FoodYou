@@ -1,7 +1,8 @@
 package com.maksimowiczm.foodyou.photologging.application
 
 import androidx.paging.PagingData
-import co.touchlab.kermit.Logger
+import com.maksimowiczm.foodyou.common.Err
+import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.Result
 import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareCrypto
@@ -9,6 +10,7 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.event.InMemoryEventNotifier
+import com.maksimowiczm.foodyou.common.map
 import com.maksimowiczm.foodyou.fooddatacentral.application.FoodDataCentralService
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralApiError
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralProduct
@@ -32,34 +34,36 @@ class LooseFoodFinderTest {
             1L to FoodName(english = "Tomato, raw", german = "Tomate, roh", fallback = "Tomate"),
             2L to FoodName(english = "Lime soda", german = "Limonade", fallback = "Limonade"),
         )
-    private val foodDataCentral = FakeFoodDataCentralRepository {
-        listOf(product(3, "Tomatoes, raw"), product(4, "Limes, raw"))
-    }
+    private val foodDataCentral =
+        FakeFoodDataCentralRepository(
+            Ok(listOf(product(3, "Tomatoes, raw"), product(4, "Limes, raw")))
+        )
 
     @Test
     fun find_tomatoInBothDatabases_isTheBuiltInOneAndAsksNobodyElse() = runTest {
-        assertEquals(listOf(FoodSnapshotId.SwissFoodComposition(1)), find("tomato"))
+        assertEquals(Ok(listOf(FoodSnapshotId.SwissFoodComposition(1))), find("tomato"))
         assertEquals(emptyList(), foodDataCentral.queries)
     }
 
     @Test
     fun find_limeMissingInTheBuiltInDatabase_isFoundInFoodDataCentral() = runTest {
-        assertEquals(listOf(FoodSnapshotId.FoodDataCentral(4)), find("lime"))
+        assertEquals(Ok(listOf(FoodSnapshotId.FoodDataCentral(4))), find("lime"))
     }
 
     @Test
     fun find_remoteSearchesNotAllowed_doesNotAskFoodDataCentral() = runTest {
-        assertEquals(emptyList(), find("lime", remoteEnabled = false))
+        assertEquals(Ok(emptyList()), find("lime", remoteEnabled = false))
         assertEquals(emptyList(), foodDataCentral.queries)
     }
 
     @Test
-    fun find_foodDataCentralFails_findsNothing() = runTest {
-        val failing = FakeFoodDataCentralRepository {
-            throw FoodDataCentralApiError.RateLimitExceeded()
-        }
+    fun find_foodDataCentralFails_saysSoInsteadOfFindingNothing() = runTest {
+        val error = FoodDataCentralApiError.RateLimitExceeded()
 
-        assertEquals(emptyList(), find("lime", foodDataCentral = failing))
+        assertEquals(
+            Err(error),
+            find("lime", foodDataCentral = FakeFoodDataCentralRepository(Err(error))),
+        )
     }
 
     private suspend fun find(
@@ -75,10 +79,9 @@ class LooseFoodFinderTest {
                     InMemoryEventNotifier(),
                     NoCrypto,
                 ),
-                Logger,
             )
             .find(name)
-            .map { it.id }
+            .map { matches -> matches.map { it.id } }
 
     private fun product(id: Int, name: String) =
         FoodDataCentralProduct(
@@ -114,16 +117,17 @@ class LooseFoodFinderTest {
     }
 
     private class FakeFoodDataCentralRepository(
-        private val answer: () -> List<FoodDataCentralProduct>
+        private val answer: Result<List<FoodDataCentralProduct>, Exception>
     ) : FoodDataCentralRepository {
         val queries = mutableListOf<String>()
 
         override suspend fun searchUnbranded(
             query: String,
             apiKey: String?,
-        ): List<FoodDataCentralProduct> {
+            onNewProduct: suspend (Set<FoodDataCentralProduct>) -> Unit,
+        ): Result<List<FoodDataCentralProduct>, Exception> {
             queries += query
-            return answer()
+            return answer
         }
 
         override fun search(

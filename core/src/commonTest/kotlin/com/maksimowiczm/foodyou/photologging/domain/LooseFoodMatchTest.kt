@@ -5,7 +5,7 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class LooseFoodTest {
+class LooseFoodMatchTest {
     @Test
     fun matching_tomato_leavesOutSoupAndPutsRawBeforeProcessed() {
         assertEquals(
@@ -32,23 +32,10 @@ class LooseFoodTest {
         assertEquals(listOf("Cherries, sweet, raw"), matches("cherry", "Cherries, sweet, raw"))
     }
 
-    @Test
-    fun matching_redBellPepper_isFoundByItsDescriptionButNotInGreen() {
-        assertEquals(
-            listOf("Bell pepper, red, raw"),
-            matches("red bell pepper", "Bell pepper, green, raw", "Bell pepper, red, raw"),
-        )
-    }
-
-    @Test
-    fun matching_kiwi_isFoundAsKiwiFruit() {
-        assertEquals(listOf("Kiwi fruit, raw"), matches("kiwi", "Kiwi fruit, raw", "Fruit salad"))
-    }
-
     private fun matches(name: String, vararg foods: String) =
         foods
             .mapIndexed { index, food ->
-                LooseFood(FoodSnapshotId.FoodDataCentral(index), FoodName(fallback = food))
+                LooseFoodMatch(FoodSnapshotId.FoodDataCentral(index), FoodName(fallback = food))
             }
             .matching(name)
             .map { it.name.fallback }

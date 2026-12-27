@@ -38,6 +38,10 @@ _Avoid_: Known food, candidate
 Food without a pack or a recipe, such as an apple, that is not a **Listed food**.
 _Avoid_: Raw food, unpackaged product
 
+**Loose food match**:
+An entry of a food database that fits a **Loose food**. The best one is selected and the others can be chosen.
+_Avoid_: Candidate, search result
+
 **Recognition**:
 What the **Photo server** reads from a **Scale photo**: the food and its weight. Nothing is logged before the user confirms it.
 _Avoid_: Scan result, prediction

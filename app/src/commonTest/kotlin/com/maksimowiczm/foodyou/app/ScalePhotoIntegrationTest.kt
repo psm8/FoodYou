@@ -117,7 +117,7 @@ class ScalePhotoIntegrationTest {
                 120.0,
                 state.measuredFood?.quantity?.absoluteQuantity?.forceWeight()?.grams,
             )
-            assertTrue(state.otherLooseFoods.isNotEmpty())
+            assertTrue(state.otherMatches.isNotEmpty())
             assertFalse(server.listed.single().any { it.id == rawTomato.id })
 
             viewModel.save(isTracked = true)
