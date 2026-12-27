@@ -9,6 +9,7 @@ Food diaries fail because every meal has to be logged after it is eaten, so peop
 - Food added to a stash counts as eaten by itself: in one meal, or spread evenly over a use period such as a week or three months.
 - A food can be suited to certain meals, such as pancakes to breakfast. The app remembers this and the use period for the next purchase.
 - A leftover check, by photo or typed, says what is really left. What is gone is logged evenly over the meals that have passed, and the rest moves forward.
+- An optional packaging weight for each food, subtracted when a photo shows the food in its pack.
 - One tap says that a food or a whole meal was not eaten. The food is then spread over fewer remaining meals.
 - After 7 days, assumed food becomes ordinary diary entries that the app no longer changes by itself. The user can change any day, however old.
 - New Home cards: a daily calorie goal, a large leftover check button and the current meal. Cards can be ordered as before, with a new default order.
@@ -32,5 +33,5 @@ Not included: reading receipts, estimating restaurant meals, working out a dish 
 - A new module of our own for the rules, next to the original app's code, and new screens and Home cards in the app.
 - Every place that shows a day's food or calories also shows assumed food.
 - Builds on the finished photo work: reading a photo (#81), several photos in one list (#82), ready weight and usual servings (#84), and loose food (#86).
-- Replaces #83. #85 is set aside, because bought ingredients are already counted. #87 stays and follows the leftover check by photo.
+- Replaces #83. #85 is set aside, because bought ingredients are already counted. Takes over packaging weight (#87) from the photo work; it follows the leftover check by photo.
 - Food already in a stash before this change is not assumed eaten until it gets a use period.
