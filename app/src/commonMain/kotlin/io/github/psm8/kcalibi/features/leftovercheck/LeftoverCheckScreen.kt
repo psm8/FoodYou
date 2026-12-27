@@ -128,10 +128,8 @@ fun LeftoverCheckScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                             selectedId = state.stashId,
                             onSelect = viewModel::selectStash,
                         )
-                    if (state.stashes.isEmpty())
-                        Text(stringResource(Res.string.description_no_stashes))
-                    else if (state.foods.isEmpty())
-                        Text(stringResource(Res.string.neutral_stash_is_empty))
+                    if (state.foods.isEmpty())
+                        Text(stringResource(Res.string.neutral_no_food_to_check))
                 }
             }
             items(state.foods) { food ->

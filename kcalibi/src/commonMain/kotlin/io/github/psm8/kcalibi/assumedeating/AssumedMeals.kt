@@ -81,7 +81,7 @@ internal fun AssumedMeals.endedMeals(
 }
 
 /** The suited meal at [time], or the one the diary offers when none suits. */
-internal fun AssumedMeals.currentMeal(usePlans: UsePlans, time: LocalTime): Meal {
+internal fun AssumedMeals.suitedMealAt(usePlans: UsePlans, time: LocalTime): Meal {
     val current = mealPlan.mealAt(time)
     val plan = usePlans.lastOrNull() ?: return current
     return suiting(plan.suitedMeals).currentAt(time, current) ?: current

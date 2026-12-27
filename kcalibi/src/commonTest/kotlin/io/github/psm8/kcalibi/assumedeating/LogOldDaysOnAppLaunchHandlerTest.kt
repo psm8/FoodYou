@@ -4,7 +4,6 @@ import co.touchlab.kermit.Logger
 import com.maksimowiczm.foodyou.analytics.domain.AppLaunchedEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -16,10 +15,7 @@ class LogOldDaysOnAppLaunchHandlerTest {
     private val mondayAt12 = instant("2026-01-05T12:30")
 
     private var time = mondayAt12 + 7.days
-    private val clock =
-        object : Clock {
-            override fun now() = time
-        }
+    private val clock = testClock { time }
 
     @Test
     fun appOpened8DaysLater_logsTheFood() = fixture.runConnectedTest {

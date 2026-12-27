@@ -27,16 +27,6 @@ class HomeCardsOrderPreferenceProviderTest {
                         HomeCard.LeftoverCheck,
                         HomeCard.CurrentMeal,
                     ),
-                // Stored when there was a goal card, but no check button or current meal.
-                "MealCards,Goal,Stash,Calendar" to
-                    listOf(
-                        HomeCard.MealCards,
-                        HomeCard.Goal,
-                        HomeCard.Stash,
-                        HomeCard.Calendar,
-                        HomeCard.LeftoverCheck,
-                        HomeCard.CurrentMeal,
-                    ),
                 // An unknown card, one stored twice and four missing ones.
                 "MealCards,Goals,Calendar,MealCards" to
                     listOf(

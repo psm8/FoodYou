@@ -31,7 +31,7 @@ The stash already stores purchases as batches, and diary entries take food from 
 - The photo list from #82 gets a third result, the leftover check, which is preselected for food in the stash. The AI is offered assumed food first.
 - The daily goal is stored with the day it starts on, so past days keep theirs.
 - The current meal card always shows today and follows the clock, whatever day is selected on Home. It cannot add food, because Home adds food to the selected day.
-- The check button is shown without food to check too, so that it stays in one place. The check then says that there is nothing to check.
+- The check button is shown without food to check too, so that it stays in one place. The check then says that there is no food to check.
 - The new Home cards join the existing order setting. The default order changes only for users who never changed it.
 
 ## Testing Decisions

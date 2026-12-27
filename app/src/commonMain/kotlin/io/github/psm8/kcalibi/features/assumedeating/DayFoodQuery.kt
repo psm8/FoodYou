@@ -26,7 +26,6 @@ class DayFoodQuery(
             ::DayFood,
         )
 
-    /** The food of each of the [dates]. */
     fun observe(profileId: ProfileId, dates: Set<LocalDate>): Flow<Map<LocalDate, DayFood>> =
         combine(dates.map { date -> observe(profileId, date).map { date to it } }) { it.toMap() }
 }

@@ -5,7 +5,6 @@ import java.util.TimeZone
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -24,10 +23,7 @@ class CurrentMealTimeZoneTest {
     fun zoneChangedWhileObserved_isTheMealAtTheNewLocalTime() = runTest {
         val breakfast = meal("Breakfast", from = 7, until = 9)
         val dinner = meal("Dinner", from = 18, until = 20)
-        val clock =
-            object : Clock {
-                override fun now() = Instant.parse("2026-01-10T22:30:00Z")
-            }
+        val clock = testClock { Instant.parse("2026-01-10T22:30:00Z") }
         val observed = mutableListOf<MealOnDay>()
 
         // 19:30 in Sao Paulo, and already 07:30 of the next day in Tokyo.

@@ -138,7 +138,7 @@ internal fun checkLeftovers(
         val isEaten = !isThrownAway && gone[index] > negligibleWeight.grams
         val ended = if (isEaten) batch.mealsToLog(firstDay, meals, now) else emptyList()
         val current =
-            meals.currentMeal(batch.usePlans, now.time).takeIf { isEaten && ended.isEmpty() }
+            meals.suitedMealAt(batch.usePlans, now.time).takeIf { isEaten && ended.isEmpty() }
         val eaten =
             if (current != null) listOf(batch.portion(gone[index], now, current))
             else ended.map { batch.portion(gone[index] / ended.size, it.time, it.meal) }
