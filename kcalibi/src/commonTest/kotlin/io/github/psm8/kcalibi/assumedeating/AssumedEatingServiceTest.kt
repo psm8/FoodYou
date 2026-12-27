@@ -150,7 +150,7 @@ class AssumedEatingServiceTest {
         val twoDays = UseChoice(UsePeriod.Days(2), setOf(dinner.id))
         eventStore.writes.clear()
 
-        add(Purchase(rice, threeMonths), Purchase(dish, twoDays))
+        add(purchase(rice, threeMonths), purchase(dish, twoDays))
 
         assertEquals(1, eventStore.writes.size)
         val habits = service.observeHabits().first()
@@ -180,7 +180,7 @@ class AssumedEatingServiceTest {
     @Test
     fun oneMonthExtendedToThree_keepsPastDaysAndCountsLessOnComingOnes() = runEatingTest {
         val forDinner = UseChoice(UsePeriod.Months(1), setOf(dinner.id))
-        add(Purchase(food("Rice", grams(3100.0)), forDinner))
+        add(purchase(food("Rice", grams(3100.0)), forDinner))
         suspend fun gramsOn(date: LocalDate) = portions(date = date).single().food.grams
         val lastPastDay = LocalDate(2026, 1, 14)
 
@@ -201,10 +201,10 @@ class AssumedEatingServiceTest {
     @Test
     fun nothingTouchedOnAnOlderBatch_keepsPlanAndRememberedChoice() = runEatingTest {
         val oneBreakfast = UseChoice(UsePeriod.OneMeal, setOf(breakfast.id))
-        add(Purchase(rice, oneBreakfast))
+        add(purchase(rice, oneBreakfast))
         val older = onlyBatch()
         val forDinner = threeMonths.copy(suitedMeals = setOf(dinner.id))
-        add(Purchase(rice, forDinner))
+        add(purchase(rice, forDinner))
         val before = service.observeUsePlans().first()
 
         service.changeUsePlan(older, UseChoice(), mondayAt17 + 1.days)
@@ -215,9 +215,9 @@ class AssumedEatingServiceTest {
 
     @Test
     fun onlyPeriodChanged_keepsTheMealsOfTheBatchAndTheRememberedOnes() = runEatingTest {
-        add(Purchase(rice, UseChoice(UsePeriod.OneMeal, setOf(breakfast.id))))
+        add(purchase(rice, UseChoice(UsePeriod.OneMeal, setOf(breakfast.id))))
         val older = onlyBatch()
-        add(Purchase(rice, UseChoice(suitedMeals = setOf(dinner.id))))
+        add(purchase(rice, UseChoice(suitedMeals = setOf(dinner.id))))
 
         service.changeUsePlan(older, UseChoice(UsePeriod.Days(3)), mondayAt17 + 1.days)
 
@@ -235,7 +235,7 @@ class AssumedEatingServiceTest {
     fun oldFoodWithARememberedChoice_getsThatOneWhenNothingIsTouched() = runEatingTest {
         stashService.addFoods(listOf(rice), stashId = null, addedAt = mondayAt17 - 60.days)
         val old = onlyBatch()
-        add(Purchase(rice, UseChoice(UsePeriod.Days(3), setOf(dinner.id))))
+        add(purchase(rice, UseChoice(UsePeriod.Days(3), setOf(dinner.id))))
 
         service.changeUsePlan(old, UseChoice(), mondayAt17)
 
@@ -248,7 +248,7 @@ class AssumedEatingServiceTest {
 
     @Test
     fun onlyMealsChosenForLittleRice_stillAsksAbout5Kilograms() = runEatingTest {
-        add(Purchase(food("Rice", grams(100.0)), UseChoice(suitedMeals = setOf(dinner.id))))
+        add(purchase(food("Rice", grams(100.0)), UseChoice(suitedMeals = setOf(dinner.id))))
 
         val remembered = service.observeHabits().first().choiceFor(rice.id)
 
@@ -265,7 +265,7 @@ class AssumedEatingServiceTest {
                 FoodSnapshotId.UserProduct(product.value),
                 FoodSnapshotId.UserRecipe(recipe.value),
             )
-        add(*ids.map { Purchase(rice.withId(it), threeMonths) }.toTypedArray())
+        add(*ids.map { purchase(rice.withId(it), threeMonths) }.toTypedArray())
         val handler = ForgetDeletedFoodHandler(service)
 
         handler.handle(UserProductDeletedEvent(product, DeleteStrategy.Delete))
@@ -277,7 +277,7 @@ class AssumedEatingServiceTest {
 
     @Test
     fun rememberedSuitedMealDeleted_foodSuitsEveryMeal() = runEatingTest {
-        add(Purchase(pancakes, UseChoice(UsePeriod.OneMeal, setOf(breakfast.id))))
+        add(purchase(pancakes, UseChoice(UsePeriod.OneMeal, setOf(breakfast.id))))
         assertEquals(breakfast.id, portions().single().mealId)
 
         fixture.mealPlanService.handle(MealPlanCommand.UpdateMeals(listOf(lunch, dinner)))
@@ -307,7 +307,7 @@ class AssumedEatingServiceTest {
 
     @Test
     fun suitedMealsChangedWithoutAPeriod_keepsTheRememberedPeriod() = runEatingTest {
-        add(Purchase(rice, threeMonths))
+        add(purchase(rice, threeMonths))
 
         service.changeUsePlan(
             onlyBatch(),
@@ -361,6 +361,9 @@ class AssumedEatingServiceTest {
 
     private fun MeasuredFoodSnapshot.withId(id: FoodSnapshotId.Tracked) =
         copy(snapshot = (snapshot as TrackedLeafFoodSnapshot).copy(id = id))
+
+    private fun purchase(food: MeasuredFoodSnapshot, choice: UseChoice) =
+        Purchase(food, choice, lastChoice = UseChoice())
 
     private suspend fun add(vararg purchases: Purchase) =
         service.addFoods(purchases.toList(), stashId = null, addedAt = mondayAt17)

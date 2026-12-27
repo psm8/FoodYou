@@ -47,6 +47,7 @@ import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import io.github.psm8.kcalibi.assumedeating.Purchase
+import io.github.psm8.kcalibi.assumedeating.UseChoice
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -96,7 +97,7 @@ class AssumedFoodOnScreensTest {
         homeDao.entries.value = listOf(loggedToday(first, salad(50)))
 
         AddToStashViewModel(stashService, assumedEatingService)
-            .add(Purchase(salad(300)), stashId = null)
+            .add(Purchase(salad(300), lastChoice = UseChoice()), stashId = null)
 
         val meal = mealOnHome(first)
         assertEquals(
@@ -150,7 +151,11 @@ class AssumedFoodOnScreensTest {
     }
 
     private suspend fun addAssumed(food: MeasuredFoodSnapshot, stashId: StashId? = null) =
-        assumedEatingService.addFoods(listOf(Purchase(food)), stashId, Clock.System.now())
+        assumedEatingService.addFoods(
+            listOf(Purchase(food, lastChoice = UseChoice())),
+            stashId,
+            Clock.System.now(),
+        )
 
     private fun runScreenTest(block: suspend TestScope.() -> Unit) = runTest {
         mealPlanService.handle(MealPlanCommand.Initialize(Language.English, listOf(snacks)))

@@ -8,9 +8,11 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.NutrientValue.Companion.toNutrientValue
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.grams
+import com.maksimowiczm.foodyou.common.domain.kilocalories
 import com.maksimowiczm.foodyou.common.event.InMemoryEventNotifier
 import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
@@ -24,11 +26,14 @@ import io.github.psm8.kcalibi.assumedeating.UseChoice
 import io.github.psm8.kcalibi.assumedeating.UseChoiceRememberedEvent
 import io.github.psm8.kcalibi.assumedeating.UsePeriod
 import io.github.psm8.kcalibi.assumedeating.UsePlanSetEvent
+import io.github.psm8.kcalibi.assumedeating.needsUsePeriod
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +42,10 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.daysUntil
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 
 class AddFoodsViewModelTest {
     private val stashId = StashId()
@@ -53,6 +61,16 @@ class AddFoodsViewModelTest {
     private var ownBarcode = "9"
 
     private val eventStore = FakeEventStore()
+    private val notifier = InMemoryEventNotifier()
+    private val stashService = StashService(eventStore, notifier, FakeBatchRepository())
+    private val assumedEatingService =
+        AssumedEatingService(
+            eventStore,
+            notifier,
+            stashService,
+            MealPlanService(eventStore, notifier),
+            AccountService(eventStore, notifier),
+        )
     private val savedState = SavedStateHandle()
 
     @BeforeTest fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -65,7 +83,7 @@ class AddFoodsViewModelTest {
         listOf(milk, bread, cheese).forEach { viewModel.add(it, grams = 100) }
 
         viewModel.openAdded(1)
-        viewModel.confirm(Purchase(measured(bread, 250)))
+        viewModel.confirm(bread, grams = 250)
         viewModel.remove(0)
         viewModel.save(stashId)
 
@@ -81,12 +99,35 @@ class AddFoodsViewModelTest {
         viewModel.add(milk, grams = 100, week)
 
         viewModel.openAdded(0)
-        viewModel.confirm(Purchase(measured(milk, 200)))
+        viewModel.confirm(milk, grams = 200)
         viewModel.save(stashId)
 
         assertEquals(
             listOf(UseChoiceRememberedEvent(milk, week)),
             eventStore.stored.filterIsInstance<UseChoiceRememberedEvent>(),
+        )
+    }
+
+    @Test
+    fun save_riceBoughtAgainUntouched_lasts3MonthsWithoutAsking() = runTest {
+        val rice = FoodSnapshotId.OpenFoodFacts("4")
+        val firstTime = viewModel()
+        firstTime.add(rice, grams = 1000, UseChoice(UsePeriod.Months(3)))
+        firstTime.save(stashId)
+
+        val habits = assumedEatingService.observeHabits().first()
+        val again = viewModel()
+        again.open(rice)
+        assertTrue(measured(rice, 5000).needsUsePeriod(UseChoice()))
+        assertFalse(measured(rice, 5000).needsUsePeriod(again.lastChoice(habits)))
+        again.confirm(rice, grams = 5000, habits = habits)
+        again.save(stashId)
+
+        val plans = eventStore.stored.filterIsInstance<UsePlanSetEvent>()
+        assertEquals(2, plans.size)
+        assertEquals(
+            plans.last().start.date.plus(3, DateTimeUnit.MONTH).minus(1, DateTimeUnit.DAY),
+            plans.last().lastDay,
         )
     }
 
@@ -110,7 +151,7 @@ class AddFoodsViewModelTest {
         viewModel.add(milk, grams = 5000)
 
         viewModel.openAdded(0)
-        viewModel.confirm(Purchase(measured(milk, 100), UseChoice(UsePeriod.OneMeal)))
+        viewModel.confirm(milk, grams = 100, UseChoice(UsePeriod.OneMeal))
         viewModel.save(stashId)
 
         assertEquals(listOf(null, 7), eventStore.plannedDays())
@@ -124,7 +165,7 @@ class AddFoodsViewModelTest {
         viewModel.add(milk, grams = 5000)
 
         viewModel.openAdded(0)
-        viewModel.confirm(Purchase(measured(milk, 100), UseChoice(UsePeriod.Days(3))))
+        viewModel.confirm(milk, grams = 100, UseChoice(UsePeriod.Days(3)))
         viewModel.save(stashId)
 
         assertEquals(listOf(3, null), eventStore.plannedDays())
@@ -294,19 +335,10 @@ class AddFoodsViewModelTest {
         assertEquals(milk, viewModel().openFood.value?.food?.snapshot?.id)
     }
 
-    private fun viewModel(): AddFoodsViewModel {
-        val notifier = InMemoryEventNotifier()
-        val stashService = StashService(eventStore, notifier, FakeBatchRepository())
-        return AddFoodsViewModel(
+    private fun viewModel() =
+        AddFoodsViewModel(
             stashService = stashService,
-            assumedEatingService =
-                AssumedEatingService(
-                    eventStore,
-                    notifier,
-                    stashService,
-                    MealPlanService(eventStore, notifier),
-                    AccountService(eventStore, notifier),
-                ),
+            assumedEatingService = assumedEatingService,
             loadFood = { id ->
                 loading.await()
                 failure ?: RemoteData.Success(FoodToAdd(measured(id, 1), isLiquid = false))
@@ -314,7 +346,6 @@ class AddFoodsViewModelTest {
             findUserProduct = { barcode -> ownProduct.takeIf { barcode == ownBarcode } },
             savedStateHandle = savedState,
         )
-    }
 
     private fun AddFoodsViewModel.add(
         id: FoodSnapshotId.Tracked,
@@ -323,8 +354,16 @@ class AddFoodsViewModelTest {
         habits: EatingHabits = EatingHabits(),
     ) {
         open(id)
-        confirm(Purchase(measured(id, grams), useChoice, lastChoice(habits)))
+        confirm(id, grams, useChoice, habits)
     }
+
+    /** Confirms the open food as the dialog does. */
+    private fun AddFoodsViewModel.confirm(
+        id: FoodSnapshotId.Tracked,
+        grams: Int,
+        useChoice: UseChoice = UseChoice(),
+        habits: EatingHabits = EatingHabits(),
+    ) = confirm(Purchase(measured(id, grams), useChoice, lastChoice(habits)))
 
     private fun measured(id: FoodSnapshotId.Tracked, grams: Int) =
         MeasuredFoodSnapshot(
@@ -334,7 +373,7 @@ class AddFoodsViewModelTest {
                     name = FoodName(fallback = "Food"),
                     brand = null,
                     image = null,
-                    nutritionFacts = NutritionFacts(),
+                    nutritionFacts = NutritionFacts(energy = 100.kilocalories.toNutrientValue()),
                 ),
             quantity = FoodSnapshotQuantity.Weight(grams.grams, null, null),
         )

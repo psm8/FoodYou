@@ -38,7 +38,7 @@ import kotlinx.datetime.TimeZone
 data class Purchase(
     val food: MeasuredFoodSnapshot,
     val choice: UseChoice = UseChoice(),
-    val lastChoice: UseChoice = UseChoice(),
+    val lastChoice: UseChoice,
 )
 
 class AssumedEatingService(

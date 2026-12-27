@@ -540,7 +540,11 @@ class StashIntegrationTest {
             }
 
             get<AssumedEatingService>()
-                .addFoods(listOf(Purchase(bread)), stashId = null, addedAt = addedAt)
+                .addFoods(
+                    listOf(Purchase(bread, lastChoice = UseChoice())),
+                    stashId = null,
+                    addedAt = addedAt,
+                )
             assertEquals(meal.id, waitForAssumed(2.0).assumed.single().mealId)
 
             val _ = logBread(250.0)
