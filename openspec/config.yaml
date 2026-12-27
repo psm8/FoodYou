@@ -30,7 +30,7 @@ lifecycle:
     walkthrough:
       title: Walkthrough of the finished change
       instructions: >-
-        Use the `ps-walkthrough` skill and complete its "Before archive" steps for this change. Stop the archive when the skill is not installed, a scene fails, or a changed story has neither a scene nor a named test. If the user overrides a stop, write their reason in the change PR.
+        Use the `ps-walkthrough` skill and complete its "Acceptance" steps for this change; its stories are the ones in the change's deltas. Stop the archive when the skill is not installed, a scene fails, or a changed story has neither a scene nor a named test. If the user overrides a stop, write their reason in the change PR.
   triggers:
     - on: change.archive.before
       action: walkthrough
