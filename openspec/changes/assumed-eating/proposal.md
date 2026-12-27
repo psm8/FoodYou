@@ -27,6 +27,7 @@ Not included: reading receipts, estimating restaurant meals, working out a dish 
 
 ### Modified Capabilities
 - `stash`: adding food now affects the day's calories, "eaten" corrections are spread over meals, and a dish can replace its ingredients
+- `photo-logging`: a photo is logged as eaten only when the user says so, because it now shows what is left by default
 
 ## Impact
 
