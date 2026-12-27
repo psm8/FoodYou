@@ -33,7 +33,8 @@ fun List<LooseFoodMatch>.matching(name: String): List<LooseFoodMatch> {
 
 /**
  * Whether this match is not exactly the food [name] says: the database has no such detail ("red
- * onion" finds "Onion, raw"), or it names another kind ("pepper" finds "Bell pepper, red, raw").
+ * onion" finds "Onion, raw"), names another kind ("pepper" finds "Bell pepper, red, raw") or only
+ * has another state ("dried cranberries" finds "Cranberry, fresh").
  */
 fun LooseFoodMatch.fitsRoughly(name: String): Boolean =
     !WantedFood(name).isExactly(DatabaseEntry(this))
@@ -58,18 +59,23 @@ private class WantedFood(name: String) {
     }
 
     fun isExactly(entry: DatabaseEntry): Boolean =
-        extraWords(entry) == 0 && entry.words.containsAll(food - portionWords)
+        extraWords(entry) == 0 &&
+            entry.words.containsAll(food - portionWords) &&
+            !isInAnotherState(entry)
 
     val bestFirst: Comparator<DatabaseEntry> =
         compareBy<DatabaseEntry>(
             { entry -> food.count { it !in entry.words } },
-            { entry -> state != null && entry.state != state },
+            ::isInAnotherState,
             { it.state },
             { extraWords(it) },
             { entry -> stateWords.count { it !in entry.words } },
             { it.words.size },
             { it.name },
         )
+
+    private fun isInAnotherState(entry: DatabaseEntry): Boolean =
+        state != null && entry.state != state
 
     private fun extraWords(entry: DatabaseEntry): Int = entry.food.count { it !in food }
 }
