@@ -193,7 +193,10 @@ private fun AssumedBatch.portion(grams: Double, time: LocalDateTime, meal: Meal)
 }
 
 internal val AssumedBatch.gramsLeft: Double
-    get() = batch.amountLeft.absoluteQuantity.forceWeight().grams
+    get() = batch.gramsLeft
+
+internal val Batch.gramsLeft: Double
+    get() = amountLeft.absoluteQuantity.forceWeight().grams
 
 internal val MeasuredFoodSnapshot.grams: Double
     get() = quantity.absoluteQuantity.forceWeight().grams

@@ -85,13 +85,11 @@ import org.koin.core.parameter.parametersOf
 /**
  * Takes scale photos, and lists what was read from them to be checked and logged at once.
  *
- * @param isLeftoverCheck whether the photos show what is left unless the user says otherwise.
- * @param onCheckByHand leads from a leftover check to the one without photos.
+ * @param onCheckByHand leads to the leftover check without photos.
  * @param createdRecipeId a recipe made with [onCreateRecipe], picked as if it had been found.
  */
 @Composable
 fun ScalePhotoScreen(
-    isLeftoverCheck: Boolean,
     onBack: () -> Unit,
     onCheckByHand: () -> Unit,
     onCreateRecipe: () -> Unit,
@@ -99,7 +97,7 @@ fun ScalePhotoScreen(
     onCreatedRecipePicked: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val viewModel: ScalePhotoViewModel = koinViewModel { parametersOf(isLeftoverCheck) }
+    val viewModel: ScalePhotoViewModel = koinViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isTracked by rememberIsTracked()
 
@@ -154,7 +152,7 @@ fun ScalePhotoScreen(
                 onClose = onCloseCamera,
             )
             // Also works without permission for the camera and without a connection.
-            if (isLeftoverCheck && !hasPhotos)
+            if (!hasPhotos)
                 FilledTonalButton(
                     onClick = onCheckByHand,
                     shapes = ButtonDefaults.shapes(),
@@ -218,14 +216,7 @@ fun ScalePhotoScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = {
-                    Text(
-                        stringResource(
-                            if (isLeftoverCheck) Res.string.headline_leftover_check
-                            else Res.string.headline_scale_photo
-                        )
-                    )
-                },
+                title = { Text(stringResource(Res.string.headline_scale_photo)) },
                 navigationIcon = { ArrowBackIconButton({ showDiscardDialog = true }) },
             )
         },
@@ -266,7 +257,7 @@ fun ScalePhotoScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // Only eaten food is logged for a chosen meal and day.
-            if (!isLeftoverCheck || state.photos.any { it.isEaten })
+            if (state.photos.any { it.isEaten })
                 DiaryDateTimePicker(
                     meals = state.meals,
                     selectedMeal = state.selectedMeal,
@@ -285,6 +276,10 @@ fun ScalePhotoScreen(
                         photo = photo,
                         onRemove = { viewModel.removePhoto(photo.id) },
                     ) {
+                        if (photo.isSaved) {
+                            Text(stringResource(Res.string.neutral_photo_saved))
+                            return@PhotoRow
+                        }
                         FoodForm(
                             state = photo,
                             onRetry = { viewModel.readPhoto(photo.id) },
@@ -300,7 +295,6 @@ fun ScalePhotoScreen(
                         )
                         PhotoPurposeInput(
                             photo = photo,
-                            isMoreThanExpected = state.isMoreThanExpected(photo),
                             onChoosePurpose = { viewModel.choosePurpose(photo.id, it) },
                             onChooseStash = { viewModel.chooseStash(photo.id, it) },
                             onPurchase = { viewModel.setPurchase(photo.id, it) },

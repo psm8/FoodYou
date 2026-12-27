@@ -62,6 +62,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.TimeZone
@@ -103,7 +104,7 @@ class ScalePhotoIntegrationTest {
                     addedAt = Clock.System.now() - 1.days,
                 )
 
-            val viewModel = get<ScalePhotoViewModel> { parametersOf(SavedStateHandle(), false) }
+            val viewModel = get<ScalePhotoViewModel> { parametersOf(SavedStateHandle()) }
             answers.forEachIndexed { index, answer ->
                 server.answer = Ok(answer)
                 viewModel.addPhoto(byteArrayOf(1, 2, 3))
@@ -112,6 +113,7 @@ class ScalePhotoIntegrationTest {
                         it?.photos?.getOrNull(index)?.reading is PhotoReading.Done
                     }
             }
+            viewModel.sayAllWasEaten()
 
             val list = viewModel.uiState.first { it?.canSave == true }!!
             val photos = list.photos
@@ -204,11 +206,12 @@ class ScalePhotoIntegrationTest {
                     addedAt = Clock.System.now() - 1.days,
                 )
 
-            val viewModel: ScalePhotoViewModel = get { parametersOf(SavedStateHandle(), false) }
+            val viewModel: ScalePhotoViewModel = get { parametersOf(SavedStateHandle()) }
             viewModel.addPhoto(byteArrayOf(1, 2, 3))
 
-            val state =
-                viewModel.uiState.first { it?.photos?.single()?.reading is PhotoReading.Done }!!
+            viewModel.sayAllWasEaten()
+
+            val state = viewModel.uiState.first { it?.canSave == true }!!
             assertEquals(
                 ServingQuantity(1.0),
                 state.photos.single().measuredFood?.quantity?.toQuantity(),
@@ -244,8 +247,9 @@ class ScalePhotoIntegrationTest {
             setUpProfileWithTomatoAsFavorite()
             get<PhotoServerCredentialsRepository>().save(credentials(crypto = get()))
 
-            val viewModel: ScalePhotoViewModel = get { parametersOf(SavedStateHandle(), false) }
+            val viewModel: ScalePhotoViewModel = get { parametersOf(SavedStateHandle()) }
             viewModel.addPhoto(byteArrayOf(1, 2, 3))
+            viewModel.sayAllWasEaten()
 
             val list = viewModel.uiState.first { it?.canSave == true }!!
             val state = list.photos.single()
@@ -264,13 +268,18 @@ class ScalePhotoIntegrationTest {
                     it.size == 2
                 }
 
-            val nextPhoto: ScalePhotoViewModel = get { parametersOf(SavedStateHandle(), false) }
+            val nextPhoto: ScalePhotoViewModel = get { parametersOf(SavedStateHandle()) }
             nextPhoto.addPhoto(byteArrayOf(4, 5, 6))
             val _ = nextPhoto.uiState.first { it?.photos?.single()?.reading is PhotoReading.Done }
 
             assertEquals("Tomato, raw", server.listed.last().find { it.id == rawTomato.id }?.name)
         }
     }
+
+    private suspend fun ScalePhotoViewModel.sayAllWasEaten() =
+        uiState.filterNotNull().first().photos.forEach {
+            choosePurpose(it.id, PhotoPurpose.Eaten)
+        }
 
     /**
      * Bread was logged before, so it is among the foods sent as well. That was before the stash was

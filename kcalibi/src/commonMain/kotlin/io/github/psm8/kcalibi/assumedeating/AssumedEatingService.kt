@@ -24,7 +24,6 @@ import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashId
-import com.maksimowiczm.foodyou.stash.domain.food
 import com.maksimowiczm.foodyou.stash.domain.negligibleWeight
 import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -40,11 +39,13 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.Serializable
 
 /**
  * @property choice what the user chose for it. Only this is remembered.
  * @property lastChoice what the user was shown, used for what [choice] leaves open.
  */
+@Serializable
 data class Purchase(
     val food: MeasuredFoodSnapshot,
     val choice: UseChoice = UseChoice(),
@@ -69,13 +70,20 @@ class AssumedEatingService(
         stashId: StashId?,
         addedAt: Instant,
         ids: List<BatchId> = purchases.map { BatchId() },
-    ) = keepRunning {
+    ) = keepRunning { addBatches(purchases, stashId, addedAt, ids) }
+
+    private suspend fun addBatches(
+        purchases: List<Purchase>,
+        stashId: StashId?,
+        addedAt: Instant,
+        ids: List<BatchId>,
+        alongside: List<StreamCommand> = emptyList(),
+    ) =
         stashService.addFoods(purchases.map { it.food }, stashId, addedAt, ids) { batches ->
             batches.zip(purchases) { batch, (_, choice, lastChoice) ->
                 setPlan(batch.id, addedAt = addedAt, at = addedAt, choice.or(lastChoice))
-            } + remember(purchases.map { (food, choice) -> food.id to choice })
+            } + remember(purchases.map { (food, choice) -> food.id to choice }) + alongside
         }
-    }
 
     /**
      * Changes the use plan of a batch, or gives it its first one, and remembers the [choice] for
@@ -128,7 +136,7 @@ class AssumedEatingService(
         saveChecks(at, isTracked) { batches, meals, now ->
             checks.flatMap { (stashId, food, left, isThrownAway) ->
                 val ofFood = batches.filter {
-                    it.batch.stashId == stashId && it.batch.snapshot.id.food == food.food
+                    it.batch.isOf(stashId, food)
                 }
                 checkLeftovers(ofFood, left, isThrownAway, meals, now)
             }
@@ -155,34 +163,44 @@ class AssumedEatingService(
      * rest is compared with what is left, and new food is added at the end. So no photo counts for
      * another one of the same food.
      *
-     * Everything but new food is stored in one write, together with which photos it came from. Each
-     * new food follows in its own one, with a batch ID made from its photo. So saving can be
-     * repeated after it was interrupted. What is gone is logged as in [checkFoods].
+     * Everything but new food is stored in one write, and each new food follows in its own one. All
+     * of them store which photos they came from, and photos saved before are left out, even if they
+     * mean something else now. So saving can be repeated after it was interrupted. What is gone is
+     * logged as in [checkFoods].
      */
     suspend fun savePhotos(photos: List<ConfirmedPhoto>, at: Instant, isTracked: Boolean) =
         keepRunning {
-            val (new, others) = photos.partition { it is ConfirmedPhoto.New }
-            val unsaved = others.filter {
-                eventStore.load<ScalePhotoEvent>(scalePhotoStream(it.id)).none()
-            }
-            if (unsaved.isNotEmpty())
+            val saved = savedPhotos(photos.map { it.id })
+            val unsaved = photos.filterNot { it.id in saved }
+            val new = unsaved.filterIsInstance<ConfirmedPhoto.New>()
+            val others = unsaved - new.toSet()
+            if (others.isNotEmpty())
                 saveChecks(
                     at,
                     isTracked,
-                    eatenBefore = unsaved.filterIsInstance<ConfirmedPhoto.Eaten>().map { it.entry },
-                    alongside = unsaved.map { markSaved(it.id) },
+                    eatenBefore = others.filterIsInstance<ConfirmedPhoto.Eaten>().map { it.entry },
+                    alongside = others.map { markSaved(it.id) },
                 ) { batches, meals, now ->
-                    val inStash = unsaved.filterIsInstance<ConfirmedPhoto.InStash>()
-                    checkPhotos(inStash, batches, meals, now)
+                    checkPhotos(others, batches, meals, now, TimeZone.currentSystemDefault())
                 }
 
-            new.filterIsInstance<ConfirmedPhoto.New>().forEach {
-                addFoods(listOf(it.purchase), it.stashId, at, listOf(BatchId(it.id.id)))
+            new.forEach {
+                addBatches(
+                    listOf(it.purchase),
+                    it.stashId,
+                    at,
+                    listOf(BatchId()),
+                    alongside = listOf(markSaved(it.id)),
+                )
             }
         }
 
+    /** Which photos with these [ids] are saved. Saving them again changes nothing. */
+    suspend fun savedPhotos(ids: List<FoodDiaryEntryId>): Set<FoodDiaryEntryId> =
+        ids.filter { eventStore.load<ScalePhotoEvent>(scalePhotoStream(it)).any() }.toSet()
+
     private fun markSaved(id: FoodDiaryEntryId) =
-        StreamCommand(scalePhotoStream(id)) { listOf(ScalePhotoSavedEvent(id)) }
+        scalePhotoDecider.forStream(scalePhotoStream(id), MarkPhotoSaved(id))
 
     /** The food left in any stash, assumed food first and then oldest first. */
     suspend fun foodsInStashes(): List<FoodSnapshotId> {

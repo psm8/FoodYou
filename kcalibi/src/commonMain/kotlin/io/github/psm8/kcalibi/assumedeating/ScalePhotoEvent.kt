@@ -1,5 +1,8 @@
+@file:MustUseReturnValues
+
 package io.github.psm8.kcalibi.assumedeating
 
+import com.maksimowiczm.foodyou.common.Decider
 import com.maksimowiczm.foodyou.common.event.DomainEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import kotlinx.serialization.SerialName
@@ -12,3 +15,15 @@ import kotlinx.serialization.Serializable
 @Serializable
 @SerialName("kcalibi.scale-photo-saved")
 data class ScalePhotoSavedEvent(val id: FoodDiaryEntryId) : ScalePhotoEvent
+
+data class MarkPhotoSaved(val id: FoodDiaryEntryId)
+
+/** The state is whether the photo is saved. */
+val scalePhotoDecider =
+    Decider<MarkPhotoSaved, ScalePhotoEvent, Boolean>(
+        decide = { command, isSaved ->
+            if (isSaved) emptyList() else listOf(ScalePhotoSavedEvent(command.id))
+        },
+        evolve = { _, _ -> true },
+        initialState = false,
+    )

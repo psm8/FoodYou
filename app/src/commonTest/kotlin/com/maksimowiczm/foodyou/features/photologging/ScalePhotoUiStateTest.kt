@@ -2,7 +2,6 @@ package com.maksimowiczm.foodyou.features.photologging
 
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.foodToAdd
-import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.Weight
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
@@ -15,20 +14,16 @@ import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.toQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
-import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.photologging.domain.PhotoPurpose
 import com.maksimowiczm.foodyou.photologging.domain.RecognisedFood
 import com.maksimowiczm.foodyou.photologging.domain.Recognition
-import com.maksimowiczm.foodyou.stash.domain.Stash
-import com.maksimowiczm.foodyou.stash.domain.StashId
-import io.github.psm8.kcalibi.assumedeating.PhotoMeaning
+import io.github.psm8.kcalibi.assumedeating.PurposeAndStash
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
-import kotlinx.datetime.LocalDateTime
 
 class ScalePhotoUiStateTest {
     private val bread =
@@ -56,7 +51,7 @@ class ScalePhotoUiStateTest {
     fun sandwichWithoutAScale_weightEntered_isLoggedByThatWeight() {
         val state = state(sandwich, amount = 200.0, isWithoutScale = true)
 
-        assertEquals(200.grams, state.eatenWeight)
+        assertEquals(200.grams, state.weightToSave)
         assertFalse(state.isServingWithoutScale)
     }
 
@@ -78,7 +73,7 @@ class ScalePhotoUiStateTest {
 
     @Test
     fun breadNearItsServing_isLoggedByItsWeight() =
-        assertEquals(137.grams, state(slicedBread(), amount = 137.0).eatenWeight)
+        assertEquals(137.grams, state(slicedBread(), amount = 137.0).weightToSave)
 
     @Test
     fun cookedStewAt300g_isOneServing() =
@@ -91,7 +86,7 @@ class ScalePhotoUiStateTest {
     fun cookedStewAt450g_isLoggedAs300gOfIngredients() =
         assertEquals(
             300.0,
-            state(stew, amount = 450.0).eatenWeight!!.grams,
+            state(stew, amount = 450.0).weightToSave!!.grams,
             absoluteTolerance = 0.001,
         )
 
@@ -99,7 +94,7 @@ class ScalePhotoUiStateTest {
     fun cookedStewLeftAt600g_is400gOfIngredientsAndNotServings() {
         val state = state(stew, amount = 600.0, purpose = PhotoPurpose.Left)
 
-        assertEquals(400.0, state.eatenWeight!!.grams, absoluteTolerance = 0.001)
+        assertEquals(400.0, state.weightToSave!!.grams, absoluteTolerance = 0.001)
         assertFalse(state.isServingUsed)
     }
 
@@ -112,28 +107,7 @@ class ScalePhotoUiStateTest {
         assertTrue(state.isWeightUnread)
     }
 
-    @Test
-    fun twoPacksOf60gLeftOf100g_areMoreThanTheStashShouldHave() {
-        val stash = Stash(StashId(), "Home")
-        fun left(grams: Double) =
-            state(slicedBread(), grams, purpose = PhotoPurpose.Left)
-                .copy(meaning = PhotoMeaning(PhotoPurpose.Left, listOf(stash), stash, 100.grams))
-
-        fun isMore(vararg photos: ScalePhotoUiState) =
-            photoList(photos.toList()).isMoreThanExpected(photos.first())
-
-        assertFalse(isMore(left(60.0)))
-        assertFalse(isMore(left(104.0)))
-        assertTrue(isMore(left(60.0), left(60.0)))
-    }
-
-    private fun photoList(photos: List<ScalePhotoUiState>): PhotoListUiState {
-        val meal = Meal(name = "Snacks", timeWindow = Meal.TimeWindow.AllDay)
-        val time = LocalDateTime(2026, 1, 9, 13, 0)
-        return PhotoListUiState(photos, ProfileId(), listOf(meal), meal, time)
-    }
-
-    private val ScalePhotoUiState.eatenWeight: Weight?
+    private val ScalePhotoUiState.weightToSave: Weight?
         get() = (measuredFood?.quantity as? FoodSnapshotQuantity.Weight)?.absoluteWeight
 
     private fun state(
@@ -157,8 +131,9 @@ class ScalePhotoUiStateTest {
             isAmountInvalid = false,
             isServingChosen = null,
             chosenStashSource = null,
-            meaning = PhotoMeaning(purpose, emptyList(), stash = null, expected = null),
+            purposeAndStash = PurposeAndStash(purpose, emptyList(), stash = null),
             purchase = null,
+            isSaved = false,
         )
 
     private fun bread(grams: Double) =

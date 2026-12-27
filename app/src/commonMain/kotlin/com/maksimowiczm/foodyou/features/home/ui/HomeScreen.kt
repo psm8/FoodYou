@@ -145,7 +145,7 @@ fun HomeScreen(
     onStashes: () -> Unit,
     onAddToStash: () -> Unit,
     onCheckLeftovers: () -> Unit,
-    onScalePhoto: (isLeftoverCheck: Boolean) -> Unit,
+    onScalePhoto: () -> Unit,
     initialQuery: String?,
     modifier: Modifier = Modifier,
 ) {
@@ -293,7 +293,7 @@ fun HomeScreenContent(
     onStashes: () -> Unit,
     onAddToStash: () -> Unit,
     onCheckLeftovers: () -> Unit,
-    onScalePhoto: (isLeftoverCheck: Boolean) -> Unit,
+    onScalePhoto: () -> Unit,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
 ) {
@@ -397,7 +397,7 @@ fun HomeScreenContent(
         )
         if (uiState.hasPhotoServer)
             ScalePhotoButton(
-                onClick = { onScalePhoto(false) },
+                onClick = onScalePhoto,
                 modifier =
                     Modifier.zIndex(200f)
                         .align(Alignment.BottomEnd)
@@ -633,10 +633,9 @@ fun HomeScreenContent(
                                         item(key = it.name) {
                                             LeftoverCheckCard(
                                                 contentPadding = PaddingValues(horizontal = 16.dp),
-                                                onCheckLeftovers = {
-                                                    if (uiState.hasPhotoServer) onScalePhoto(true)
-                                                    else onCheckLeftovers()
-                                                },
+                                                onCheckLeftovers =
+                                                    if (uiState.hasPhotoServer) onScalePhoto
+                                                    else onCheckLeftovers,
                                             )
                                         }
 

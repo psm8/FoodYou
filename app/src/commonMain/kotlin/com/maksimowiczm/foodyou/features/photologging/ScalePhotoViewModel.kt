@@ -7,7 +7,6 @@ import co.touchlab.kermit.Logger
 import com.maksimowiczm.foodyou.app.application.AppProfileManager
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.scannedFoodId
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.toPurchase
 import com.maksimowiczm.foodyou.common.Err
 import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.RemoteData
@@ -38,6 +37,7 @@ import com.maksimowiczm.foodyou.photologging.domain.toListedFood
 import com.maksimowiczm.foodyou.stash.application.NewDiaryEntry
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.Batch
+import com.maksimowiczm.foodyou.stash.domain.EntryStashes
 import com.maksimowiczm.foodyou.stash.domain.Stash
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashSource
@@ -45,7 +45,8 @@ import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import io.github.psm8.kcalibi.assumedeating.ConfirmedPhoto
 import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.UseChoice
-import io.github.psm8.kcalibi.assumedeating.photoMeaning
+import io.github.psm8.kcalibi.assumedeating.compare
+import io.github.psm8.kcalibi.assumedeating.purposeAndStash
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -85,12 +86,7 @@ internal sealed interface ScalePhotoUiEvent {
     data class FoodSearchFailed(val error: Exception) : ScalePhotoUiEvent
 }
 
-/**
- * Logs or checks the food on several scale photos at once. Nothing is saved before [save].
- *
- * @param isLeftoverCheck whether the photos show what is left unless the user says otherwise. Else
- *   they show what was eaten.
- */
+/** Logs or checks the food on several scale photos at once. Nothing is saved before [save]. */
 internal class ScalePhotoViewModel(
     private val photoReader: ScalePhotoReader,
     private val photoUpdates: PhotoUpdateService,
@@ -104,7 +100,6 @@ internal class ScalePhotoViewModel(
     mealPlanService: MealPlanService,
     appProfileManager: AppProfileManager,
     private val savedStateHandle: SavedStateHandle,
-    private val isLeftoverCheck: Boolean,
     private val now: () -> LocalDateTime,
 ) : ViewModel() {
     @Serializable
@@ -118,7 +113,7 @@ internal class ScalePhotoViewModel(
      * @property id the diary entry the photo can become. A list restored after it was saved has the
      *   same ones, so nothing is saved twice.
      * @property isStored whether the photo can be shown.
-     * @property food the food to log, null when not known yet.
+     * @property food the food in the photo, null when not known yet.
      * @property amount what the scale shows, in grams or, for a liquid, in millilitres: a
      *   millilitre counts as a gram.
      * @property purpose null when the user chose none.
@@ -140,7 +135,7 @@ internal class ScalePhotoViewModel(
         val stashSource: StashSource? = null,
         val purpose: PhotoPurpose? = null,
         val stashId: StashId? = null,
-        val purchase: FoodToAdd? = null,
+        val purchase: Purchase? = null,
     ) {
         /** Servings or weight chosen for another amount say nothing about this one. */
         fun withAmount(amount: Double?, isInvalid: Boolean) =
@@ -191,7 +186,9 @@ internal class ScalePhotoViewModel(
                 stashService.observeStashes(),
                 stashService.observeBatches(),
             ) { list, mealPlan, profileId, stashes, batches ->
-                list?.toUiState(mealPlan, profileId, stashes, batches)
+                list
+                    ?.toUiState(mealPlan, profileId, stashes, batches)
+                    ?.comparedWith(EntryStashes(stashes, batches, released = emptySet()))
             }
             .stateIn(
                 scope = viewModelScope,
@@ -226,13 +223,14 @@ internal class ScalePhotoViewModel(
         )
     }
 
-    private fun PhotoList.toUiState(
+    private suspend fun PhotoList.toUiState(
         mealPlan: MealPlan,
         profileId: ProfileId,
         stashes: List<Stash>,
         batches: List<Batch>,
-    ) =
-        PhotoListUiState(
+    ): PhotoListUiState {
+        val saved = assumedEatingService.savedPhotos(photos.map { it.id })
+        return PhotoListUiState(
             photos =
                 photos.map {
                     ScalePhotoUiState(
@@ -247,18 +245,18 @@ internal class ScalePhotoViewModel(
                         isAmountInvalid = it.isAmountInvalid,
                         isServingChosen = it.isServingChosen,
                         chosenStashSource = it.stashSource,
-                        meaning =
+                        purposeAndStash =
                             it.food?.let { food ->
-                                photoMeaning(
+                                purposeAndStash(
                                     food.snapshot.id,
                                     it.purpose,
                                     it.stashId,
-                                    isLeftoverCheck,
                                     stashes,
                                     batches,
                                 )
                             },
                         purchase = it.purchase,
+                        isSaved = it.id in saved,
                     )
                 },
             profileId = profileId,
@@ -267,6 +265,7 @@ internal class ScalePhotoViewModel(
                 mealPlan.meals.find { it.id == mealId } ?: mealPlan.mealAt(dateTime.time),
             dateTime = dateTime,
         )
+    }
 
     private fun openPhotos(): List<OpenPhoto> = photoList.value?.photos.orEmpty()
 
@@ -447,18 +446,9 @@ internal class ScalePhotoViewModel(
     /** Says how long new food lasts. Null while an answer is missing. */
     fun setPurchase(id: FoodDiaryEntryId, purchase: Purchase?) =
         update(id) {
-            it.copy(
-                purchase =
-                    purchase?.let { new ->
-                        FoodToAdd(
-                            snapshot = new.food,
-                            isLiquid = it.food?.isLiquid == true,
-                            // Changing the amount must not forget what the user chose before.
-                            useChoice = new.choice.or(it.purchase?.useChoice ?: UseChoice()),
-                            lastChoice = new.lastChoice,
-                        )
-                    }
-            )
+            // Changing the amount must not forget what the user chose before.
+            val before = it.purchase?.choice ?: UseChoice()
+            it.copy(purchase = purchase?.run { copy(choice = choice.or(before)) })
         }
 
     fun selectMeal(mealId: MealId) = photoList.update { it?.copy(mealId = mealId) }
@@ -475,7 +465,7 @@ internal class ScalePhotoViewModel(
         if (isClosed) return
         isClosed = true
 
-        val photos = state.photos.mapNotNull { it.toConfirmedPhoto(state, isTracked) }
+        val photos = state.confirmedPhotos(isTracked)
         val confirmations = state.photos.mapNotNull { it.toConfirmation() }
         viewModelScope.launch {
             // Leaving the screen must not keep the server from learning what was logged.
@@ -488,14 +478,43 @@ internal class ScalePhotoViewModel(
         }
     }
 
+    /** Compares what is on the scale with the [stashes], as far as the list is filled in. */
+    private fun PhotoListUiState.comparedWith(stashes: EntryStashes): PhotoListUiState {
+        val confirmed = confirmedPhotos(isTracked = true)
+        return copy(
+            photos =
+                photos.map { photo ->
+                    val (purpose, _, stash) = photo.purposeAndStash ?: return@map photo
+                    val food = photo.food
+                    val isCompared =
+                        purpose == PhotoPurpose.Left || purpose == PhotoPurpose.ThrownAway
+                    if (!isCompared || stash == null || food == null) return@map photo
+                    photo.copy(
+                        comparison =
+                            stashes.compare(
+                                stash.id,
+                                food.snapshot.id,
+                                purpose,
+                                confirmed,
+                                TimeZone.currentSystemDefault(),
+                            )
+                    )
+                }
+        )
+    }
+
+    /** The complete photos that are not saved yet. */
+    private fun PhotoListUiState.confirmedPhotos(isTracked: Boolean): List<ConfirmedPhoto> =
+        photos.filter { it.isComplete && !it.isSaved }.map { it.toConfirmedPhoto(this, isTracked) }
+
+    /** Only for a complete photo. */
     private fun ScalePhotoUiState.toConfirmedPhoto(
         list: PhotoListUiState,
         isTracked: Boolean,
-    ): ConfirmedPhoto? {
-        val food = foodToSave ?: return null
-        val stashId = meaning?.stash?.id
-        return when (meaning?.purpose) {
-            null -> null
+    ): ConfirmedPhoto {
+        val food = checkNotNull(foodToSave)
+        val (purpose, _, stash) = checkNotNull(purposeAndStash)
+        return when (purpose) {
             PhotoPurpose.Eaten ->
                 ConfirmedPhoto.Eaten(
                     NewDiaryEntry(
@@ -509,9 +528,9 @@ internal class ScalePhotoViewModel(
                         chosenStashSource,
                     )
                 )
-            PhotoPurpose.Left -> stashId?.let { ConfirmedPhoto.Left(id, it, food) }
-            PhotoPurpose.ThrownAway -> stashId?.let { ConfirmedPhoto.ThrownAway(id, it, food) }
-            PhotoPurpose.New -> purchase?.let { ConfirmedPhoto.New(id, stashId, it.toPurchase()) }
+            PhotoPurpose.Left -> ConfirmedPhoto.Left(id, checkNotNull(stash).id, food)
+            PhotoPurpose.ThrownAway -> ConfirmedPhoto.ThrownAway(id, checkNotNull(stash).id, food)
+            PhotoPurpose.New -> ConfirmedPhoto.New(id, stash?.id, checkNotNull(purchase))
         }
     }
 
@@ -526,7 +545,7 @@ internal class ScalePhotoViewModel(
             foodId = food.id as? FoodSnapshotId.Tracked ?: return null,
             weight = food.quantity.absoluteQuantity.forceWeight(),
             diaryEntryId = id.takeIf { isEaten },
-            purpose = meaning?.purpose ?: return null,
+            purpose = purposeAndStash?.purpose ?: return null,
         )
     }
 

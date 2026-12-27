@@ -12,7 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-class PhotoMeaningTest {
+class PurposeAndStashTest {
     private val home = Stash(StashId(), "Home")
     private val work = Stash(StashId(), "Work")
     private val cabin = Stash(StashId(), "Cabin")
@@ -25,59 +25,53 @@ class PhotoMeaningTest {
     @Test
     fun foodInTheStash_isWhatIsLeftInTheFirstStashThatHasIt() =
         assertEquals(
-            PhotoMeaning(PhotoPurpose.Left, listOf(work, cabin), work, expected = 500.grams),
-            meaning(),
+            PurposeAndStash(PhotoPurpose.Left, listOf(work, cabin), work),
+            choice(),
         )
 
     @Test
     fun untrackedCopyInTheStash_countsAsTheFood() =
         assertEquals(
             PhotoPurpose.Left,
-            meaning(batches = listOf(batch(home, ham.anonymize()))).purpose,
+            choice(batches = listOf(batch(home, ham.anonymize()))).purpose,
         )
 
     @Test
     fun foodThatLeftTheStash_isNewInTheFirstStash() =
         assertEquals(
-            PhotoMeaning(PhotoPurpose.New, listOf(home, work, cabin), home, expected = null),
-            meaning(food = salad.id),
+            PurposeAndStash(PhotoPurpose.New, listOf(home, work, cabin), home),
+            choice(food = salad.id),
         )
 
     @Test
     fun secondPack_goesWhereTheFoodAlreadyIs() =
-        assertEquals(work, meaning(purpose = PhotoPurpose.New).stash)
-
-    @Test
-    fun noLeftoverCheck_foodInTheStashWasEaten() =
-        assertEquals(PhotoPurpose.Eaten, meaning(isLeftoverCheck = false).purpose)
+        assertEquals(work, choice(purpose = PhotoPurpose.New).stash)
 
     @Test
     fun chosenStash_isUsedOnlyWhenItHasTheFood() {
-        assertEquals(300.grams, meaning(stashId = cabin.id).expected)
-        assertEquals(work, meaning(stashId = home.id).stash)
-        assertEquals(home, meaning(purpose = PhotoPurpose.New, stashId = home.id).stash)
+        assertEquals(cabin, choice(stashId = cabin.id).stash)
+        assertEquals(work, choice(stashId = home.id).stash)
+        assertEquals(home, choice(purpose = PhotoPurpose.New, stashId = home.id).stash)
     }
 
     @Test
     fun leftChosenForFoodInNoStash_staysChosenWithoutAStash() {
-        val meaning = meaning(food = salad.id, purpose = PhotoPurpose.Left)
+        val choice = choice(food = salad.id, purpose = PhotoPurpose.Left)
 
-        assertEquals(PhotoPurpose.Left, meaning.purpose)
-        assertNull(meaning.stash)
+        assertEquals(PhotoPurpose.Left, choice.purpose)
+        assertNull(choice.stash)
     }
 
-    private fun meaning(
+    private fun choice(
         food: FoodSnapshotId = ham.id,
         purpose: PhotoPurpose? = null,
         stashId: StashId? = null,
-        isLeftoverCheck: Boolean = true,
         batches: List<Batch> = this.batches,
     ) =
-        photoMeaning(
+        purposeAndStash(
             food,
             purpose,
             stashId,
-            isLeftoverCheck,
             listOf(home, work, cabin),
             batches,
         )

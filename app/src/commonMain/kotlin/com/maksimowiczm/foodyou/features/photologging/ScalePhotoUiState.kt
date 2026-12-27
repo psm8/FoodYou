@@ -27,8 +27,9 @@ import com.maksimowiczm.foodyou.photologging.domain.Recognition
 import com.maksimowiczm.foodyou.photologging.domain.ingredientWeight
 import com.maksimowiczm.foodyou.photologging.domain.recipePortion
 import com.maksimowiczm.foodyou.stash.domain.StashSource
-import io.github.psm8.kcalibi.assumedeating.PhotoMeaning
-import io.github.psm8.kcalibi.assumedeating.scaleTolerance
+import io.github.psm8.kcalibi.assumedeating.Purchase
+import io.github.psm8.kcalibi.assumedeating.PurposeAndStash
+import io.github.psm8.kcalibi.assumedeating.StashComparison
 import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.Serializable
 
@@ -51,21 +52,6 @@ data class PhotoListUiState(
     val dateTime: LocalDateTime,
 ) {
     val canSave: Boolean = photos.all { it.isComplete }
-
-    /** Whether the photos of this food say that its stash has or had more than it should have. */
-    fun isMoreThanExpected(photo: ScalePhotoUiState): Boolean {
-        val expected = photo.meaning?.expected ?: return false
-        val onScale = photos.filter { it.isCheckOfSameFood(photo) }.sumOf { it.grams }
-        return onScale - expected.grams >= scaleTolerance.grams
-    }
-
-    private fun ScalePhotoUiState.isCheckOfSameFood(other: ScalePhotoUiState): Boolean =
-        (meaning?.purpose == PhotoPurpose.Left || meaning?.purpose == PhotoPurpose.ThrownAway) &&
-            meaning.stash == other.meaning?.stash &&
-            food?.snapshot?.id == other.food?.snapshot?.id
-
-    private val ScalePhotoUiState.grams: Double
-        get() = measuredFood?.quantity?.absoluteQuantity?.forceWeight()?.grams ?: 0.0
 }
 
 /**
@@ -79,8 +65,10 @@ data class PhotoListUiState(
  * @property isServingChosen whether the user chose servings over the weight of a recipe, null when
  *   the user chose neither.
  * @property chosenStashSource null when the user chose none.
- * @property meaning null while the food is not known.
+ * @property purposeAndStash null while the food is not known.
  * @property purchase the food to add as new with how long it lasts, null while that is open.
+ * @property isSaved whether it was saved before the app was closed. Changes come too late then.
+ * @property comparison null when the photo is not compared with a stash.
  */
 @Immutable
 data class ScalePhotoUiState(
@@ -95,10 +83,12 @@ data class ScalePhotoUiState(
     val isAmountInvalid: Boolean,
     val isServingChosen: Boolean?,
     val chosenStashSource: StashSource?,
-    val meaning: PhotoMeaning?,
-    val purchase: FoodToAdd?,
+    val purposeAndStash: PurposeAndStash?,
+    val purchase: Purchase?,
+    val isSaved: Boolean,
+    val comparison: StashComparison? = null,
 ) {
-    val isEaten: Boolean = meaning?.purpose == PhotoPurpose.Eaten
+    val isEaten: Boolean = purposeAndStash?.purpose == PhotoPurpose.Eaten
 
     /** A scale shows grams, and a millilitre of a liquid counts as a gram. */
     val amountType: QuantityType =
@@ -149,17 +139,18 @@ data class ScalePhotoUiState(
         reading != PhotoReading.InProgress && !isLoadingFood
     }
 
-    /** Whether nothing is missing for what the photo means. */
+    /** Whether nothing is missing for what the photo means, or nothing has to be saved. */
     val isComplete: Boolean =
-        foodToSave != null &&
-            when (meaning?.purpose) {
-                null -> false
-                PhotoPurpose.Eaten -> true
-                PhotoPurpose.Left,
-                PhotoPurpose.ThrownAway -> meaning.stash != null
-                // How long it lasts was answered for another amount otherwise.
-                PhotoPurpose.New -> purchase?.snapshot == foodToSave
-            }
+        isSaved ||
+            foodToSave != null &&
+                when (purposeAndStash?.purpose) {
+                    null -> false
+                    PhotoPurpose.Eaten -> true
+                    PhotoPurpose.Left,
+                    PhotoPurpose.ThrownAway -> purposeAndStash.stash != null
+                    // How long it lasts was answered for another amount otherwise.
+                    PhotoPurpose.New -> purchase?.food == foodToSave
+                }
 }
 
 /** Null for a food that is not a recipe, and for a recipe that weighs nothing. */

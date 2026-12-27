@@ -2,15 +2,25 @@
 
 package io.github.psm8.kcalibi.assumedeating
 
+import com.maksimowiczm.foodyou.common.domain.Weight
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.grams
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
+import com.maksimowiczm.foodyou.mealplan.domain.MealId
+import com.maksimowiczm.foodyou.photologging.domain.PhotoPurpose
 import com.maksimowiczm.foodyou.stash.application.NewDiaryEntry
+import com.maksimowiczm.foodyou.stash.application.afterSaving
+import com.maksimowiczm.foodyou.stash.domain.Batch
+import com.maksimowiczm.foodyou.stash.domain.EntryStashes
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.food
 import com.maksimowiczm.foodyou.stash.domain.withWeight
 import kotlin.math.abs
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 /** A scale photo with what the user confirmed. The [id] stays the same when it is saved again. */
 sealed interface ConfirmedPhoto {
@@ -47,45 +57,112 @@ sealed interface ConfirmedPhoto {
 }
 
 /** Less than this between the scale and the stash is inaccuracy and not food. */
-val scaleTolerance = 5.grams
+private val scaleTolerance = 5.grams
+
+/** An untracked copy counts as the food it was copied from. */
+internal fun Batch.isOf(stashId: StashId, food: FoodSnapshotId): Boolean =
+    this.stashId == stashId && snapshot.id.food == food.food
+
+/** What the photos of one food show, when its stash [held] this much before. */
+private class FoodOnScale(photos: List<ConfirmedPhoto.InStash>, held: Double) {
+    private val left = photos.filterIsInstance<ConfirmedPhoto.Left>()
+    val isLeftKnown = left.isNotEmpty()
+    private val shownAsThrownAway =
+        photos.filterIsInstance<ConfirmedPhoto.ThrownAway>().sumOf { it.food.grams }
+
+    /** What was thrown away was still there, so it does not count as eaten. */
+    val found = left.sumOf { it.food.grams } + shownAsThrownAway
+
+    /** Zero when the scale can only be inaccurate. */
+    val difference = (found - held).takeUnless { abs(it) < scaleTolerance.grams } ?: 0.0
+
+    /** All of it when only that was photographed, or else a few grams would stay behind. */
+    val thrownAway = if (!isLeftKnown && difference == 0.0) held else shownAsThrownAway
+}
 
 /**
- * Checks the food on the [photos] against the [batches] with food left, oldest first. Photos of the
- * same food in one stash are different food, so their weights are added up, in any order. Food that
- * was thrown away is not logged.
+ * What a photo is compared with.
+ *
+ * @property expected how much the stash should have.
+ * @property isMore whether the photos of the food show more than that.
+ */
+data class StashComparison(val expected: Weight, val isMore: Boolean)
+
+/**
+ * Compares the [food] on all [photos] with the stash with [stashId] as [checkPhotos] does, before
+ * anything is saved.
+ */
+fun EntryStashes.compare(
+    stashId: StashId,
+    food: FoodSnapshotId,
+    purpose: PhotoPurpose,
+    photos: List<ConfirmedPhoto>,
+    timeZone: TimeZone,
+): StashComparison {
+    val eaten = photos.filterIsInstance<ConfirmedPhoto.Eaten>().map { it.entry }
+    val held =
+        afterSaving(eaten, timeZone)
+            .batches
+            .filter { it.isOf(stashId, food) }
+            .sumOf { it.gramsLeft }
+    val ofFood =
+        photos.filterIsInstance<ConfirmedPhoto.InStash>().filter {
+            it.stashId == stashId && it.food.id.food == food.food
+        }
+    val onScale = FoodOnScale(ofFood, held)
+    val expected = if (purpose == PhotoPurpose.Left) held - onScale.thrownAway else held
+    return StashComparison(expected.coerceAtLeast(0.0).grams, isMore = onScale.difference > 0)
+}
+
+/**
+ * Checks the food on the [photos] against the [batches], oldest first, after eaten food was taken
+ * from them. Photos of the same food in one stash are different food, so their weights are added
+ * up, in any order. Food that was thrown away is not logged.
+ *
+ * What is left after some was eaten in the current meal is for later ones, as in [checkLeftovers].
  */
 internal fun checkPhotos(
-    photos: List<ConfirmedPhoto.InStash>,
+    photos: List<ConfirmedPhoto>,
     batches: List<AssumedBatch>,
     meals: AssumedMeals,
     now: LocalDateTime,
-): List<CheckResult> =
-    photos
+    timeZone: TimeZone,
+): List<CheckResult> {
+    val eatenToday =
+        photos
+            .filterIsInstance<ConfirmedPhoto.Eaten>()
+            .map { it.entry.command }
+            .filter { it.entryTimestamp.toLocalDateTime(timeZone).date == now.date }
+    return photos
+        .filterIsInstance<ConfirmedPhoto.InStash>()
         .groupBy { it.stashId to it.food.id.food }
         .flatMap { (key, ofFood) ->
             val (stashId, food) = key
-            val held = batches.filter {
-                it.batch.stashId == stashId && it.batch.snapshot.id.food == food
-            }
-            val thrownAway = ofFood.filterIsInstance<ConfirmedPhoto.ThrownAway>().sumOfGrams()
-            val left = ofFood.filterIsInstance<ConfirmedPhoto.Left>()
+            val held = batches.filter { it.batch.isOf(stashId, food) }
+            val onScale = FoodOnScale(ofFood, held.sumOf { it.gramsLeft })
             val checked =
-                if (left.isEmpty()) held.map { it.unchanged() }
-                else {
-                    // What was thrown away was still there, so it does not count as eaten.
-                    val found = left.sumOfGrams() + thrownAway
-                    checkLeftovers(held, held.foodLeft(found), isThrownAway = false, meals, now)
-                }
-            checked.withoutThrownAway(thrownAway)
+                if (!onScale.isLeftKnown) held.map { it.unchanged() }
+                else
+                    checkLeftovers(held, held.foodLeft(onScale), isThrownAway = false, meals, now)
+                        .zip(held) { result, batch ->
+                            val current = meals.suitedMealAt(batch.usePlans, now.time).id
+                            if (batch.isEatenIn(current, eatenToday))
+                                result.copy(loggedMealId = current)
+                            else result
+                        }
+            checked.withoutThrownAway(onScale.thrownAway)
         }
+}
 
-private fun List<ConfirmedPhoto.InStash>.sumOfGrams(): Double = sumOf { it.food.grams }
+private fun AssumedBatch.isEatenIn(
+    mealId: MealId,
+    entries: List<FoodDiaryEntryCommand.Create>,
+): Boolean = entries.any { it.mealId == mealId && it.id in batch.taken }
 
-private fun List<AssumedBatch>.foodLeft(found: Double): FoodLeft {
+private fun List<AssumedBatch>.foodLeft(onScale: FoodOnScale): FoodLeft {
     val newest = lastOrNull() ?: return FoodLeft.Nothing
-    val isAsExpected = abs(found - sumOf { it.gramsLeft }) < scaleTolerance.grams
-    return if (isAsExpected) FoodLeft.Everything
-    else FoodLeft.Amount(newest.batch.snapshot.quantity.withWeight(found.grams))
+    return if (onScale.difference == 0.0) FoodLeft.Everything
+    else FoodLeft.Amount(newest.batch.snapshot.quantity.withWeight(onScale.found.grams))
 }
 
 /** Its use plan goes on, because nobody said how much is left. */

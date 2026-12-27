@@ -8,7 +8,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
@@ -19,8 +18,8 @@ import com.maksimowiczm.foodyou.photologging.domain.PhotoPurpose
 import com.maksimowiczm.foodyou.shared.ui.utility.QuantityFormatter.stringResource
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import foodyou.app.generated.resources.*
-import io.github.psm8.kcalibi.assumedeating.PhotoMeaning
 import io.github.psm8.kcalibi.assumedeating.Purchase
+import io.github.psm8.kcalibi.assumedeating.PurposeAndStash
 import io.github.psm8.kcalibi.features.assumedeating.Choice
 import io.github.psm8.kcalibi.features.assumedeating.rememberPurchaseUsePlan
 import org.jetbrains.compose.resources.StringResource
@@ -42,14 +41,13 @@ private val PhotoPurpose.label: StringResource
 @Composable
 internal fun PhotoPurposeInput(
     photo: ScalePhotoUiState,
-    isMoreThanExpected: Boolean,
     onChoosePurpose: (PhotoPurpose) -> Unit,
     onChooseStash: (StashId) -> Unit,
     onPurchase: (Purchase?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val food = photo.food ?: return
-    val meaning = photo.meaning ?: return
+    val selected = photo.purposeAndStash ?: return
 
     Column(modifier) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -61,21 +59,20 @@ internal fun PhotoPurposeInput(
                 )
                 .forEach {
                     Choice(
-                        isSelected = it == meaning.purpose,
+                        isSelected = it == selected.purpose,
                         label = stringResource(it.label),
                         onClick = { onChoosePurpose(it) },
                     )
                 }
         }
-        when (meaning.purpose) {
+        when (selected.purpose) {
             PhotoPurpose.Eaten -> Unit
             PhotoPurpose.Left,
-            PhotoPurpose.ThrownAway ->
-                CheckedStash(photo, meaning, isMoreThanExpected, onChooseStash)
+            PhotoPurpose.ThrownAway -> CheckedStash(photo, selected, onChooseStash)
             PhotoPurpose.New -> {
                 // Also without any stash, to say that one will be created.
-                if (meaning.stashes.size != 1)
-                    StashPicker(meaning.stashes, meaning.stash?.id, onChooseStash)
+                if (selected.stashes.size != 1)
+                    StashPicker(selected.stashes, selected.stash?.id, onChooseStash)
                 key(food.snapshot.id) {
                     NewFoodInput(food.snapshot.id, photo.measuredFood, photo.purchase, onPurchase)
                 }
@@ -87,18 +84,18 @@ internal fun PhotoPurposeInput(
 @Composable
 private fun CheckedStash(
     photo: ScalePhotoUiState,
-    meaning: PhotoMeaning,
-    isMoreThanExpected: Boolean,
+    selected: PurposeAndStash,
     onChooseStash: (StashId) -> Unit,
 ) {
-    val stash = meaning.stash
+    val stash = selected.stash
     if (stash == null) {
         ErrorText(stringResource(Res.string.error_food_in_no_stash))
         return
     }
-    if (meaning.stashes.size > 1) StashPicker(meaning.stashes, stash.id, onChooseStash)
+    if (selected.stashes.size > 1) StashPicker(selected.stashes, stash.id, onChooseStash)
 
-    val expected = photo.amountType.toQuantityOrNull(meaning.expected?.grams) as? AbsoluteQuantity
+    val expected =
+        photo.amountType.toQuantityOrNull(photo.comparison?.expected?.grams) as? AbsoluteQuantity
     if (expected != null)
         Text(
             text =
@@ -109,10 +106,11 @@ private fun CheckedStash(
                 ),
             style = MaterialTheme.typography.bodyMedium,
         )
-    if (isMoreThanExpected)
+    if (photo.comparison?.isMore == true)
         ErrorText(
             stringResource(
-                if (meaning.purpose == PhotoPurpose.Left) Res.string.warning_more_left_than_expected
+                if (selected.purpose == PhotoPurpose.Left)
+                    Res.string.warning_more_left_than_expected
                 else Res.string.warning_stash_has_less
             )
         )
@@ -122,14 +120,14 @@ private fun CheckedStash(
 private fun NewFoodInput(
     id: FoodSnapshotId,
     food: MeasuredFoodSnapshot?,
-    purchase: FoodToAdd?,
+    purchase: Purchase?,
     onPurchase: (Purchase?) -> Unit,
 ) {
     // The camera and the search replace the list, and the form with it.
     val before = remember { purchase }
     val usePlan =
         rememberPurchaseUsePlan { habits ->
-            before?.let { it.useChoice.or(it.lastChoice) } ?: habits.choiceFor(id)
+            before?.let { it.choice.or(it.lastChoice) } ?: habits.choiceFor(id)
         } ?: return
     usePlan.Input(food)
 

@@ -29,9 +29,8 @@ The stash already stores purchases as batches, and diary entries take food from 
 - Assumed portions belong to the first profile. Several people eating from one stash is not supported yet.
 - One query gives the logged and assumed food of a day. Home, the diary and the goal use it.
 - The photo list from #82 gets a third result, the leftover check, which is preselected for food in the stash. The AI is offered assumed food first.
-- What a photo means can be changed for each one, and nothing is asked before the first. This replaces the question in photo-logging. The preselection follows another food the user picks, until the user chooses a meaning.
-- The check button preselects "left", or "add as new" for food no stash has. The photo button on Home was there first and is for logging a meal, so it preselects "eaten", also for food in the stash.
-- The weight is always the weight of the thing named. "Thrown away" shows what was thrown away, not what is left. It lowers the oldest batches and logs nothing, and the use plan goes on, because nobody said what is left.
+- What a photo means can be changed for each one, and nothing is asked before the first. This replaces the question in photo-logging. "Left" is preselected for food in a stash and "add as new" for other food, from the check button and from the photo button Home already had. So food that was just eaten takes one more tap. The preselection follows another food the user picks, until the user chooses a meaning.
+- The weight is always the weight of the thing named. "Thrown away" shows what was thrown away, not what is left. It lowers the oldest batches and logs nothing, and the use plan goes on, because nobody said what is left. When only that was photographed and it is within 5 g of what the stash has, all of it is taken.
 - A photo checks all batches of the food in one stash, as the check by hand does, and not the oldest batch as in photo-logging. It is the first stash that has the food, and the user can choose another one that has it. New food goes to the same stash, or to the first one when no stash has the food. "Left" and "thrown away" cannot be saved for food no stash has.
 - Photos of the same food in one list show different food, so their order does not matter. Eaten food leaves the stash first, then the rest is compared with what is left, and new food is added last:
   - Two times "left" are two packs, and their weights are added up.
@@ -39,11 +38,13 @@ The stash already stores purchases as batches, and diary entries take food from 
   - With "left" and "thrown away", the part thrown away is not logged.
   - With "left" and "add as new", the new food is neither compared nor logged.
   - "Eaten" never takes from food added as new in the same list. When no stash had the food, the entry is stored as not from a stash.
+  - What an eaten photo logs for the current meal counts as that meal's food, so what is left goes to the next one.
+- The row of a photo compares the scale with the stash by the same rule as saving: what the stash has, without what the list says was eaten from it or thrown away. It warns when there is more.
 - A difference under 5 g between a photo and the stash counts as nothing eaten, as in photo-logging. The check by hand is exact.
-- Photos are stored like a check by hand, and an event for each photo in the same write says that it is saved. A repeated save leaves those photos out. Without it, thrown away food would be taken twice, and new food added in between would be logged as gone.
+- Photos are stored like a check by hand, and an event for each photo in the same write says that it is saved. A repeated save leaves those photos out, also when they mean something else by then, and a list that comes back shows them as saved. Without it, thrown away food would be taken twice, and new food added in between would be logged as gone.
 - What is left is compared and stored as weight, never as servings. A cooked dish is converted to the weight of its ingredients once, when the scale is read.
 - The server learns the food and weight of every photo. It has no meaning for new food, which is sent as "left". Only eaten food has a diary entry to send.
-- The camera of a check offers the check by hand before the first photo, also when the permission for the camera is refused. Without a connection the row of a photo can be filled in by hand too.
+- The camera offers the check by hand before the first photo, also when the permission for the camera is refused. Without a connection the row of a photo can be filled in by hand too.
 - The daily goal is stored with the day it starts on, so past days keep theirs.
 - The current meal card always shows today and follows the clock, whatever day is selected on Home. It cannot add food, because Home adds food to the selected day.
 - The check button is shown without food to check too, so that it stays in one place. The check then says that there is no food to check.

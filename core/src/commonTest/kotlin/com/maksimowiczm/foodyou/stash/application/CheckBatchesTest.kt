@@ -11,6 +11,9 @@ import com.maksimowiczm.foodyou.stash.bread
 import com.maksimowiczm.foodyou.stash.cheese
 import com.maksimowiczm.foodyou.stash.domain.BatchCheck
 import com.maksimowiczm.foodyou.stash.domain.BatchId
+import com.maksimowiczm.foodyou.stash.domain.StashSource
+import com.maksimowiczm.foodyou.stash.domain.StashSourceEvent
+import com.maksimowiczm.foodyou.stash.domain.toChosenSource
 import com.maksimowiczm.foodyou.stash.friday
 import com.maksimowiczm.foodyou.stash.monday
 import com.maksimowiczm.foodyou.stash.packages
@@ -21,6 +24,7 @@ import com.maksimowiczm.foodyou.stash.weight
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 
@@ -110,13 +114,41 @@ class CheckBatchesTest {
         add(cheese(100.0))
         val entry = NewDiaryEntry(eaten(bread(30.0)), null)
 
-        stash.checkBatches(diary::creationOf, listOf(entry)) {
-            BatchChecksToStore(emptyList(), emptyList())
-        }
+        save(entry)
         stash.addFoods(listOf(bread(300.0)), stashId = null, addedAt = friday)
 
         assertEquals(listOf(weight(100.0), weight(300.0)), left())
         assertEquals(bread(30.0), logged(entry.command.id))
+    }
+
+    @Test
+    fun checkBatches_lastEntryRejected_storesNothing() = runStashTest {
+        add(bread(500.0))
+        val accepted = NewDiaryEntry(eaten(bread(100.0)), StashSource.NotFromStash)
+        val rejected =
+            NewDiaryEntry(eaten(cheese(100.0)).copy(profileIds = emptySet()), source = null)
+
+        assertFailsWith<IllegalArgumentException> { save(accepted, rejected) }
+
+        assertNull(logged(accepted.command.id))
+        assertNull(chosenSource(accepted))
+        assertEquals(listOf(weight(500.0)), left())
+    }
+
+    @Test
+    fun checkBatches_firstEntryUsesUpHome_secondIsNotTakenFromHome() = runStashTest {
+        add(bread(100.0), stashId = home)
+        add(bread(500.0), stashId = work)
+        val second = NewDiaryEntry(eaten(bread(100.0)), StashSource.FromStash(home))
+
+        save(
+            NewDiaryEntry(eaten(bread(100.0)), source = null),
+            second,
+            NewDiaryEntry(eaten(bread(100.0)), source = null),
+        )
+
+        assertEquals(StashSource.NotFromStash, chosenSource(second))
+        assertEquals(listOf(weight(400.0)), left())
     }
 
     @Test
@@ -156,6 +188,19 @@ class CheckBatchesTest {
                 emptyList(),
             )
         }
+
+    /** Entries without a check. */
+    private suspend fun StashFixture.save(vararg entries: NewDiaryEntry) =
+        stash.checkBatches(diary::creationOf, entries.toList()) {
+            BatchChecksToStore(emptyList(), emptyList())
+        }
+
+    private suspend fun StashFixture.chosenSource(entry: NewDiaryEntry): StashSource? =
+        eventStore
+            .load("StashSource-${entry.command.id.id}")
+            .filterIsInstance<StashSourceEvent>()
+            .toChosenSource()
+            ?.source
 
     private suspend fun StashFixture.logged(id: FoodDiaryEntryId) =
         diary.observe(id).first()?.snapshot

@@ -254,18 +254,18 @@ class StashService(
     }
 
     /**
-     * Creates diary entries with the command from [creationOf], and remembers in the same write
-     * where they take their food from. Each entry finds what the ones before it leave. Without a
-     * chosen source, the first stash that has the food is used.
+     * Creates a diary entry with the command from [creationOf], and remembers in the same write
+     * where it takes its food from. Without a chosen source, the first stash that has the food is
+     * used.
      */
-    suspend fun createDiaryEntries(
-        entries: List<NewDiaryEntry>,
+    suspend fun createDiaryEntry(
+        entry: NewDiaryEntry,
         creationOf: (FoodDiaryEntryCommand.Create) -> StreamCommand,
     ) {
         runCommand {
-            val (sources) = takeInOrder(entries)
+            val (sources) = takeInOrder(listOf(entry))
             val choices = sources.map { (id, source) -> chooseSource(id, source) }
-            handleTogether(choices + entries.map { creationOf(it.command) })
+            handleTogether(choices + creationOf(entry.command))
         }
     }
 
@@ -281,19 +281,12 @@ class StashService(
                 released = emptySet(),
             )
         val sources = buildMap {
-            entries.forEach { (command, chosen) ->
-                val entry =
-                    FoodDiaryEntry(
-                        id = command.id,
-                        profileIds = command.profileIds,
-                        snapshot = command.snapshot,
-                        timestamp = command.entryTimestamp,
-                        mealId = command.mealId,
-                    )
-                left.preview(entry, saved = null, chosen, timeZone).toStore?.let {
+            entries.forEach { new ->
+                val entry = new.toEntry()
+                left.preview(entry, saved = null, new.source, timeZone).toStore?.let {
                     put(entry.id, it)
                 }
-                left = left.afterSaving(entry, chosen, timeZone)
+                left = left.afterSaving(entry, new.source, timeZone)
             }
         }
         return sources to left

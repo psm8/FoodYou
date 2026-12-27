@@ -2,19 +2,27 @@ package io.github.psm8.kcalibi.assumedeating
 
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
+import com.maksimowiczm.foodyou.mealplan.domain.MealId
+import com.maksimowiczm.foodyou.photologging.domain.PhotoPurpose
 import com.maksimowiczm.foodyou.photologging.domain.listedFoodIds
 import com.maksimowiczm.foodyou.stash.application.NewDiaryEntry
+import com.maksimowiczm.foodyou.stash.domain.EntryStashes
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
+import com.maksimowiczm.foodyou.stash.domain.StashSource
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 
 class ConfirmedPhotosTest {
     private val breakfast = meal("Breakfast", from = 7, until = 10)
@@ -166,6 +174,121 @@ class ConfirmedPhotosTest {
     }
 
     @Test
+    fun soupEatenAndLeftInOneList_nextMealGetsTheRestInAnyOrder() {
+        val mondayAt17 = instant("2026-01-05T17:00")
+        val mondayAt18 = instant("2026-01-05T18:00")
+        val soup = food("Soup", grams(500.0))
+        listOf(true, false).forEach { isEatenFirst ->
+            val fixture = EatingFixture(breakfast, dinner)
+            fixture.runPhotoTest {
+                add(soup, addedAt = mondayAt17)
+                val photos =
+                    listOf(
+                        eaten(soup.copy(quantity = grams(200.0)), dinner.id, mondayAt18),
+                        ConfirmedPhoto.Left(
+                            FoodDiaryEntryId(),
+                            home(),
+                            soup.copy(quantity = grams(300.0)),
+                        ),
+                    )
+
+                service.savePhotos(
+                    if (isEatenFirst) photos else photos.reversed(),
+                    mondayAt18,
+                    isTracked = true,
+                )
+
+                assertEquals(listOf(5 to 200), loggedByDay())
+                val assumed = portions().single()
+                assertEquals(LocalDate(2026, 1, 6) to breakfast.id, assumed.date to assumed.mealId)
+                assertEquals(300, assumed.food.rounded)
+            }
+        }
+    }
+
+    @Test
+    fun almostAllHamThrownAway_leavesNoLastGrams() = fixture.runPhotoTest {
+        addHam(300.0)
+
+        save(thrownAway(298.0))
+
+        assertEquals(emptyList(), gramsLeft())
+        assertEquals(emptyList(), loggedByDay())
+    }
+
+    @Test
+    fun leftPhotoSavedAndThenChangedToNew_isNotAddedToo() = fixture.runPhotoTest {
+        addHam(500.0)
+        val photo = left(120.0)
+        save(photo)
+
+        save(new(120.0).copy(id = photo.id))
+
+        assertEquals(listOf(120), gramsLeft())
+    }
+
+    @Test
+    fun newPhotoSavedAndThenChangedToLeft_isNotCheckedToo() = fixture.runPhotoTest {
+        addHam(100.0)
+        val photo = new(300.0)
+        save(photo)
+
+        save(left(300.0).copy(id = photo.id))
+
+        assertEquals(listOf(100, 300), gramsLeft())
+        assertEquals(emptyList(), loggedByDay())
+    }
+
+    @Test
+    fun hamOnTheScale_isComparedWithWhatEatenAndThrownAwayFoodLeaves() = fixture.runPhotoTest {
+        addHam(500.0)
+
+        assertEquals(StashComparison(500.grams, isMore = false), compared(left(504.0)))
+        assertEquals(StashComparison(500.grams, isMore = true), compared(left(260.0), left(260.0)))
+        assertEquals(StashComparison(400.grams, isMore = true), compared(left(450.0), eaten(100.0)))
+        assertEquals(StashComparison(100.grams, isMore = true), compared(left(300.0), eaten(400.0)))
+        assertEquals(
+            StashComparison(400.grams, isMore = true),
+            compared(left(450.0), thrownAway(100.0)),
+        )
+        assertEquals(StashComparison(500.grams, isMore = true), compared(thrownAway(510.0)))
+    }
+
+    @Test
+    fun hamEatenFromAnotherStash_isNotTakenFromTheCheckedOne() = fixture.runPhotoTest {
+        addHam(500.0)
+        val fromElsewhere =
+            eaten(100.0).let {
+                it.copy(entry = it.entry.copy(source = StashSource.NotFromStash))
+            }
+
+        assertEquals(
+            StashComparison(500.grams, isMore = false),
+            compared(left(450.0), fromElsewhere),
+        )
+    }
+
+    /** What the first of the [photos] is compared with. */
+    private suspend fun EatingFixture.compared(
+        checked: ConfirmedPhoto.InStash,
+        vararg others: ConfirmedPhoto,
+    ): StashComparison {
+        val home = home()
+        val photos = (listOf(checked) + others).map { it.at(home) }
+        val stashes =
+            EntryStashes(
+                stashService.observeStashes().first(),
+                stashService.observeBatches().first(),
+                released = emptySet(),
+            )
+        val purpose =
+            if (checked is ConfirmedPhoto.Left) PhotoPurpose.Left else PhotoPurpose.ThrownAway
+        val timeZone = TimeZone.currentSystemDefault()
+        val comparison = stashes.compare(home, checked.food.id, purpose, photos, timeZone)
+        return comparison.copy(expected = comparison.expected.grams.roundToInt().toDouble().grams)
+    }
+
+    @Test
     fun foodsInStashes_assumedFoodIsOfferedBeforeOlderFoodWithinTheLimit() = fixture.runPhotoTest {
         val old = List(60) { food("Old $it", grams(100.0)) }
         stashService.addFoods(old, stashId = null, addedAt = mondayAt8 - 1.minutes)
@@ -194,15 +317,15 @@ class ConfirmedPhotosTest {
     /** Photos of ham at home, unless they already name another stash. */
     private suspend fun EatingFixture.save(vararg photos: ConfirmedPhoto) {
         val home = home()
-        val atHome = photos.map {
-            when (it) {
-                is ConfirmedPhoto.Left if it.stashId == anyStash -> it.copy(stashId = home)
-                is ConfirmedPhoto.ThrownAway if it.stashId == anyStash -> it.copy(stashId = home)
-                else -> it
-            }
-        }
-        service.savePhotos(atHome, wednesdayAt9, isTracked = true)
+        service.savePhotos(photos.map { it.at(home) }, wednesdayAt9, isTracked = true)
     }
+
+    private fun ConfirmedPhoto.at(home: StashId) =
+        when (this) {
+            is ConfirmedPhoto.Left if stashId == anyStash -> copy(stashId = home)
+            is ConfirmedPhoto.ThrownAway if stashId == anyStash -> copy(stashId = home)
+            else -> this
+        }
 
     private val anyStash = StashId()
 
@@ -218,15 +341,17 @@ class ConfirmedPhotosTest {
             Purchase(ham(grams), aWeekOfDinners, UseChoice()),
         )
 
-    private fun eaten(grams: Double) =
+    private fun eaten(grams: Double) = eaten(ham(grams), breakfast.id, wednesdayAt9)
+
+    private fun eaten(food: MeasuredFoodSnapshot, mealId: MealId, at: Instant) =
         ConfirmedPhoto.Eaten(
             NewDiaryEntry(
                 FoodDiaryEntryCommand.Create(
                     FoodDiaryEntryId(),
                     setOf(fixture.first.id),
-                    ham(grams),
-                    breakfast.id,
-                    wednesdayAt9,
+                    food,
+                    mealId,
+                    at,
                 ),
                 source = null,
             )

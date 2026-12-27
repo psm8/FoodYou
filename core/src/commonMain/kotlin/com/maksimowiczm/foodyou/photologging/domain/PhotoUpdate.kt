@@ -25,8 +25,7 @@ sealed interface PhotoUpdate {
         val foodId: FoodSnapshotId.Tracked,
         val weight: Weight,
         val diaryEntryId: FoodDiaryEntryId?,
-        // Confirmations stored without a purpose are of eaten food.
-        val purpose: PhotoPurpose = PhotoPurpose.Eaten,
+        val purpose: PhotoPurpose,
     ) : PhotoUpdate
 
     @Serializable
