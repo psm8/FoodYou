@@ -11,6 +11,7 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.forceWeight
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.event.InMemoryEventNotifier
@@ -34,6 +35,7 @@ import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.UseChoice
 import io.github.psm8.kcalibi.assumedeating.UsePeriod
+import kotlin.math.roundToInt
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -53,6 +55,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
@@ -61,6 +64,7 @@ import kotlinx.datetime.toInstant
 class BatchDialogViewModelTest {
     private val monday = LocalDateTime(2026, 1, 5, 18, 0)
     private val fridayAt13 = LocalDateTime(2026, 1, 9, 13, 0)
+    private var now = fridayAt13
     private val profile =
         Profile(
             name = "Me",
@@ -138,17 +142,46 @@ class BatchDialogViewModelTest {
     }
 
     @Test
-    fun save_foodWithAUsePlanThrownAway_logsNothing() = runTest {
+    fun save_foodWithAUsePlanThrownAway_logsNothingAndSpreadsTheRestFromToday() = runTest {
         val viewModel = openCheese()
         viewModel.close()
         viewModel.openToCorrect(addPlannedCheese())
         testScheduler.runCurrent()
 
         viewModel.selectReason(CorrectionReason.ThrownAway)
-        viewModel.save(grams(220), isTracked = true)
+        viewModel.save(grams(60), isTracked = true)
 
         assertEquals(emptyList(), loggedEntries())
-        assertEquals(listOf(grams(200), grams(220)), leftInEach())
+        assertEquals(listOf(grams(200), grams(60)), leftInEach())
+        // The lunches from Friday to Sunday.
+        assertEquals(listOf(9 to 20, 10 to 20, 11 to 20), portions())
+    }
+
+    @Test
+    fun save_foodWithAUsePlanCountedWrong_staysSpreadFromThePurchase() = runTest {
+        val viewModel = openCheese()
+        viewModel.close()
+        viewModel.openToCorrect(addPlannedCheese())
+        testScheduler.runCurrent()
+
+        viewModel.selectReason(CorrectionReason.WrongCount)
+        viewModel.save(grams(210), isTracked = true)
+
+        assertEquals((5..11).map { it to 30 }, portions())
+    }
+
+    @Test
+    fun save_foodWithAUsePlanAfterLunchHasEnded_countsThatLunchToo() = runTest {
+        val viewModel = openCheese()
+        viewModel.close()
+        viewModel.openToCorrect(addPlannedCheese())
+        testScheduler.runCurrent()
+
+        now = LocalDateTime(2026, 1, 9, 15, 0)
+        viewModel.save(grams(200), isTracked = true)
+
+        assertEquals(List(5) { cheese(20) }, loggedEntries().map { it.snapshot })
+        assertEquals(listOf(10 to 100, 11 to 100), portions())
     }
 
     @Test
@@ -366,6 +399,16 @@ class BatchDialogViewModelTest {
         return stashService.observeBatches().first().last().id
     }
 
+    /** What is assumed on each day of January 2026, in grams. */
+    private suspend fun TestScope.portions(): List<Pair<Int, Int>> {
+        testScheduler.runCurrent()
+        return (1..31).flatMap { day ->
+            assumedEatingService.observePortions(profile.id, LocalDate(2026, 1, day)).first().map {
+                day to it.food.quantity.absoluteQuantity.forceWeight().grams.roundToInt()
+            }
+        }
+    }
+
     private suspend fun TestScope.leftInEach(): List<FoodSnapshotQuantity> {
         testScheduler.runCurrent()
         return stashService.observeBatches().first().map { it.amountLeft }
@@ -390,7 +433,7 @@ class BatchDialogViewModelTest {
                 assumedEatingService = assumedEatingService,
                 mealPlanService = mealPlanService,
                 appProfileManager = AppProfileManager(accountService, ActiveProfile(profile)),
-                now = { fridayAt13 },
+                now = { now },
             )
         viewModel.openToCorrect(batch()!!.id)
         val _ = viewModel.uiState.first { it != null }

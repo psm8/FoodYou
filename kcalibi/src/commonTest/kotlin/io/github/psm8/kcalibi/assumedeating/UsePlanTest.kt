@@ -120,7 +120,7 @@ class UsePlanTest {
                     LocalDate(2026, 1, 17),
                     setOf(dinner),
                     isDayOfPurchase = false,
-                    loggedMealId = dinner,
+                    loggedMeals = setOf(dinner),
                 )
             ),
             plans,
@@ -138,9 +138,9 @@ class UsePlanTest {
         val changed = set("2026-01-10T17:30:00Z", UsePeriod.Days(3))
         val nextDay = restart("2026-01-11T07:00:00Z", null)
 
-        assertEquals(dinner, plansAfter(*checked, checkedAgain).single().loggedMealId)
-        assertEquals(dinner, plansAfter(*checked, changed).single().loggedMealId)
-        assertEquals(null, plansAfter(*checked, nextDay).single().loggedMealId)
+        assertEquals(setOf(dinner), plansAfter(*checked, checkedAgain).single().loggedMeals)
+        assertEquals(setOf(dinner), plansAfter(*checked, changed).single().loggedMeals)
+        assertEquals(emptySet(), plansAfter(*checked, nextDay).single().loggedMeals)
     }
 
     @Test

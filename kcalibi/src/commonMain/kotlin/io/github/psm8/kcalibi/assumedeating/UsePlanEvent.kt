@@ -24,12 +24,12 @@ data class UsePlanSetEvent(
 
 /**
  * A leftover check started the spread again. The earlier use plans no longer count, but their last
- * day and suited meals stay. [loggedMealId] is a meal of that day that has its food in the diary.
+ * day and suited meals stay. [loggedMeals] are meals of that day that have their food in the diary.
  */
 @Serializable
 @SerialName("kcalibi.use-plan-restarted")
 data class UsePlanRestartedEvent(
     val batchId: BatchId,
     val start: LocalDateTime,
-    val loggedMealId: MealId?,
+    val loggedMeals: Set<MealId>,
 ) : UsePlanEvent

@@ -93,7 +93,7 @@ class LeftoverCheckViewModelTest {
         assertEquals(home, state.stashId)
         assertEquals(
             listOf(food("Ham", 500), food("Cheese", 300), food("Rice", 100)),
-            state.foods.map { it.food },
+            state.foods.map { it.expected },
         )
         assertEquals(listOf(true, true, false), state.foods.map { it.isAssumed })
     }
@@ -175,6 +175,28 @@ class LeftoverCheckViewModelTest {
     }
 
     @Test
+    fun save_foodAnsweredAsNewInAListThatWasSavedBefore_addsOnlyThatFood() = runCheckTest {
+        val savedState = SavedStateHandle()
+        val first = viewModelWithHamAsNewAndCheeseChecked(savedState)
+        val beforeSaving = savedState.keys().associateWith { savedState.get<Any>(it) }
+        first.save(isTracked = true)
+        first.savedUiEvent.first()
+
+        val restored = viewModel(SavedStateHandle(beforeSaving))
+        restored.answerNew(
+            restored.row("Cheese"),
+            Purchase(food("Cheese", 200), UseChoice(), UseChoice()),
+        )
+        restored.save(isTracked = true)
+        restored.savedUiEvent.first()
+
+        assertEquals(
+            listOf("Ham" to 100, "Cheese" to 100, "Ham" to 300, "Cheese" to 200),
+            left(),
+        )
+    }
+
+    @Test
     fun answerAmount_shownRestOfAThird_countsAsNothingEaten() = runCheckTest {
         fun packages(count: Double) =
             FoodSnapshotQuantity.Package(count, null, 500.grams.toAbsoluteQuantity())
@@ -220,7 +242,7 @@ class LeftoverCheckViewModelTest {
     }
 
     private suspend fun LeftoverCheckViewModel.row(name: String) =
-        uiState.first { it != null }!!.foods.single { it.food.id == food(name, 0).id }
+        uiState.first { it != null }!!.foods.single { it.expected.id == food(name, 0).id }
 
     /** Opened on Wednesday, two days after the food was bought. */
     private fun viewModel(savedState: SavedStateHandle = SavedStateHandle()) =

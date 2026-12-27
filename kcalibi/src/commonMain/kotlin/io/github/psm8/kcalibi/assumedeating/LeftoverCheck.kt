@@ -60,14 +60,14 @@ internal data class EatenPortion(
  * One batch after a leftover check. [loggedMealId] is the current meal when food was logged for it
  * before it was over.
  */
-internal data class CheckedBatch(
+internal data class CheckResult(
     val batch: Batch,
     val eaten: List<EatenPortion>,
     val left: Weight,
     val loggedMealId: MealId?,
 )
 
-internal fun CheckedBatch.toBatchCheck(
+internal fun CheckResult.toBatchCheck(
     profileId: ProfileId,
     timeZone: TimeZone,
     isTracked: Boolean,
@@ -103,7 +103,7 @@ internal fun checkLeftovers(
     isThrownAway: Boolean,
     meals: AssumedMeals,
     now: LocalDateTime,
-): List<CheckedBatch> {
+): List<CheckResult> {
     val firstDay = now.date.minus(DAYS_CHANGED_BY_A_CHECK, DateTimeUnit.DAY)
     val oldPortions = batches.map { it.portionsBefore(firstDay, meals) }
     val expected =
@@ -128,7 +128,7 @@ internal fun checkLeftovers(
             else ended.map { batch.portion(gone[index] / ended.size, it.time, it.meal) }
         val added = if (index == batches.lastIndex) surplus else 0.0
 
-        CheckedBatch(
+        CheckResult(
             batch = batch.batch,
             eaten = oldPortions[index] + eaten,
             left = (expected[index] - gone[index] + added).coerceAtLeast(0.0).grams,

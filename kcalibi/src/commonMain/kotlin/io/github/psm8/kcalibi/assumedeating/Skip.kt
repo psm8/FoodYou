@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * Says that a batch was not eaten in one meal of one day. It holds whatever use plan the batch gets
- * later, and has no effect once the meal is deleted.
+ * later, also after a leftover check, and has no effect once the meal is deleted.
  */
 @Serializable data class Skip(val date: LocalDate, val mealId: MealId)
 
@@ -21,8 +21,6 @@ sealed interface SkipCommand {
     data class Add(val batchId: BatchId, val skip: Skip) : SkipCommand
 
     data class Undo(val batchId: BatchId, val skip: Skip) : SkipCommand
-
-    data class UndoAll(val batchId: BatchId) : SkipCommand
 }
 
 fun Skips.decide(command: SkipCommand): List<SkipEvent> =
@@ -34,8 +32,6 @@ fun Skips.decide(command: SkipCommand): List<SkipEvent> =
         is SkipCommand.Undo ->
             if (command.skip in this) listOf(SkipUndoneEvent(command.batchId, command.skip))
             else emptyList()
-
-        is SkipCommand.UndoAll -> map { SkipUndoneEvent(command.batchId, it) }
     }
 
 fun Skips.apply(event: SkipEvent): Skips =

@@ -5,13 +5,15 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.toPurchase
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.forceWeight
 import com.maksimowiczm.foodyou.common.domain.sum
+import com.maksimowiczm.foodyou.features.stash.asAllOfOrNull
 import com.maksimowiczm.foodyou.features.stash.isLiquid
-import com.maksimowiczm.foodyou.features.stash.shownAmount
+import com.maksimowiczm.foodyou.shared.ui.saveable.savedState
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchId
@@ -34,15 +36,12 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /** What the user said about a food in the list. */
 @Serializable
@@ -54,19 +53,19 @@ internal sealed interface CheckAnswer {
 }
 
 /** All batches of a food in one stash, which are checked together. */
-@Serializable internal data class CheckedFoodId(val stashId: StashId, val food: FoodSnapshotId)
+@Serializable internal data class StashFoodId(val stashId: StashId, val food: FoodSnapshotId)
 
-@Serializable internal data class CheckedFood(val id: CheckedFoodId, val answer: CheckAnswer)
+@Serializable internal data class FoodAnswer(val id: StashFoodId, val answer: CheckAnswer)
 
 /**
- * @property food the food with everything the stash should have of it, in the unit of the newest
- *   batch.
+ * @property expected the food with everything the stash should have of it, in the unit of the
+ *   newest batch.
  * @property answer null while the food is not checked.
  */
 @Immutable
 internal data class FoodToCheck(
-    val id: CheckedFoodId,
-    val food: MeasuredFoodSnapshot,
+    val id: StashFoodId,
+    val expected: MeasuredFoodSnapshot,
     val isLiquid: Boolean,
     val isAssumed: Boolean,
     val answer: CheckAnswer?,
@@ -85,11 +84,11 @@ internal data class LeftoverCheckUiState(
 internal class LeftoverCheckViewModel(
     stashService: StashService,
     private val assumedEatingService: AssumedEatingService,
-    private val savedStateHandle: SavedStateHandle,
+    savedStateHandle: SavedStateHandle,
     private val now: () -> Instant,
 ) : ViewModel() {
-    private val answers = savedState(ANSWERS_KEY, emptyList<CheckedFood>())
-    private val chosenStashId = savedState<StashId?>(STASH_KEY, null)
+    private val answers = savedState(savedStateHandle, ANSWERS_KEY, emptyList<FoodAnswer>())
+    private val chosenStashId = savedState<StashId?>(savedStateHandle, STASH_KEY, null)
 
     /** Null until the stashes are loaded. */
     val uiState: StateFlow<LeftoverCheckUiState?> =
@@ -107,11 +106,11 @@ internal class LeftoverCheckViewModel(
                     foods =
                         batches
                             .filter { it.stashId == stash?.id }
-                            .groupBy { CheckedFoodId(it.stashId, it.snapshot.id.food) }
+                            .groupBy { StashFoodId(it.stashId, it.snapshot.id.food) }
                             .map { (id, ofFood) ->
                                 FoodToCheck(
                                     id = id,
-                                    food = ofFood.together(),
+                                    expected = ofFood.together(),
                                     isLiquid = ofFood.last().isLiquid,
                                     isAssumed = ofFood.any { it.id in usePlans },
                                     answer = answers.find { it.id == id }?.answer,
@@ -137,15 +136,13 @@ internal class LeftoverCheckViewModel(
         chosenStashId.value = id
     }
 
-    fun answer(id: CheckedFoodId, answer: CheckAnswer) = answers.update { answers ->
-        answers.filterNot { it.id == id } + CheckedFood(id, answer)
+    fun answer(id: StashFoodId, answer: CheckAnswer) = answers.update { answers ->
+        answers.filterNot { it.id == id } + FoodAnswer(id, answer)
     }
 
     /** Says that [left] is what remains of the [food]. */
     fun answerAmount(food: FoodToCheck, left: FoodSnapshotQuantity, isThrownAway: Boolean) {
-        val everything = left.withWeight(food.food.quantity.absoluteQuantity.forceWeight())
-        // Shown amounts are rounded, so an untouched one would otherwise count a crumb as eaten.
-        val isEverything = everything.shownAmount == left.shownAmount
+        val isEverything = left.asAllOfOrNull(food.expected.quantity) != null
         answer(
             food.id,
             if (isEverything) CheckAnswer.Left(FoodLeft.Everything, isThrownAway = false)
@@ -166,19 +163,20 @@ internal class LeftoverCheckViewModel(
         answer(food.id, CheckAnswer.New(before?.batchId ?: BatchId(), added))
     }
 
-    fun clearAnswer(id: CheckedFoodId) = answers.update { answers ->
+    fun clearAnswer(id: StashFoodId) = answers.update { answers ->
         answers.filterNot { it.id == id }
     }
 
     /** How long the [food] lasts when it is added as new and the user changes nothing. */
     fun lastChoice(food: FoodToCheck, habits: EatingHabits): UseChoice {
         val before = (food.answer as? CheckAnswer.New)?.food
-        return before?.useChoice?.or(before.lastChoice) ?: habits.choiceFor(food.food.id)
+        return before?.useChoice?.or(before.lastChoice) ?: habits.choiceFor(food.expected.id)
     }
 
     /**
-     * Saves the checks in one write and then the new food in one write for each stash. Both can be
-     * repeated, so a list that comes back after the app was closed in between can be saved again.
+     * Saves the checks in one write and then each new food in one of its own. All of them can be
+     * repeated, so a list that comes back after the app was closed in between can be changed and
+     * saved again.
      *
      * The checks come first, because they would take new food for leftovers.
      */
@@ -189,26 +187,19 @@ internal class LeftoverCheckViewModel(
             withContext(NonCancellable) {
                 val at = now()
                 assumedEatingService.checkFoods(answers.value.toChecks(), at, isTracked)
-                answers.value.newFoods().forEach { (stashId, foods) ->
-                    assumedEatingService.addFoods(
-                        purchases = foods.map { it.food.toPurchase() },
-                        stashId = stashId,
-                        addedAt = at,
-                        ids = foods.map { it.batchId },
-                    )
+                answers.value.forEach { (id, answer) ->
+                    if (answer is CheckAnswer.New)
+                        assumedEatingService.addFoods(
+                            purchases = listOf(answer.food.toPurchase()),
+                            stashId = id.stashId,
+                            addedAt = at,
+                            ids = listOf(answer.batchId),
+                        )
                 }
                 answers.value = emptyList()
             }
             eventChannel.send(Unit)
         }
-    }
-
-    /** State that survives the system closing the app in the background. */
-    private inline fun <reified T> savedState(key: String, initial: T): MutableStateFlow<T> {
-        val saved = savedStateHandle.get<String>(key)?.let { Json.decodeFromString<T>(it) }
-        val state = MutableStateFlow(saved ?: initial)
-        state.onEach { savedStateHandle[key] = Json.encodeToString(it) }.launchIn(viewModelScope)
-        return state
     }
 
     private companion object {
@@ -217,18 +208,11 @@ internal class LeftoverCheckViewModel(
     }
 }
 
-private fun List<CheckedFood>.toChecks(): List<FoodCheck> = mapNotNull { (id, answer) ->
+private fun List<FoodAnswer>.toChecks(): List<FoodCheck> = mapNotNull { (id, answer) ->
     (answer as? CheckAnswer.Left)?.let { (left, isThrownAway) ->
         FoodCheck(id.stashId, id.food, left, isThrownAway)
     }
 }
-
-private fun List<CheckedFood>.newFoods(): Map<StashId, List<CheckAnswer.New>> =
-    groupBy({ it.id.stashId }, { it.answer as? CheckAnswer.New })
-        .mapValues { (_, foods) -> foods.filterNotNull() }
-        .filterValues { it.isNotEmpty() }
-
-private fun FoodToAdd.toPurchase() = Purchase(snapshot, useChoice, lastChoice)
 
 /** The newest batch with what is left in all of them. */
 private fun List<Batch>.together(): MeasuredFoodSnapshot {

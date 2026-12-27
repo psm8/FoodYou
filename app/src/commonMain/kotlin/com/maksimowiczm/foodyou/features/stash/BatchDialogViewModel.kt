@@ -58,7 +58,7 @@ sealed interface BatchDialogMode {
 /**
  * @property firstDate the day the batch was added. Food eaten before it would not be taken from the
  *   batch, so no earlier day can be chosen.
- * @property isAssumed whether the batch has a use plan. What is gone of it is then logged for the
+ * @property isAssumed whether the batch has a use plan. What was eaten of it is then logged for the
  *   meals since the last check and not for [selectedMeal].
  */
 @Immutable
@@ -160,17 +160,20 @@ class BatchDialogViewModel(
 
         val gone = state.batch.goneWhenLeft(amountLeft)
         // A raise asked for no reason. This one counts only if the batch has gained food meanwhile.
-        val reason = if (gone == null) StashCorrectionReason.WrongCount else mode.reason.stored
+        val reason = if (gone == null) CorrectionReason.WrongCount else mode.reason
+        val storedReason = reason.stored
         viewModelScope.launch {
-            if (reason != null) {
-                stashService.correctAmount(state.batch.id, amountLeft, reason)
-            } else if (state.isAssumed) {
+            if (state.isAssumed && reason != CorrectionReason.WrongCount) {
                 assumedEatingService.checkBatch(
                     id = state.batch.id,
                     left = amountLeft,
-                    at = state.dateTime.toInstant(TimeZone.currentSystemDefault()),
+                    isThrownAway = reason == CorrectionReason.ThrownAway,
+                    // Not when the dialog was opened, because a meal can have ended since.
+                    at = now().toInstant(TimeZone.currentSystemDefault()),
                     isTracked = isTracked,
                 )
+            } else if (storedReason != null) {
+                stashService.correctAmount(state.batch.id, amountLeft, storedReason)
             } else if (gone != null) {
                 logEaten(gone, isTracked, state)
             }

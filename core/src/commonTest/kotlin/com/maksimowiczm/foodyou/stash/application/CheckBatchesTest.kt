@@ -84,7 +84,10 @@ class CheckBatchesTest {
         leftGrams: Double,
     ) =
         stash.checkBatches(diary::creationOf) { open ->
-            BatchChecks(listOf(BatchCheck(open[batch], entries, leftGrams.grams)), emptyList())
+            BatchChecksToStore(
+                listOf(BatchCheck(open[batch], entries, leftGrams.grams)),
+                emptyList(),
+            )
         }
 
     private suspend fun StashFixture.logged(id: FoodDiaryEntryId) =

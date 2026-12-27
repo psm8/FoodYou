@@ -15,6 +15,7 @@ import io.github.psm8.kcalibi.assumedeating.EatingHabits
 import io.github.psm8.kcalibi.assumedeating.FoodLeft
 import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.UseChoice
+import io.github.psm8.kcalibi.features.assumedeating.Choice
 import io.github.psm8.kcalibi.features.assumedeating.rememberPurchaseUsePlan
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -39,11 +40,11 @@ internal fun CheckFoodDialog(
     var meaning by rememberSaveable { mutableStateOf(food.answer.meaning) }
 
     FoodAmountDialog(
-        title = food.food.snapshot.headline(LocalFoodNameSelector.current),
+        title = food.expected.snapshot.headline(LocalFoodNameSelector.current),
         confirmLabel = stringResource(Res.string.action_confirm),
-        food = food.food,
+        food = food.expected,
         isLiquid = food.isLiquid,
-        initialQuantity = (food.answer?.typedQuantity ?: food.food.quantity).toQuantity(),
+        initialQuantity = (food.answer?.typedQuantity ?: food.expected.quantity).toQuantity(),
         onDismissRequest = onDismissRequest,
         onConfirm = {
             when (meaning) {
@@ -56,7 +57,7 @@ internal fun CheckFoodDialog(
         moreInput = {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AmountMeaning.entries.forEach {
-                    AnswerChip(
+                    Choice(
                         isSelected = it == meaning,
                         label = stringResource(it.label),
                         onClick = { meaning = it },

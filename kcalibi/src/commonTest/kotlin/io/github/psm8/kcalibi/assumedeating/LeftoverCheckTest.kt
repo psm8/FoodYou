@@ -175,13 +175,29 @@ class LeftoverCheckTest {
     }
 
     @Test
-    fun comingMealSkippedBeforeTheCheck_getsFoodAgain() {
+    fun saturdaysDinnerSkippedAndCheckedOnThursday_staysSkipped() {
         shelf.add(grams(700.0), "2026-01-05T10:00", UsePeriod.Days(7), dinner)
-        shelf.skip(6 to dinner)
+        shelf.skip(10 to dinner)
 
-        shelf.check("2026-01-06T12:00", grams(600.0))
+        shelf.check("2026-01-08T12:00", grams(400.0))
 
-        assertEquals((6..11).map { it to dinner to 100 }, shelf.assumed())
+        assertEquals(
+            listOf(8 to dinner to 100, 9 to dinner to 100, 11 to dinner to 200),
+            shelf.assumed(),
+        )
+    }
+
+    @Test
+    fun checkedInTwoMealsOfOneDay_leavesNothingForEitherOfThem() {
+        val snacks = Meal(name = "Snacks", timeWindow = Meal.TimeWindow.AllDay)
+        val shelf = Shelf(AssumedMeals(MealPlan(listOf(lunch, dinner, snacks))))
+        shelf.add(grams(300.0), "2026-01-05T14:30")
+
+        shelf.check("2026-01-05T15:00", grams(250.0))
+        shelf.check("2026-01-05T17:00", grams(200.0))
+
+        assertEquals(listOf(5 to snacks to 50, 5 to dinner to 50), shelf.logged())
+        assertEquals(listOf(6 to lunch to 200), shelf.assumed())
     }
 
     @Test
@@ -271,6 +287,7 @@ class LeftoverCheckTest {
             var eatenByHand = 0.0
             var thrownAway = 0.0
             var raised = 0.0
+            val loggedEarly = mutableSetOf<Pair<Int, Skip>>()
 
             fun left() = shelf.batches.sumOf { it.batch.leftGrams }
             fun logged() = shelf.logged.sumOf { it.food.grams }
@@ -312,6 +329,7 @@ class LeftoverCheckTest {
                         val typed = before * random.share() * listOf(1.0, 1.0, 1.5).random(random)
                         val expected = shelf.batches.map { shelf.expectedMeals(it, now) }
                         val old = shelf.batches.map { shelf.oldPortions(it, now) }
+                        val skips = shelf.batches.map { it.skips }
 
                         val amount = FoodLeft.Amount(grams(typed))
                         val checked = shelf.check("$now", amount, isThrownAway)
@@ -345,7 +363,9 @@ class LeftoverCheckTest {
                                 "seed $seed",
                             )
                             assertAllEqual(recent.map { it.food.grams }, "seed $seed")
-                            shelf.assertStartsAgain(i, now, "seed $seed")
+                            result.loggedMealId?.let { loggedEarly += i to Skip(now.date, it) }
+                            val full = loggedEarly.filter { it.first == i }.map { it.second }
+                            shelf.assertStartsAgain(i, now, skips[i], full, "seed $seed")
                         }
                     }
                 }
@@ -435,23 +455,38 @@ class LeftoverCheckTest {
     private fun EatenPortion.isOldAt(now: LocalDateTime) =
         time.date < now.date.minus(7, DateTimeUnit.DAY)
 
-    /** The rest is spread evenly over meals that are not over, and inside the period if it can. */
-    private fun Shelf.assertStartsAgain(index: Int, now: LocalDateTime, message: String) {
+    /**
+     * The rest goes to meals that are not over, not [skipped] and not [full], because a check
+     * logged food for them already. It is spread evenly, and inside the period if it can. A skipped
+     * meal leaves more for the later ones, or for one after the period.
+     */
+    private fun Shelf.assertStartsAgain(
+        index: Int,
+        now: LocalDateTime,
+        skipped: Skips,
+        full: List<Skip>,
+        message: String,
+    ) {
+        fun isComing(date: LocalDate, mealId: MealId) =
+            date > now.date || date == now.date && mealOf(mealId).end >= now.time.toSecondOfDay()
+
         val portions = portionsOf(batches[index])
         val plan = batches[index].usePlans.lastOrNull() ?: return
-        assertTrue(
-            portions.all {
-                it.date > now.date ||
-                    it.date == now.date &&
-                        mealOf(it.mealId).end >= now.time.toSecondOfDay() &&
-                        it.mealId != plan.loggedMealId
-            },
-            message,
-        )
-        assertAllEqual(portions.map { it.food.grams }, message)
+        portions.forEach {
+            assertTrue(isComing(it.date, it.mealId), message)
+            assertTrue(Skip(it.date, it.mealId) !in skipped + full, message)
+        }
+
+        val grams = portions.map { it.food.grams }
+        val firstSkipped = skipped.filter { isComing(it.date, it.mealId) }.minOfOrNull { it.date }
+        val unaffected = portions.filter { firstSkipped == null || it.date < firstSkipped }
+        assertAllEqual(unaffected.map { it.food.grams }, message)
+        assertTrue(grams.zipWithNext().all { (one, next) -> next > one - 0.01 }, message)
+
         val lastDay = plan.lastDay
+        val inPeriod = if (firstSkipped == null) portions else portions.dropLast(1)
         if (portions.size > 1)
-            assertTrue(lastDay != null && portions.all { it.date <= lastDay }, message)
+            assertTrue(lastDay != null && inPeriod.all { it.date <= lastDay }, message)
     }
 
     private fun assertAllEqual(grams: List<Double>, message: String) = grams.forEach {

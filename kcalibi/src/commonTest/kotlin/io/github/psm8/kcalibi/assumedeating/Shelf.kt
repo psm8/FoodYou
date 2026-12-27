@@ -64,7 +64,7 @@ internal class Shelf(val meals: AssumedMeals) {
             it.copy(batch = it.batch.eat(FoodDiaryEntryId(), grams))
         }
 
-    fun check(at: String, left: FoodLeft, isThrownAway: Boolean = false): List<CheckedBatch> {
+    fun check(at: String, left: FoodLeft, isThrownAway: Boolean = false): List<CheckResult> {
         val open = batches.filterNot { it.batch.isClosed }
         val checked = checkLeftovers(open, left, isThrownAway, meals, LocalDateTime.parse(at))
         checked.forEach { result ->
@@ -74,14 +74,14 @@ internal class Shelf(val meals: AssumedMeals) {
         return checked
     }
 
-    private fun AssumedBatch.after(check: CheckedBatch, at: String): AssumedBatch {
+    private fun AssumedBatch.after(check: CheckResult, at: String): AssumedBatch {
         val changed =
             check.toBatchCheck(profileId, TimeZone.UTC, isTracked = true).toCommands().fold(
                 batch
             ) { batch, command ->
                 batch.after(command)
             }
-        return copy(batch = changed, skips = skips.after(SkipCommand.UndoAll(batch.id)))
+        return copy(batch = changed)
             .plan(UsePlanCommand.Restart(batch.id, instant(at), TimeZone.UTC, check.loggedMealId))
     }
 
@@ -96,8 +96,6 @@ internal class Shelf(val meals: AssumedMeals) {
 
     private fun AssumedBatch.plan(command: UsePlanCommand) =
         copy(usePlans = usePlans.decide(command).fold(usePlans, UsePlans::apply))
-
-    private fun Skips.after(command: SkipCommand) = decide(command).fold(this, Skips::apply)
 
     private fun instant(at: String) = LocalDateTime.parse(at).toInstant(TimeZone.UTC)
 }

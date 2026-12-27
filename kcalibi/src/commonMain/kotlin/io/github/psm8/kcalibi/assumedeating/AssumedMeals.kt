@@ -43,7 +43,7 @@ internal fun AssumedMeals.mealsOf(plan: UsePlan): MealOrder {
     val current = mealPlan.mealAt(time)
     val suited = suiting(plan.suitedMeals)
 
-    val coming = suited.filterNot { it.isOverAt(time) || it.id == plan.loggedMealId }
+    val coming = suited.filterNot { it.isOverAt(time) || it.id in plan.loggedMeals }
     val today =
         if (plan.isDayOfPurchase)
             suited.filter { it == current || it in coming }.ifEmpty { listOf(suited.last()) }
@@ -73,7 +73,7 @@ internal fun AssumedMeals.endedMeals(
 ): List<MealOnDay> = usePlans.flatMapIndexed { index, plan ->
     val end = usePlans.getOrNull(index + 1)?.start ?: time
     // A meal that got its food before it was over can have got more since.
-    mealsOf(plan.copy(loggedMealId = null))
+    mealsOf(plan.copy(loggedMeals = emptySet()))
         .meals
         .takeWhile { it.date <= end.date }
         .filter { it.date >= firstDay && it.isOverAt(end) }

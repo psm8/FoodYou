@@ -10,6 +10,7 @@ import com.maksimowiczm.foodyou.common.domain.food.PackageQuantity
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipe
 import com.maksimowiczm.foodyou.userrecipe.domain.toSnapshot
+import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.UseChoice
 import kotlinx.serialization.Serializable
 
@@ -29,6 +30,8 @@ data class FoodToAdd(
     val useChoice: UseChoice = UseChoice(),
     val lastChoice: UseChoice = UseChoice(),
 )
+
+internal fun FoodToAdd.toPurchase() = Purchase(snapshot, useChoice, lastChoice)
 
 /**
  * Starts with one package when the size is known, because that is how food is bought. For a recipe

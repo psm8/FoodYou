@@ -158,7 +158,8 @@ class StashService(
      * null or deleted. Creates a stash named "Home" when there is none. Adds nothing when one is
      * rejected.
      *
-     * Batches with these [ids] are added only once, so that adding them can be repeated.
+     * The same list with the same [ids] is added only once, so that adding it can be repeated. A
+     * list that shares only some of its [ids] with an earlier one adds nothing.
      *
      * [alongside] can give more commands for the new batches, which come in the order of
      * [snapshots]. Their events are stored in the same write.
@@ -171,7 +172,7 @@ class StashService(
         alongside: (List<BatchCommand.Add>) -> List<StreamCommand> = { emptyList() },
     ) {
         runCommand {
-            // They were stored in one write, so either all of them exist or none.
+            // A repeated list was stored in one write, so either all of its batches exist or none.
             if (ids.any { eventStore.load<BatchEvent>(batchStream(it)).any() }) return@runCommand
 
             val stashes = loadStashes()
@@ -219,7 +220,7 @@ class StashService(
      */
     suspend fun checkBatches(
         creationOf: (FoodDiaryEntryCommand.Create) -> StreamCommand,
-        check: suspend (List<Batch>) -> BatchChecks,
+        check: suspend (List<Batch>) -> BatchChecksToStore,
     ) {
         runCommand {
             val (checks, alongside) = check(observeBatches().first())

@@ -5,9 +5,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.scannedFoodId
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.toPurchase
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.getOrNull
+import com.maksimowiczm.foodyou.shared.ui.saveable.savedState
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
@@ -22,14 +24,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /** The food whose amount is being set. [index] is its place in the foods to add, null when new. */
 @Serializable internal data class OpenFood(val index: Int?, val food: FoodToAdd)
@@ -45,7 +44,7 @@ internal class AddFoodsViewModel(
     private val assumedEatingService: AssumedEatingService,
     private val loadFood: suspend (FoodSnapshotId.Tracked) -> RemoteData<FoodToAdd>,
     private val findUserProduct: suspend (barcode: String) -> FoodSnapshotId.UserProduct?,
-    private val savedStateHandle: SavedStateHandle,
+    savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     val stashes =
         stashService
@@ -57,10 +56,10 @@ internal class AddFoodsViewModel(
             )
 
     val foods: StateFlow<List<FoodToAdd>>
-        field = savedState(FOODS_KEY, emptyList<FoodToAdd>())
+        field = savedState(savedStateHandle, FOODS_KEY, emptyList<FoodToAdd>())
 
     val openFood: StateFlow<OpenFood?>
-        field = savedState<OpenFood?>(OPEN_FOOD_KEY, null)
+        field = savedState<OpenFood?>(savedStateHandle, OPEN_FOOD_KEY, null)
 
     val isSaving: StateFlow<Boolean>
         field = MutableStateFlow(false)
@@ -148,7 +147,7 @@ internal class AddFoodsViewModel(
 
         viewModelScope.launch {
             assumedEatingService.addFoods(
-                purchases = foods.value.map { Purchase(it.snapshot, it.useChoice, it.lastChoice) },
+                purchases = foods.value.map { it.toPurchase() },
                 stashId = stashId,
                 addedAt = Clock.System.now(),
             )
@@ -161,14 +160,6 @@ internal class AddFoodsViewModel(
     private fun load(block: suspend () -> Unit) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch { block() }
-    }
-
-    /** State that survives the system closing the app in the background. */
-    private inline fun <reified T> savedState(key: String, initial: T): MutableStateFlow<T> {
-        val saved = savedStateHandle.get<String>(key)?.let { Json.decodeFromString<T>(it) }
-        val state = MutableStateFlow(saved ?: initial)
-        state.onEach { savedStateHandle[key] = Json.encodeToString(it) }.launchIn(viewModelScope)
-        return state
     }
 
     private companion object {

@@ -19,15 +19,15 @@ import kotlinx.datetime.toLocalDateTime
  * [suitedMeals] can contain deleted meals. [isDayOfPurchase] tells whether the food was bought on
  * the day of [start]. It is not worked out later, because that day depends on where the user was.
  *
- * [loggedMealId] is a meal on the day of [start] that gets nothing more, because a leftover check
- * logged its food before it was over.
+ * [loggedMeals] are meals on the day of [start] that get nothing more, because a leftover check
+ * logged food for them before they were over.
  */
 data class UsePlan(
     val start: LocalDateTime,
     val lastDay: LocalDate?,
     val suitedMeals: Set<MealId>,
     val isDayOfPurchase: Boolean,
-    val loggedMealId: MealId? = null,
+    val loggedMeals: Set<MealId> = emptySet(),
 )
 
 sealed interface UsePlanCommand {
@@ -96,9 +96,10 @@ private fun UsePlans.restart(command: UsePlanCommand.Restart): List<UsePlanEvent
     val current = lastOrNull() ?: return emptyList()
     // As for a changed plan.
     val start = maxOf(command.at.toLocalDateTime(command.timeZone), current.start)
-    // A second check in the same meal must not count the rest there again.
-    val loggedBefore = current.loggedMealId.takeIf { start.date == current.start.date }
-    val event = UsePlanRestartedEvent(command.batchId, start, command.loggedMealId ?: loggedBefore)
+    // A later check on the same day must not count the rest in these meals again.
+    val loggedBefore = if (start.date == current.start.date) current.loggedMeals else emptySet()
+    val loggedMeals = loggedBefore + listOfNotNull(command.loggedMealId)
+    val event = UsePlanRestartedEvent(command.batchId, start, loggedMeals)
     return if (apply(event) == this) emptyList() else listOf(event)
 }
 
@@ -111,7 +112,7 @@ fun UsePlans.apply(event: UsePlanEvent): UsePlans =
             val plan = UsePlan(event.start, event.lastDay, event.suitedMeals, event.isDayOfPurchase)
             val first = firstOrNull()
             if (first?.start?.date == event.start.date)
-                listOf(plan.copy(loggedMealId = first.loggedMealId))
+                listOf(plan.copy(loggedMeals = first.loggedMeals))
             else this + plan
         }
 
@@ -120,7 +121,7 @@ fun UsePlans.apply(event: UsePlanEvent): UsePlans =
                 it.copy(
                     start = event.start,
                     isDayOfPurchase = false,
-                    loggedMealId = event.loggedMealId,
+                    loggedMeals = event.loggedMeals,
                 )
             }
     }

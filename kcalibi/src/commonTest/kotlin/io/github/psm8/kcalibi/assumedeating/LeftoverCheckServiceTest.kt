@@ -147,7 +147,7 @@ class LeftoverCheckServiceTest {
     }
 
     @Test
-    fun skipFromBeforeTheCheck_doesNotCountAfterIt() = runCheckTest {
+    fun skipOfAMealThatIsNotOver_staysAfterTheCheck() = runCheckTest {
         fixture.add(forBreakfast, pancakes)
         val wednesday = LocalDate(2026, 1, 7)
         fixture.service.skip(fixture.portions().filter { it.date == wednesday })
@@ -158,9 +158,9 @@ class LeftoverCheckServiceTest {
             isTracked = true,
         )
 
-        // 5 breakfasts from Wednesday to Sunday.
+        // 4 breakfasts from Thursday to Sunday.
         assertEquals(
-            List(5) { 7 + it to 100 },
+            List(4) { 8 + it to 125 },
             fixture.portions().map { it.date.day to it.food.grams.roundToInt() },
         )
     }
@@ -171,7 +171,13 @@ class LeftoverCheckServiceTest {
         fixture.add(forBreakfast, pancakes)
         val newer = fixture.stashService.observeBatches().first().last().id
 
-        fixture.service.checkBatch(newer, servings(4.0), wednesdayAt9, isTracked = true)
+        fixture.service.checkBatch(
+            newer,
+            servings(4.0),
+            isThrownAway = false,
+            wednesdayAt9,
+            isTracked = true,
+        )
         testScheduler.runCurrent()
 
         assertEquals(listOf(10.0, 4.0), fixture.servingsLeft())

@@ -11,11 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -50,6 +48,7 @@ import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.assumedeating.FoodLeft
 import io.github.psm8.kcalibi.features.assumedeating.AssumedLabel
+import io.github.psm8.kcalibi.features.assumedeating.Choice
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -84,7 +83,7 @@ fun LeftoverCheckScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     }
 
     var openFoodId by
-        rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf<CheckedFoodId?>(null) }
+        rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf<StashFoodId?>(null) }
     val openFood = state.foods.find { it.id == openFoodId }
     if (openFood != null)
         CheckFoodDialog(
@@ -185,11 +184,11 @@ private fun FoodToCheckListItem(
 
     ListItem(
         headlineContent = {
-            Text(food.food.snapshot.headline(LocalFoodNameSelector.current))
+            Text(food.expected.snapshot.headline(LocalFoodNameSelector.current))
         },
         supportingContent = {
             Column {
-                Text(food.food.quantity.stringResource())
+                Text(food.expected.quantity.stringResource())
                 if (food.isAssumed) AssumedLabel()
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
@@ -198,13 +197,13 @@ private fun FoodToCheckListItem(
                             allThrownAway to Res.string.action_all_thrown_away,
                         )
                         .forEach { (answer, label) ->
-                            AnswerChip(
+                            Choice(
                                 isSelected = food.answer == answer,
                                 label = stringResource(label),
                                 onClick = { onAnswer(answer) },
                             )
                         }
-                    AnswerChip(
+                    Choice(
                         isSelected = typed != null,
                         label = typed ?: stringResource(Res.string.action_enter_amount),
                         onClick = onEnterAmount,
@@ -218,17 +217,6 @@ private fun FoodToCheckListItem(
                     Icon(Icons.Outlined.Close, stringResource(Res.string.action_clear))
                 }
         },
-    )
-}
-
-@Composable
-internal fun AnswerChip(isSelected: Boolean, label: String, onClick: () -> Unit) {
-    FilterChip(
-        selected = isSelected,
-        onClick = onClick,
-        label = { Text(label) },
-        leadingIcon =
-            if (isSelected) ({ Icon(Icons.Outlined.Check, contentDescription = null) }) else null,
     )
 }
 
