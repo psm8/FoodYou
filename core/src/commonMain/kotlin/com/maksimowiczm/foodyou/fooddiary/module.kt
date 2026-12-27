@@ -7,8 +7,6 @@ import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryProductSynchroniz
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryRecipeSynchronizer
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiarySnapshotSynchronizer
-import com.maksimowiczm.foodyou.fooddiary.application.MealPlanFoodDiarySynchronizer
-import com.maksimowiczm.foodyou.fooddiary.application.MealPlanQuickFoodDiarySynchronizer
 import com.maksimowiczm.foodyou.fooddiary.application.OpenFoodFactsFoodDiarySynchronizer
 import com.maksimowiczm.foodyou.fooddiary.application.QuickFoodDiaryMealSynchronizer
 import com.maksimowiczm.foodyou.fooddiary.application.QuickFoodDiaryService
@@ -37,12 +35,10 @@ internal fun Module.foodDiary() {
 
     eventHandlerOf(::FoodDiarySnapshotSynchronizer)
     eventHandlerOf(::FoodDiaryMealSynchronizer)
-    eventHandlerOf(::MealPlanFoodDiarySynchronizer)
     eventHandlerOf(::FoodDiaryProductSynchronizer)
     eventHandlerOf(::FoodDiaryRecipeSynchronizer)
     eventHandlerOf(::OpenFoodFactsFoodDiarySynchronizer)
     eventHandlerOf(::FoodDataCentralFoodDiarySynchronizer)
 
     eventHandlerOf(::QuickFoodDiaryMealSynchronizer)
-    eventHandlerOf(::MealPlanQuickFoodDiarySynchronizer)
 }
