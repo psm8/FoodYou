@@ -1,11 +1,13 @@
 package com.maksimowiczm.foodyou.photologging.application
 
 import androidx.paging.PagingData
+import co.touchlab.kermit.Logger
 import com.maksimowiczm.foodyou.common.Err
 import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.Result
 import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareCrypto
+import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareEncrypted
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
@@ -24,6 +26,7 @@ import com.maksimowiczm.foodyou.swissfoodcomposition.domain.SwissFoodComposition
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.SwissFoodCompositionRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -66,18 +69,29 @@ class LooseFoodFinderTest {
         )
     }
 
+    @Test
+    fun find_apiKeyFromAnotherPhone_isAnInvalidKeyAndAsksNobody() = runTest {
+        val result = find("lime", apiKey = SoftwareEncrypted(byteArrayOf(1)))
+
+        assertIs<Result.Error<Exception>>(result)
+        assertIs<FoodDataCentralApiError.ApiKeyInvalid>(result.error)
+        assertEquals(emptyList(), foodDataCentral.queries)
+    }
+
     private suspend fun find(
         name: String,
         foodDataCentral: FoodDataCentralRepository = this.foodDataCentral,
         remoteEnabled: Boolean = true,
+        apiKey: SoftwareEncrypted? = null,
     ) =
         LooseFoodFinder(
                 builtIn,
                 FoodDataCentralService(
                     foodDataCentral,
-                    FixedSettings(FoodDataCentralSettings(remoteEnabled, apiKey = null)),
+                    FixedSettings(FoodDataCentralSettings(remoteEnabled, apiKey)),
                     InMemoryEventNotifier(),
-                    NoCrypto,
+                    CryptoOfAnotherPhone,
+                    Logger,
                 ),
             )
             .find(name)
@@ -164,9 +178,9 @@ class LooseFoodFinderTest {
         ) = error("Not used")
     }
 
-    private object NoCrypto : SoftwareCrypto {
+    private object CryptoOfAnotherPhone : SoftwareCrypto {
         override fun encrypt(data: ByteArray) = error("Not used")
 
-        override fun decrypt(data: ByteArray) = error("Not used")
+        override fun decrypt(data: ByteArray) = error("Encrypted with another key")
     }
 }

@@ -83,10 +83,8 @@ class ScalePhotoViewModelTest {
     /** What looking up each loose food finds, held back until [lookUpGate] opens. */
     private val looseFoodMatches =
         mapOf(
-            "tomato" to
-                listOf(rawTomato, driedTomato).map {
-                    LooseFoodMatch(it.id, it.snapshot.snapshot.name)
-                }
+            "tomato" to listOf(rawTomato, driedTomato).map { it.toMatch() },
+            "cherry tomato" to listOf(rawTomato).map { it.toMatch() },
         )
     private var looseFoodSearchError: Exception? = null
     private val lookUpGate = CompletableDeferred<Unit>()
@@ -332,6 +330,7 @@ class ScalePhotoViewModelTest {
 
         assertEquals(rawTomato, viewModel.state().food)
         assertEquals(grams(120.0), viewModel.state().foodToSave?.quantity)
+        assertFalse(viewModel.state().isFoodUnsure)
         assertEquals(listOf(driedTomato.id), viewModel.state().otherMatches.map { it.id })
 
         viewModel.pickFood(driedTomato.id)
@@ -339,6 +338,20 @@ class ScalePhotoViewModelTest {
         assertEquals(driedTomato, viewModel.state().food)
         assertEquals(grams(120.0), viewModel.state().foodToSave?.quantity)
         assertEquals(listOf(rawTomato.id), viewModel.state().otherMatches.map { it.id })
+    }
+
+    @Test
+    fun openPhoto_onlyAPlainTomatoForACherryTomato_isPointedOutUntilTheUserPicksOne() = runTest {
+        lookUpGate.complete(Unit)
+        server.answer = Ok(Recognition(RecognisedFood.Loose("cherry tomato"), 12.grams))
+        val viewModel = takePhoto()
+
+        assertEquals(rawTomato, viewModel.state().food)
+        assertTrue(viewModel.state().isFoodUnsure)
+
+        viewModel.pickFood(rawTomato.id)
+
+        assertFalse(viewModel.state().isFoodUnsure)
     }
 
     @Test
@@ -456,6 +469,8 @@ class ScalePhotoViewModelTest {
         val batch = stashService.observeBatches().first().single()
         return batch.amountLeft.absoluteQuantity.forceWeight().grams
     }
+
+    private fun FoodToAdd.toMatch() = LooseFoodMatch(id, snapshot.snapshot.name)
 
     private val FoodToAdd.id: FoodSnapshotId.Tracked
         get() = snapshot.id as FoodSnapshotId.Tracked

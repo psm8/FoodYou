@@ -1,6 +1,8 @@
 package com.maksimowiczm.foodyou.fooddatacentral.application
 
 import androidx.paging.PagingData
+import co.touchlab.kermit.Logger
+import com.maksimowiczm.foodyou.common.Err
 import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.Result
@@ -26,6 +28,7 @@ class FoodDataCentralService(
     private val settingsRepository: FoodDataCentralSettingsRepository,
     private val eventNotifier: EventNotifier,
     private val crypto: SoftwareCrypto,
+    private val logger: Logger,
 ) {
     fun search(
         parameters: FoodDataCentralSearchParameters,
@@ -49,11 +52,15 @@ class FoodDataCentralService(
     suspend fun searchUnbranded(query: String): Result<List<FoodDataCentralProduct>, Exception> {
         val settings = settingsRepository.observe().first()
         if (!settings.remoteEnabled) return Ok(emptyList())
-        return repository.searchUnbranded(
-            query = query,
-            apiKey = settings.apiKey?.decryptString(crypto),
-            onNewProduct = ::notifyUpdated,
-        )
+        val apiKey =
+            try {
+                settings.apiKey?.decryptString(crypto)
+            } catch (e: Exception) {
+                // A backup restores it on another phone, but not the key it is encrypted with.
+                logger.e(e) { "Could not decrypt the API key of FoodData Central" }
+                return Err(FoodDataCentralApiError.ApiKeyInvalid())
+            }
+        return repository.searchUnbranded(query, apiKey, onNewProduct = ::notifyUpdated)
     }
 
     fun count(parameters: FoodDataCentralSearchParameters): Flow<Int> {

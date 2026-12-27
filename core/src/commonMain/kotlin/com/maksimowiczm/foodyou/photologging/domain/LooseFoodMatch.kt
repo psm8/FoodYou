@@ -31,6 +31,13 @@ fun List<LooseFoodMatch>.matching(name: String): List<LooseFoodMatch> {
         .map { it.match }
 }
 
+/**
+ * Whether this match is not exactly the food [name] says: the database has no such detail ("red
+ * onion" finds "Onion, raw"), or it names another kind ("pepper" finds "Bell pepper, red, raw").
+ */
+fun LooseFoodMatch.fitsRoughly(name: String): Boolean =
+    !WantedFood(name).isExactly(DatabaseEntry(this))
+
 private class WantedFood(name: String) {
     private val words = name.words()
     private val food = words.filter { listOf(it).foodState() == FoodState.Plain }
@@ -49,6 +56,9 @@ private class WantedFood(name: String) {
             else -> false
         }
     }
+
+    fun isExactly(entry: DatabaseEntry): Boolean =
+        extraWords(entry) == 0 && entry.words.containsAll(food - portionWords)
 
     val bestFirst: Comparator<DatabaseEntry> =
         compareBy<DatabaseEntry>(
@@ -72,7 +82,8 @@ private class DatabaseEntry(val match: LooseFoodMatch) {
     /** The words that name the food, without the description: "rice" for "Rice polished, raw". */
     val food =
         name.split(descriptionStart, limit = 2).first().words().let { food ->
-            food.take(1) + food.drop(1).dropLastWhile { it.endsWith("ed") && it != "seed" }
+            food.take(1) +
+                food.drop(1).dropLastWhile { it in rawWords || it.endsWith("ed") && it != "seed" }
         }
 }
 
@@ -92,7 +103,7 @@ private fun List<String>.foodState(): FoodState =
         else -> FoodState.Plain
     }
 
-private val rawWords = setOf("raw", "fresh")
+private val rawWords = setOf("raw", "fresh", "natural")
 private val cookedWords =
     setOf("cooked", "boiled", "steamed", "stewed", "roasted", "fried", "baked", "grilled")
 
