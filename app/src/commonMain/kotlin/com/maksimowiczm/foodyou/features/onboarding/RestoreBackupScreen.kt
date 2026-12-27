@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material3.Button
@@ -225,7 +226,7 @@ private fun RestoreBackupScreen(
                     content = { Text(stringResource(Res.string.headline_food_you_3)) },
                     leadingContent = {
                         Icon(
-                            painterResource(Res.drawable.ic_logo),
+                            imageVector = Icons.Default.Restore,
                             contentDescription = null,
                         )
                     },
