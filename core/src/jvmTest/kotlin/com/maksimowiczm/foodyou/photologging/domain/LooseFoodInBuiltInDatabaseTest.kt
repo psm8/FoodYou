@@ -69,6 +69,8 @@ class LooseFoodInBuiltInDatabaseTest {
             "dried cranberries" to "Cranberry, fresh",
             "cooked millet" to "Millet, grain peeled",
             "canned chickpeas" to "Chickpea, dried",
+            "roast beef" to
+                "Beef, shoulder, medium roast in oven (without addition of fat and salt)",
             "lime" to null,
             "clove" to null,
             "egg noodles" to null,

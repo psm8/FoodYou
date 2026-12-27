@@ -106,7 +106,7 @@ private fun List<String>.foodState(): FoodState =
 
 private val rawWords = setOf("raw", "fresh", "natural")
 private val cookedWords =
-    setOf("cooked", "boiled", "steamed", "stewed", "roasted", "fried", "baked", "grilled")
+    setOf("cooked", "boiled", "steamed", "stewed", "roast", "roasted", "fried", "baked", "grilled")
 
 /** Filled food, such as filled pasta, is not the plain food either. */
 private val preservedWords = setOf("dried", "dry", "canned", "smoked", "pickled", "filled")
