@@ -55,7 +55,6 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.ServingQuantity
 import com.maksimowiczm.foodyou.features.diary.DiaryDateTimePicker
 import com.maksimowiczm.foodyou.features.diary.rememberIsTracked
-import com.maksimowiczm.foodyou.features.stash.FoodFromStash
 import com.maksimowiczm.foodyou.features.stash.StashSourceInput
 import com.maksimowiczm.foodyou.features.userrecipe.FoodPicker
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralApiError
@@ -270,7 +269,7 @@ fun ScalePhotoScreen(
                         viewModel.selectDateTime(LocalDateTime(state.dateTime.date, it))
                     },
                 )
-            state.photos.forEachIndexed { index, photo ->
+            state.photos.forEach { photo ->
                 key(photo.id) {
                     PhotoRow(
                         photo = photo,
@@ -307,15 +306,7 @@ fun ScalePhotoScreen(
                                 savedEntry = null,
                                 chosen = photo.chosenStashSource,
                                 onChoose = { viewModel.chooseStashSource(photo.id, it) },
-                                savedBefore =
-                                    state.photos
-                                        .take(index)
-                                        .filter { it.isEaten }
-                                        .mapNotNull { before ->
-                                            before.measuredFood?.let {
-                                                FoodFromStash(it, before.chosenStashSource)
-                                            }
-                                        },
+                                savedBefore = state.eatenBefore(photo),
                             )
                     }
                 }

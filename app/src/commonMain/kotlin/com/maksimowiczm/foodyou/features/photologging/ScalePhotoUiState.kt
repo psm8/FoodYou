@@ -17,6 +17,7 @@ import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.toQuantityOrNull
 import com.maksimowiczm.foodyou.common.domain.food.totalWeight
 import com.maksimowiczm.foodyou.common.domain.grams
+import com.maksimowiczm.foodyou.features.stash.FoodFromStash
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.photologging.domain.LooseFoodMatch
@@ -52,6 +53,15 @@ data class PhotoListUiState(
     val dateTime: LocalDateTime,
 ) {
     val canSave: Boolean = photos.all { it.isComplete }
+
+    /** The eaten food that saving takes from the stashes before that of the [photo]. */
+    internal fun eatenBefore(photo: ScalePhotoUiState): List<FoodFromStash> =
+        photos
+            .takeWhile { it.id != photo.id }
+            .filter { it.isEaten && !it.isSaved }
+            .mapNotNull { before ->
+                before.measuredFood?.let { FoodFromStash(it, before.chosenStashSource) }
+            }
 }
 
 /**

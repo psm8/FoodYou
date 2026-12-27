@@ -2,6 +2,7 @@ package com.maksimowiczm.foodyou.features.photologging
 
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.foodToAdd
+import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.Weight
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
@@ -13,7 +14,9 @@ import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.toQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
+import com.maksimowiczm.foodyou.features.stash.FoodFromStash
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
+import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.photologging.domain.PhotoPurpose
 import com.maksimowiczm.foodyou.photologging.domain.RecognisedFood
 import com.maksimowiczm.foodyou.photologging.domain.Recognition
@@ -24,6 +27,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
+import kotlinx.datetime.LocalDateTime
 
 class ScalePhotoUiStateTest {
     private val bread =
@@ -105,6 +109,27 @@ class ScalePhotoUiStateTest {
 
         assertNull(state.measuredFood)
         assertTrue(state.isWeightUnread)
+    }
+
+    @Test
+    fun eatenPhotoThatIsSaved_isNotTakenFromTheStashAgainForTheNextOne() {
+        val saved = state(slicedBread(), amount = 60.0).copy(isSaved = true)
+        val unsaved = state(slicedBread(), amount = 10.0)
+        val next = state(slicedBread(), amount = 40.0)
+        val meal = Meal(name = "Snacks", timeWindow = Meal.TimeWindow.AllDay)
+        val list =
+            PhotoListUiState(
+                listOf(saved, unsaved, next),
+                ProfileId(),
+                listOf(meal),
+                meal,
+                LocalDateTime(2026, 1, 9, 13, 0),
+            )
+
+        assertEquals(
+            listOf(FoodFromStash(unsaved.measuredFood!!, chosen = null)),
+            list.eatenBefore(next),
+        )
     }
 
     private val ScalePhotoUiState.weightToSave: Weight?

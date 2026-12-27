@@ -268,23 +268,41 @@ class ConfirmedPhotosTest {
         )
     }
 
-    /** What the first of the [photos] is compared with. */
+    @Test
+    fun weightOfTheLast4gNotRead_theStashShouldStillHaveThem() = fixture.runPhotoTest {
+        addHam(4.0)
+
+        val comparison =
+            stashes()
+                .compare(
+                    home(),
+                    ham(0.0).id,
+                    PhotoPurpose.Left,
+                    photos = emptyList(),
+                    TimeZone.currentSystemDefault(),
+                )
+
+        assertEquals(StashComparison(4.grams, isMore = false), comparison)
+    }
+
+    private suspend fun EatingFixture.stashes() =
+        EntryStashes(
+            stashService.observeStashes().first(),
+            stashService.observeBatches().first(),
+            released = emptySet(),
+        )
+
+    /** What the [checked] photo is compared with. */
     private suspend fun EatingFixture.compared(
         checked: ConfirmedPhoto.InStash,
         vararg others: ConfirmedPhoto,
     ): StashComparison {
         val home = home()
         val photos = (listOf(checked) + others).map { it.at(home) }
-        val stashes =
-            EntryStashes(
-                stashService.observeStashes().first(),
-                stashService.observeBatches().first(),
-                released = emptySet(),
-            )
         val purpose =
             if (checked is ConfirmedPhoto.Left) PhotoPurpose.Left else PhotoPurpose.ThrownAway
         val timeZone = TimeZone.currentSystemDefault()
-        val comparison = stashes.compare(home, checked.food.id, purpose, photos, timeZone)
+        val comparison = stashes().compare(home, checked.food.id, purpose, photos, timeZone)
         return comparison.copy(expected = comparison.expected.grams.roundToInt().toDouble().grams)
     }
 

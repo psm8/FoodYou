@@ -987,6 +987,23 @@ class ScalePhotoViewModelTest {
     }
 
     @Test
+    fun leftoverCheck_newStewSaved_theClosingScreenStaysAsItWas() = runTest {
+        server.answer = Err(PhotoServerError.NoConnection)
+        val viewModel = takePhoto(purpose = null)
+        val id = viewModel.photo().id
+        viewModel.pickFood(id, stew.id)
+        viewModel.changeAmount(id, "200")
+        viewModel.setPurchase(id, Purchase(stew.weighing(200.0), UseChoice(), UseChoice()))
+        val before = viewModel.photo()
+
+        viewModel.save(isTracked = true)
+
+        assertEquals(ScalePhotoUiEvent.Saved, viewModel.uiEvents.first())
+        assertEquals(2, stashService.observeBatches().first().size)
+        assertEquals(before, viewModel.photo())
+    }
+
+    @Test
     fun leftoverCheck_appKilledAfterAllHamWasThrownAway_theRestoredListCanBeSaved() = runTest {
         fillStash(ham.weighing(30.0))
         server.answer = recognised(ham, 30.0)

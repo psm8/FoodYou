@@ -77,7 +77,8 @@ private class FoodOnScale(photos: List<ConfirmedPhoto.InStash>, held: Double) {
     val difference = (found - held).takeUnless { abs(it) < scaleTolerance.grams } ?: 0.0
 
     /** All of it when only that was photographed, or else a few grams would stay behind. */
-    val thrownAway = if (!isLeftKnown && difference == 0.0) held else shownAsThrownAway
+    val thrownAway =
+        if (!isLeftKnown && shownAsThrownAway > 0 && difference == 0.0) held else shownAsThrownAway
 }
 
 /**

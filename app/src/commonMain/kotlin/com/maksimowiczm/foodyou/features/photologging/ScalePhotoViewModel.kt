@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -177,7 +178,10 @@ internal class ScalePhotoViewModel(
         photoStorage.deleteAllExcept(openPhotos().map { it.id }.toSet())
     }
 
-    /** Null before the first photo is taken. */
+    /** True once the list is being saved or left. Its photos are deleted then. */
+    private var isClosed = false
+
+    /** Null before the first photo is taken. Stays as it is while the screen closes. */
     val uiState =
         combine(
                 photoList,
@@ -190,6 +194,8 @@ internal class ScalePhotoViewModel(
                     ?.toUiState(mealPlan, profileId, stashes, batches)
                     ?.comparedWith(EntryStashes(stashes, batches, released = emptySet()))
             }
+            // The list compared with what it changed itself would show other meanings.
+            .filter { !isClosed }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5.seconds),
@@ -198,9 +204,6 @@ internal class ScalePhotoViewModel(
 
     private val eventChannel = Channel<ScalePhotoUiEvent>()
     val uiEvents = eventChannel.receiveAsFlow()
-
-    /** True once the list is being saved or left. Its photos are deleted then. */
-    private var isClosed = false
 
     private val keepPhotoListJob =
         photoList
