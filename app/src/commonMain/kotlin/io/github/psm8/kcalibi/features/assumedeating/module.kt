@@ -6,5 +6,6 @@ import org.koin.core.module.dsl.viewModelOf
 
 internal fun Module.assumedEating() {
     factoryOf(::DayFoodQuery)
+    viewModelOf(::SkipViewModel)
     viewModelOf(::UsePlanViewModel)
 }

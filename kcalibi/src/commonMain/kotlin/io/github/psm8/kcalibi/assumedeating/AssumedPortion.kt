@@ -17,20 +17,23 @@ data class AssumedPortion(
     val mealId: MealId,
 )
 
+/** A batch with what the user said about eating it. */
+data class AssumedBatch(val batch: Batch, val usePlans: UsePlans, val skips: Skips)
+
 /**
- * Spreads what is left in the [batch] over its meals and returns the portions on [days]. Those of
- * all days always add up to it.
+ * Spreads what is left in the batch over its meals and returns the portions on [days]. Those of all
+ * days always add up to it.
  */
 fun assumedPortions(
-    batch: Batch,
-    usePlans: UsePlans,
+    assumed: AssumedBatch,
     meals: AssumedMeals,
     days: ClosedRange<LocalDate>,
 ): List<AssumedPortion> {
+    val batch = assumed.batch
     if (batch.hasNothingLeft) return emptyList()
 
     val left = batch.amountLeft
-    return shares(usePlans, meals)
+    return shares(assumed.usePlans, assumed.skips, meals)
         .filter { (meal) -> meal.date in days }
         .map { (meal, share) ->
             AssumedPortion(
@@ -52,23 +55,27 @@ private data class MealShare(val meal: MealOnDay, val share: Double)
  *
  * A meal that was over when a plan was changed keeps its share of the earlier plan, which is worked
  * out again here instead of being stored. The next plan spreads what is left after that.
+ *
+ * A skipped meal gets nothing, which leaves more for the later ones. When the last meal of a plan
+ * is skipped, the next suited meal that is not gets everything.
  */
-private fun shares(usePlans: UsePlans, meals: AssumedMeals): List<MealShare> = buildList {
+private fun shares(
+    usePlans: UsePlans,
+    skips: Skips,
+    meals: AssumedMeals,
+): List<MealShare> = buildList {
     var remaining = 1.0
     usePlans.forEachIndexed { index, plan ->
         val planned = meals.mealsOf(plan)
         val changedAt = usePlans.getOrNull(index + 1)?.start
-        val counted =
-            if (changedAt == null) planned
-            else
-                planned.takeWhile {
-                    it.date < changedAt.date ||
-                        it.date == changedAt.date && it.meal.isOverAt(changedAt.time)
-                }
-        counted.forEachIndexed { mealIndex, meal ->
-            val share = remaining / (planned.size - mealIndex)
+        val candidates = planned.asSequence() + meals.mealsAfter(planned.last(), plan.suitedMeals)
+        for ((mealIndex, meal) in candidates.withIndex()) {
+            val isLeftToNextPlan = changedAt != null && !meal.isOverAt(changedAt)
+            if (remaining <= 0 || isLeftToNextPlan) break
+            if (Skip(meal.date, meal.meal.id) in skips) continue
+            val share = remaining / (planned.size - mealIndex).coerceAtLeast(1)
             remaining -= share
-            if (share > 0) add(MealShare(meal, share))
+            add(MealShare(meal, share))
         }
     }
 }

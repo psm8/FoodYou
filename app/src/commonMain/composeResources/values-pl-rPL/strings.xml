@@ -288,4 +288,8 @@
     <string name="headline_other_food_meal">Jedzenie do dowolnego posiłku</string>
     <string name="neutral_meals_by_time_of_day">Posiłki według pory dnia</string>
     <string name="description_other_food_meal">Gdzie liczy się jedzenie, dla którego nie wybrano posiłków. Jeśli usuniesz wybrany posiłek albo przestanie on trwać cały dzień, znów zdecyduje pora dnia.</string>
+    <string name="action_mark_as_not_eaten">Oznacz jako niezjedzone</string>
+    <string name="action_mark_all_assumed_as_not_eaten">Oznacz wszystko uznane za zjedzone jako niezjedzone</string>
+    <string name="neutral_moved_to_later_meals">Niezjedzone. Przeniesiono na kolejne posiłki.</string>
+    <string name="action_undo">Cofnij</string>
 </resources>

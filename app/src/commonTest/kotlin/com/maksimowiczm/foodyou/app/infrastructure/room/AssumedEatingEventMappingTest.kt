@@ -5,6 +5,9 @@ import com.maksimowiczm.foodyou.common.event.DomainEvent
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import io.github.psm8.kcalibi.assumedeating.OtherFoodMealChosenEvent
+import io.github.psm8.kcalibi.assumedeating.Skip
+import io.github.psm8.kcalibi.assumedeating.SkipAddedEvent
+import io.github.psm8.kcalibi.assumedeating.SkipUndoneEvent
 import io.github.psm8.kcalibi.assumedeating.UseChoice
 import io.github.psm8.kcalibi.assumedeating.UseChoiceForgottenEvent
 import io.github.psm8.kcalibi.assumedeating.UseChoiceRememberedEvent
@@ -109,6 +112,30 @@ class AssumedEatingEventMappingTest {
             """{"type": "kcalibi.other-food-meal-chosen"}""",
             OtherFoodMealChosenEvent(null),
         )
+    }
+
+    @Test
+    fun skipAddedAndUndone_keepStoredFormat() {
+        val skip = Skip(LocalDate(2026, 1, 10), meal)
+        mapOf(
+                "kcalibi.skip-added" to SkipAddedEvent(batchId, skip),
+                "kcalibi.skip-undone" to SkipUndoneEvent(batchId, skip),
+            )
+            .forEach { (name, event) ->
+                assertStored(
+                    """
+                    {
+                        "type": "$name",
+                        "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
+                        "skip": {
+                            "date": "2026-01-10",
+                            "mealId": {"value": "33333333-3333-3333-3333-333333333333"}
+                        }
+                    }
+                    """,
+                    event,
+                )
+            }
     }
 
     private fun assertStored(json: String, event: DomainEvent) {

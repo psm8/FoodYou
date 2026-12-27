@@ -359,6 +359,69 @@ class AssumedEatingServiceTest {
         assertEquals(listOf(dinner.id), portions().map { it.mealId })
     }
 
+    @Test
+    fun allAssumedFoodOfDinnerSkipped_movesOnInOneWriteAndIsRestoredByUndo() = runEatingTest {
+        val tuesday = LocalDate(2026, 1, 6)
+        add(
+            purchase(rice, UseChoice(UsePeriod.Days(3), setOf(dinner.id))),
+            purchase(pasta, UseChoice(UsePeriod.OneMeal, setOf(dinner.id))),
+        )
+        val before = portions()
+        val beforeOnTuesday = portions(date = tuesday)
+        eventStore.writes.clear()
+
+        service.skip(before)
+
+        assertEquals(
+            List(2) { SkipAddedEvent::class },
+            eventStore.writes.single().map { it::class },
+        )
+        assertEquals(emptyList(), portions())
+        assertEquals(listOf(1500.0, 1000.0), portions(date = tuesday).map { it.food.grams })
+
+        service.undoSkip(before)
+
+        assertEquals(before, portions())
+        assertEquals(beforeOnTuesday, portions(date = tuesday))
+    }
+
+    @Test
+    fun oneOfTwoBatchesOfTheSameFoodSkipped_keepsTheOther() = runEatingTest {
+        fixture.add(pasta, pasta, addedAt = mondayAt17)
+        val (skipped, other) = portions()
+
+        service.skip(listOf(skipped))
+
+        assertEquals(listOf(other), portions())
+    }
+
+    @Test
+    fun skippedTwiceAndUndoneTwice_storesEachOnce() = runEatingTest {
+        fixture.add(pasta, addedAt = mondayAt17)
+        val portions = portions()
+        eventStore.writes.clear()
+
+        repeat(2) { service.skip(portions) }
+        repeat(2) { service.undoSkip(portions) }
+
+        assertEquals(
+            listOf(SkipAddedEvent::class, SkipUndoneEvent::class),
+            eventStore.writes.flatten().map { it::class },
+        )
+    }
+
+    @Test
+    fun skippedBatchMovedToAnotherStash_staysSkipped() = runEatingTest {
+        val work = StashId()
+        fixture.add(pasta, addedAt = mondayAt17)
+        stashService.handle(StashListCommand.Create(work, "Work"))
+        service.skip(portions())
+
+        stashService.moveBatch(onlyBatch(), work)
+
+        assertEquals(emptyList(), portions())
+    }
+
     private fun MeasuredFoodSnapshot.withId(id: FoodSnapshotId.Tracked) =
         copy(snapshot = (snapshot as TrackedLeafFoodSnapshot).copy(id = id))
 

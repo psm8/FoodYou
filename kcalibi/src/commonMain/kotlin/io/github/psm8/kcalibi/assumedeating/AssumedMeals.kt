@@ -9,13 +9,17 @@ import com.maksimowiczm.foodyou.mealplan.domain.isInside
 import com.maksimowiczm.foodyou.mealplan.domain.mealAt
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.plus
 
 /** The meals food can be assumed for. [otherFoodMeal] gets the food without suited meals. */
 data class AssumedMeals(val mealPlan: MealPlan, val otherFoodMeal: Meal? = null)
 
-internal data class MealOnDay(val date: LocalDate, val meal: Meal)
+internal data class MealOnDay(val date: LocalDate, val meal: Meal) {
+    fun isOverAt(time: LocalDateTime): Boolean =
+        date < time.date || date == time.date && meal.isOverAt(time.time)
+}
 
 /** Whether the meal is over at [time] on the same day. */
 internal fun Meal.isOverAt(time: LocalTime): Boolean = lastSecond < time.toSecondOfDay()
@@ -37,11 +41,9 @@ internal fun AssumedMeals.mealsOf(plan: UsePlan): List<MealOnDay> {
         else coming
 
     if (plan.lastDay != null) {
-        val nextDays =
-            generateSequence(firstDay.nextDay()) { it.nextDay() }.takeWhile { it <= plan.lastDay }
         val meals =
             today.map { MealOnDay(firstDay, it) } +
-                nextDays.flatMap { day -> suited.map { MealOnDay(day, it) } }
+                suited.onDaysAfter(firstDay).takeWhile { it.date <= plan.lastDay }
         // Empty when a plan that ends today is changed after its last meal.
         if (meals.isNotEmpty()) return meals
     }
@@ -52,6 +54,20 @@ internal fun AssumedMeals.mealsOf(plan: UsePlan): List<MealOnDay> {
         else MealOnDay(firstDay.nextDay(), suited.first())
     )
 }
+
+/** The meals of [suitedMeals] that follow [last], without an end. */
+internal fun AssumedMeals.mealsAfter(
+    last: MealOnDay,
+    suitedMeals: Set<MealId>,
+): Sequence<MealOnDay> {
+    val suited = suiting(suitedMeals)
+    val laterThatDay = suited.drop(suited.indexOf(last.meal) + 1)
+    return laterThatDay.asSequence().map { MealOnDay(last.date, it) } +
+        suited.onDaysAfter(last.date)
+}
+
+private fun List<Meal>.onDaysAfter(date: LocalDate): Sequence<MealOnDay> =
+    generateSequence(date.nextDay()) { it.nextDay() }.flatMap { day -> map { MealOnDay(day, it) } }
 
 /** In the order they end. */
 private fun AssumedMeals.suiting(suitedMeals: Set<MealId>): List<Meal> =

@@ -63,7 +63,7 @@ class AssumedPortionTest {
     }
 
     @Test
-    fun randomPurchasesAndEntries_portionsAndLoggedFoodAddUpToWhatWasBought() {
+    fun randomPurchasesEntriesAndSkips_portionsAndLoggedFoodAddUpToWhatWasBought() {
         repeat(500) { seed ->
             val random = Random(seed)
             val meals = random.mealPlan()
@@ -83,7 +83,9 @@ class AssumedPortionTest {
                 logged[entry] = eaten
             }
 
-            val portions = portions(batch, usePlans, meals)
+            val skips = random.skips(batch, usePlans, meals)
+            val portions = portions(batch, usePlans, meals, skips)
+            assertTrue(portions.none { it.skip in skips }, "seed $seed")
             val assumed = portions.sumOf { it.food.grams }
             assertEquals(bought, assumed + logged.values.sum(), 0.01, "seed $seed")
             assertEquals(
@@ -102,6 +104,125 @@ class AssumedPortionTest {
                 "seed $seed",
             )
         }
+    }
+
+    @Test
+    fun randomSkip_keepsEveryEarlierPortion() {
+        repeat(500) { seed ->
+            val random = Random(seed)
+            val meals = random.mealPlan()
+            val usePlans = random.usePlans(meals)
+            val batch = batch()
+            val skips = random.skips(batch, usePlans, meals)
+            val before = portions(batch, usePlans, meals, skips)
+            val skipped = random.nextInt(before.indices)
+
+            val after = portions(batch, usePlans, meals, skips + before[skipped].skip)
+
+            assertEquals(before.take(skipped), after.take(skipped), "seed $seed")
+            assertEquals(300.0, after.sumOf { it.food.grams }, 0.01, "seed $seed")
+        }
+    }
+
+    @Test
+    fun first3Of7DinnersSkipped_counts175gInEachOfTheLast4() {
+        val week = plan("2026-01-10T10:00", UsePeriod.Days(7), dinner)
+
+        assertEquals(
+            List(4) { Triple(LocalDate(2026, 1, 13 + it), dinner.id, 175) },
+            portions(
+                    batch(grams(700.0)),
+                    listOf(week),
+                    skips = skips(10 to dinner, 11 to dinner, 12 to dinner),
+                )
+                .rounded(),
+        )
+    }
+
+    @Test
+    fun thirdOf7DinnersSkipped_keepsTheFirst2AndTheEndOfThePeriod() {
+        val week = plan("2026-01-10T10:00", UsePeriod.Days(7), dinner)
+
+        assertEquals(
+            listOf(10 to 100, 11 to 100, 13 to 125, 14 to 125, 15 to 125, 16 to 125),
+            portions(batch(grams(700.0)), listOf(week), skips = skips(12 to dinner))
+                .rounded()
+                .map { (date, _, grams) -> date.day to grams },
+        )
+    }
+
+    @Test
+    fun skippedFoodWithNoMealLeft_movesToTheNextSuitedMealThatIsNotSkipped() {
+        val oneMeal = plan("2026-01-10T08:00", UsePeriod.OneMeal)
+        assertMeals(oneMeal, "2026-01-10" to dinner, skips = skips(10 to breakfast))
+        assertMeals(
+            oneMeal,
+            "2026-01-11" to breakfast,
+            skips = skips(10 to breakfast, 10 to dinner, 10 to nightSnack),
+        )
+
+        val twoDays = plan("2026-01-10T10:00", UsePeriod.Days(2), dinner)
+        assertMeals(
+            twoDays,
+            "2026-01-10" to dinner,
+            "2026-01-12" to dinner,
+            skips = skips(11 to dinner),
+        )
+        assertMeals(
+            twoDays,
+            "2026-01-13" to dinner,
+            skips = skips(10 to dinner, 11 to dinner, 12 to dinner),
+        )
+    }
+
+    @Test
+    fun planChangedAfterASkip_keepsTheSkipAndSpreadsWhatItLeft() {
+        val week = plan("2026-01-10T10:00", UsePeriod.Days(7), dinner)
+        val changed = laterPlan("2026-01-12T17:00", UsePeriod.Days(4), dinner)
+
+        // 100 g on the 10th. The 11th and the 12th are skipped, which leaves 600 g for 3 dinners.
+        assertEquals(
+            listOf(10 to 100, 13 to 200, 14 to 200, 15 to 200),
+            portions(
+                    batch(grams(700.0)),
+                    listOf(week, changed),
+                    skips = skips(11 to dinner, 12 to dinner),
+                )
+                .rounded()
+                .map { (date, _, grams) -> date.day to grams },
+        )
+    }
+
+    @Test
+    fun planChangedAfterASkippedOneMeal_spreadsOnlyWhatHasNotMovedToAnEndedMeal() {
+        val oneMeal = plan("2026-01-10T17:00", UsePeriod.OneMeal, dinner)
+        val skipped = skips(10 to dinner)
+
+        val beforeNextDinner = laterPlan("2026-01-11T10:00", UsePeriod.Days(3), dinner)
+        assertEquals(
+            List(3) { Triple(LocalDate(2026, 1, 11 + it), dinner.id, 100) },
+            portions(batch(), listOf(oneMeal, beforeNextDinner), skips = skipped).rounded(),
+        )
+
+        val afterNextDinner = laterPlan("2026-01-11T20:00", UsePeriod.Days(3), dinner)
+        assertEquals(
+            listOf(Triple(LocalDate(2026, 1, 11), dinner.id, 300)),
+            portions(batch(), listOf(oneMeal, afterNextDinner), skips = skipped).rounded(),
+        )
+    }
+
+    @Test
+    fun mealDeletedAfterItWasSkipped_foodIsSpreadOverTheOthers() {
+        val twoDays = plan("2026-01-10T10:00", UsePeriod.Days(2), breakfast, dinner)
+        val withoutDinner = AssumedMeals(MealPlan(listOf(breakfast, nightSnack)))
+
+        assertMeals(
+            twoDays,
+            "2026-01-10" to breakfast,
+            "2026-01-11" to breakfast,
+            meals = withoutDinner,
+            skips = skips(10 to dinner, 11 to dinner),
+        )
     }
 
     @Test
@@ -280,7 +401,8 @@ class AssumedPortionTest {
         val week = plan("2026-01-10T10:00", UsePeriod.Days(7), dinner)
         val second = LocalDate(2026, 1, 11)
 
-        val portions = assumedPortions(batch(), listOf(week), meals, second..second)
+        val assumed = AssumedBatch(batch(), listOf(week), skips = emptySet())
+        val portions = assumedPortions(assumed, meals, second..second)
 
         assertEquals(listOf(second), portions.map { it.date })
     }
@@ -289,10 +411,11 @@ class AssumedPortionTest {
         plan: UsePlan,
         vararg expected: Pair<String, Meal>,
         meals: AssumedMeals = this.meals,
+        skips: Skips = emptySet(),
     ) =
         assertEquals(
             expected.map { (date, meal) -> LocalDate.parse(date) to meal.name },
-            portions(batch(), listOf(plan), meals).map { portion ->
+            portions(batch(), listOf(plan), meals, skips).map { portion ->
                 portion.date to meals.mealPlan.meals.single { it.id == portion.mealId }.name
             },
         )
@@ -322,8 +445,24 @@ class AssumedPortionTest {
     private fun portions(batch: Batch, start: LocalDateTime) =
         portions(batch, listOf(UsePlan(start, null, emptySet(), isDayOfPurchase = true)))
 
-    private fun portions(batch: Batch, usePlans: UsePlans, meals: AssumedMeals = this.meals) =
-        assumedPortions(batch, usePlans, meals, LocalDate(2026, 1, 1)..LocalDate(2028, 1, 1))
+    private fun portions(
+        batch: Batch,
+        usePlans: UsePlans,
+        meals: AssumedMeals = this.meals,
+        skips: Skips = emptySet(),
+    ) =
+        assumedPortions(
+            AssumedBatch(batch, usePlans, skips),
+            meals,
+            LocalDate(2026, 1, 1)..LocalDate(2028, 1, 1),
+        )
+
+    /** Skips by day of January 2026. */
+    private fun skips(vararg skipped: Pair<Int, Meal>): Skips =
+        skipped.map { (day, meal) -> Skip(LocalDate(2026, 1, day), meal.id) }.toSet()
+
+    private val AssumedPortion.skip: Skip
+        get() = Skip(date, mealId)
 
     private fun batch(quantity: FoodSnapshotQuantity = grams(300.0)) =
         Batch(
@@ -367,6 +506,22 @@ class AssumedPortionTest {
             at += nextInt(-10..24 * 20).hours
         }
         return plans
+    }
+
+    /** Skips and undone skips, some of them made before the last changes of the plan. */
+    private fun Random.skips(batch: Batch, usePlans: UsePlans, meals: AssumedMeals): Skips {
+        var skips: Skips = emptySet()
+        repeat(nextInt(0..12)) {
+            val plansSoFar = usePlans.take(nextInt(1..usePlans.size))
+            val portions = portions(batch, plansSoFar, meals, skips)
+            val undone = skips.randomOrNull(this).takeIf { nextInt(4) == 0 }
+            // The last portion is the one that has to leave its period.
+            val skipped = listOfNotNull(portions.randomOrNull(this), portions.lastOrNull())
+            skips =
+                if (undone != null) skips - undone
+                else skips + skipped.shuffled(this).take(1).map { it.skip }
+        }
+        return skips
     }
 
     private fun Random.mealPlan(): AssumedMeals {
