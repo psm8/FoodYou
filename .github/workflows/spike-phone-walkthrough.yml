@@ -1,0 +1,69 @@
+# Throwaway: can a scene drive and film the real app on a GitHub runner?
+name: spike phone walkthrough
+on:
+  push:
+    branches: [spike/phone-walkthrough]
+permissions:
+  contents: read
+jobs:
+  scene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [intact, broken]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+      - name: Break the goal card on purpose
+        if: matrix.app == 'broken'
+        run: |
+          f=$(git ls-files | grep dailygoal/GoalCard.kt)
+          sed -i 's/"${state.goal} ${unit/"1${state.goal} ${unit/' "$f"
+          git diff --exit-code && exit 1 || true
+      - name: Build the packaged app
+        run: scripts/gradleq :androidApp:assembleMiniDevRelease
+      - name: Create the emulator
+        run: |
+          sudo chmod 666 /dev/kvm
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$sdk/sdkmanager" --install emulator platform-tools 'system-images;android-34;google_apis;x86_64' > /dev/null
+          echo no | "$sdk/avdmanager" create avd -n scene -d pixel_6 -k 'system-images;android-34;google_apis;x86_64'
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+      - name: Start the emulator and install the app
+        run: |
+          s=$SECONDS
+          nohup emulator -avd scene -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -camera-back none > emu.log 2>&1 &
+          timeout 400 bash -c 'until [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done'
+          echo "boot: $((SECONDS - s)) s"
+          adb -s emulator-5554 install "$(ls androidApp/build/outputs/apk/miniDevRelease/*.apk)"
+      - name: Test driver
+        working-directory: walkthroughs
+        run: |
+          npm init -y > /dev/null && npm i --silent playwright-core@1
+          npx playwright-core install android
+      - name: Check run, no camera
+        working-directory: walkthroughs
+        env: { DEVICE: emulator-5554 }
+        run: node run.mjs
+      - name: Film run
+        if: ${{ !cancelled() }}
+        working-directory: walkthroughs
+        env: { DEVICE: emulator-5554 }
+        run: node run.mjs --film
+      - name: Emulator log
+        if: failure()
+        run: tail -30 emu.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ matrix.app }}
+          path: walkthroughs/out/
+          retention-days: 7
