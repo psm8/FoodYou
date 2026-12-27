@@ -1,4 +1,4 @@
-*Effective date: 26.12.2026*
+*Effective date: 27.12.2026*
 
 This Privacy Policy applies to the Food You app (the "Application") developed by Mateusz
 Maksimowicz (the "Service Provider"). The Application is provided on an "AS IS" basis.
@@ -16,15 +16,29 @@ from your photos. Without the address and key of such a server no photo is taken
 
 When you take a photo of food, the Application sends the photo to the server you set up as soon as it
 is taken, together with the names and identifiers of up to 50 foods and recipes from your stashes,
-your favorites and your diary. The identifier of a food can be its barcode. The Application adds no location to the photo and does not keep the photo on your device.
+your favorites and your diary. The identifier of a food can be its barcode. The Application adds no location to the photo.
+
+The Application keeps the photos on your device only while the list you took them for is open. It deletes
+them when you save or leave the list, or, if the Application was closed before that, the next time you
+photograph food. They are not part of the backups of your device.
+
+When you save the list, the Application tells the server, for each photo the server has read, which food
+it shows, its weight, that it was eaten and the identifier of the diary entry. The server uses this to
+recognize the same food later.
 
 The server keeps the photos and passes them, with the names of the foods, to an artificial
 intelligence (AI) provider that recognizes the food. How long the photos are kept is decided by
-whoever runs the server. Contact them to have your photos deleted.
+whoever runs the server.
+
+You can ask the server to delete all your photos in the privacy settings of the Application. When you
+delete a product or recipe while a server is set up, the Application asks the server to delete the photos
+of that food. If the server does not accept what the Application has to tell it, for example because it
+cannot be reached, the Application stores that on your device and sends it later. Contact whoever runs the server about copies the AI provider may keep.
 
 The address and key of the server are stored encrypted on your device, and the key is sent only to that
 server. You can remove them at any time in the privacy settings of the Application, and no more photos
-are sent. Photos sent before stay on the server.
+are sent. Photos sent before stay on the server, so delete them first if you do not want that. Removing
+the server also drops everything still waiting to be sent to it, including deletions.
 
 ## Third-Party Services
 
@@ -84,6 +98,10 @@ the Service Provider at:
 
 This section lists notable updates to this Privacy Policy to help you track what has changed over
 time.
+
+### 27.12.2026
+
+- Added what is sent to the photo server when you save or delete food, and how to delete all photos.
 
 ### 26.12.2026
 

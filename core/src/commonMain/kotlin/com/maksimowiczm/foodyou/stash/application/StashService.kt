@@ -16,6 +16,7 @@ import com.maksimowiczm.foodyou.common.load
 import com.maksimowiczm.foodyou.common.observe
 import com.maksimowiczm.foodyou.common.plus
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchAmount
@@ -34,6 +35,7 @@ import com.maksimowiczm.foodyou.stash.domain.StashSource
 import com.maksimowiczm.foodyou.stash.domain.StashSourceCommand
 import com.maksimowiczm.foodyou.stash.domain.StashSourceEvent
 import com.maksimowiczm.foodyou.stash.domain.TakenFood
+import com.maksimowiczm.foodyou.stash.domain.afterSaving
 import com.maksimowiczm.foodyou.stash.domain.allocate
 import com.maksimowiczm.foodyou.stash.domain.batchDecider
 import com.maksimowiczm.foodyou.stash.domain.dateIn
@@ -195,16 +197,42 @@ class StashService(
     }
 
     /**
-     * Remembers where [entry], which is about to be created, takes its food from. Without a
-     * [chosen] source, the first stash that has the food is used.
+     * Creates diary entries with the command from [creationOf], and remembers in the same write
+     * where they take their food from. Each entry finds what the ones before it leave. Without a
+     * chosen source, the first stash that has the food is used.
      */
-    suspend fun chooseSource(entry: FoodDiaryEntry, chosen: StashSource?) {
+    suspend fun createDiaryEntries(
+        entries: List<NewDiaryEntry>,
+        creationOf: (FoodDiaryEntryCommand.Create) -> StreamCommand,
+    ) {
         runCommand {
-            val source = sourceToStore(entry, saved = null, chosen)
-            if (source != null) {
-                val command = StashSourceCommand.Choose(entry.id, source, released = emptySet())
-                val _ = stashSourceHandler(stashSourceStream(entry.id), command)
+            val timeZone = TimeZone.currentSystemDefault()
+            var left =
+                EntryStashes(
+                    stashes = loadStashes(),
+                    batches = batchRepository.observeOpen().first(),
+                    released = emptySet(),
+                )
+            val commands = entries.flatMap { (command, chosen) ->
+                val entry =
+                    FoodDiaryEntry(
+                        id = command.id,
+                        profileIds = command.profileIds,
+                        snapshot = command.snapshot,
+                        timestamp = command.entryTimestamp,
+                        mealId = command.mealId,
+                    )
+                val source = left.preview(entry, saved = null, chosen, timeZone).toStore
+                left = left.afterSaving(entry, chosen, timeZone)
+                val choice = source?.let {
+                    stashSourceDecider.forStream(
+                        stashSourceStream(entry.id),
+                        StashSourceCommand.Choose(entry.id, it, released = emptySet()),
+                    )
+                }
+                listOfNotNull(choice, creationOf(command))
             }
+            handleTogether(commands)
         }
     }
 
@@ -335,7 +363,7 @@ class StashService(
     /** Decides from the same preview the entry form shows, so the two agree. */
     private suspend fun sourceToStore(
         entry: FoodDiaryEntry,
-        saved: FoodDiaryEntry?,
+        saved: FoodDiaryEntry,
         chosen: StashSource?,
     ): StashSource? =
         observeStashesFor(entry.id)
