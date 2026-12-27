@@ -66,6 +66,7 @@ class UsePlanTest {
                     LocalDateTime(2026, 1, 10, 13, 0),
                     LocalDate(2026, 1, 12),
                     setOf(dinner),
+                    isDayOfPurchase = true,
                 )
             ),
             plans,
@@ -94,14 +95,32 @@ class UsePlanTest {
         )
     }
 
+    @Test
+    fun oldFood_isNotTreatedAsBoughtOnTheDayOfItsFirstPlan() {
+        val firstPlan = set("2026-03-10T12:00:00Z", UsePeriod.Days(7))
+        val sameDay = set("2026-03-10T13:00:00Z", UsePeriod.Days(3))
+
+        assertEquals(listOf(false), plansAfter(firstPlan).map { it.isDayOfPurchase })
+        assertEquals(listOf(false), plansAfter(firstPlan, sameDay).map { it.isDayOfPurchase })
+    }
+
     private fun assertStart(expected: String, addedAt: String) =
         assertEquals(
-            listOf(UsePlanCreatedEvent(id, LocalDateTime.parse(expected), null, setOf(dinner))),
-            usePlanDecider.decide(set(addedAt, UsePeriod.OneMeal, dinner), emptyList()),
+            listOf(UsePlanSetEvent(id, LocalDateTime.parse(expected), null, setOf(dinner), true)),
+            usePlanDecider.decide(
+                set(addedAt, UsePeriod.OneMeal, dinner).copy(addedAt = Instant.parse(addedAt)),
+                emptyList(),
+            ),
         )
 
     private fun set(at: String, period: UsePeriod?, vararg suited: MealId) =
-        UsePlanCommand.SetPlan(id, Instant.parse(at), warsaw, period, suited.toSet())
+        UsePlanCommand.SetPlan(
+            batchId = id,
+            addedAt = Instant.parse("2026-01-10T12:00:00Z"),
+            at = Instant.parse(at),
+            timeZone = warsaw,
+            choice = UseChoice(period, suited.toSet()),
+        )
 
     private fun plansAfter(vararg commands: UsePlanCommand): UsePlans =
         commands.fold(usePlanDecider.initialState) { plans, command ->

@@ -27,14 +27,8 @@ data class UsePlanForm(
     fun isComplete(mustChoosePeriod: Boolean): Boolean =
         period != null || customDays == null && !mustChoosePeriod
 
-    /** The choice for a purchase, or null when nothing was touched. */
-    fun choice(last: UseChoice?): UseChoice? =
-        if (this == UsePlanForm()) null
-        else
-            UseChoice(
-                period = period ?: last?.period ?: UsePeriod.OneMeal,
-                suitedMeals = suitedMeals ?: last?.suitedMeals.orEmpty(),
-            )
+    val choice: UseChoice
+        get() = UseChoice(period, suitedMeals)
 
     private companion object {
         /** Longer than any food lasts, and short enough to go through every meal quickly. */

@@ -16,11 +16,9 @@ class EatingHabitsTest {
     fun needsUsePeriod_moreThan2000KcalWithoutAChoice() {
         fun rice(grams: Double) = food("Rice", grams(grams), kilocaloriesPer100g = 100.0)
 
-        assertTrue(rice(2001.0).needsUsePeriod(remembered = null))
-        assertFalse(rice(2000.0).needsUsePeriod(remembered = null))
-        assertFalse(
-            rice(5000.0).needsUsePeriod(remembered = UseChoice(UsePeriod.OneMeal, emptySet()))
-        )
+        assertTrue(rice(2001.0).needsUsePeriod(remembered = UseChoice()))
+        assertFalse(rice(2000.0).needsUsePeriod(remembered = UseChoice()))
+        assertFalse(rice(5000.0).needsUsePeriod(remembered = UseChoice(UsePeriod.OneMeal)))
     }
 
     @Test

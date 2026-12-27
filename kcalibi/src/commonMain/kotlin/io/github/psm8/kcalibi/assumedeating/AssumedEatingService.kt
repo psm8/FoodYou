@@ -31,8 +31,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 
-/** @property choice null when the user chose nothing, so that the last choice is used again. */
-data class Purchase(val food: MeasuredFoodSnapshot, val choice: UseChoice? = null)
+/** @property choice what the user chose for it. The rest is taken from the last choice. */
+data class Purchase(val food: MeasuredFoodSnapshot, val choice: UseChoice = UseChoice())
 
 class AssumedEatingService(
     private val eventStore: EventStore,
@@ -44,59 +44,40 @@ class AssumedEatingService(
     /**
      * Adds foods to a stash like [StashService.addFoods] and assumes them eaten. The batches, their
      * use plans and the choices to remember are stored in one write: a batch left without a plan
-     * would never count as eaten.
+     * would never count as eaten. A choice applies to the same food further down the list, too.
      */
     suspend fun addFoods(purchases: List<Purchase>, stashId: StashId?, addedAt: Instant) =
         keepRunning {
-            val remember =
-                EatingHabitsCommand.Remember(
-                    purchases.mapNotNull { (food, choice) ->
-                        val id = food.id.tracked
-                        if (id == null || choice == null) null else id to choice
-                    }
-                )
-            val habits = loadHabits()
-            val habitsAfter = habits.decide(remember).fold(habits, EatingHabits::apply)
+            val habitsBefore =
+                purchases.runningFold(loadHabits()) { habits, (food, choice) ->
+                    habits.choosing(food.id, choice)
+                }
+            val choices =
+                purchases.zip(habitsBefore) { (food, choice), habits ->
+                    choice.or(habits.choiceFor(food.id))
+                }
 
             stashService.addFoods(purchases.map { it.food }, stashId, addedAt) { batches ->
-                val plans =
-                    batches.zip(purchases) { batch, (food, chosen) ->
-                        val choice = chosen ?: habitsAfter.choiceFor(food.id)
-                        setPlan(
-                            batch.id,
-                            addedAt,
-                            choice?.period,
-                            choice?.suitedMeals.orEmpty(),
-                        )
-                    }
-                plans + eatingHabitsDecider.forStream(HABITS_STREAM, remember)
+                batches.zip(choices) { batch, choice ->
+                    setPlan(batch.id, addedAt = addedAt, at = addedAt, choice)
+                } + remember(purchases.map { (food, choice) -> food.id to choice })
             }
         }
 
     /**
-     * Changes the use plan of a batch, or gives it its first one, and remembers the choice for the
-     * food. Without a [period], the plan keeps its last day.
+     * Changes the use plan of a batch, or gives it its first one, and remembers the [choice] for
+     * the food. What the user did not choose stays as it is, in the plan and in what is remembered.
+     * A first plan takes it from what is remembered.
+     *
+     * Does nothing when the batch was used up meanwhile, because no food is left to spread.
      */
-    suspend fun changeUsePlan(
-        id: BatchId,
-        period: UsePeriod?,
-        suitedMeals: Set<MealId>,
-        at: Instant,
-    ) = keepRunning {
+    suspend fun changeUsePlan(id: BatchId, choice: UseChoice, at: Instant) = keepRunning {
         val batch = stashService.observeBatches().first().find { it.id == id }
         if (batch != null) {
             val food = batch.snapshot.id
-            val choice =
-                UseChoice(
-                    period = period ?: loadHabits().choiceFor(food)?.period ?: UsePeriod.OneMeal,
-                    suitedMeals = suitedMeals,
-                )
-            val remember =
-                EatingHabitsCommand.Remember(listOfNotNull(food.tracked?.let { it to choice }))
-            store(
-                setPlan(id, at, period, suitedMeals),
-                eatingHabitsDecider.forStream(HABITS_STREAM, remember),
-            )
+            val hasPlan = eventStore.load<UsePlanEvent>(usePlanStream(id)).isNotEmpty()
+            val planned = if (hasPlan) choice else choice.or(loadHabits().choiceFor(food))
+            store(setPlan(id, batch.addedAt, at, planned), remember(listOf(food to choice)))
         }
     }
 
@@ -156,22 +137,14 @@ class AssumedEatingService(
                 .distinctUntilChanged()
         }
 
-    private fun setPlan(
-        id: BatchId,
-        at: Instant,
-        period: UsePeriod?,
-        suitedMeals: Set<MealId>,
-    ): StreamCommand =
+    private fun setPlan(id: BatchId, addedAt: Instant, at: Instant, choice: UseChoice) =
         usePlanDecider.forStream(
             usePlanStream(id),
-            UsePlanCommand.SetPlan(
-                id,
-                at,
-                TimeZone.currentSystemDefault(),
-                period,
-                suitedMeals,
-            ),
+            UsePlanCommand.SetPlan(id, addedAt, at, TimeZone.currentSystemDefault(), choice),
         )
+
+    private fun remember(choices: List<Pair<FoodSnapshotId, UseChoice>>) =
+        eatingHabitsDecider.forStream(HABITS_STREAM, EatingHabitsCommand.Remember(choices))
 
     private suspend fun store(vararg commands: StreamCommand) =
         handleTogether(

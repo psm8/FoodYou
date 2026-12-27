@@ -24,7 +24,7 @@ internal fun Meal.isOverAt(time: LocalTime): Boolean = lastSecond < time.toSecon
  * The meals a [plan] spreads food over, in order. On the day of purchase that includes the meal the
  * diary offers at that time, even if it has just ended, and the last suited one when all are over.
  */
-internal fun AssumedMeals.mealsOf(plan: UsePlan, isDayOfPurchase: Boolean): List<MealOnDay> {
+internal fun AssumedMeals.mealsOf(plan: UsePlan): List<MealOnDay> {
     val firstDay = plan.start.date
     val time = plan.start.time
     val current = mealPlan.mealAt(time)
@@ -32,7 +32,7 @@ internal fun AssumedMeals.mealsOf(plan: UsePlan, isDayOfPurchase: Boolean): List
 
     val coming = suited.filterNot { it.isOverAt(time) }
     val today =
-        if (isDayOfPurchase)
+        if (plan.isDayOfPurchase)
             suited.filter { it == current || it in coming }.ifEmpty { listOf(suited.last()) }
         else coming
 

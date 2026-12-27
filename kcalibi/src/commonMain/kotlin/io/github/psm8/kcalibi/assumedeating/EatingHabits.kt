@@ -10,8 +10,15 @@ import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlan
 import kotlinx.serialization.Serializable
 
-/** What the user chose for a purchase. Without [suitedMeals] every meal suits. */
-@Serializable data class UseChoice(val period: UsePeriod, val suitedMeals: Set<MealId>)
+/**
+ * What the user chose for a food. Null is not chosen, and with no [suitedMeals] every meal suits.
+ */
+@Serializable
+data class UseChoice(val period: UsePeriod? = null, val suitedMeals: Set<MealId>? = null) {
+    /** Takes what is not chosen here from the [earlier] choice. */
+    fun or(earlier: UseChoice) =
+        UseChoice(period ?: earlier.period, suitedMeals ?: earlier.suitedMeals)
+}
 
 /**
  * What the user chose once and later purchases use again: the last [useChoices] by food, and the
@@ -22,7 +29,14 @@ data class EatingHabits(
     val useChoices: Map<FoodSnapshotId.Tracked, UseChoice> = emptyMap(),
     val otherFoodMealId: MealId? = null,
 ) {
-    fun choiceFor(food: FoodSnapshotId): UseChoice? = useChoices[food.tracked]
+    fun choiceFor(food: FoodSnapshotId): UseChoice = useChoices[food.tracked] ?: UseChoice()
+
+    /** These habits after the user chose [choice] for the [food]. */
+    fun choosing(food: FoodSnapshotId, choice: UseChoice): EatingHabits {
+        val id = food.tracked
+        if (id == null || choice == UseChoice()) return this
+        return copy(useChoices = useChoices + (id to choice.or(choiceFor(id))))
+    }
 
     /** Null also when the chosen meal was deleted or no longer lasts all day. */
     fun otherFoodMealIn(mealPlan: MealPlan): Meal? =
@@ -42,15 +56,14 @@ internal val FoodSnapshotId.tracked: FoodSnapshotId.Tracked?
 private const val KILOCALORIES_WORTH_ASKING = 2000
 
 /** Whether the user has to say how long this purchase lasts. */
-fun MeasuredFoodSnapshot.needsUsePeriod(remembered: UseChoice?): Boolean {
+fun MeasuredFoodSnapshot.needsUsePeriod(remembered: UseChoice): Boolean {
     val energy = measuredNutritionFacts.energy.value ?: return false
-    return remembered == null && energy.kilocalories > KILOCALORIES_WORTH_ASKING
+    return remembered.period == null && energy.kilocalories > KILOCALORIES_WORTH_ASKING
 }
 
 sealed interface EatingHabitsCommand {
-    /** The last choice for the same food wins. */
-    data class Remember(val choices: List<Pair<FoodSnapshotId.Tracked, UseChoice>>) :
-        EatingHabitsCommand
+    /** Choices in the order they were made. */
+    data class Remember(val choices: List<Pair<FoodSnapshotId, UseChoice>>) : EatingHabitsCommand
 
     data class Forget(val food: FoodSnapshotId.Tracked) : EatingHabitsCommand
 
@@ -61,7 +74,8 @@ fun EatingHabits.decide(command: EatingHabitsCommand): List<EatingHabitsEvent> =
     when (command) {
         is EatingHabitsCommand.Remember ->
             command.choices
-                .toMap()
+                .fold(this) { habits, (food, choice) -> habits.choosing(food, choice) }
+                .useChoices
                 .filter { (food, choice) -> useChoices[food] != choice }
                 .map { (food, choice) -> UseChoiceRememberedEvent(food, choice) }
 

@@ -9,8 +9,7 @@ import io.github.psm8.kcalibi.assumedeating.UseChoice
 import io.github.psm8.kcalibi.assumedeating.UseChoiceForgottenEvent
 import io.github.psm8.kcalibi.assumedeating.UseChoiceRememberedEvent
 import io.github.psm8.kcalibi.assumedeating.UsePeriod
-import io.github.psm8.kcalibi.assumedeating.UsePlanChangedEvent
-import io.github.psm8.kcalibi.assumedeating.UsePlanCreatedEvent
+import io.github.psm8.kcalibi.assumedeating.UsePlanSetEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Clock
@@ -20,40 +19,38 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.json.Json
 
 /** Stored names can never change, so they are spelled out here. */
-class UsePlanEventMappingTest {
+class AssumedEatingEventMappingTest {
     private val batchId = BatchId(Uuid.parse("22222222-2222-2222-2222-222222222222"))
     private val meal = MealId(Uuid.parse("33333333-3333-3333-3333-333333333333"))
     private val start = LocalDateTime(2026, 1, 10, 17, 0)
     private val rice = FoodSnapshotId.OpenFoodFacts("123")
 
     @Test
-    fun usePlanCreated_keepsStoredFormat() {
+    fun usePlanSet_keepsStoredFormat() {
         assertStored(
             """
             {
-                "type": "kcalibi.use-plan-created",
-                "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
-                "start": "2026-01-10T17:00",
-                "suitedMeals": []
-            }
-            """,
-            UsePlanCreatedEvent(batchId, start, lastDay = null, suitedMeals = emptySet()),
-        )
-    }
-
-    @Test
-    fun usePlanChanged_keepsStoredFormat() {
-        assertStored(
-            """
-            {
-                "type": "kcalibi.use-plan-changed",
+                "type": "kcalibi.use-plan-set",
                 "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
                 "start": "2026-01-10T17:00",
                 "lastDay": "2026-04-09",
-                "suitedMeals": [{"value": "33333333-3333-3333-3333-333333333333"}]
+                "suitedMeals": [{"value": "33333333-3333-3333-3333-333333333333"}],
+                "isDayOfPurchase": true
             }
             """,
-            UsePlanChangedEvent(batchId, start, LocalDate(2026, 4, 9), setOf(meal)),
+            UsePlanSetEvent(batchId, start, LocalDate(2026, 4, 9), setOf(meal), true),
+        )
+        assertStored(
+            """
+            {
+                "type": "kcalibi.use-plan-set",
+                "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
+                "start": "2026-01-10T17:00",
+                "suitedMeals": [],
+                "isDayOfPurchase": false
+            }
+            """,
+            UsePlanSetEvent(batchId, start, lastDay = null, emptySet(), false),
         )
     }
 
@@ -79,6 +76,14 @@ class UsePlanEventMappingTest {
                     UseChoiceRememberedEvent(rice, UseChoice(period, setOf(meal))),
                 )
             }
+    }
+
+    @Test
+    fun useChoiceWithoutAPeriodOrMeals_leavesThemOut() {
+        assertStored(
+            """{"type": "kcalibi.use-choice-remembered", "food": $STORED_RICE, "choice": {}}""",
+            UseChoiceRememberedEvent(rice, UseChoice()),
+        )
     }
 
     @Test

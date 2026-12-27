@@ -11,7 +11,6 @@ import kotlin.test.assertTrue
 
 class UsePlanFormTest {
     private val breakfast = MealId()
-    private val threeMonths = UseChoice(UsePeriod.Months(3), setOf(breakfast))
 
     @Test
     fun customDays_areUsedOnlyWhenTheNumberIsPossible() {
@@ -33,16 +32,15 @@ class UsePlanFormTest {
     }
 
     @Test
-    fun choice_takesWhatWasNotTouchedFromTheLastOne() {
-        // Nothing to remember when the user chose nothing.
-        assertNull(UsePlanForm().choice(threeMonths))
+    fun choice_hasOnlyWhatWasTouched() {
+        assertEquals(UseChoice(), UsePlanForm().choice)
         assertEquals(
-            UseChoice(UsePeriod.Days(3), setOf(breakfast)),
-            UsePlanForm().withPeriod(UsePeriod.Days(3)).choice(threeMonths),
+            UseChoice(UsePeriod.Days(3)),
+            UsePlanForm().withPeriod(UsePeriod.Days(3)).choice,
         )
         assertEquals(
-            UseChoice(UsePeriod.Months(3), emptySet()),
-            UsePlanForm(suitedMeals = emptySet()).choice(threeMonths),
+            UseChoice(suitedMeals = setOf(breakfast)),
+            UsePlanForm(suitedMeals = setOf(breakfast)).choice,
         )
     }
 }

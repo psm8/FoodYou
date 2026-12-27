@@ -17,7 +17,7 @@ import kotlinx.serialization.Serializable
  * A food that was chosen but is not saved yet.
  *
  * @property readyWeight what a whole recipe weighs once cooked, null for any other food.
- * @property useChoice how long it lasts and which meals it suits, null when the user chose nothing.
+ * @property useChoice how long it lasts and which meals it suits, as far as the user chose.
  */
 @Serializable
 data class FoodToAdd(
@@ -25,7 +25,7 @@ data class FoodToAdd(
     val isLiquid: Boolean,
     // Adding food to a stash keeps this class in saved state, which can be older than these fields.
     val readyWeight: Weight? = null,
-    val useChoice: UseChoice? = null,
+    val useChoice: UseChoice = UseChoice(),
 )
 
 /**

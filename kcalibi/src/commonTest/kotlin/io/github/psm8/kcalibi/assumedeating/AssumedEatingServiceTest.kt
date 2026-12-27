@@ -20,6 +20,7 @@ import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeDeletedEvent
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -72,7 +73,7 @@ class AssumedEatingServiceTest {
         fixture.add(pancakes, addedAt = mondayAt17)
 
         assertEquals(
-            listOf(StashCreatedEvent::class, BatchAddedEvent::class, UsePlanCreatedEvent::class),
+            listOf(StashCreatedEvent::class, BatchAddedEvent::class, UsePlanSetEvent::class),
             eventStore.writes.single().map { it::class },
         )
     }
@@ -137,7 +138,7 @@ class AssumedEatingServiceTest {
         val (old, changed, other, again) = service.observeUsePlans().first().values.toList()
         assertEquals(LocalDate(2026, 4, 4), old.lastDay)
         assertEquals(setOf(breakfast.id), changed.suitedMeals)
-        assertEquals(UsePlan(changed.start), other)
+        assertEquals(null to emptySet<MealId>(), other.lastDay to other.suitedMeals)
         assertEquals(changed, again)
     }
 
@@ -157,6 +158,116 @@ class AssumedEatingServiceTest {
             listOf(LocalDate(2026, 4, 4), LocalDate(2026, 1, 6), LocalDate(2026, 4, 4)),
             service.observeUsePlans().first().values.map { it.lastDay },
         )
+    }
+
+    @Test
+    fun laterChoiceInTheSameList_leavesEarlierFoodsAsShown() = runEatingTest {
+        add(Purchase(rice, threeMonths))
+
+        add(
+            Purchase(rice),
+            Purchase(rice, UseChoice(UsePeriod.OneMeal, emptySet())),
+            Purchase(rice),
+        )
+
+        assertEquals(
+            listOf(LocalDate(2026, 4, 4), LocalDate(2026, 4, 4), null, null),
+            service.observeUsePlans().first().values.map { it.lastDay },
+        )
+    }
+
+    @Test
+    fun oldFoodGetsAPlanAfterItsMealToday_startsTomorrow() = runEatingTest {
+        val cereal = food("Cereal", grams(600.0))
+        stashService.addFoods(listOf(cereal), stashId = null, addedAt = mondayAt17 - 60.days)
+
+        service.changeUsePlan(
+            onlyBatch(),
+            UseChoice(UsePeriod.Days(7), setOf(breakfast.id)),
+            mondayAt17 + 3.hours,
+        )
+
+        assertEquals(emptyList(), portions())
+        assertEquals(100.0, portions(date = LocalDate(2026, 1, 6)).single().food.grams, 0.01)
+    }
+
+    @Test
+    fun oneMonthExtendedToThree_keepsPastDaysAndCountsLessOnComingOnes() = runEatingTest {
+        val forDinner = UseChoice(UsePeriod.Months(1), setOf(dinner.id))
+        add(Purchase(food("Rice", grams(3100.0)), forDinner))
+        suspend fun gramsOn(date: LocalDate) = portions(date = date).single().food.grams
+        val lastPastDay = LocalDate(2026, 1, 14)
+
+        service.changeUsePlan(
+            onlyBatch(),
+            UseChoice(UsePeriod.Months(3), setOf(dinner.id)),
+            mondayAt17 + 10.days,
+        )
+
+        // 10 of 31 dinners are over, and 2100 g is left for the 90 from January 15 to April 14.
+        assertEquals(100.0, gramsOn(monday), 0.01)
+        assertEquals(100.0, gramsOn(lastPastDay), 0.01)
+        assertEquals(2100.0 / 90, gramsOn(LocalDate(2026, 1, 15)), 0.01)
+        assertEquals(2100.0 / 90, gramsOn(LocalDate(2026, 4, 14)), 0.01)
+        assertEquals(emptyList(), portions(date = LocalDate(2026, 4, 15)))
+    }
+
+    @Test
+    fun nothingTouchedOnAnOlderBatch_keepsPlanAndRememberedChoice() = runEatingTest {
+        val oneBreakfast = UseChoice(UsePeriod.OneMeal, setOf(breakfast.id))
+        add(Purchase(rice, oneBreakfast))
+        val older = onlyBatch()
+        val forDinner = threeMonths.copy(suitedMeals = setOf(dinner.id))
+        add(Purchase(rice, forDinner))
+        val before = service.observeUsePlans().first()
+
+        service.changeUsePlan(older, UseChoice(), mondayAt17 + 1.days)
+
+        assertEquals(before, service.observeUsePlans().first())
+        assertEquals(forDinner, service.observeHabits().first().choiceFor(rice.id))
+    }
+
+    @Test
+    fun onlyPeriodChanged_keepsTheMealsOfTheBatchAndTheRememberedOnes() = runEatingTest {
+        add(Purchase(rice, UseChoice(UsePeriod.OneMeal, setOf(breakfast.id))))
+        val older = onlyBatch()
+        add(Purchase(rice, UseChoice(suitedMeals = setOf(dinner.id))))
+
+        service.changeUsePlan(older, UseChoice(UsePeriod.Days(3)), mondayAt17 + 1.days)
+
+        assertEquals(
+            setOf(breakfast.id),
+            service.observeUsePlans().first().getValue(older).suitedMeals,
+        )
+        assertEquals(
+            UseChoice(UsePeriod.Days(3), setOf(dinner.id)),
+            service.observeHabits().first().choiceFor(rice.id),
+        )
+    }
+
+    @Test
+    fun oldFoodWithARememberedChoice_getsThatOneWhenNothingIsTouched() = runEatingTest {
+        stashService.addFoods(listOf(rice), stashId = null, addedAt = mondayAt17 - 60.days)
+        val old = onlyBatch()
+        add(Purchase(rice, UseChoice(UsePeriod.Days(3), setOf(dinner.id))))
+
+        service.changeUsePlan(old, UseChoice(), mondayAt17)
+
+        val plan = service.observeUsePlans().first().getValue(old)
+        assertEquals(
+            LocalDate(2026, 1, 7) to setOf(dinner.id),
+            plan.lastDay to plan.suitedMeals,
+        )
+    }
+
+    @Test
+    fun onlyMealsChosenForLittleRice_stillAsksAbout5Kilograms() = runEatingTest {
+        add(Purchase(food("Rice", grams(100.0)), UseChoice(suitedMeals = setOf(dinner.id))))
+
+        val remembered = service.observeHabits().first().choiceFor(rice.id)
+
+        assertTrue(food("Rice", grams(5000.0)).needsUsePeriod(remembered))
+        assertEquals(dinner.id, portions().single().mealId)
     }
 
     @Test
@@ -194,7 +305,11 @@ class AssumedEatingServiceTest {
         stashService.addFoods(listOf(rice), stashId = null, addedAt = mondayAt17 - 60.days)
         assertEquals(emptyList(), portions())
 
-        service.changeUsePlan(onlyBatch(), UsePeriod.Days(3), setOf(dinner.id), mondayAt17)
+        service.changeUsePlan(
+            onlyBatch(),
+            UseChoice(UsePeriod.Days(3), setOf(dinner.id)),
+            mondayAt17,
+        )
 
         assertEquals(listOf(1000.0), portions().map { it.food.grams })
         assertEquals(
@@ -211,8 +326,7 @@ class AssumedEatingServiceTest {
 
         service.changeUsePlan(
             onlyBatch(),
-            UsePeriod.Days(10),
-            setOf(dinner.id),
+            UseChoice(UsePeriod.Days(10), setOf(dinner.id)),
             mondayAt17 + 1.days,
         )
 
@@ -224,7 +338,11 @@ class AssumedEatingServiceTest {
     fun suitedMealsChangedWithoutAPeriod_keepsTheRememberedPeriod() = runEatingTest {
         add(Purchase(rice, threeMonths))
 
-        service.changeUsePlan(onlyBatch(), period = null, setOf(lunch.id), mondayAt17 + 1.days)
+        service.changeUsePlan(
+            onlyBatch(),
+            UseChoice(suitedMeals = setOf(lunch.id)),
+            mondayAt17 + 1.days,
+        )
 
         assertEquals(
             LocalDate(2026, 4, 4),
@@ -247,7 +365,11 @@ class AssumedEatingServiceTest {
             }
         }
 
-        service.changeUsePlan(onlyBatch(), UsePeriod.OneMeal, setOf(lunch.id), mondayAt17)
+        service.changeUsePlan(
+            onlyBatch(),
+            UseChoice(UsePeriod.OneMeal, setOf(lunch.id)),
+            mondayAt17,
+        )
 
         assertEquals(listOf(listOf(dinner.id), listOf(lunch.id)), meals)
     }

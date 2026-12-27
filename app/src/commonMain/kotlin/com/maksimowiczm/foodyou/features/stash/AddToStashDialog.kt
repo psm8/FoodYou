@@ -8,13 +8,9 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
 import com.maksimowiczm.foodyou.shared.ui.extension.LaunchedCollectWithLifecycle
-import com.maksimowiczm.foodyou.shared.ui.saveable.jsonSaver
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.assumedeating.Purchase
-import io.github.psm8.kcalibi.assumedeating.needsUsePeriod
-import io.github.psm8.kcalibi.features.assumedeating.PurchaseUsePlanInput
-import io.github.psm8.kcalibi.features.assumedeating.UsePlanForm
-import io.github.psm8.kcalibi.features.assumedeating.UsePlanViewModel
+import io.github.psm8.kcalibi.features.assumedeating.rememberPurchaseUsePlan
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -33,10 +29,7 @@ internal fun AddToStashDialog(
     LaunchedCollectWithLifecycle(viewModel.addedUiEvent) { onAdded() }
 
     val stashes = viewModel.stashes.collectAsStateWithLifecycle().value ?: return
-    val usePlanViewModel: UsePlanViewModel = koinViewModel()
-    val usePlanState = usePlanViewModel.uiState.collectAsStateWithLifecycle().value ?: return
-    val lastChoice = usePlanState.habits.choiceFor(food.id)
-    var usePlanForm by rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf(UsePlanForm()) }
+    val usePlan = rememberPurchaseUsePlan { it.choiceFor(food.id) } ?: return
 
     var chosenStashId by rememberSaveable { mutableStateOf<String?>(null) }
     val stashId = stashes.selectedOrFirst(chosenStashId)
@@ -56,25 +49,17 @@ internal fun AddToStashDialog(
         onConfirm = {
             if (!isSaving) {
                 isSaving = true
-                viewModel.add(Purchase(it, usePlanForm.choice(lastChoice)), stashId)
+                viewModel.add(Purchase(it, usePlan.choice), stashId)
             }
         },
-        canConfirm = {
-            usePlanForm.isComplete(mustChoosePeriod = it.needsUsePeriod(lastChoice))
-        },
+        canConfirm = usePlan::isCompleteFor,
         moreInput = { measured ->
             StashPicker(
                 stashes = stashes,
                 selectedId = stashId,
                 onSelect = { chosenStashId = it.value.toString() },
             )
-            PurchaseUsePlanInput(
-                food = measured,
-                last = lastChoice,
-                state = usePlanState,
-                form = usePlanForm,
-                onChange = { usePlanForm = it },
-            )
+            usePlan.Input(measured)
         },
     )
 }

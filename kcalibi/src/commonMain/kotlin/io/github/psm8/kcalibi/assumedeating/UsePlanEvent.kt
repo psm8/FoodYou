@@ -11,20 +11,13 @@ import kotlinx.serialization.Serializable
 /** Stored under a fixed name, so that the classes can be renamed and moved. See ADR-0003. */
 @Serializable sealed interface UsePlanEvent : DomainEvent
 
+/** [lastDay] is null for one meal. */
 @Serializable
-@SerialName("kcalibi.use-plan-created")
-data class UsePlanCreatedEvent(
+@SerialName("kcalibi.use-plan-set")
+data class UsePlanSetEvent(
     val batchId: BatchId,
     val start: LocalDateTime,
     val lastDay: LocalDate?,
     val suitedMeals: Set<MealId>,
-) : UsePlanEvent
-
-@Serializable
-@SerialName("kcalibi.use-plan-changed")
-data class UsePlanChangedEvent(
-    val batchId: BatchId,
-    val start: LocalDateTime,
-    val lastDay: LocalDate?,
-    val suitedMeals: Set<MealId>,
+    val isDayOfPurchase: Boolean,
 ) : UsePlanEvent

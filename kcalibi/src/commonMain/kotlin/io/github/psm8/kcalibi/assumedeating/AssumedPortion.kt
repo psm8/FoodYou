@@ -56,7 +56,7 @@ private data class MealShare(val meal: MealOnDay, val share: Double)
 private fun shares(usePlans: UsePlans, meals: AssumedMeals): List<MealShare> = buildList {
     var remaining = 1.0
     usePlans.forEachIndexed { index, plan ->
-        val planned = meals.mealsOf(plan, isDayOfPurchase = index == 0)
+        val planned = meals.mealsOf(plan)
         val changedAt = usePlans.getOrNull(index + 1)?.start
         val counted =
             if (changedAt == null) planned

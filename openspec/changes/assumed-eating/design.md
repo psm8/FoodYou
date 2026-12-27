@@ -16,7 +16,7 @@ The stash already stores purchases as batches, and diary entries take food from 
 - More left than expected is a correction upwards. Entries already logged stay, so the total can be too high but never too low.
 - When the app opens, and when the day changes while it is open, portions older than 7 days are logged as entries. Running this twice creates no second entry.
 - A meal has ended when its time window is over. An all-day meal ends at midnight. Outside all time windows the nearest meal counts as the current one, as in the diary today.
-- The last use plan is remembered for each food. Deleting a food or a meal removes it from there. A plan change counts as a choice too, but without a new period the remembered one stays, because the end date of a batch does not say how long the next purchase lasts. A plan whose suited meals are all deleted suits every meal.
+- The last use plan is remembered for each food. Deleting a food or a meal removes it from there. A plan change counts as a choice too. Only what the user touched is remembered, so choosing just the meals of a food does not answer how long it lasts. A plan whose suited meals are all deleted suits every meal.
 - The all-day meal chosen for food without suited meals applies to all such food at once, as changed meal times do. When it is deleted or no longer lasts all day, the time of day decides again.
 - Assumed portions belong to the first profile. Several people eating from one stash is not supported yet.
 - One query gives the logged and assumed food of a day. Home, the diary and the goal use it.

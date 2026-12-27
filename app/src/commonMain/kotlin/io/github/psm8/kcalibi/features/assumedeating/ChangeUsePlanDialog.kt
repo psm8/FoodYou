@@ -37,27 +37,23 @@ fun ChangeUsePlanDialog(batch: Batch, usePlan: UsePlan?, onDismissRequest: () ->
     // A plan with a last day keeps it unless a new period is chosen, so none is preselected.
     val lastPeriod =
         when {
-            usePlan == null -> last?.period
+            usePlan == null -> last.period
             lastDay == null -> UsePeriod.OneMeal
             else -> null
         }
-    val lastSuitedMeals =
-        (if (usePlan == null) last?.suitedMeals else usePlan.suitedMeals).orEmpty()
+    val lastSuitedMeals = (if (usePlan == null) last.suitedMeals else usePlan.suitedMeals).orEmpty()
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = {
             FilledTonalButton(
                 onClick = {
-                    viewModel.changeUsePlan(
-                        batch.id,
-                        form.period ?: lastPeriod,
-                        form.suitedMeals ?: lastSuitedMeals,
-                    )
+                    viewModel.changeUsePlan(batch.id, form.choice)
                     onDismissRequest()
                 },
                 shapes = ButtonDefaults.shapes(),
-                enabled = form.isComplete(mustChoosePeriod = usePlan == null && last == null),
+                enabled =
+                    form.isComplete(mustChoosePeriod = usePlan == null && last.period == null),
             ) {
                 Text(stringResource(Res.string.action_save))
             }

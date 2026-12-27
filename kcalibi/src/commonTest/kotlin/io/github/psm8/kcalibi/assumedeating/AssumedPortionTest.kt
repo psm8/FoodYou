@@ -22,6 +22,7 @@ import kotlin.random.nextInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
@@ -229,7 +230,7 @@ class AssumedPortionTest {
     @Test
     fun planChangedOnTheThirdDay_keepsEndedMealsAndSpreadsTheRest() {
         val week = plan("2026-01-10T10:00", UsePeriod.Days(7), dinner)
-        val changed = plan("2026-01-12T17:00", UsePeriod.Days(10), dinner)
+        val changed = laterPlan("2026-01-12T17:00", UsePeriod.Days(10), dinner)
 
         assertEquals(
             List(2) { Triple(LocalDate(2026, 1, 10 + it), dinner.id, 100) } +
@@ -241,7 +242,7 @@ class AssumedPortionTest {
     @Test
     fun planChangedAfterTheLastMealOfTheDay_startsTomorrow() {
         val week = plan("2026-01-10T10:00", UsePeriod.Days(7), dinner)
-        val changed = plan("2026-01-12T20:00", UsePeriod.OneMeal, breakfast, dinner)
+        val changed = laterPlan("2026-01-12T20:00", UsePeriod.OneMeal, breakfast, dinner)
 
         assertEquals(
             List(3) { Triple(LocalDate(2026, 1, 10 + it), dinner.id, 100) } +
@@ -253,7 +254,7 @@ class AssumedPortionTest {
     @Test
     fun planChangedAfterEverythingWasCounted_changesNothing() {
         val oneMeal = plan("2026-01-10T17:00", UsePeriod.OneMeal)
-        val changed = plan("2026-01-11T17:00", UsePeriod.Days(7))
+        val changed = laterPlan("2026-01-11T17:00", UsePeriod.Days(7))
 
         assertEquals(
             listOf(Triple(LocalDate(2026, 1, 10), dinner.id, 300)),
@@ -264,7 +265,7 @@ class AssumedPortionTest {
     @Test
     fun planChangedAfterMidnight_keepsTheMealThatRunsPastIt() {
         val twoDays = plan("2026-01-10T17:00", UsePeriod.Days(2), nightSnack)
-        val changed = plan("2026-01-11T01:00", UsePeriod.Days(3), nightSnack)
+        val changed = laterPlan("2026-01-11T01:00", UsePeriod.Days(3), nightSnack)
 
         assertEquals(
             listOf(10 to 150, 11 to 50, 12 to 50, 13 to 50),
@@ -298,8 +299,16 @@ class AssumedPortionTest {
 
     private fun plan(start: String, period: UsePeriod, vararg suited: Meal): UsePlan {
         val time = LocalDateTime.parse(start)
-        return UsePlan(time, period.lastDayFrom(time.date), suited.map { it.id }.toSet())
+        return UsePlan(
+            time,
+            period.lastDayFrom(time.date),
+            suited.map { it.id }.toSet(),
+            isDayOfPurchase = true,
+        )
     }
+
+    private fun laterPlan(start: String, period: UsePeriod, vararg suited: Meal) =
+        plan(start, period, *suited).copy(isDayOfPurchase = false)
 
     private fun List<AssumedPortion>.rounded() = map {
         Triple(it.date, it.mealId, it.food.grams.roundToInt())
@@ -311,7 +320,7 @@ class AssumedPortionTest {
     }
 
     private fun portions(batch: Batch, start: LocalDateTime) =
-        portions(batch, listOf(UsePlan(start)))
+        portions(batch, listOf(UsePlan(start, null, emptySet(), isDayOfPurchase = true)))
 
     private fun portions(batch: Batch, usePlans: UsePlans, meals: AssumedMeals = this.meals) =
         assumedPortions(batch, usePlans, meals, LocalDate(2026, 1, 1)..LocalDate(2028, 1, 1))
@@ -338,13 +347,21 @@ class AssumedPortionTest {
     private fun Random.usePlans(meals: AssumedMeals): UsePlans {
         val batchId = BatchId()
         var at = dateTime().toInstant(TimeZone.UTC)
+        val addedAt = if (nextBoolean()) at else at - 60.days
         var plans: UsePlans = emptyList()
         repeat(nextInt(1..4)) {
             val suited = meals.mealPlan.meals.filter { nextBoolean() }.map { it.id }.toSet()
             val period =
                 listOf(null, UsePeriod.OneMeal, UsePeriod.Days(nextInt(1..60)), UsePeriod.Months(3))
                     .random(this)
-            val command = UsePlanCommand.SetPlan(batchId, at, TimeZone.UTC, period, suited)
+            val command =
+                UsePlanCommand.SetPlan(
+                    batchId,
+                    addedAt,
+                    at,
+                    TimeZone.UTC,
+                    UseChoice(period, suited),
+                )
             plans = plans.decide(command).fold(plans, UsePlans::apply)
             // Sometimes back in time, as after travelling west.
             at += nextInt(-10..24 * 20).hours

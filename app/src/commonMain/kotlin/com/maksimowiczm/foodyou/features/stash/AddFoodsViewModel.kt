@@ -12,6 +12,7 @@ import com.maksimowiczm.foodyou.common.getOrNull
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.assumedeating.EatingHabits
 import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.UseChoice
 import kotlin.time.Clock
@@ -108,17 +109,29 @@ internal class AddFoodsViewModel(
     }
 
     /**
-     * Puts the open food into the foods to add with the amount in [snapshot]. Without a new
-     * [useChoice] it keeps the one it has.
+     * Puts the open food into the foods to add with the amount in [snapshot]. What [useChoice]
+     * leaves open stays as it was chosen before.
      */
-    fun confirm(snapshot: MeasuredFoodSnapshot, useChoice: UseChoice?) {
+    fun confirm(snapshot: MeasuredFoodSnapshot, useChoice: UseChoice) {
         val (index, food) = openFood.value ?: return
-        val confirmed = food.copy(snapshot = snapshot, useChoice = useChoice ?: food.useChoice)
+        val confirmed = food.copy(snapshot = snapshot, useChoice = useChoice.or(food.useChoice))
         foods.update {
             if (index == null) it + confirmed
             else it.toMutableList().apply { this[index] = confirmed }
         }
         close()
+    }
+
+    /**
+     * What applies to the [open] food so far: its own choice, then those of the foods before it.
+     */
+    fun lastChoice(open: OpenFood, habits: EatingHabits): UseChoice {
+        val foodsBefore = foods.value.take(open.index ?: foods.value.size)
+        val habitsBefore =
+            foodsBefore.fold(habits) { earlier, food ->
+                earlier.choosing(food.snapshot.id, food.useChoice)
+            }
+        return open.food.useChoice.or(habitsBefore.choiceFor(open.food.snapshot.id))
     }
 
     fun remove(index: Int) = foods.update { it.filterIndexed { i, _ -> i != index } }
