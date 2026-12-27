@@ -161,9 +161,12 @@ class AssumedFoodOnScreensTest {
             homeDao.entries.value = listOf(loggedToday(first, salad(1200)))
             addAssumed(salad(1300))
 
-            val card = home(first).goalCard(EnergyUnit.Kilocalories)
+            val card = home(first).goalCard()
 
-            assertEquals(GoalCardUiState(total = 2500, assumed = 1300, goal = 2000), card)
+            assertEquals(
+                GoalCardUiState(total = 2500, assumed = 1300, goal = 2000, hasGoalToday = true),
+                card,
+            )
             assertEquals(-500, card.left)
         }
 
@@ -187,7 +190,7 @@ class AssumedFoodOnScreensTest {
             diaryFoods.map { it.measuredNutritionFacts }.sum().energy.value?.kilocalories,
         )
         assertEquals(listOf(2300.0, 200.0), home.meals.map { it.kilocalories })
-        assertEquals(2500, home.goalCard(EnergyUnit.Kilocalories).total)
+        assertEquals(2500, home.goalCard().total)
     }
 
     @Test
@@ -199,12 +202,13 @@ class AssumedFoodOnScreensTest {
         dailyGoalService.setGoal(first.id, 2000.kilocalories, now)
         homeDao.entries.value = listOf(today, loggedToday(first, salad(500)).copy(date = yesterday))
 
-        fun card(total: Int, goal: Int?) = GoalCardUiState(total, assumed = 0, goal)
-        assertEquals(card(100, 2000), home(first).goalCard(EnergyUnit.Kilocalories))
-        assertEquals(card(500, 2200), home(first, yesterday).goalCard(EnergyUnit.Kilocalories))
+        fun card(total: Int, goal: Int?) =
+            GoalCardUiState(total, assumed = 0, goal, hasGoalToday = true)
+        assertEquals(card(100, 2000), home(first).goalCard())
+        assertEquals(card(500, 2200), home(first, yesterday).goalCard())
         assertEquals(
             card(0, null),
-            home(first, yesterday.minus(1, DateTimeUnit.DAY)).goalCard(EnergyUnit.Kilocalories),
+            home(first, yesterday.minus(1, DateTimeUnit.DAY)).goalCard(),
         )
     }
 
@@ -213,7 +217,7 @@ class AssumedFoodOnScreensTest {
         dailyGoalService.setGoal(first.id, 2000.kilocalories, Clock.System.now())
         dailyGoalService.setGoal(second.id, 1800.kilocalories, Clock.System.now())
 
-        assertEquals(1800, home(second).goalCard(EnergyUnit.Kilocalories).goal)
+        assertEquals(1800, home(second).goalCard().goal)
     }
 
     @Test
@@ -298,6 +302,8 @@ class AssumedFoodOnScreensTest {
         viewModel.viewModelScope.cancel()
         return state
     }
+
+    private fun HomeUiState.goalCard() = goalCard(EnergyUnit.Kilocalories, Clock.System.now())
 
     private suspend fun mealOnHome(profile: Profile): HomeMealState = home(profile).meals.single()
 

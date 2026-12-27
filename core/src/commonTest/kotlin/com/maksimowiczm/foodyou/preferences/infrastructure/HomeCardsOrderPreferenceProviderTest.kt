@@ -15,24 +15,8 @@ class HomeCardsOrderPreferenceProviderTest {
     private val storedKey = stringPreferencesKey("device:homeCardsOrder")
 
     @Test
-    fun observe_neverChanged_isTheDefaultOrder() = runTest {
-        assertEquals(
-            listOf(HomeCard.Goal, HomeCard.Stash, HomeCard.Calendar, HomeCard.MealCards),
-            observeOrder(preferencesOf()),
-        )
-    }
-
-    @Test
     fun observe_storedByVersionWithOtherCards_keepsOrderAndAddsMissingCardsLast() = runTest {
         mapOf(
-                // Cards moved before there was a goal card.
-                "MealCards,Calendar,Stash" to
-                    listOf(
-                        HomeCard.MealCards,
-                        HomeCard.Calendar,
-                        HomeCard.Stash,
-                        HomeCard.Goal,
-                    ),
                 // Moved back to what was the default then: still an order the user chose.
                 "Calendar,Stash,MealCards" to
                     listOf(

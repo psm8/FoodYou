@@ -6,10 +6,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -17,24 +15,25 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.maksimowiczm.foodyou.common.domain.EnergyUnit
 import com.maksimowiczm.foodyou.features.home.ui.HomeUiState
 import com.maksimowiczm.foodyou.shared.ui.utility.EnergyFormatter.stringResource
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalEnergyUnit
 import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.features.assumedeating.AssumedLabel
+import io.github.psm8.kcalibi.features.assumedeating.LabelWithIcon
 import kotlin.math.absoluteValue
 import kotlin.time.Clock
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -47,7 +46,7 @@ fun GoalCard(home: HomeUiState, contentPadding: PaddingValues, modifier: Modifie
     var isDialogOpen by rememberSaveable { mutableStateOf(false) }
 
     GoalCard(
-        state = remember(home, unit) { home.goalCard(unit) },
+        state = remember(home, unit) { home.goalCard(unit, Clock.System.now()) },
         unit = unit,
         onChangeGoal = { isDialogOpen = true },
         modifier = modifier.padding(contentPadding),
@@ -55,9 +54,8 @@ fun GoalCard(home: HomeUiState, contentPadding: PaddingValues, modifier: Modifie
 
     if (isDialogOpen) {
         val viewModel: DailyGoalViewModel = koinViewModel()
-        val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
         DailyGoalDialog(
-            goal = home.dailyGoals.goalOn(today),
+            goal = home.dailyGoals.goalAt(Clock.System.now()),
             onDismissRequest = { isDialogOpen = false },
             onSet = {
                 viewModel.setGoal(profileId, it)
@@ -93,7 +91,7 @@ private fun GoalCard(
                     modifier = Modifier.weight(1f).padding(vertical = 8.dp),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                if (state.goal != null)
+                if (state.hasGoalToday)
                     IconButton(onClick = onChangeGoal, shapes = IconButtonDefaults.shapes()) {
                         Icon(
                             imageVector = Icons.Outlined.Edit,
@@ -117,15 +115,16 @@ private fun GoalCard(
             )
             state.left?.let { CaloriesLeft(it, unit) }
             if (state.assumed != 0)
-                LabelWithIcon(
-                    icon = Icons.Outlined.HourglassEmpty,
-                    text =
-                        stringResource(
-                            Res.string.neutral_including_assumed,
-                            "${state.assumed.orDash()} ${unit.stringResource()}",
-                        ),
-                )
-            if (state.goal == null)
+                ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+                    AssumedLabel(
+                        text =
+                            stringResource(
+                                Res.string.neutral_including_assumed,
+                                "${state.assumed.orDash()} ${unit.stringResource()}",
+                            )
+                    )
+                }
+            if (!state.hasGoalToday)
                 FilledTonalButton(onClick = onChangeGoal, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.action_set_daily_goal))
                 }
@@ -137,7 +136,10 @@ private fun GoalCard(
 private fun CaloriesLeft(left: Int, unit: EnergyUnit) {
     val amount = left.absoluteValue
     if (left < 0)
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.error) {
+        CompositionLocalProvider(
+            LocalContentColor provides MaterialTheme.colorScheme.error,
+            LocalTextStyle provides MaterialTheme.typography.bodyMedium,
+        ) {
             LabelWithIcon(
                 icon = Icons.Outlined.Warning,
                 text =
@@ -164,17 +166,6 @@ private fun CaloriesLeft(left: Int, unit: EnergyUnit) {
                 ),
             style = MaterialTheme.typography.bodyMedium,
         )
-}
-
-@Composable
-private fun LabelWithIcon(icon: ImageVector, text: String) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, Modifier.size(16.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium)
-    }
 }
 
 @Composable

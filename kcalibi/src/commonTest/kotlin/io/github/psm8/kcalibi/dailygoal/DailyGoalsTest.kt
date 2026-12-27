@@ -30,20 +30,12 @@ class DailyGoalsTest {
     }
 
     @Test
-    fun removedToday_onlyEarlierDaysHaveAGoal() {
-        val goals = goalsAfter(set(2200, day(5)), DailyGoalCommand.Remove(day(10)))
-
-        assertEquals(2200.kilocalories, goals.goalOn(day(9)))
-        assertNull(goals.goalOn(day(10)))
-        assertNull(goals.goalOn(day(11)))
-    }
-
-    @Test
-    fun setAgain2DaysAfterBeingRemoved_theDaysBetweenHaveNone() {
+    fun removedAndSetAgain2DaysLater_onlyTheDaysBetweenHaveNone() {
         val goals =
             goalsAfter(set(2200, day(5)), DailyGoalCommand.Remove(day(10)), set(2000, day(12)))
 
         assertEquals(2200.kilocalories, goals.goalOn(day(9)))
+        assertNull(goals.goalOn(day(10)))
         assertNull(goals.goalOn(day(11)))
         assertEquals(2000.kilocalories, goals.goalOn(day(12)))
     }

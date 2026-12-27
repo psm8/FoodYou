@@ -14,9 +14,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 
 /** Every profile has its own daily goal, because Home shows the day of one profile. */
 class DailyGoalService(private val eventStore: EventStore, eventNotifier: EventNotifier) {
@@ -25,11 +22,11 @@ class DailyGoalService(private val eventStore: EventStore, eventNotifier: EventN
 
     /** Sets or changes the goal from the day of [at] on. Earlier days keep theirs. */
     suspend fun setGoal(profileId: ProfileId, goal: Energy, at: Instant) =
-        handle(profileId, DailyGoalCommand.Set(goal, today = at.toLocalDate()))
+        handle(profileId, DailyGoalCommand.Set(goal, today = at.localDate))
 
     /** Leaves the day of [at] and later ones without a goal. Earlier days keep theirs. */
     suspend fun removeGoal(profileId: ProfileId, at: Instant) =
-        handle(profileId, DailyGoalCommand.Remove(today = at.toLocalDate()))
+        handle(profileId, DailyGoalCommand.Remove(today = at.localDate))
 
     fun observeGoals(profileId: ProfileId): Flow<DailyGoals> =
         eventStore
@@ -42,9 +39,6 @@ class DailyGoalService(private val eventStore: EventStore, eventNotifier: EventN
         withContext(NonCancellable) {
             val _ = commandHandler(stream(profileId), command)
         }
-
-    private fun Instant.toLocalDate(): LocalDate =
-        toLocalDateTime(TimeZone.currentSystemDefault()).date
 
     private fun stream(profileId: ProfileId) = "DailyGoal-${profileId.value}"
 }

@@ -22,8 +22,6 @@ import io.github.psm8.kcalibi.assumedeating.UseChoice
 import io.github.psm8.kcalibi.assumedeating.defaultUsePeriod
 import io.github.psm8.kcalibi.assumedeating.needsUsePeriod
 import kotlin.time.Clock
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -42,11 +40,9 @@ internal class PurchaseUsePlan(
     fun isCompleteFor(food: MeasuredFoodSnapshot): Boolean =
         form.isComplete(mustChoosePeriod = food.mustChoosePeriod())
 
-    private fun MeasuredFoodSnapshot.mustChoosePeriod(): Boolean {
-        // Read each time, because food is added on the day the user confirms.
-        val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-        return needsUsePeriod(last, state.dailyGoals.goalOn(today))
-    }
+    // Reads the clock each time, because food is added on the day the user confirms.
+    private fun MeasuredFoodSnapshot.mustChoosePeriod(): Boolean =
+        needsUsePeriod(last, state.dailyGoals.goalAt(Clock.System.now()))
 
     /** One line that opens on a tap, or the whole question when [food] needs an answer. */
     @Composable

@@ -8,28 +8,37 @@ import com.maksimowiczm.foodyou.common.domain.food.sum
 import com.maksimowiczm.foodyou.features.home.ui.HomeFoodState
 import com.maksimowiczm.foodyou.features.home.ui.HomeUiState
 import kotlin.math.roundToInt
+import kotlin.time.Instant
 
 /**
  * A day against its goal, rounded as shown, in the unit the user chose.
  *
  * @property total null when the calories of no food are known.
  * @property assumed the part of [total] that is assumed, null when none of it is known.
- * @property goal null without a goal.
+ * @property goal of the shown day, null without one.
+ * @property hasGoalToday whether there is a goal to change. A change counts from today on, whatever
+ *   day is shown.
  */
 @Immutable
-data class GoalCardUiState(val total: Int?, val assumed: Int?, val goal: Int?) {
+data class GoalCardUiState(
+    val total: Int?,
+    val assumed: Int?,
+    val goal: Int?,
+    val hasGoalToday: Boolean,
+) {
     /** Below zero when the day is over its goal. */
     val left: Int?
         get() = if (goal == null || total == null) null else goal - total
 }
 
-/** Adds up the food on Home, so that the card always agrees with the meals below it. */
-fun HomeUiState.goalCard(unit: EnergyUnit): GoalCardUiState {
+/** Adds up the same food as the meals on Home. */
+fun HomeUiState.goalCard(unit: EnergyUnit, now: Instant): GoalCardUiState {
     val foods = meals.flatMap { it.foods }
     return GoalCardUiState(
         total = foods.calories(unit),
         assumed = foods.filterIsInstance<HomeFoodState.Assumed>().calories(unit),
         goal = dailyGoals.goalOn(date)?.roundedIn(unit),
+        hasGoalToday = dailyGoals.goalAt(now) != null,
     )
 }
 

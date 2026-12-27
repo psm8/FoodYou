@@ -10,7 +10,10 @@ import com.maksimowiczm.foodyou.common.domain.Energy
 import com.maksimowiczm.foodyou.common.domain.EnergyUnit
 import com.maksimowiczm.foodyou.common.domain.kilocalories
 import com.maksimowiczm.foodyou.common.domain.toEnergy
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 /** Far more than anyone eats in a day, but less than a usual goal with a digit too many. */
 val maxDailyGoal: Energy = 10_000.kilocalories
@@ -28,8 +31,14 @@ data class DailyGoals(private val changes: List<DailyGoalEvent> = emptyList()) {
             null -> null
         }
 
+    /** The goal of the day it is at that [time] where the device is. */
+    fun goalAt(time: Instant): Energy? = goalOn(time.localDate)
+
     internal fun changedBy(event: DailyGoalEvent) = DailyGoals(changes + event)
 }
+
+internal val Instant.localDate: LocalDate
+    get() = toLocalDateTime(TimeZone.currentSystemDefault()).date
 
 enum class DailyGoalError {
     NotANumber,

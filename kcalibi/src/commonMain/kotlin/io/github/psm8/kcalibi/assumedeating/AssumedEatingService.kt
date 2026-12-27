@@ -155,7 +155,7 @@ class AssumedEatingService(
      * Does nothing while there is no profile or meal plan, because no food is assumed then.
      */
     suspend fun logOldDays(at: Instant) {
-        if (accountService.observe().first()?.profiles.isNullOrEmpty()) return
+        if (accountService.observeAssumedFoodProfile().first() == null) return
         if (mealPlanService.observe().first() == null) return
 
         saveChecks(at, isTracked = false, changePlan = ::markOldDaysLogged) { batches, meals, now ->
@@ -169,7 +169,7 @@ class AssumedEatingService(
         changePlan: (CheckResult, at: Instant, TimeZone) -> UsePlanCommand = ::startAgain,
         check: (List<AssumedBatch>, AssumedMeals, now: LocalDateTime) -> List<CheckResult>,
     ) = keepRunning {
-        val profileId = checkNotNull(accountService.observe().first()?.profiles?.firstOrNull()).id
+        val profileId = checkNotNull(accountService.observeAssumedFoodProfile().first())
         val mealPlan = checkNotNull(mealPlanService.observe().first())
         val timeZone = TimeZone.currentSystemDefault()
 
@@ -215,16 +215,15 @@ class AssumedEatingService(
     fun observeHabits(): Flow<EatingHabits> =
         eventStore.observe<EatingHabitsEvent>(HABITS_STREAM).map { it.toEatingHabits() }
 
-    /** Observes the assumed portions of a day. Only the first profile has any. */
+    /** Observes the assumed portions of a day. Only one profile has any. */
     fun observePortions(profileId: ProfileId, date: LocalDate): Flow<List<AssumedPortion>> =
         combine(
                 observeAssumedBatches(),
                 observeHabits(),
                 mealPlanService.observe(),
-                accountService.observe(),
-            ) { batches, habits, mealPlan, account ->
-                if (mealPlan == null || account?.profiles?.firstOrNull()?.id != profileId)
-                    emptyList()
+                accountService.observeAssumedFoodProfile(),
+            ) { batches, habits, mealPlan, assumedFoodProfileId ->
+                if (mealPlan == null || assumedFoodProfileId != profileId) emptyList()
                 else {
                     val meals = AssumedMeals(mealPlan, habits.otherFoodMealIn(mealPlan))
                     batches.flatMap { assumedPortions(it, meals, days = date..date) }
