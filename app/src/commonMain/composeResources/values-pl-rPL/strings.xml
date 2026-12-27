@@ -11,6 +11,9 @@
     <string name="headline_secure_screen">Zabezpieczony ekran</string>
     <string name="headline_about">O aplikacji</string>
     <string name="headline_version">Wersja</string>
+    <string name="description_based_on_food_you">Oparte na Food You autorstwa Mateusza Maksimowicza</string>
+    <string name="description_personal_project">Kcalibi to prywatny projekt, w większości napisany z użyciem AI. Jest udostępniany bez gwarancji, nie jest powiązany z autorem Food You ani przez niego popierany.</string>
+    <string name="headline_gpl_license">Licencja GPL-3.0</string>
     <string name="headline_all_day" description="All-day (meal)">Cały dzień</string>
     <string name="headline_product">Produkt</string>
     <string name="headline_recipe">Przepis</string>
@@ -238,6 +241,7 @@
     <string name="headline_welcome_user_message" description="Must be short welcome message">Cześć, %1$s!</string>
     <string name="headline_privacy">Prywatność</string>
     <string name="headline_sponsor">Sponsoruj</string>
+    <string name="description_sponsor">Wesprzyj autora Food You</string>
     <string name="action_switch_profile">Zmień profil</string>
     <string name="action_add_profile">Dodaj profil</string>
     <string name="action_refresh">Odśwież</string>

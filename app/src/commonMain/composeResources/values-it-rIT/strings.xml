@@ -234,7 +234,6 @@
     <string name="headline_welcome_user_message" description="Must be short welcome message">Ciao, %1$s!</string>
     <string name="headline_privacy">Privacy</string>
     <string name="headline_sponsor">Sostieni</string>
-    <string name="description_sponsor">Supporta la crescita dell'app</string>
     <string name="action_switch_profile">Cambia profilo</string>
     <string name="action_add_profile">Aggiungi profilo</string>
     <string name="action_refresh">Aggiorna</string>

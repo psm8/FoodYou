@@ -1,1 +1,1 @@
-Track your calories with Material You aesthetic
+Food diary that keeps track of the food you have at home
