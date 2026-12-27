@@ -68,6 +68,7 @@ class LooseFoodInBuiltInDatabaseTest {
             "artichoke" to "Jerusalem artichoke, raw",
             "dried cranberries" to "Cranberry, fresh",
             "cooked millet" to "Millet, grain peeled",
+            "canned chickpeas" to "Chickpea, dried",
             "lime" to null,
             "clove" to null,
             "egg noodles" to null,
@@ -99,7 +100,9 @@ class LooseFoodInBuiltInDatabaseTest {
                 "lettuce",
                 "peas",
                 "white rice",
+                "steamed rice",
                 "boiled egg",
+                "baked potato",
                 "greek yogurt",
                 "oat milk",
                 "kidney beans",
@@ -107,6 +110,7 @@ class LooseFoodInBuiltInDatabaseTest {
                 "artichoke",
                 "dried cranberries",
                 "cooked millet",
+                "canned chickpeas",
             ),
             expected.keys
                 .filter { foods.matching(it).firstOrNull()?.fitsRoughly(it) == true }
