@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Lint .github/workflows with a pinned actionlint binary, downloaded once and checked against its sha256.
-# Usage: scripts/actionlint.sh [actionlint args...]   (no args: every workflow except docs.yml and release-apk.yml)
+# Usage: scripts/actionlint.sh [actionlint args...]   (no args: every workflow)
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 cd "$root"
@@ -27,12 +27,7 @@ if [ ! -x "$bin" ]; then
   rm -f "$archive"
 fi
 
-if [ $# -eq 0 ]; then
-  for f in .github/workflows/*.yml; do
-    # These two are outside the shared checks (also in ci-local.sh and check-workflows-call-ci-local.mjs).
-    case "$f" in */docs.yml | */release-apk.yml) ;; *) set -- "$@" "$f" ;; esac
-  done
-fi
+[ $# -gt 0 ] || set -- .github/workflows/*.yml
 
 # actionlint lints run: blocks with shellcheck only when it is on PATH (it is on GitHub runners).
 exec "$bin" "$@"

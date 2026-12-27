@@ -183,5 +183,4 @@
         <item quantity="other">Імпортовано %1$d продуктів</item>
     </plurals>
     <string name="headline_energy_unit">Одиниці енергії</string>
-    <string name="headline_sponsor">Підтримати проєкт</string>
 </resources>

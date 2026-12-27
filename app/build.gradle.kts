@@ -123,3 +123,23 @@ compose.resources {
     packageOfResClass = "foodyou.app.generated.resources"
     generateResClass = always
 }
+
+// Read by OriginalNameTest. As inputs, a change in them runs the test again.
+val checkedTexts =
+    listOf(
+        "README.md",
+        "metadata",
+        "app/src/commonMain",
+        "app/src/androidMain",
+        "core/src/commonMain",
+        "core/src/androidMain",
+        "androidApp/src/main",
+    )
+
+tasks.withType<Test>().configureEach {
+    inputs
+        .files(checkedTexts.map(rootProject::file))
+        .withPropertyName("checkedTexts")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("checkedTexts", checkedTexts.joinToString(","))
+}

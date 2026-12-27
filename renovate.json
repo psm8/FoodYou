@@ -15,9 +15,7 @@
     "main"
   ],
   "ignorePaths": [
-    "**/node_modules/**",
-    ".github/workflows/docs.yml",
-    ".github/workflows/release-apk.yml"
+    "**/node_modules/**"
   ],
   "timezone": "Europe/Warsaw",
   "schedule": [

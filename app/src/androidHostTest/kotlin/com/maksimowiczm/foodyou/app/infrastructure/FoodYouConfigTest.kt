@@ -17,13 +17,14 @@ class FoodYouConfigTest {
         }
 
     @Test
-    fun `no text contains an address of the original project`() {
+    fun `only the credit link contains an address of the original project`() {
         // The first one is in its GitHub owner, website and email.
         val originalAddresses = listOf("maksimowicz", "crowdin.com/project/food-you")
 
-        val found = texts.filterValues { text ->
-            originalAddresses.any { text.contains(it, ignoreCase = true) }
-        }
+        val found =
+            (texts - "getOriginalAppUri").filterValues { text ->
+                originalAddresses.any { text.contains(it, ignoreCase = true) }
+            }
 
         assertEquals(emptyMap(), found)
     }
