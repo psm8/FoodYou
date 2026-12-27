@@ -9,6 +9,7 @@ import com.maksimowiczm.foodyou.common.Result
 import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareCrypto
 import com.maksimowiczm.foodyou.common.domain.crypto.decryptString
 import com.maksimowiczm.foodyou.common.event.EventNotifier
+import com.maksimowiczm.foodyou.common.fold
 import com.maksimowiczm.foodyou.common.onSuccess
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralApiError
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralProduct
@@ -16,12 +17,12 @@ import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralProductId
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralProductUpdatedEvent
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralRepository
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralSearchParameters
+import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralSettings
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralSettingsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 
 class FoodDataCentralService(
     private val repository: FoodDataCentralRepository,
@@ -39,7 +40,7 @@ class FoodDataCentralService(
                 parameters = parameters,
                 pageSize = pageSize,
                 remoteEnabled = settings.remoteEnabled,
-                apiKey = settings.apiKey?.decryptString(crypto),
+                apiKey = decryptApiKey(settings),
                 onNewProduct = ::notifyUpdated,
             )
         }
@@ -52,15 +53,11 @@ class FoodDataCentralService(
     suspend fun searchUnbranded(query: String): Result<List<FoodDataCentralProduct>, Exception> {
         val settings = settingsRepository.observe().first()
         if (!settings.remoteEnabled) return Ok(emptyList())
-        val apiKey =
-            try {
-                settings.apiKey?.decryptString(crypto)
-            } catch (e: Exception) {
-                // A backup restores it on another phone, but not the key it is encrypted with.
-                logger.e(e) { "Could not decrypt the API key of FoodData Central" }
-                return Err(FoodDataCentralApiError.ApiKeyInvalid())
-            }
-        return repository.searchUnbranded(query, apiKey, onNewProduct = ::notifyUpdated)
+        return decryptApiKey(settings)
+            .fold(
+                onSuccess = { repository.searchUnbranded(query, it, ::notifyUpdated) },
+                onError = { Err(it) },
+            )
     }
 
     fun count(parameters: FoodDataCentralSearchParameters): Flow<Int> {
@@ -72,7 +69,7 @@ class FoodDataCentralService(
             repository.observe(
                 id = id,
                 remoteEnabled = settings.remoteEnabled,
-                apiKey = settings.apiKey?.decryptString(crypto),
+                apiKey = decryptApiKey(settings),
             )
         }
     }
@@ -80,11 +77,21 @@ class FoodDataCentralService(
     suspend fun refresh(
         id: FoodDataCentralProductId
     ): Result<FoodDataCentralProduct, FoodDataCentralApiError> {
-        val apiKey = settingsRepository.observe().map { it.apiKey }.first()?.decryptString(crypto)
-        return repository.refresh(id, apiKey).onSuccess {
-            eventNotifier.notify(FoodDataCentralProductUpdatedEvent(product = it))
-        }
+        return decryptApiKey(settingsRepository.observe().first())
+            .fold(onSuccess = { repository.refresh(id, it) }, onError = { Err(it) })
+            .onSuccess { eventNotifier.notify(FoodDataCentralProductUpdatedEvent(product = it)) }
     }
+
+    private fun decryptApiKey(
+        settings: FoodDataCentralSettings
+    ): Result<String?, FoodDataCentralApiError> =
+        try {
+            Ok(settings.apiKey?.decryptString(crypto))
+        } catch (e: Exception) {
+            // A backup restores it on another phone, but not the key it is encrypted with.
+            logger.e(e) { "Could not decrypt the API key of FoodData Central" }
+            Err(FoodDataCentralApiError.ApiKeyInvalid())
+        }
 
     private suspend fun notifyUpdated(products: Set<FoodDataCentralProduct>) {
         if (products.isNotEmpty()) {
