@@ -29,7 +29,6 @@ import com.maksimowiczm.foodyou.features.home.ui.HomeFoodState
 import com.maksimowiczm.foodyou.features.home.ui.HomeMealState
 import com.maksimowiczm.foodyou.features.home.ui.HomeUiState
 import com.maksimowiczm.foodyou.features.home.ui.HomeViewModel
-import com.maksimowiczm.foodyou.features.photologging.FakeCredentialsRepository
 import com.maksimowiczm.foodyou.features.stash.AddToStashViewModel
 import com.maksimowiczm.foodyou.features.stash.FakeBatchRepository
 import com.maksimowiczm.foodyou.features.stash.FakeEventStore
@@ -56,6 +55,7 @@ import io.github.psm8.kcalibi.assumedeating.UseChoice
 import io.github.psm8.kcalibi.dailygoal.DailyGoalService
 import io.github.psm8.kcalibi.features.dailygoal.GoalCardUiState
 import io.github.psm8.kcalibi.features.dailygoal.goalCard
+import io.github.psm8.kcalibi.features.photologging.FakeCredentialsRepository
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test

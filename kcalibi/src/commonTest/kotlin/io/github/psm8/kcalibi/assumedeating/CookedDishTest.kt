@@ -3,11 +3,11 @@ package io.github.psm8.kcalibi.assumedeating
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
-import com.maksimowiczm.foodyou.photologging.domain.PhotoPurpose
 import com.maksimowiczm.foodyou.stash.application.NewDiaryEntry
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.EntryStashes
 import com.maksimowiczm.foodyou.stash.domain.StashId
+import io.github.psm8.kcalibi.photologging.domain.PhotoPurpose
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals

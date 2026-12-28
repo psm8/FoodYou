@@ -8,10 +8,13 @@ import io.github.psm8.kcalibi.assumedeating.ForgetDeletedFoodHandler
 import io.github.psm8.kcalibi.assumedeating.LogOldDaysOnAppLaunchHandler
 import io.github.psm8.kcalibi.dailygoal.DailyGoalService
 import io.github.psm8.kcalibi.packaging.PackagingWeightService
+import io.github.psm8.kcalibi.photologging.photoLogging
 import org.koin.core.module.dsl.factoryOf
 import org.koin.dsl.module
 
 val kcalibiModule = module {
+    photoLogging()
+
     factoryOf(::AssumedEatingService)
     factoryOf(::DailyGoalService)
     factoryOf(::PackagingWeightService)

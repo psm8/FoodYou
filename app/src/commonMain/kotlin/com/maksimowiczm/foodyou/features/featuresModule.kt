@@ -8,7 +8,6 @@ import com.maksimowiczm.foodyou.features.meal.meal
 import com.maksimowiczm.foodyou.features.onboarding.onboarding
 import com.maksimowiczm.foodyou.features.openfoodfacts.openFoodFacts
 import com.maksimowiczm.foodyou.features.personalization.personalization
-import com.maksimowiczm.foodyou.features.photologging.photoLogging
 import com.maksimowiczm.foodyou.features.privacy.privacy
 import com.maksimowiczm.foodyou.features.profile.profile
 import com.maksimowiczm.foodyou.features.settings.settings
@@ -19,6 +18,7 @@ import io.github.psm8.kcalibi.features.assumedeating.assumedEating
 import io.github.psm8.kcalibi.features.dailygoal.dailyGoal
 import io.github.psm8.kcalibi.features.leftovercheck.leftoverCheck
 import io.github.psm8.kcalibi.features.packaging.packaging
+import io.github.psm8.kcalibi.features.photologging.photoLogging
 import org.koin.dsl.module
 
 val featuresModule = module {
