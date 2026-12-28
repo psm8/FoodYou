@@ -9,6 +9,7 @@ import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import io.github.psm8.kcalibi.packaging.PackagingWeight
 import io.github.psm8.kcalibi.photologging.domain.PhotoPurpose
 import io.github.psm8.kcalibi.photologging.domain.listedFoodIds
+import io.github.psm8.kcalibi.stash.addFoods
 import io.github.psm8.kcalibi.stash.application.NewDiaryEntry
 import io.github.psm8.kcalibi.stash.domain.EntryStashes
 import io.github.psm8.kcalibi.stash.domain.StashId

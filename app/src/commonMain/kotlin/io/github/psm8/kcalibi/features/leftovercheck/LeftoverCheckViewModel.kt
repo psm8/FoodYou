@@ -4,9 +4,6 @@ import androidx.compose.runtime.*
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.takingIngredients
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.toNewFood
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
@@ -20,6 +17,9 @@ import io.github.psm8.kcalibi.assumedeating.FoodLeft
 import io.github.psm8.kcalibi.assumedeating.NewFood
 import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.UseChoice
+import io.github.psm8.kcalibi.capabilities.foodtoadd.FoodToAdd
+import io.github.psm8.kcalibi.capabilities.foodtoadd.takingIngredients
+import io.github.psm8.kcalibi.capabilities.foodtoadd.toNewFood
 import io.github.psm8.kcalibi.features.stash.asAllOfOrNull
 import io.github.psm8.kcalibi.features.stash.isLiquid
 import io.github.psm8.kcalibi.stash.application.StashService

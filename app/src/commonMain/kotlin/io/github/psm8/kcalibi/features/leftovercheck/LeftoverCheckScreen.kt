@@ -34,7 +34,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.toPurchase
 import com.maksimowiczm.foodyou.features.diary.rememberIsTracked
 import com.maksimowiczm.foodyou.shared.ui.component.ArrowBackIconButton
 import com.maksimowiczm.foodyou.shared.ui.component.DiscardChangesDialog
@@ -47,6 +46,7 @@ import com.maksimowiczm.foodyou.shared.ui.utility.QuantityFormatter.stringResour
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.assumedeating.FoodLeft
+import io.github.psm8.kcalibi.capabilities.foodtoadd.toPurchase
 import io.github.psm8.kcalibi.features.assumedeating.AssumedLabel
 import io.github.psm8.kcalibi.features.assumedeating.Choice
 import io.github.psm8.kcalibi.features.assumedeating.UsedIngredients

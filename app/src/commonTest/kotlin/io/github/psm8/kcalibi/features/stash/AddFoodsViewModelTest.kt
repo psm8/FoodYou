@@ -3,7 +3,6 @@ package io.github.psm8.kcalibi.features.stash
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.SavedStateHandle
 import com.maksimowiczm.foodyou.account.application.AccountService
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
@@ -27,6 +26,7 @@ import io.github.psm8.kcalibi.assumedeating.UseChoiceRememberedEvent
 import io.github.psm8.kcalibi.assumedeating.UsePeriod
 import io.github.psm8.kcalibi.assumedeating.UsePlanSetEvent
 import io.github.psm8.kcalibi.assumedeating.needsUsePeriod
+import io.github.psm8.kcalibi.capabilities.foodtoadd.FoodToAdd
 import io.github.psm8.kcalibi.features.assumedeating.DishIngredients
 import io.github.psm8.kcalibi.stash.application.StashService
 import io.github.psm8.kcalibi.stash.domain.BatchAddedEvent

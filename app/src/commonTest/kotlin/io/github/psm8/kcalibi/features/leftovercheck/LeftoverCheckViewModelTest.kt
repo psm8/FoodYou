@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import com.maksimowiczm.foodyou.account.application.AccountService
 import com.maksimowiczm.foodyou.account.domain.AccountCommand
 import com.maksimowiczm.foodyou.account.domain.Profile
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.toPurchase
 import com.maksimowiczm.foodyou.common.domain.Language
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
@@ -27,6 +26,7 @@ import io.github.psm8.kcalibi.assumedeating.FoodLeft
 import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.UseChoice
 import io.github.psm8.kcalibi.assumedeating.UsePeriod
+import io.github.psm8.kcalibi.capabilities.foodtoadd.toPurchase
 import io.github.psm8.kcalibi.features.stash.FakeBatchRepository
 import io.github.psm8.kcalibi.features.stash.FakeEventStore
 import io.github.psm8.kcalibi.features.stash.NoReferences

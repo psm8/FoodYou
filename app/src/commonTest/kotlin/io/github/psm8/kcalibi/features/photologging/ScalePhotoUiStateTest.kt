@@ -1,7 +1,5 @@
 package io.github.psm8.kcalibi.features.photologging
 
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.foodToAdd
 import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.Weight
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
@@ -21,6 +19,8 @@ import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.PurposeAndStash
 import io.github.psm8.kcalibi.assumedeating.UseChoice
+import io.github.psm8.kcalibi.capabilities.foodtoadd.FoodToAdd
+import io.github.psm8.kcalibi.capabilities.foodtoadd.foodToAdd
 import io.github.psm8.kcalibi.features.stash.FoodFromStash
 import io.github.psm8.kcalibi.features.stash.after
 import io.github.psm8.kcalibi.photologging.domain.PhotoPurpose

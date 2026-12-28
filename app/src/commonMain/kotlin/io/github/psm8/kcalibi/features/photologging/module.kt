@@ -1,7 +1,7 @@
 package io.github.psm8.kcalibi.features.photologging
 
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAddLoader
 import com.maksimowiczm.foodyou.shared.ui.extension.now
+import io.github.psm8.kcalibi.capabilities.foodtoadd.FoodToAddLoader
 import io.github.psm8.kcalibi.photologging.application.LooseFoodFinder
 import kotlinx.datetime.LocalDateTime
 import org.koin.core.module.Module

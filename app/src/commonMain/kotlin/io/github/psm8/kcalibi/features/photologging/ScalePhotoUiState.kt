@@ -1,8 +1,6 @@
 package io.github.psm8.kcalibi.features.photologging
 
 import androidx.compose.runtime.*
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.withQuantityOrNull
 import com.maksimowiczm.foodyou.common.domain.FileUri
 import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.Weight
@@ -22,6 +20,8 @@ import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.PurposeAndStash
 import io.github.psm8.kcalibi.assumedeating.StashComparison
+import io.github.psm8.kcalibi.capabilities.foodtoadd.FoodToAdd
+import io.github.psm8.kcalibi.capabilities.foodtoadd.withQuantityOrNull
 import io.github.psm8.kcalibi.features.stash.FoodFromStash
 import io.github.psm8.kcalibi.features.stash.SavedBefore
 import io.github.psm8.kcalibi.packaging.PackagingOnScale

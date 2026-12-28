@@ -22,9 +22,6 @@ import com.maksimowiczm.foodyou.mealplan.domain.MealPlan
 import io.github.psm8.kcalibi.stash.domain.Batch
 import io.github.psm8.kcalibi.stash.domain.BatchAmount
 import io.github.psm8.kcalibi.stash.domain.BatchCommand
-import io.github.psm8.kcalibi.stash.domain.BatchId
-import io.github.psm8.kcalibi.stash.domain.BatchRepository
-import io.github.psm8.kcalibi.stash.domain.StashId
 import io.github.psm8.kcalibi.stash.domain.TakenFood
 import io.github.psm8.kcalibi.stash.domain.apply
 import io.github.psm8.kcalibi.stash.domain.batchDecider
@@ -140,23 +137,6 @@ internal fun Random.quantity(): FoodSnapshotQuantity {
             FoodSnapshotQuantity.Serving(count, size.grams.toAbsoluteQuantity(), null),
         )
         .random(this)
-}
-
-internal class FakeBatchRepository : BatchRepository {
-    private val batches = MutableStateFlow(emptyMap<BatchId, Batch>())
-
-    override fun observeOpen(): Flow<List<Batch>> = batches.map { all ->
-        all.values.filterNot { it.isClosed }.sortedBy { it.addedAt }
-    }
-
-    override suspend fun findUsedBy(diaryEntryId: FoodDiaryEntryId): List<Batch> =
-        batches.value.values.filter { diaryEntryId in it.taken }
-
-    override suspend fun findIn(stashId: StashId) = error("Not used")
-
-    override suspend fun findOf(foodId: FoodSnapshotId.Tracked) = error("Not used")
-
-    override suspend fun save(batch: Batch) = batches.update { it + (batch.id to batch) }
 }
 
 internal class FakeEventStore : EventStore {

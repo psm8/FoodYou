@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import com.maksimowiczm.foodyou.capabilities.fooddetails.QuantityInput
 import com.maksimowiczm.foodyou.capabilities.fooddetails.QuantitySuggestions
 import com.maksimowiczm.foodyou.capabilities.fooddetails.rememberQuantityFormField
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.measuredFoodOrNull
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.AvailableQuantityTypesService
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshot
@@ -31,6 +30,7 @@ import com.maksimowiczm.foodyou.common.domain.food.toQuantity
 import com.maksimowiczm.foodyou.common.domain.food.type
 import com.maksimowiczm.foodyou.shared.ui.utility.formatCompact
 import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.capabilities.foodtoadd.measuredFoodOrNull
 import org.jetbrains.compose.resources.stringResource
 
 /** Works out the units and suggested amounts from the sizes of [food] and [isLiquid]. */

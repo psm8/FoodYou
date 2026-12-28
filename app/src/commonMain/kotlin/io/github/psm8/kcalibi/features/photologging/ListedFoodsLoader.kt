@@ -1,12 +1,12 @@
 package io.github.psm8.kcalibi.features.photologging
 
 import com.maksimowiczm.foodyou.app.application.AppProfileManager
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAddLoader
 import com.maksimowiczm.foodyou.common.getOrNull
 import com.maksimowiczm.foodyou.features.home.integration.HomeDao
 import com.maksimowiczm.foodyou.features.home.integration.HomeEntryPayload
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.capabilities.foodtoadd.FoodToAdd
+import io.github.psm8.kcalibi.capabilities.foodtoadd.FoodToAddLoader
 import io.github.psm8.kcalibi.photologging.domain.listedFoodIds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.async

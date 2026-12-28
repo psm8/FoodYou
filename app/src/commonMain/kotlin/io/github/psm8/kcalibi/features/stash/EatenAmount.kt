@@ -1,6 +1,5 @@
 package io.github.psm8.kcalibi.features.stash
 
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.withQuantityOrNull
 import com.maksimowiczm.foodyou.common.domain.WeightUnit
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
@@ -14,6 +13,7 @@ import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.toQuantity
 import com.maksimowiczm.foodyou.common.domain.food.type
 import com.maksimowiczm.foodyou.shared.ui.utility.formatCompact
+import io.github.psm8.kcalibi.capabilities.foodtoadd.withQuantityOrNull
 import io.github.psm8.kcalibi.stash.domain.Batch
 import io.github.psm8.kcalibi.stash.domain.hasLessThan
 import io.github.psm8.kcalibi.stash.domain.withWeight

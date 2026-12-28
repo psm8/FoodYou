@@ -30,7 +30,6 @@ import io.github.psm8.kcalibi.stash.domain.BatchId
 import io.github.psm8.kcalibi.stash.domain.StashId
 import io.github.psm8.kcalibi.stash.domain.negligibleWeight
 import kotlin.time.Instant
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -344,7 +343,6 @@ class AssumedEatingService(
         }
 
     /** The batches with food left that have a use plan. */
-    @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeAssumedBatches(): Flow<List<AssumedBatch>> =
         stashService.observeBatches().flatMapLatest { batches ->
             eventStore

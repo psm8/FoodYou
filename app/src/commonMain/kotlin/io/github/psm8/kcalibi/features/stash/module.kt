@@ -1,7 +1,7 @@
 package io.github.psm8.kcalibi.features.stash
 
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAddLoader
 import com.maksimowiczm.foodyou.shared.ui.extension.now
+import io.github.psm8.kcalibi.capabilities.foodtoadd.FoodToAddLoader
 import kotlinx.datetime.LocalDateTime
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
