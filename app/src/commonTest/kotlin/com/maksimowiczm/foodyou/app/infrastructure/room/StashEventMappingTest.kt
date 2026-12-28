@@ -35,7 +35,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
-/** Stored events can never be renamed, so the stored names are spelled out here. */
+/** Stored names can never change, so they are spelled out here. */
 class StashEventMappingTest {
     private val stashId = StashId(Uuid.parse("11111111-1111-1111-1111-111111111111"))
     private val batchId = BatchId(Uuid.parse("22222222-2222-2222-2222-222222222222"))
@@ -46,7 +46,7 @@ class StashEventMappingTest {
             StashCreatedEvent(stashId, "Home"),
             """
                 {
-                    "type": "com.maksimowiczm.foodyou.stash.domain.StashCreatedEvent",
+                    "type": "kcalibi.stash-created",
                     "stashId": {"value": "11111111-1111-1111-1111-111111111111"},
                     "name": "Home"
                 }
@@ -84,7 +84,7 @@ class StashEventMappingTest {
             event,
             """
                 {
-                    "type": "com.maksimowiczm.foodyou.stash.domain.BatchAddedEvent",
+                    "type": "kcalibi.batch-added",
                     "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
                     "stashId": {"value": "11111111-1111-1111-1111-111111111111"},
                     "snapshot": {
@@ -126,7 +126,7 @@ class StashEventMappingTest {
             event,
             """
                 {
-                    "type": "com.maksimowiczm.foodyou.stash.domain.BatchAmountTakenEvent",
+                    "type": "kcalibi.batch-amount-taken",
                     "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
                     "diaryEntryId": {"id": "33333333-3333-3333-3333-333333333333"},
                     "amount": {"packages": 0.5, "servings": 2.0, "grams": 30.0},
@@ -149,7 +149,7 @@ class StashEventMappingTest {
             event,
             """
                 {
-                    "type": "com.maksimowiczm.foodyou.stash.domain.BatchAmountCorrectedEvent",
+                    "type": "kcalibi.batch-amount-corrected",
                     "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
                     "amountLeft": {"packages": 0.5},
                     "reason": "ThrownAway"
@@ -175,7 +175,7 @@ class StashEventMappingTest {
             Json.parseToJsonElement(
                 """
                 {
-                    "type": "com.maksimowiczm.foodyou.stash.domain.StashSource.FromBatch",
+                    "type": "from-batch",
                     "batchId": {"value": "22222222-2222-2222-2222-222222222222"}
                 }
                 """
@@ -191,7 +191,7 @@ class StashEventMappingTest {
             BatchArchivedEvent(batchId),
             """
                 {
-                    "type": "com.maksimowiczm.foodyou.stash.domain.BatchArchivedEvent",
+                    "type": "kcalibi.batch-archived",
                     "batchId": {"value": "22222222-2222-2222-2222-222222222222"}
                 }
                 """,
@@ -204,7 +204,7 @@ class StashEventMappingTest {
             StashRenamedEvent(stashId, "Flat"),
             """
             {
-                "type": "com.maksimowiczm.foodyou.stash.domain.StashRenamedEvent",
+                "type": "kcalibi.stash-renamed",
                 "stashId": {"value": "11111111-1111-1111-1111-111111111111"},
                 "name": "Flat"
             }
@@ -217,7 +217,7 @@ class StashEventMappingTest {
             StashPriorityChangedEvent(listOf(stashId)),
             """
             {
-                "type": "com.maksimowiczm.foodyou.stash.domain.StashPriorityChangedEvent",
+                "type": "kcalibi.stash-priority-changed",
                 "stashIds": [{"value": "11111111-1111-1111-1111-111111111111"}]
             }
             """,
@@ -229,7 +229,7 @@ class StashEventMappingTest {
             StashDeletedEvent(stashId),
             """
             {
-                "type": "com.maksimowiczm.foodyou.stash.domain.StashDeletedEvent",
+                "type": "kcalibi.stash-deleted",
                 "stashId": {"value": "11111111-1111-1111-1111-111111111111"}
             }
             """,
@@ -241,7 +241,7 @@ class StashEventMappingTest {
             BatchMovedEvent(batchId, stashId),
             """
             {
-                "type": "com.maksimowiczm.foodyou.stash.domain.BatchMovedEvent",
+                "type": "kcalibi.batch-moved",
                 "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
                 "stashId": {"value": "11111111-1111-1111-1111-111111111111"}
             }
@@ -268,7 +268,7 @@ class StashEventMappingTest {
             ),
             """
             {
-                "type": "com.maksimowiczm.foodyou.stash.domain.BatchFoodChangedEvent",
+                "type": "kcalibi.batch-food-changed",
                 "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
                 "snapshot": {
                     "snapshot": {
@@ -295,7 +295,7 @@ class StashEventMappingTest {
             BatchRemovedEvent(batchId),
             """
             {
-                "type": "com.maksimowiczm.foodyou.stash.domain.BatchRemovedEvent",
+                "type": "kcalibi.batch-removed",
                 "batchId": {"value": "22222222-2222-2222-2222-222222222222"}
             }
             """,
@@ -319,10 +319,10 @@ class StashEventMappingTest {
             event,
             """
                 {
-                    "type": "com.maksimowiczm.foodyou.stash.domain.StashSourceChosenEvent",
+                    "type": "kcalibi.stash-source-chosen",
                     "diaryEntryId": {"id": "33333333-3333-3333-3333-333333333333"},
                     "source": {
-                        "type": "com.maksimowiczm.foodyou.stash.domain.StashSource.FromStash",
+                        "type": "from-stash",
                         "stashId": {"value": "11111111-1111-1111-1111-111111111111"}
                     },
                     "releasedBatchIds": [{"value": "22222222-2222-2222-2222-222222222222"}]
@@ -338,7 +338,7 @@ class StashEventMappingTest {
         assertEquals(
             Json.parseToJsonElement(
                 """
-                {"type": "com.maksimowiczm.foodyou.stash.domain.StashSource.NotFromStash"}
+                {"type": "not-from-stash"}
                 """
             ),
             stored(event)["source"],
@@ -353,7 +353,7 @@ class StashEventMappingTest {
         assertEquals(
             Json.parseToJsonElement(
                 """
-                {"type": "com.maksimowiczm.foodyou.stash.domain.StashSource.Automatic"}
+                {"type": "automatic"}
                 """
             ),
             stored(event)["source"],

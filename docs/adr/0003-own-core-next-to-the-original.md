@@ -11,6 +11,6 @@ Stored events of our modules have fixed names of their own instead of class name
 
 ## Consequences
 
-- The stash code stays in the original's namespace, although it is ours, because its stored events contain those class names.
+- The stash and photo logging are ours too, and move to our namespace. The stash was to stay in the original's, because its stored events contained the class names. That reason no longer holds: its events have fixed names, and Kcalibi installs as a new, empty app, so there is no data to keep.
 - Screens stay in the original's app module, in our own package, because they use its theme and navigation.
 - Our modules may use the original's code, but it must not use ours, except where screens and dependencies are connected.

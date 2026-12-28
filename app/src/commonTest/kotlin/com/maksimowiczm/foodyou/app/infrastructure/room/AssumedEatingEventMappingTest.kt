@@ -250,7 +250,7 @@ class AssumedEatingEventMappingTest {
     }
 
     private companion object {
-        /** The id has the class name that the stash events already store. */
+        /** Food types of the original app are stored under their class names. */
         const val STORED_RICE =
             """{
                 "type": "com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId.OpenFoodFacts",

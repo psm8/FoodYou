@@ -2,8 +2,10 @@ package com.maksimowiczm.foodyou.stash.domain
 
 import com.maksimowiczm.foodyou.common.event.DomainEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/** Stored under a fixed name, so that the classes can be renamed and moved. See ADR-0003. */
 @Serializable sealed interface StashSourceEvent : DomainEvent
 
 /**
@@ -15,6 +17,7 @@ import kotlinx.serialization.Serializable
  * entry on its day.
  */
 @Serializable
+@SerialName("kcalibi.stash-source-chosen")
 data class StashSourceChosenEvent(
     val diaryEntryId: FoodDiaryEntryId,
     val source: StashSource,
