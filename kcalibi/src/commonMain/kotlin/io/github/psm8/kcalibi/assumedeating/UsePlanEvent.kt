@@ -2,7 +2,7 @@ package io.github.psm8.kcalibi.assumedeating
 
 import com.maksimowiczm.foodyou.common.event.DomainEvent
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
-import com.maksimowiczm.foodyou.stash.domain.BatchId
+import io.github.psm8.kcalibi.stash.domain.BatchId
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.SerialName

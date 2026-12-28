@@ -8,13 +8,13 @@ import com.maksimowiczm.foodyou.common.domain.food.InitialQuantityCalculator
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.PackageQuantity
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
-import com.maksimowiczm.foodyou.stash.domain.BatchId
-import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipe
 import com.maksimowiczm.foodyou.userrecipe.domain.toSnapshot
 import io.github.psm8.kcalibi.assumedeating.NewFood
 import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.UseChoice
+import io.github.psm8.kcalibi.stash.domain.BatchId
+import io.github.psm8.kcalibi.stash.domain.StashId
 import kotlinx.serialization.Serializable
 
 /**

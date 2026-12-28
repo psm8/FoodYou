@@ -1,7 +1,7 @@
 package io.github.psm8.kcalibi.packaging
 
 import com.maksimowiczm.foodyou.common.domain.Weight
-import com.maksimowiczm.foodyou.stash.domain.negligibleWeight
+import io.github.psm8.kcalibi.stash.domain.negligibleWeight
 
 /**
  * The packaging a weight on a scale photo can include.

@@ -7,13 +7,13 @@ import com.maksimowiczm.foodyou.account.application.AccountService
 import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
-import com.maksimowiczm.foodyou.stash.domain.BatchId
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import io.github.psm8.kcalibi.assumedeating.EatingHabits
 import io.github.psm8.kcalibi.assumedeating.UseChoice
 import io.github.psm8.kcalibi.assumedeating.observeAssumedFoodProfile
 import io.github.psm8.kcalibi.dailygoal.DailyGoalService
 import io.github.psm8.kcalibi.dailygoal.DailyGoals
+import io.github.psm8.kcalibi.stash.domain.BatchId
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.SharingStarted

@@ -64,7 +64,7 @@ The system SHALL suggest 1 serving, marked "no scale", when a known recipe is ph
 
 ## Testing Decisions
 
-- Portion matching and ready weight are tested with plain data in the fast core tests, including every scenario with numbers.
+- Portion matching and ready weight are tested with plain data in the fast JVM tests, including every scenario with numbers.
 
 ## Out of Scope
 

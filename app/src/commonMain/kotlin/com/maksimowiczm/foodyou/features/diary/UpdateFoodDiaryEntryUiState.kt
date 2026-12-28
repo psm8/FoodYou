@@ -4,7 +4,7 @@ import androidx.compose.runtime.*
 import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
-import com.maksimowiczm.foodyou.stash.domain.StashSource
+import io.github.psm8.kcalibi.stash.domain.StashSource
 import kotlinx.datetime.LocalDateTime
 
 sealed interface UpdateFoodDiaryEntryUiState {

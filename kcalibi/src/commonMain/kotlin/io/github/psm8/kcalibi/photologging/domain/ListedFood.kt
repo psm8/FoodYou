@@ -3,7 +3,7 @@ package io.github.psm8.kcalibi.photologging.domain
 import com.maksimowiczm.foodyou.account.domain.FavoriteFoodId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.TrackedFoodSnapshot
-import com.maksimowiczm.foodyou.stash.domain.food
+import io.github.psm8.kcalibi.stash.domain.food
 
 /** A food sent with a scale photo, which the photo server can recognise. */
 data class ListedFood(val id: FoodSnapshotId.Tracked, val name: String)

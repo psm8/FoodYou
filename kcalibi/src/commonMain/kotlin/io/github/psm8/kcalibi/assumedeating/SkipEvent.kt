@@ -1,7 +1,7 @@
 package io.github.psm8.kcalibi.assumedeating
 
 import com.maksimowiczm.foodyou.common.event.DomainEvent
-import com.maksimowiczm.foodyou.stash.domain.BatchId
+import io.github.psm8.kcalibi.stash.domain.BatchId
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

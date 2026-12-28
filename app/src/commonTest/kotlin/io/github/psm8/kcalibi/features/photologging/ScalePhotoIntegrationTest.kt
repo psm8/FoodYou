@@ -22,7 +22,6 @@ import com.maksimowiczm.foodyou.common.domain.food.forceWeight
 import com.maksimowiczm.foodyou.common.domain.food.toQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.features.home.integration.HomeDao
-import com.maksimowiczm.foodyou.features.stash.addFoods
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
@@ -30,8 +29,6 @@ import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlanCommand
-import com.maksimowiczm.foodyou.stash.application.StashService
-import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.userproduct.application.UserProductService
 import com.maksimowiczm.foodyou.userproduct.domain.UserProduct
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductCommand
@@ -41,6 +38,7 @@ import com.maksimowiczm.foodyou.userrecipe.application.UserRecipeService
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipe
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeCommand
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
+import io.github.psm8.kcalibi.features.stash.addFoods
 import io.github.psm8.kcalibi.photologging.application.PhotoUpdateService
 import io.github.psm8.kcalibi.photologging.domain.PhotoPurpose
 import io.github.psm8.kcalibi.photologging.domain.PhotoServer
@@ -49,6 +47,8 @@ import io.github.psm8.kcalibi.photologging.domain.PhotoServerError
 import io.github.psm8.kcalibi.photologging.domain.PhotoUpdate
 import io.github.psm8.kcalibi.photologging.domain.RecognisedFood
 import io.github.psm8.kcalibi.photologging.domain.Recognition
+import io.github.psm8.kcalibi.stash.application.StashService
+import io.github.psm8.kcalibi.stash.domain.Batch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.Test

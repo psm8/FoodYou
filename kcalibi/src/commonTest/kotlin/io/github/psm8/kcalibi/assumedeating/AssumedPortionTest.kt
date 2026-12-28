@@ -5,9 +5,9 @@ import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlan
-import com.maksimowiczm.foodyou.stash.domain.Batch
-import com.maksimowiczm.foodyou.stash.domain.BatchId
-import com.maksimowiczm.foodyou.stash.domain.StashId
+import io.github.psm8.kcalibi.stash.domain.Batch
+import io.github.psm8.kcalibi.stash.domain.BatchId
+import io.github.psm8.kcalibi.stash.domain.StashId
 import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlin.random.nextInt

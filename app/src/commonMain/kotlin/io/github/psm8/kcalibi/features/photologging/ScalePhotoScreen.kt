@@ -56,7 +56,6 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.ServingQuantity
 import com.maksimowiczm.foodyou.features.diary.DiaryDateTimePicker
 import com.maksimowiczm.foodyou.features.diary.rememberIsTracked
-import com.maksimowiczm.foodyou.features.stash.StashSourceInput
 import com.maksimowiczm.foodyou.features.userrecipe.FoodPicker
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralApiError
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
@@ -74,6 +73,7 @@ import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.features.leftovercheck.PhotoPurposeInput
 import io.github.psm8.kcalibi.features.packaging.PackagingInput
+import io.github.psm8.kcalibi.features.stash.StashSourceInput
 import io.github.psm8.kcalibi.photologging.domain.LooseFoodMatch
 import io.github.psm8.kcalibi.photologging.domain.RecognisedFood
 import kotlinx.coroutines.launch

@@ -9,7 +9,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
-import com.maksimowiczm.foodyou.features.stash.StashSourceInput
 import com.maksimowiczm.foodyou.fooddatacentral.domain.toFoodDataCentralProductId
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
@@ -21,6 +20,7 @@ import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import com.maksimowiczm.foodyou.userproduct.domain.toUserProductId
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import com.maksimowiczm.foodyou.userrecipe.domain.toUserRecipeId
+import io.github.psm8.kcalibi.features.stash.StashSourceInput
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant

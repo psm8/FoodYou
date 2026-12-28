@@ -36,7 +36,6 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.toPurchase
 import com.maksimowiczm.foodyou.features.diary.rememberIsTracked
-import com.maksimowiczm.foodyou.features.stash.StashPicker
 import com.maksimowiczm.foodyou.shared.ui.component.ArrowBackIconButton
 import com.maksimowiczm.foodyou.shared.ui.component.DiscardChangesDialog
 import com.maksimowiczm.foodyou.shared.ui.component.LoadingScreen
@@ -51,6 +50,7 @@ import io.github.psm8.kcalibi.assumedeating.FoodLeft
 import io.github.psm8.kcalibi.features.assumedeating.AssumedLabel
 import io.github.psm8.kcalibi.features.assumedeating.Choice
 import io.github.psm8.kcalibi.features.assumedeating.UsedIngredients
+import io.github.psm8.kcalibi.features.stash.StashPicker
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel

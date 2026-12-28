@@ -1,0 +1,208 @@
+package io.github.psm8.kcalibi.stash.application
+
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
+import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.forceWeight
+import com.maksimowiczm.foodyou.common.domain.grams
+import com.maksimowiczm.foodyou.common.domain.milliliters
+import io.github.psm8.kcalibi.stash.StashFixture
+import io.github.psm8.kcalibi.stash.addFoods
+import io.github.psm8.kcalibi.stash.bread
+import io.github.psm8.kcalibi.stash.cheese
+import io.github.psm8.kcalibi.stash.domain.BatchAmountCorrectedEvent
+import io.github.psm8.kcalibi.stash.domain.BatchCheck
+import io.github.psm8.kcalibi.stash.domain.BatchId
+import io.github.psm8.kcalibi.stash.domain.StashCorrectionReason
+import io.github.psm8.kcalibi.stash.domain.StashId
+import io.github.psm8.kcalibi.stash.friday
+import io.github.psm8.kcalibi.stash.packages
+import io.github.psm8.kcalibi.stash.recipe
+import io.github.psm8.kcalibi.stash.runStashTest
+import io.github.psm8.kcalibi.stash.servings
+import io.github.psm8.kcalibi.stash.toast
+import io.github.psm8.kcalibi.stash.weight
+import kotlin.math.roundToInt
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** Toast has two parts of bread and one of cheese. */
+class CookDishTest {
+    @Test
+    fun dishInServings_takesItsShareInTheSameWriteAsUsedInADish() = runStashTest {
+        add(bread(1000.0))
+        add(cheese(500.0))
+        val writes = eventStore.storedAtOnce.size
+
+        cook(toast(servings(3.0)))
+
+        assertEquals(listOf(400, 200, 900), gramsLeft())
+        assertEquals(writes + 1, eventStore.storedAtOnce.size)
+        val corrected = batches().take(2).map { corrections(it.id).single().reason }
+        assertEquals(List(2) { StashCorrectionReason.UsedInDish }, corrected)
+    }
+
+    @Test
+    fun lessThanTheDishNeeds_isTakenAsFarAsItGoes() = runStashTest {
+        add(bread(150.0))
+
+        cook(toast(300.0))
+
+        assertEquals(listOf(300), gramsLeft())
+    }
+
+    @Test
+    fun ingredientsNotTakenOut_stay() = runStashTest {
+        add(bread(1000.0))
+
+        add(toast(300.0))
+
+        assertEquals(listOf(1000, 300), gramsLeft())
+    }
+
+    @Test
+    fun severalBatches_theOldestIsUsedFirst() = runStashTest {
+        add(bread(500.0), addedAt = friday)
+        add(bread(150.0))
+
+        cook(toast(300.0))
+
+        assertEquals(listOf(450, 300), gramsLeft())
+    }
+
+    @Test
+    fun breadInTwoStashes_isTakenFromTheFirstAlsoForADishInTheOther() = runStashTest {
+        add(bread(500.0), stashId = home)
+        add(bread(500.0), stashId = work)
+
+        cook(toast(300.0), stashId = work)
+
+        assertEquals(listOf(home to 300, work to 500, work to 300), leftByStash())
+    }
+
+    @Test
+    fun recipeInTheRecipe_isTakenAsADishOrElseAsItsIngredients() = runStashTest {
+        val dinner = recipe("Dinner", weight(400.0), toast(300.0), cheese(100.0))
+        add(cheese(1000.0))
+        add(toast(300.0))
+
+        cook(dinner)
+        assertEquals(listOf(900, 400), gramsLeft())
+
+        // Without toast its 100 g of cheese are needed too.
+        cook(dinner)
+        assertEquals(listOf(700, 400, 400), gramsLeft())
+    }
+
+    @Test
+    fun earlierBatchOfTheDish_isNotAnIngredientOfTheNewOne() = runStashTest {
+        add(toast(300.0))
+        add(bread(1000.0))
+
+        cook(toast(300.0))
+
+        assertEquals(listOf(300, 800, 300), gramsLeft())
+    }
+
+    @Test
+    fun ingredientsInPackagesAndMillilitres_areTakenInTheUnitOfTheBatch() = runStashTest {
+        fun milk(count: Double) =
+            cheese(0.0).copy(quantity = FoodSnapshotQuantity.Volume(count.milliliters, null, null))
+        add(bread(packages(2.0)))
+        add(milk(1000.0))
+
+        cook(recipe("Soup", weight(350.0), bread(packages(1.0)), milk(200.0)))
+
+        assertEquals(listOf(packages(1.5), milk(900.0).quantity, weight(350.0)), left())
+    }
+
+    @Test
+    fun twoDishesInOneList_shareWhatThereIs() = runStashTest {
+        add(bread(300.0))
+
+        cook(toast(300.0), recipe("Bread soup", weight(400.0), bread(100.0)))
+
+        assertEquals(listOf(300, 400), gramsLeft())
+    }
+
+    @Test
+    fun breadBoughtInTheSameList_isNotUsed() = runStashTest {
+        add(bread(100.0))
+        val new = NewBatch(BatchId(), bread(1000.0), stashId = null, takesIngredients = false)
+        val dish = NewBatch(BatchId(), toast(300.0), stashId = null, takesIngredients = true)
+
+        stash.addFoods(listOf(new, dish), addedAt = friday)
+
+        assertEquals(listOf(1000, 300), gramsLeft())
+    }
+
+    @Test
+    fun sameDishSavedAgain_takesItsIngredientsOnce() = runStashTest {
+        add(bread(1000.0))
+        val id = BatchId()
+
+        repeat(2) { cook(toast(300.0), id = id) }
+
+        assertEquals(listOf(800, 300), gramsLeft())
+    }
+
+    @Test
+    fun checkedInTheSameList_comparesWithWhatTheDishLeft() = runStashTest {
+        add(bread(1000.0))
+        val writes = eventStore.storedAtOnce.size
+
+        val found = cookAndCheck(toast(900.0), leftGrams = 400.0)
+
+        assertEquals(400, found)
+        assertEquals(listOf(400, 900), gramsLeft())
+        assertEquals(writes + 1, eventStore.storedAtOnce.size)
+    }
+
+    @Test
+    fun checkFindsBreadTheDishShouldHaveUsedUp_leavesIt() = runStashTest {
+        add(bread(600.0))
+
+        val found = cookAndCheck(toast(900.0), leftGrams = 50.0)
+
+        assertEquals(0, found)
+        assertEquals(listOf(50, 900), gramsLeft())
+        val correction = corrections(batches().first().id).single()
+        assertEquals(StashCorrectionReason.UsedInDish, correction.reason)
+    }
+
+    /** Returns how much bread the check was given. */
+    private suspend fun StashFixture.cookAndCheck(
+        dish: MeasuredFoodSnapshot,
+        leftGrams: Double,
+    ): Int {
+        var found = 0
+        val add = NewBatch(BatchId(), dish, stashId = null, takesIngredients = true)
+        stash.checkBatches(diary::creationOf, emptyList(), listOf(add), friday) { open, _ ->
+            found = open.single().amountLeft.absoluteQuantity.forceWeight().grams.roundToInt()
+            BatchChecksToStore(
+                listOf(BatchCheck(open.single(), emptyList(), leftGrams.grams)),
+                emptyList(),
+            )
+        }
+        return found
+    }
+
+    private suspend fun StashFixture.cook(
+        vararg dishes: MeasuredFoodSnapshot,
+        stashId: StashId? = null,
+        id: BatchId? = null,
+    ) =
+        stash.addFoods(
+            dishes.map { NewBatch(id ?: BatchId(), it, stashId, takesIngredients = true) },
+            addedAt = friday,
+        )
+
+    private suspend fun StashFixture.gramsLeft() = leftByStash().map { it.second }
+
+    private suspend fun StashFixture.leftByStash() =
+        batches().map {
+            it.stashId to it.amountLeft.absoluteQuantity.forceWeight().grams.roundToInt()
+        }
+
+    private suspend fun StashFixture.corrections(id: BatchId) =
+        eventStore.load("Batch-${id.value}").filterIsInstance<BatchAmountCorrectedEvent>()
+}

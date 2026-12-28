@@ -25,13 +25,6 @@ import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlan
 import com.maksimowiczm.foodyou.mealplan.domain.mealAt
-import com.maksimowiczm.foodyou.stash.application.NewDiaryEntry
-import com.maksimowiczm.foodyou.stash.application.StashService
-import com.maksimowiczm.foodyou.stash.domain.Batch
-import com.maksimowiczm.foodyou.stash.domain.EntryStashes
-import com.maksimowiczm.foodyou.stash.domain.Stash
-import com.maksimowiczm.foodyou.stash.domain.StashId
-import com.maksimowiczm.foodyou.stash.domain.StashSource
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import io.github.psm8.kcalibi.assumedeating.ConfirmedPhoto
 import io.github.psm8.kcalibi.assumedeating.Purchase
@@ -51,6 +44,13 @@ import io.github.psm8.kcalibi.photologging.domain.Recognition
 import io.github.psm8.kcalibi.photologging.domain.ScalePhotoStorage
 import io.github.psm8.kcalibi.photologging.domain.fitsRoughly
 import io.github.psm8.kcalibi.photologging.domain.toListedFood
+import io.github.psm8.kcalibi.stash.application.NewDiaryEntry
+import io.github.psm8.kcalibi.stash.application.StashService
+import io.github.psm8.kcalibi.stash.domain.Batch
+import io.github.psm8.kcalibi.stash.domain.EntryStashes
+import io.github.psm8.kcalibi.stash.domain.Stash
+import io.github.psm8.kcalibi.stash.domain.StashId
+import io.github.psm8.kcalibi.stash.domain.StashSource
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job

@@ -9,7 +9,7 @@ import com.maksimowiczm.foodyou.common.domain.food.QuantityType
 import com.maksimowiczm.foodyou.common.domain.food.amount
 import com.maksimowiczm.foodyou.common.domain.food.toQuantityOrNull
 import com.maksimowiczm.foodyou.common.domain.food.type
-import com.maksimowiczm.foodyou.stash.domain.isAddable
+import io.github.psm8.kcalibi.stash.domain.isAddable
 
 /** The food with the typed amount, or null when that amount cannot be used. */
 internal fun measuredFoodOrNull(

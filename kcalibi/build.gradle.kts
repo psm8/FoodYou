@@ -10,6 +10,7 @@ kotlin {
     compilerOptions {
         allWarningsAsErrors = true
         optIn.add("kotlin.time.ExperimentalTime")
+        optIn.add("kotlinx.coroutines.ExperimentalCoroutinesApi")
         freeCompilerArgs.add("-Xreturn-value-checker=check")
     }
 
@@ -31,6 +32,7 @@ kotlin {
         commonMain.dependencies {
             api(projects.core)
             implementation(libs.androidx.datastore.preferencesCore)
+            implementation(libs.androidx.room.runtime)
             implementation(libs.insert.koin.core)
             implementation(libs.kotlinx.coroutinesCore)
             implementation(libs.kotlinx.datetime)
