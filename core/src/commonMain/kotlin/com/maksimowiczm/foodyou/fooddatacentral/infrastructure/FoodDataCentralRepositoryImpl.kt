@@ -11,6 +11,7 @@ import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.Result
 import com.maksimowiczm.foodyou.common.domain.search.SearchQuery
+import com.maksimowiczm.foodyou.common.getOrThrow
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralApiError
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralProduct
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralProductId
@@ -41,7 +42,7 @@ internal class FoodDataCentralRepositoryImpl(
         parameters: FoodDataCentralSearchParameters,
         pageSize: Int,
         remoteEnabled: Boolean,
-        apiKey: String?,
+        apiKey: Result<String?, FoodDataCentralApiError>,
         onNewProduct: suspend (Set<FoodDataCentralProduct>) -> Unit,
     ): Flow<PagingData<FoodDataCentralProduct>> {
         val config = PagingConfig(pageSize = pageSize)
@@ -131,7 +132,7 @@ internal class FoodDataCentralRepositoryImpl(
     override fun observe(
         id: FoodDataCentralProductId,
         remoteEnabled: Boolean,
-        apiKey: String?,
+        apiKey: Result<String?, FoodDataCentralApiError>,
     ): Flow<RemoteData<FoodDataCentralProduct>> = channelFlow {
         send(RemoteData.Loading(null))
 
@@ -143,7 +144,7 @@ internal class FoodDataCentralRepositoryImpl(
             if (remoteEnabled) {
                 try {
                     val openFoodFactsProduct =
-                        networkDataSource.getProduct(fdcId, apiKey).getOrThrow()
+                        networkDataSource.getProduct(fdcId, apiKey.getOrThrow()).getOrThrow()
                     val entity = mapper.foodDataCentralProductEntity(openFoodFactsProduct)
                     dao.upsertProduct(entity)
                     send(RemoteData.Success(mapper.foodDataCentralProduct(entity)))

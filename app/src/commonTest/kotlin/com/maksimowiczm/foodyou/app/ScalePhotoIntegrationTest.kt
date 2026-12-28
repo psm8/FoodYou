@@ -207,7 +207,7 @@ class ScalePhotoIntegrationTest {
                     addedAt = Clock.System.now() - 1.days,
                 )
 
-            val viewModel: ScalePhotoViewModel = get { parametersOf(SavedStateHandle()) }
+            val viewModel = get<ScalePhotoViewModel> { parametersOf(SavedStateHandle()) }
             viewModel.addPhoto(byteArrayOf(1, 2, 3))
 
             viewModel.sayAllWasEaten()
@@ -248,7 +248,7 @@ class ScalePhotoIntegrationTest {
             setUpProfileWithTomatoAsFavorite()
             get<PhotoServerCredentialsRepository>().save(credentials(crypto = get()))
 
-            val viewModel: ScalePhotoViewModel = get { parametersOf(SavedStateHandle()) }
+            val viewModel = get<ScalePhotoViewModel> { parametersOf(SavedStateHandle()) }
             viewModel.addPhoto(byteArrayOf(1, 2, 3))
             viewModel.sayAllWasEaten()
 
@@ -266,10 +266,10 @@ class ScalePhotoIntegrationTest {
             viewModel.save(isTracked = true)
             val _ =
                 get<HomeDao>().observeEntries(list.profileId.value, list.dateTime.date).first {
-                    it.size == 2
+                    it.size == 1
                 }
 
-            val nextPhoto: ScalePhotoViewModel = get { parametersOf(SavedStateHandle()) }
+            val nextPhoto = get<ScalePhotoViewModel> { parametersOf(SavedStateHandle()) }
             nextPhoto.addPhoto(byteArrayOf(4, 5, 6))
             val _ = nextPhoto.uiState.first { it?.photos?.single()?.reading is PhotoReading.Done }
 

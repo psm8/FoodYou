@@ -1,12 +1,14 @@
 package com.maksimowiczm.foodyou.openfoodfacts.application
 
 import androidx.paging.PagingData
+import co.touchlab.kermit.Logger
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.Result
 import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareCrypto
 import com.maksimowiczm.foodyou.common.event.EventNotifier
 import com.maksimowiczm.foodyou.common.onSuccess
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsApiError
+import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsCredentials
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsProduct
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsProductId
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsProductUpdatedEvent
@@ -23,6 +25,7 @@ class OpenFoodFactsService(
     private val settingsRepository: OpenFoodFactsSettingsRepository,
     private val eventNotifier: EventNotifier,
     private val crypto: SoftwareCrypto,
+    private val logger: Logger,
 ) {
     fun search(
         parameters: OpenFoodFactsSearchParameters,
@@ -33,7 +36,7 @@ class OpenFoodFactsService(
                 parameters = parameters,
                 pageSize = pageSize,
                 remoteEnabled = settings.remoteEnabled,
-                credentials = settings.credentials?.decrypt(crypto),
+                credentials = settings.credentials?.let(::decryptOrNull),
                 onNewProduct = { products ->
                     if (products.isNotEmpty()) {
                         eventNotifier.notify(
@@ -68,4 +71,15 @@ class OpenFoodFactsService(
             eventNotifier.notify(OpenFoodFactsProductUpdatedEvent(product = it))
         }
     }
+
+    private fun decryptOrNull(
+        credentials: OpenFoodFactsCredentials
+    ): OpenFoodFactsCredentials.Decrypted? =
+        try {
+            credentials.decrypt(crypto)
+        } catch (e: Exception) {
+            // A backup restores them on another phone, but not the key they are encrypted with.
+            logger.e(e) { "Could not decrypt the login of Open Food Facts" }
+            null
+        }
 }
