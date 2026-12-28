@@ -1,4 +1,4 @@
-package com.maksimowiczm.foodyou.features.privacy
+package io.github.psm8.kcalibi.features.photologging
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
+import com.maksimowiczm.foodyou.features.privacy.PrivacyCard
+import com.maksimowiczm.foodyou.features.privacy.PrivacyCardDefaults
+import com.maksimowiczm.foodyou.features.privacy.PrivacyCardScope
 import foodyou.app.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
