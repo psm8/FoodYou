@@ -125,6 +125,18 @@ _Avoid_: Default meal, meal slot
 **Use plan**:
 The **Use period** and **Suited meals** of a **Batch**. A **Batch** without one is not assumed eaten.
 
+**Chosen plan**:
+The **Use period** and **Suited meals** the user last chose for a food, or only one of them. The next purchase of it uses them again.
+_Avoid_: Default plan, food settings
+
+**Eating habits**:
+What the user chose once for all later purchases: the **Chosen plans** and the **Other food meal**.
+_Avoid_: Preferences
+
+**Other food meal**:
+The all-day meal, such as Snacks, that all food without **Suited meals** is assumed for. When none is chosen, such food goes to the meals by time of day.
+_Avoid_: Default meal
+
 **Leftover check**:
 Saying what is really left of a food, by photo or by hand. What is gone is logged and the rest is assumed for later meals.
 _Avoid_: Proof, inventory

@@ -62,6 +62,7 @@ import com.maksimowiczm.foodyou.shared.ui.extension.confirm
 import com.maksimowiczm.foodyou.shared.ui.extension.toggle
 import com.maksimowiczm.foodyou.shared.ui.utility.EnergyFormatter.stringResource
 import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.features.assumedeating.OtherFoodMealSetting
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -98,6 +99,7 @@ fun PersonalizationScreen(
         onUpdateSecureScreen = viewModel::updateSecureScreen,
         onUpdateSingleProfileMode = viewModel::updateSingleProfileMode,
         onUpdateFoodDiaryEntryTimestamps = viewModel::updateFoodDiaryEntryTimestamps,
+        otherFoodMealSetting = { OtherFoodMealSetting(it) },
         modifier = modifier,
     )
 }
@@ -119,6 +121,7 @@ fun PersonalizationScreen(
     onUpdateSingleProfileMode: (Boolean) -> Unit,
     onUpdateFoodDiaryEntryTimestamps: (Boolean) -> Unit,
     onUpdateSecureScreen: (Boolean) -> Unit,
+    otherFoodMealSetting: @Composable (ListItemColors) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
@@ -201,6 +204,7 @@ fun PersonalizationScreen(
                         },
                         content = { Text(stringResource(Res.string.headline_meals)) },
                     )
+                    otherFoodMealSetting(colors)
                 }
             }
             item {
@@ -446,6 +450,7 @@ private fun PersonalizationScreenPreview() {
             onUpdateSingleProfileMode = {},
             onUpdateFoodDiaryEntryTimestamps = {},
             onUpdateSecureScreen = {},
+            otherFoodMealSetting = {},
         )
     }
 }

@@ -7,11 +7,13 @@ import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.scannedFoodId
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
-import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.getOrNull
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
+import io.github.psm8.kcalibi.assumedeating.EatingHabits
+import io.github.psm8.kcalibi.assumedeating.Purchase
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
@@ -105,15 +107,37 @@ internal class AddFoodsViewModel(
         openFood.value = null
     }
 
-    /** Puts the open food into the foods to add with the amount in [snapshot]. */
-    fun confirm(snapshot: MeasuredFoodSnapshot) {
+    /**
+     * Puts the open food into the foods to add as in [purchase]. What its choice leaves open stays
+     * as it was chosen before.
+     */
+    fun confirm(purchase: Purchase) {
         val (index, food) = openFood.value ?: return
-        val confirmed = food.copy(snapshot = snapshot)
+        val confirmed =
+            food.copy(
+                snapshot = purchase.food,
+                chosenPlan = purchase.choice.or(food.chosenPlan),
+                lastChoice = purchase.lastChoice,
+            )
         foods.update {
             if (index == null) it + confirmed
             else it.toMutableList().apply { this[index] = confirmed }
         }
         close()
+    }
+
+    /**
+     * What applies to the [open] food so far. A new food follows the foods already added, and an
+     * added one keeps what it showed, whatever happens to the others.
+     */
+    fun lastChoice(open: OpenFood, habits: EatingHabits): ChosenPlan {
+        val (index, food) = open
+        if (index != null) return food.chosenPlan.or(food.lastChoice)
+        return foods.value
+            .fold(habits) { earlier, added ->
+                earlier.choosing(added.snapshot.id, added.chosenPlan)
+            }
+            .choiceFor(food.snapshot.id)
     }
 
     fun remove(index: Int) = foods.update { it.filterIndexed { i, _ -> i != index } }
@@ -124,7 +148,7 @@ internal class AddFoodsViewModel(
 
         viewModelScope.launch {
             assumedEatingService.addFoods(
-                snapshots = foods.value.map { it.snapshot },
+                purchases = foods.value.map { Purchase(it.snapshot, it.chosenPlan, it.lastChoice) },
                 stashId = stashId,
                 addedAt = Clock.System.now(),
             )

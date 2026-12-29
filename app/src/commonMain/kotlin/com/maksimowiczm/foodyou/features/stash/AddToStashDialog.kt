@@ -9,6 +9,7 @@ import com.maksimowiczm.foodyou.common.domain.food.Quantity
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
 import com.maksimowiczm.foodyou.shared.ui.extension.LaunchedCollectWithLifecycle
 import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.features.assumedeating.rememberPurchaseUsePlan
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -27,6 +28,7 @@ internal fun AddToStashDialog(
     LaunchedCollectWithLifecycle(viewModel.addedUiEvent) { onAdded() }
 
     val stashes = viewModel.stashes.collectAsStateWithLifecycle().value ?: return
+    val usePlan = rememberPurchaseUsePlan { it.choiceFor(food.id) } ?: return
 
     var chosenStashId by rememberSaveable { mutableStateOf<String?>(null) }
     val stashId = stashes.selectedOrFirst(chosenStashId)
@@ -46,15 +48,17 @@ internal fun AddToStashDialog(
         onConfirm = {
             if (!isSaving) {
                 isSaving = true
-                viewModel.add(it, stashId)
+                viewModel.add(usePlan.purchase(it), stashId)
             }
         },
-        moreInput = {
+        canConfirm = usePlan::isCompleteFor,
+        moreInput = { measured ->
             StashPicker(
                 stashes = stashes,
                 selectedId = stashId,
                 onSelect = { chosenStashId = it.value.toString() },
             )
+            usePlan.Input(measured)
         },
     )
 }

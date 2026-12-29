@@ -1,0 +1,135 @@
+package com.maksimowiczm.foodyou.app.infrastructure.room
+
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
+import com.maksimowiczm.foodyou.common.event.DomainEvent
+import com.maksimowiczm.foodyou.mealplan.domain.MealId
+import com.maksimowiczm.foodyou.stash.domain.BatchId
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
+import io.github.psm8.kcalibi.assumedeating.ChosenPlanForgottenEvent
+import io.github.psm8.kcalibi.assumedeating.ChosenPlanRememberedEvent
+import io.github.psm8.kcalibi.assumedeating.OtherFoodMealChosenEvent
+import io.github.psm8.kcalibi.assumedeating.UsePeriod
+import io.github.psm8.kcalibi.assumedeating.UsePlanSetEvent
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.time.Clock
+import kotlin.uuid.Uuid
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.serialization.json.Json
+
+/** Stored names can never change, so they are spelled out here. */
+class AssumedEatingEventMappingTest {
+    private val batchId = BatchId(Uuid.parse("22222222-2222-2222-2222-222222222222"))
+    private val meal = MealId(Uuid.parse("33333333-3333-3333-3333-333333333333"))
+    private val start = LocalDateTime(2026, 1, 10, 17, 0)
+    private val rice = FoodSnapshotId.OpenFoodFacts("123")
+
+    @Test
+    fun usePlanSet_keepsStoredFormat() {
+        assertStored(
+            """
+            {
+                "type": "kcalibi.use-plan-set",
+                "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
+                "start": "2026-01-10T17:00",
+                "lastDay": "2026-04-09",
+                "suitedMeals": [{"value": "33333333-3333-3333-3333-333333333333"}],
+                "isDayOfPurchase": true
+            }
+            """,
+            UsePlanSetEvent(batchId, start, LocalDate(2026, 4, 9), setOf(meal), true),
+        )
+        assertStored(
+            """
+            {
+                "type": "kcalibi.use-plan-set",
+                "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
+                "start": "2026-01-10T17:00",
+                "suitedMeals": [],
+                "isDayOfPurchase": false
+            }
+            """,
+            UsePlanSetEvent(batchId, start, lastDay = null, emptySet(), false),
+        )
+    }
+
+    @Test
+    fun chosenPlanRemembered_keepsStoredFormat() {
+        mapOf(
+                """{"type": "one-meal"}""" to UsePeriod.OneMeal,
+                """{"type": "days", "count": 45}""" to UsePeriod.Days(45),
+                """{"type": "months", "count": 3}""" to UsePeriod.Months(3),
+            )
+            .forEach { (json, period) ->
+                assertStored(
+                    """
+                    {
+                        "type": "kcalibi.chosen-plan-remembered",
+                        "food": $STORED_RICE,
+                        "choice": {
+                            "period": $json,
+                            "suitedMeals": [{"value": "33333333-3333-3333-3333-333333333333"}]
+                        }
+                    }
+                    """,
+                    ChosenPlanRememberedEvent(rice, ChosenPlan(period, setOf(meal))),
+                )
+            }
+    }
+
+    @Test
+    fun chosenPlanWithoutAPeriodOrMeals_leavesThemOut() {
+        assertStored(
+            """{"type": "kcalibi.chosen-plan-remembered", "food": $STORED_RICE, "choice": {}}""",
+            ChosenPlanRememberedEvent(rice, ChosenPlan()),
+        )
+    }
+
+    @Test
+    fun chosenPlanForgotten_keepsStoredFormat() {
+        assertStored(
+            """{"type": "kcalibi.chosen-plan-forgotten", "food": $STORED_RICE}""",
+            ChosenPlanForgottenEvent(rice),
+        )
+    }
+
+    @Test
+    fun otherFoodMealChosen_keepsStoredFormat() {
+        assertStored(
+            """
+            {
+                "type": "kcalibi.other-food-meal-chosen",
+                "mealId": {"value": "33333333-3333-3333-3333-333333333333"}
+            }
+            """,
+            OtherFoodMealChosenEvent(meal),
+        )
+        assertStored(
+            """{"type": "kcalibi.other-food-meal-chosen"}""",
+            OtherFoodMealChosenEvent(null),
+        )
+    }
+
+    private fun assertStored(json: String, event: DomainEvent) {
+        val entity =
+            DomainEventMapper.toRoomStoredEventEntity(
+                event,
+                "Stream",
+                Uuid.random(),
+                Clock.System.now(),
+            )
+
+        assertEquals(Json.parseToJsonElement(json), Json.parseToJsonElement(entity.payloadJson))
+        assertEquals(event, DomainEventMapper.toDomainEvent(entity))
+    }
+
+    private companion object {
+        /** The id has the class name that the stash events already store. */
+        const val STORED_RICE =
+            """{
+                "type": "com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId.OpenFoodFacts",
+                "barcode": "123"
+            }"""
+    }
+}

@@ -101,6 +101,11 @@ internal class FakeEventStore : EventStore {
         it.ofStream(stream)
     }
 
+    override fun observeAll(streams: List<String>): Flow<Map<String, List<DomainEvent>>> =
+        events.map { stored ->
+            stored.filter { it.first in streams }.groupBy({ it.first }, { it.second })
+        }
+
     override suspend fun publishAll(eventsByStream: Map<String, List<DomainEvent>>) {
         writes += eventsByStream.values.flatten()
         events.update { it + eventsByStream.flatMap { (stream, new) -> new.map { stream to it } } }

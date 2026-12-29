@@ -45,11 +45,15 @@ The system SHALL assign a food only to its suited meals. On the day of purchase 
 
 ### Requirement: Choose where other food goes
 As a person who snacks all day, I want food without suited meals in one place, so that I do not sort it.
-The system SHALL let the user choose where food without suited meals goes: the meals by time of day, which is the default, or one all-day meal such as Snacks.
+The system SHALL let the user choose where food without suited meals goes: the meals by time of day, which is the default, or one all-day meal such as Snacks. When that meal is deleted or no longer lasts all day, the system SHALL use the meals by time of day again.
 
 #### Scenario: snacks chosen
 - **WHEN** Snacks is chosen and the user adds crisps without suited meals
 - **THEN** the crisps count in today's Snacks
+
+#### Scenario: chosen meal is deleted
+- **WHEN** Snacks is chosen and the user deletes that meal
+- **THEN** food without suited meals counts in the meals by time of day
 
 ### Requirement: Say that food was not eaten
 As a person who skipped the meat today, I want to say so in one tap, so that today is right without a photo.

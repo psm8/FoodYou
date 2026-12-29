@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -83,19 +84,25 @@ class HomeViewModel(
             else realDateTime
         }
 
-    private val activeMeal = userMealId.flatMapLatest { mealId ->
-        if (mealId == null)
-            combine(
-                observedMealPlan,
-                dateTime,
-            ) { mealPlan, date ->
-                mealPlan.activeMeal(date.time, 10.minutes)
+    private val date = dateTime.map { it.date }.distinctUntilChanged()
+
+    private val activeMeal =
+        userMealId
+            .flatMapLatest { mealId ->
+                if (mealId == null)
+                    combine(
+                        observedMealPlan,
+                        dateTime,
+                    ) { mealPlan, date ->
+                        mealPlan.activeMeal(date.time, 10.minutes)
+                    }
+                else
+                    observedMealPlan.map { mealPlan ->
+                        mealPlan.meals.firstOrNull { it.id == mealId }
+                    }
             }
-        else
-            observedMealPlan.map { mealPlan ->
-                mealPlan.meals.firstOrNull { it.id == mealId }
-            }
-    }
+            // The clock ticks every minute, and the day's food must not be read again each time.
+            .distinctUntilChanged()
 
     fun selectDate(date: LocalDate) {
         userDate.value = date
@@ -116,11 +123,11 @@ class HomeViewModel(
         combine(
                 profiles,
                 appProfileManager.observeAppProfileId().filterNotNull(),
-                dateTime,
+                date,
                 activeMeal,
                 observedMealPlan,
-            ) { profiles, selectedProfileId, dateTime, activeMeal, mealPlan ->
-                dayFoodQuery.observe(selectedProfileId, dateTime.date).map { dayFood ->
+            ) { profiles, selectedProfileId, date, activeMeal, mealPlan ->
+                dayFoodQuery.observe(selectedProfileId, date).map { dayFood ->
                     val homeEntries = dayFood.logged
                     val mealIds = mealPlan.meals.map { it.id.value }.toSet()
 
@@ -152,7 +159,7 @@ class HomeViewModel(
                     HomeUiState(
                         profiles = profiles,
                         selectedProfileId = selectedProfileId,
-                        date = dateTime.date,
+                        date = date,
                         meals = meals,
                         activeMealId = activeMeal?.id,
                     )

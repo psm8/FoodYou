@@ -260,4 +260,32 @@
     <string name="headline_username">Nazwa użytkownika</string>
     <string name="headline_password">Hasło</string>
     <string name="neutral_assumed_eaten">Uznane za zjedzone</string>
+    <string name="neutral_use_period">Wystarczy na: %1$s</string>
+    <string name="neutral_suited_meals">Posiłki: %1$s</string>
+    <string name="neutral_all_meals">wszystkie</string>
+    <string name="headline_how_long_will_it_last">Na jak długo wystarczy?</string>
+    <string name="headline_suited_meals">Do których posiłków?</string>
+    <string name="neutral_one_meal">Jeden posiłek</string>
+    <string name="neutral_a_week">Tydzień</string>
+    <plurals name="neutral_days">
+        <item quantity="one">%1$d dzień</item>
+        <item quantity="few">%1$d dni</item>
+        <item quantity="many">%1$d dni</item>
+        <item quantity="other">%1$d dnia</item>
+    </plurals>
+    <plurals name="neutral_months">
+        <item quantity="one">%1$d miesiąc</item>
+        <item quantity="few">%1$d miesiące</item>
+        <item quantity="many">%1$d miesięcy</item>
+        <item quantity="other">%1$d miesiąca</item>
+    </plurals>
+    <string name="action_other_number_of_days">Inna liczba dni</string>
+    <string name="headline_number_of_days">Liczba dni</string>
+    <string name="action_set_use_plan">Ustaw, na jak długo wystarczy</string>
+    <string name="action_change_use_plan">Zmień, na jak długo wystarczy</string>
+    <string name="description_change_use_plan">Minione dni się nie zmienią. Na kolejne posiłki rozłoży się tylko to, co nie zostało jeszcze policzone.</string>
+    <string name="neutral_lasts_until">Wystarczy do %1$s</string>
+    <string name="headline_other_food_meal">Jedzenie do dowolnego posiłku</string>
+    <string name="neutral_meals_by_time_of_day">Posiłki według pory dnia</string>
+    <string name="description_other_food_meal">Gdzie liczy się jedzenie, dla którego nie wybrano posiłków. Jeśli usuniesz wybrany posiłek albo przestanie on trwać cały dzień, znów zdecyduje pora dnia.</string>
 </resources>

@@ -44,6 +44,7 @@ import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.features.assumedeating.AssumedLabel
+import io.github.psm8.kcalibi.features.assumedeating.ChangeUsePlanDialog
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
@@ -168,6 +169,16 @@ private fun StashListScreen(
             },
         )
 
+    var batchIdToPlan by
+        rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf<BatchId?>(null) }
+    val batchToPlan = stashes.flatMap { it.batches }.find { it.id == batchIdToPlan }
+    if (batchToPlan != null)
+        ChangeUsePlanDialog(
+            batch = batchToPlan,
+            usePlan = stashes.firstNotNullOfOrNull { it.usePlans[batchToPlan.id] },
+            onDismissRequest = { batchIdToPlan = null },
+        )
+
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -215,7 +226,7 @@ private fun StashListScreen(
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
-            stashes.forEachIndexed { index, (stash, batches, assumedBatches) ->
+            stashes.forEachIndexed { index, (stash, batches, usePlans) ->
                 item(key = stash.id.value.toString()) {
                     StashHeader(
                         stash = stash,
@@ -237,9 +248,10 @@ private fun StashListScreen(
                 items(items = batches, key = { it.id.value.toString() }) {
                     BatchListItem(
                         batch = it,
-                        isAssumed = it.id in assumedBatches,
+                        isAssumed = it.id in usePlans,
                         onEat = { onEat(it.id) },
                         onCorrectAmount = { onCorrectAmount(it.id) },
+                        onChangeUsePlan = { batchIdToPlan = it.id },
                         onMove = if (stashes.size > 1) ({ batchIdToMove = it.id }) else null,
                     )
                 }
@@ -255,6 +267,7 @@ private fun BatchListItem(
     isAssumed: Boolean,
     onEat: () -> Unit,
     onCorrectAmount: () -> Unit,
+    onChangeUsePlan: () -> Unit,
     onMove: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
@@ -279,6 +292,14 @@ private fun BatchListItem(
                     )
                 )
                 if (isAssumed) AssumedLabel()
+                TextButton(onClick = onChangeUsePlan, shapes = ButtonDefaults.shapes()) {
+                    Text(
+                        stringResource(
+                            if (isAssumed) Res.string.action_change_use_plan
+                            else Res.string.action_set_use_plan
+                        )
+                    )
+                }
             }
         },
         trailingContent = {
