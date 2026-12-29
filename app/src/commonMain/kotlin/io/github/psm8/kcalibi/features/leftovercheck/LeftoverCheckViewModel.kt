@@ -22,11 +22,11 @@ import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.food
 import com.maksimowiczm.foodyou.stash.domain.withWeight
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.EatingHabits
 import io.github.psm8.kcalibi.assumedeating.FoodCheck
 import io.github.psm8.kcalibi.assumedeating.FoodLeft
 import io.github.psm8.kcalibi.assumedeating.Purchase
-import io.github.psm8.kcalibi.assumedeating.UseChoice
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.NonCancellable
@@ -157,7 +157,7 @@ internal class LeftoverCheckViewModel(
             FoodToAdd(
                 snapshot = purchase.food,
                 isLiquid = food.isLiquid,
-                useChoice = purchase.choice.or(before?.food?.useChoice ?: UseChoice()),
+                chosenPlan = purchase.choice.or(before?.food?.chosenPlan ?: ChosenPlan()),
                 lastChoice = purchase.lastChoice,
             )
         answer(food.id, CheckAnswer.New(before?.batchId ?: BatchId(), added))
@@ -168,9 +168,9 @@ internal class LeftoverCheckViewModel(
     }
 
     /** How long the [food] lasts when it is added as new and the user changes nothing. */
-    fun lastChoice(food: FoodToCheck, habits: EatingHabits): UseChoice {
+    fun lastChoice(food: FoodToCheck, habits: EatingHabits): ChosenPlan {
         val before = (food.answer as? CheckAnswer.New)?.food
-        return before?.useChoice?.or(before.lastChoice) ?: habits.choiceFor(food.expected.id)
+        return before?.chosenPlan?.or(before.lastChoice) ?: habits.choiceFor(food.expected.id)
     }
 
     /**

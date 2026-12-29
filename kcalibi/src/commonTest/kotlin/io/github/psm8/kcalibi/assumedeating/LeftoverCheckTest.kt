@@ -235,7 +235,7 @@ class LeftoverCheckTest {
     @Test
     fun suitedMealsChangedInBetween_logsForTheMealsThatSuitedThen() {
         shelf.add(grams(900.0), "2026-01-05T06:00", UsePeriod.Days(9), breakfast)
-        shelf.changePlan("2026-01-06T11:00", UseChoice(suitedMeals = setOf(dinner.id)))
+        shelf.changePlan("2026-01-06T11:00", ChosenPlan(suitedMeals = setOf(dinner.id)))
 
         shelf.check("2026-01-07T11:00", grams(600.0))
 
@@ -307,7 +307,7 @@ class LeftoverCheckTest {
                 when (random.nextInt(6)) {
                     0 -> {
                         val suited = shelf.meals.mealPlan.meals.filter { random.nextBoolean() }
-                        val choice = UseChoice(random.period(), suited.map { it.id }.toSet())
+                        val choice = ChosenPlan(random.period(), suited.map { it.id }.toSet())
                         if (batch.usePlans.isNotEmpty()) shelf.changePlan("$now", choice, index)
                     }
                     1 -> {
