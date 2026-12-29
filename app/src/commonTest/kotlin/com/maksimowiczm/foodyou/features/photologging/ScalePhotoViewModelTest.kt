@@ -55,9 +55,9 @@ import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import com.maksimowiczm.foodyou.stash.domain.StashSource
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.StashComparison
-import io.github.psm8.kcalibi.assumedeating.UseChoice
 import io.github.psm8.kcalibi.assumedeating.UsePeriod
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -888,16 +888,16 @@ class ScalePhotoViewModelTest {
             val id = viewModel.photo().id
             assertEquals(PhotoPurpose.New, viewModel.photo().purposeAndStash?.purpose)
             assertFalse(viewModel.state().canSave)
-            val aWeek = UseChoice(UsePeriod.Days(7))
+            val aWeek = ChosenPlan(UsePeriod.Days(7))
 
-            viewModel.setPurchase(id, Purchase(rawTomato.weighing(120.0), aWeek, UseChoice()))
+            viewModel.setPurchase(id, Purchase(rawTomato.weighing(120.0), aWeek, ChosenPlan()))
             assertTrue(viewModel.state().canSave)
             // The answer was for less food, so it has to be given again.
             viewModel.changeAmount(id, "150")
             assertFalse(viewModel.state().canSave)
             viewModel.setPurchase(
                 id,
-                Purchase(rawTomato.weighing(150.0), UseChoice(), UseChoice()),
+                Purchase(rawTomato.weighing(150.0), ChosenPlan(), ChosenPlan()),
             )
             val _ = viewModel.state()
             viewModel.save(isTracked = true)
@@ -965,7 +965,7 @@ class ScalePhotoViewModelTest {
         val id = viewModel.photo().id
         viewModel.choosePurpose(id, PhotoPurpose.New)
         viewModel.chooseStash(id, work)
-        viewModel.setPurchase(id, Purchase(ham.weighing(30.0), UseChoice(), UseChoice()))
+        viewModel.setPurchase(id, Purchase(ham.weighing(30.0), ChosenPlan(), ChosenPlan()))
         val before = viewModel.photo()
 
         val restored = viewModel(savedState.copy()).photo()
@@ -998,7 +998,7 @@ class ScalePhotoViewModelTest {
         val twoSandwiches = checkNotNull(viewModel.photo().foodToSave)
         viewModel.setPurchase(
             viewModel.photo().id,
-            Purchase(twoSandwiches, UseChoice(), UseChoice(), takesIngredients = true),
+            Purchase(twoSandwiches, ChosenPlan(), ChosenPlan(), takesIngredients = true),
         )
 
         viewModel.addNext(recognised(ham, 430.0), PhotoPurpose.Left)
@@ -1020,7 +1020,7 @@ class ScalePhotoViewModelTest {
         val id = viewModel.photo().id
         viewModel.pickFood(id, stew.id)
         viewModel.changeAmount(id, "200")
-        viewModel.setPurchase(id, Purchase(stew.weighing(200.0), UseChoice(), UseChoice()))
+        viewModel.setPurchase(id, Purchase(stew.weighing(200.0), ChosenPlan(), ChosenPlan()))
         val before = viewModel.photo()
 
         viewModel.save(isTracked = true)
@@ -1037,7 +1037,7 @@ class ScalePhotoViewModelTest {
         val id = viewModel.photo().id
         viewModel.pickFood(id, stew.id)
         viewModel.changeAmount(id, "200")
-        viewModel.setPurchase(id, Purchase(stew.weighing(200.0), UseChoice(), UseChoice()))
+        viewModel.setPurchase(id, Purchase(stew.weighing(200.0), ChosenPlan(), ChosenPlan()))
         val beforeSaving = savedState.copy()
         val _ = viewModel.state()
         viewModel.save(isTracked = true)

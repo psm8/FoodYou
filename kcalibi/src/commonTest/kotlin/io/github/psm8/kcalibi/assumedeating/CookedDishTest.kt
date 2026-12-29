@@ -30,8 +30,8 @@ class CookedDishTest {
     private val wednesdayAt12 = instant("2026-01-07T12:00")
     private val wednesdayAt17 = instant("2026-01-07T17:00")
 
-    private val oneDinner = UseChoice(UsePeriod.OneMeal, setOf(dinner.id))
-    private val aWeekOfDinners = UseChoice(UsePeriod.Days(7), setOf(dinner.id))
+    private val oneDinner = ChosenPlan(UsePeriod.OneMeal, setOf(dinner.id))
+    private val aWeekOfDinners = ChosenPlan(UsePeriod.Days(7), setOf(dinner.id))
 
     /** 500 g of pasta and 300 g of tomatoes. */
     private val stew = recipe(grams(800.0), pasta(500.0), food("Tomatoes", grams(300.0)))
@@ -62,7 +62,7 @@ class CookedDishTest {
     fun dish_isSpreadOverItsOwnUsePlan() = fixture.runConnectedTest {
         fixture.add(pasta(1000.0), oneDinner, mondayAt17)
 
-        fixture.cook(stew, mondayAt17, UseChoice(UsePeriod.Days(4), setOf(dinner.id)))
+        fixture.cook(stew, mondayAt17, ChosenPlan(UsePeriod.Days(4), setOf(dinner.id)))
 
         assertEquals(
             listOf(5 to 500) + List(4) { 5 + it to 200 },
@@ -136,7 +136,7 @@ class CookedDishTest {
     @Test
     fun oldDayLoggedAfterTwoDishesUsedMoreThanWasComing_everyDayStaysAsItWas() =
         fixture.runConnectedTest {
-            fixture.add(pasta(1000.0), UseChoice(UsePeriod.Days(4), setOf(dinner.id)), mondayAt8)
+            fixture.add(pasta(1000.0), ChosenPlan(UsePeriod.Days(4), setOf(dinner.id)), mondayAt8)
             fixture.cook(
                 recipe(grams(250.0), pasta(250.0)),
                 instant("2026-01-08T12:00"),
@@ -162,7 +162,7 @@ class CookedDishTest {
 
         fixture.service.changeUsePlan(
             pasta,
-            UseChoice(UsePeriod.Days(2), setOf(breakfast.id, dinner.id)),
+            ChosenPlan(UsePeriod.Days(2), setOf(breakfast.id, dinner.id)),
             instant("2026-01-05T13:00"),
         )
 
@@ -193,7 +193,7 @@ class CookedDishTest {
 
         fixture.service.changeUsePlan(
             pasta,
-            UseChoice(UsePeriod.Days(2)),
+            ChosenPlan(UsePeriod.Days(2)),
             instant("2026-01-08T12:00"),
         )
 
@@ -389,20 +389,20 @@ class CookedDishTest {
 
     private fun purchase(
         food: MeasuredFoodSnapshot,
-        choice: UseChoice,
+        choice: ChosenPlan,
         takesIngredients: Boolean,
-    ) = Purchase(food, choice, UseChoice(), takesIngredients)
+    ) = Purchase(food, choice, ChosenPlan(), takesIngredients)
 
     private suspend fun EatingFixture.add(
         food: MeasuredFoodSnapshot,
-        choice: UseChoice,
+        choice: ChosenPlan,
         at: Instant,
     ) = service.addFoods(listOf(purchase(food, choice, false)), stashId = null, at)
 
     private suspend fun EatingFixture.cook(
         dish: MeasuredFoodSnapshot,
         at: Instant,
-        choice: UseChoice = oneDinner,
+        choice: ChosenPlan = oneDinner,
         takesIngredients: Boolean = true,
         id: BatchId = BatchId(),
     ) = service.addFoods(listOf(NewFood(id, purchase(dish, choice, takesIngredients), null)), at)

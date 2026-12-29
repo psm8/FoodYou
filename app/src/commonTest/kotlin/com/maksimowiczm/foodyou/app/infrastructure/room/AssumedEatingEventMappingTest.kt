@@ -5,15 +5,15 @@ import com.maksimowiczm.foodyou.common.event.DomainEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.stash.domain.BatchId
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
+import io.github.psm8.kcalibi.assumedeating.ChosenPlanForgottenEvent
+import io.github.psm8.kcalibi.assumedeating.ChosenPlanRememberedEvent
 import io.github.psm8.kcalibi.assumedeating.OldDaysLoggedEvent
 import io.github.psm8.kcalibi.assumedeating.OtherFoodMealChosenEvent
 import io.github.psm8.kcalibi.assumedeating.ScalePhotoSavedEvent
 import io.github.psm8.kcalibi.assumedeating.Skip
 import io.github.psm8.kcalibi.assumedeating.SkipAddedEvent
 import io.github.psm8.kcalibi.assumedeating.SkipUndoneEvent
-import io.github.psm8.kcalibi.assumedeating.UseChoice
-import io.github.psm8.kcalibi.assumedeating.UseChoiceForgottenEvent
-import io.github.psm8.kcalibi.assumedeating.UseChoiceRememberedEvent
 import io.github.psm8.kcalibi.assumedeating.UsePeriod
 import io.github.psm8.kcalibi.assumedeating.UsePlanRestartedEvent
 import io.github.psm8.kcalibi.assumedeating.UsePlanSetEvent
@@ -109,7 +109,7 @@ class AssumedEatingEventMappingTest {
     }
 
     @Test
-    fun useChoiceRemembered_keepsStoredFormat() {
+    fun chosenPlanRemembered_keepsStoredFormat() {
         mapOf(
                 """{"type": "one-meal"}""" to UsePeriod.OneMeal,
                 """{"type": "days", "count": 45}""" to UsePeriod.Days(45),
@@ -119,7 +119,7 @@ class AssumedEatingEventMappingTest {
                 assertStored(
                     """
                     {
-                        "type": "kcalibi.use-choice-remembered",
+                        "type": "kcalibi.chosen-plan-remembered",
                         "food": $STORED_RICE,
                         "choice": {
                             "period": $json,
@@ -127,24 +127,24 @@ class AssumedEatingEventMappingTest {
                         }
                     }
                     """,
-                    UseChoiceRememberedEvent(rice, UseChoice(period, setOf(meal))),
+                    ChosenPlanRememberedEvent(rice, ChosenPlan(period, setOf(meal))),
                 )
             }
     }
 
     @Test
-    fun useChoiceWithoutAPeriodOrMeals_leavesThemOut() {
+    fun chosenPlanWithoutAPeriodOrMeals_leavesThemOut() {
         assertStored(
-            """{"type": "kcalibi.use-choice-remembered", "food": $STORED_RICE, "choice": {}}""",
-            UseChoiceRememberedEvent(rice, UseChoice()),
+            """{"type": "kcalibi.chosen-plan-remembered", "food": $STORED_RICE, "choice": {}}""",
+            ChosenPlanRememberedEvent(rice, ChosenPlan()),
         )
     }
 
     @Test
-    fun useChoiceForgotten_keepsStoredFormat() {
+    fun chosenPlanForgotten_keepsStoredFormat() {
         assertStored(
-            """{"type": "kcalibi.use-choice-forgotten", "food": $STORED_RICE}""",
-            UseChoiceForgottenEvent(rice),
+            """{"type": "kcalibi.chosen-plan-forgotten", "food": $STORED_RICE}""",
+            ChosenPlanForgottenEvent(rice),
         )
     }
 

@@ -619,7 +619,7 @@ class AssumedPortionTest {
                     addedAt,
                     at,
                     TimeZone.UTC,
-                    UseChoice(period, suited),
+                    ChosenPlan(period, suited),
                 )
             plans = plans.decide(command).fold(plans, UsePlans::apply)
             // Sometimes back in time, as after travelling west.

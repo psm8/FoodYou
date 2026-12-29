@@ -12,16 +12,16 @@ import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipe
 import com.maksimowiczm.foodyou.userrecipe.domain.toSnapshot
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.NewFood
 import io.github.psm8.kcalibi.assumedeating.Purchase
-import io.github.psm8.kcalibi.assumedeating.UseChoice
 import kotlinx.serialization.Serializable
 
 /**
  * A food that was chosen but is not saved yet.
  *
  * @property readyWeight what a whole recipe weighs once cooked, null for any other food.
- * @property useChoice how long it lasts and which meals it suits, as far as the user chose.
+ * @property chosenPlan how long it lasts and which meals it suits, as far as the user chose.
  * @property lastChoice what the user was shown for the rest when setting the amount.
  * @property takesIngredients whether a dish takes its ingredients out of the stashes, null until
  *   its amount is set.
@@ -34,14 +34,14 @@ data class FoodToAdd(
     val isLiquid: Boolean,
     // Adding food to a stash keeps this class in saved state, which can be older than these fields.
     val readyWeight: Weight? = null,
-    val useChoice: UseChoice = UseChoice(),
-    val lastChoice: UseChoice = UseChoice(),
+    val chosenPlan: ChosenPlan = ChosenPlan(),
+    val lastChoice: ChosenPlan = ChosenPlan(),
     val takesIngredients: Boolean? = null,
     val batchId: BatchId? = null,
 )
 
 internal fun FoodToAdd.toPurchase() =
-    Purchase(snapshot, useChoice, lastChoice, takesIngredients == true)
+    Purchase(snapshot, chosenPlan, lastChoice, takesIngredients == true)
 
 /** Only for a food that was put into a list, because its batch has an ID since then. */
 internal fun FoodToAdd.toNewFood(stashId: StashId?) =

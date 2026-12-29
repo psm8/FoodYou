@@ -51,8 +51,8 @@ import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.Purchase
-import io.github.psm8.kcalibi.assumedeating.UseChoice
 import io.github.psm8.kcalibi.dailygoal.DailyGoalService
 import io.github.psm8.kcalibi.features.dailygoal.GoalCardUiState
 import io.github.psm8.kcalibi.features.dailygoal.goalCard
@@ -123,7 +123,7 @@ class AssumedFoodOnScreensTest {
         homeDao.entries.value = listOf(loggedToday(first, salad(50)))
 
         AddToStashViewModel(stashService, assumedEatingService)
-            .add(Purchase(salad(300), lastChoice = UseChoice()), stashId = null, BatchId())
+            .add(Purchase(salad(300), lastChoice = ChosenPlan()), stashId = null, BatchId())
 
         val meal = mealOnHome(first)
         assertEquals(
@@ -315,7 +315,7 @@ class AssumedFoodOnScreensTest {
 
     private suspend fun addAssumed(food: MeasuredFoodSnapshot, stashId: StashId? = null) =
         assumedEatingService.addFoods(
-            listOf(Purchase(food, lastChoice = UseChoice())),
+            listOf(Purchase(food, lastChoice = ChosenPlan())),
             stashId,
             clock.now(),
         )
@@ -366,7 +366,7 @@ class AssumedFoodOnScreensTest {
             )
         val state = viewModel.uiState.filterNotNull().first()
         return PurchaseUsePlan(
-            UseChoice(),
+            ChosenPlan(),
             state,
             mutableStateOf(UsePlanForm()),
             ingredients = null,

@@ -28,9 +28,9 @@ import com.maksimowiczm.foodyou.stash.domain.EntryStashes
 import com.maksimowiczm.foodyou.stash.domain.Stash
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.preview
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.PurposeAndStash
-import io.github.psm8.kcalibi.assumedeating.UseChoice
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -141,7 +141,7 @@ class ScalePhotoUiStateTest {
         val eaten = state(slicedBread(), amount = 100.0)
         val sandwiches = state(sandwich, amount = 540.0, purpose = PhotoPurpose.New)
         val purchase =
-            Purchase(sandwiches.measuredFood!!, UseChoice(), UseChoice(), takesIngredients = true)
+            Purchase(sandwiches.measuredFood!!, ChosenPlan(), ChosenPlan(), takesIngredients = true)
         val added = sandwiches.copy(purchase = purchase)
         val home = Stash(StashId(), "Home")
         val at = Instant.parse("2026-01-09T12:00:00Z")
