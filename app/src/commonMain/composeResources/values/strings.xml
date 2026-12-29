@@ -483,5 +483,8 @@
     <string name="headline_other_food_meal" description="Setting for food that is not tied to certain meals">Food for any meal</string>
     <string name="neutral_meals_by_time_of_day" description="Food counts in the meals that fit the time of day">Meals by time of day</string>
     <string name="description_other_food_meal">Where food counts when you have not chosen meals for it. If you delete the chosen meal or it no longer lasts all day, the time of day decides again.</string>
+    <string name="action_mark_as_not_eaten" description="For food that counts as eaten although it was not">Mark as not eaten</string>
+    <string name="action_mark_all_assumed_as_not_eaten" description="For all food of a meal marked as assumed eaten. Logged food stays">Mark all assumed food as not eaten</string>
+    <string name="neutral_moved_to_later_meals" description="Shown after food was marked as not eaten">Not eaten. Moved to later meals.</string>
 
 </resources>

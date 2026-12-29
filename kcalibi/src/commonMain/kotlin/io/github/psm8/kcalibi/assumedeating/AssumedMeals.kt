@@ -9,22 +9,35 @@ import com.maksimowiczm.foodyou.mealplan.domain.isInside
 import com.maksimowiczm.foodyou.mealplan.domain.mealAt
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.plus
 
 /** The meals food can be assumed for. [otherFoodMeal] gets the food without suited meals. */
 data class AssumedMeals(val mealPlan: MealPlan, val otherFoodMeal: Meal? = null)
 
-internal data class MealOnDay(val date: LocalDate, val meal: Meal)
+internal data class MealOnDay(val date: LocalDate, val meal: Meal) {
+    fun isOverAt(time: LocalDateTime): Boolean =
+        date < time.date || date == time.date && meal.isOverAt(time.time)
+}
 
 /** Whether the meal is over at [time] on the same day. */
 internal fun Meal.isOverAt(time: LocalTime): Boolean = lastSecond < time.toSecondOfDay()
 
 /**
- * The meals a [plan] spreads food over, in order. On the day of purchase that includes the meal the
- * diary offers at that time, even if it has just ended, and the last suited one when all are over.
+ * The [meals] a plan offers its food to, in order and without an end. The first [count] share it.
+ * The ones after them get only what was skipped.
  */
-internal fun AssumedMeals.mealsOf(plan: UsePlan): List<MealOnDay> {
+internal data class MealOrder(val meals: Sequence<MealOnDay>, val count: Int)
+
+/**
+ * On the day of purchase the meals include the one the diary offers at that time, even if it has
+ * just ended, and the last suited one when all are over.
+ *
+ * A single meal is chosen by the clock and can end after others that are still to come, as an
+ * all-day meal does. Those follow it, so that food skipped in it stays on that day.
+ */
+internal fun AssumedMeals.mealsOf(plan: UsePlan): MealOrder {
     val firstDay = plan.start.date
     val time = plan.start.time
     val current = mealPlan.mealAt(time)
@@ -35,23 +48,24 @@ internal fun AssumedMeals.mealsOf(plan: UsePlan): List<MealOnDay> {
         if (plan.isDayOfPurchase)
             suited.filter { it == current || it in coming }.ifEmpty { listOf(suited.last()) }
         else coming
+    val nextDays = suited.onDaysAfter(firstDay)
 
     if (plan.lastDay != null) {
-        val nextDays =
-            generateSequence(firstDay.nextDay()) { it.nextDay() }.takeWhile { it <= plan.lastDay }
-        val meals =
-            today.map { MealOnDay(firstDay, it) } +
-                nextDays.flatMap { day -> suited.map { MealOnDay(day, it) } }
-        // Empty when a plan that ends today is changed after its last meal.
-        if (meals.isNotEmpty()) return meals
+        val count = today.size + nextDays.takeWhile { it.date <= plan.lastDay }.count()
+        // The count is 0 when a plan that ends today is changed after its last meal.
+        return MealOrder(today.on(firstDay) + nextDays, count.coerceAtLeast(1))
     }
 
-    val next = today.find { it == current } ?: today.find { time in it } ?: today.firstOrNull()
-    return listOf(
-        if (next != null) MealOnDay(firstDay, next)
-        else MealOnDay(firstDay.nextDay(), suited.first())
-    )
+    val chosen = today.find { it == current } ?: today.find { time in it }
+    val chosenFirst = listOfNotNull(chosen) + today.filterNot { it == chosen }
+    return MealOrder(chosenFirst.on(firstDay) + nextDays, count = 1)
 }
+
+private fun List<Meal>.on(date: LocalDate): Sequence<MealOnDay> =
+    asSequence().map { MealOnDay(date, it) }
+
+private fun List<Meal>.onDaysAfter(date: LocalDate): Sequence<MealOnDay> =
+    generateSequence(date.nextDay()) { it.nextDay() }.flatMap { on(it) }
 
 /** In the order they end. */
 private fun AssumedMeals.suiting(suitedMeals: Set<MealId>): List<Meal> =

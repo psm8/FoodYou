@@ -125,6 +125,9 @@ _Avoid_: Default meal, meal slot
 **Use plan**:
 The **Use period** and **Suited meals** of a **Batch**. A **Batch** without one is not assumed eaten.
 
+**Assumed batch**:
+A **Batch** together with its **Use plans** and **Skips**, from which its **Assumed portions** are calculated.
+
 **Chosen plan**:
 The **Use period** and **Suited meals** the user last chose for a food, or only one of them. The next purchase of it uses them again.
 _Avoid_: Default plan, food settings

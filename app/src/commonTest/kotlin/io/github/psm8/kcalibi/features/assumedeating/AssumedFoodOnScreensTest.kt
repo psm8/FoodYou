@@ -108,6 +108,23 @@ class AssumedFoodOnScreensTest {
     }
 
     @Test
+    fun home_allAssumedFoodSkipped_leavesLoggedFoodUntilItIsUndone() = runScreenTest {
+        homeDao.entries.value = listOf(loggedToday(first, salad(50)))
+        addAssumed(salad(300))
+        addAssumed(salad(200))
+        val portions =
+            mealOnHome(first).foods.filterIsInstance<HomeFoodState.Assumed>().map { it.portion }
+        val viewModel = SkipViewModel(assumedEatingService)
+
+        viewModel.skip(portions)
+        val skipped = viewModel.skippedUiEvent.first()
+        assertEquals(50.0, mealOnHome(first).kilocalories)
+
+        viewModel.undoSkip(skipped)
+        assertEquals(550.0, mealOnHome(first).kilocalories)
+    }
+
+    @Test
     fun home_ofTheSecondProfile_showsOnlyItsLoggedFood() = runScreenTest {
         homeDao.entries.value = listOf(loggedToday(second, salad(50)))
 

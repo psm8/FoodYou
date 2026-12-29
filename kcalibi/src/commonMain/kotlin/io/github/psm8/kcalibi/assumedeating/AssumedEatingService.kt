@@ -15,7 +15,6 @@ import com.maksimowiczm.foodyou.common.observe
 import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.stash.application.StashService
-import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import kotlin.time.Instant
@@ -79,6 +78,28 @@ class AssumedEatingService(
         }
     }
 
+    /**
+     * Says that the [portions] were not eaten, all in one write. Portions still to come can be
+     * skipped too.
+     */
+    suspend fun skip(portions: List<AssumedPortion>) = changeSkips(portions, SkipCommand::Add)
+
+    /** Takes back [skip] for the same [portions]. */
+    suspend fun undoSkip(portions: List<AssumedPortion>) = changeSkips(portions, SkipCommand::Undo)
+
+    private suspend fun changeSkips(
+        portions: List<AssumedPortion>,
+        command: (BatchId, Skip) -> SkipCommand,
+    ) = keepRunning {
+        val commands = portions.map {
+            skipDecider.forStream(
+                skipStream(it.batchId),
+                command(it.batchId, Skip(it.date, it.mealId)),
+            )
+        }
+        store(*commands.toTypedArray())
+    }
+
     suspend fun forgetFood(food: FoodSnapshotId.Tracked) =
         store(eatingHabitsDecider.forStream(HABITS_STREAM, EatingHabitsCommand.Forget(food)))
 
@@ -94,43 +115,44 @@ class AssumedEatingService(
     /** Observes the assumed portions of a day. Only the first profile has any. */
     fun observePortions(profileId: ProfileId, date: LocalDate): Flow<List<AssumedPortion>> =
         combine(
-                observeBatchPlans(),
+                observeAssumedBatches(),
                 observeHabits(),
                 mealPlanService.observe(),
                 accountService.observe(),
-            ) { batchPlans, habits, mealPlan, account ->
+            ) { batches, habits, mealPlan, account ->
                 if (mealPlan == null || account?.profiles?.firstOrNull()?.id != profileId)
                     emptyList()
                 else {
                     val meals = AssumedMeals(mealPlan, habits.otherFoodMealIn(mealPlan))
-                    batchPlans.flatMap { (batch, usePlans) ->
-                        assumedPortions(batch, usePlans, meals, days = date..date)
-                    }
+                    batches.flatMap { assumedPortions(it, meals, days = date..date) }
                 }
             }
             .distinctUntilChanged()
 
     /** Observes the current use plan of each batch that is assumed eaten. */
     fun observeUsePlans(): Flow<Map<BatchId, UsePlan>> =
-        observeBatchPlans().map { batchPlans ->
-            batchPlans.entries.associate { (batch, usePlans) -> batch.id to usePlans.last() }
+        observeAssumedBatches().map { batches ->
+            batches.associate { it.batch.id to it.usePlans.last() }
         }
 
     /** The batches with food left that have a use plan. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun observeBatchPlans(): Flow<Map<Batch, UsePlans>> =
+    private fun observeAssumedBatches(): Flow<List<AssumedBatch>> =
         stashService.observeBatches().flatMapLatest { batches ->
             eventStore
-                .observeAll(batches.map { usePlanStream(it.id) })
+                .observeAll(batches.flatMap { listOf(usePlanStream(it.id), skipStream(it.id)) })
                 .map { eventsByStream ->
                     batches
-                        .associateWith { batch ->
-                            eventsByStream[usePlanStream(batch.id)]
-                                .orEmpty()
-                                .filterIsInstance<UsePlanEvent>()
-                                .toUsePlans()
+                        .map { batch ->
+                            val plans = eventsByStream[usePlanStream(batch.id)].orEmpty()
+                            val skips = eventsByStream[skipStream(batch.id)].orEmpty()
+                            AssumedBatch(
+                                batch,
+                                plans.filterIsInstance<UsePlanEvent>().toUsePlans(),
+                                skips.filterIsInstance<SkipEvent>().toSkips(),
+                            )
                         }
-                        .filterValues { it.isNotEmpty() }
+                        .filter { it.usePlans.isNotEmpty() }
                 }
                 .distinctUntilChanged()
         }
@@ -159,6 +181,8 @@ class AssumedEatingService(
         eventStore.load<EatingHabitsEvent>(HABITS_STREAM).toEatingHabits()
 
     private fun usePlanStream(id: BatchId) = "UsePlan-${id.value}"
+
+    private fun skipStream(id: BatchId) = "Skip-${id.value}"
 
     private companion object {
         private const val HABITS_STREAM = "EatingHabits"
