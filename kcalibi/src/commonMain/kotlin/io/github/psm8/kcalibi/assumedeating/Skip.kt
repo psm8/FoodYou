@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * Says that a batch was not eaten in one meal of one day. It holds whatever use plan the batch gets
- * later, and has no effect once the meal is deleted.
+ * later, also after a leftover check, and has no effect once the meal is deleted.
  */
 @Serializable data class Skip(val date: LocalDate, val mealId: MealId)
 

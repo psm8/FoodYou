@@ -106,7 +106,7 @@ A change to the amount left in a **Batch** so that it matches the real food, wit
 _Avoid_: Adjustment
 
 **Correction reason**:
-Why the amount left in a **Batch** went down: eaten, thrown away or wrong count. Eaten is stored as a diary entry that takes the food from the **Batch**, the others with the **Stash correction**.
+Why the amount left in a **Batch** went down: eaten, thrown away or wrong count. Eaten is stored as a diary entry that takes the food from the **Batch**, or as a **Leftover check** when the **Batch** has a **Use plan**. The others are stored with the **Stash correction**.
 
 ### Assumed eating
 
@@ -141,7 +141,7 @@ The all-day meal, such as Snacks, that all food without **Suited meals** is assu
 _Avoid_: Default meal
 
 **Leftover check**:
-Saying what is really left of a food, by photo or by hand. What is gone is logged and the rest is assumed for later meals.
+Saying what is really left of a food, by photo or by hand. What is gone is logged, or only taken out when it was thrown away, and the rest is assumed for later meals.
 _Avoid_: Proof, inventory
 
 **Skip**:

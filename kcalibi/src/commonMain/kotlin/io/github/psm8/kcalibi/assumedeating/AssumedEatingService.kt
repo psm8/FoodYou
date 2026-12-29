@@ -3,7 +3,9 @@ package io.github.psm8.kcalibi.assumedeating
 import com.maksimowiczm.foodyou.account.application.AccountService
 import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.common.event.DomainEvent
 import com.maksimowiczm.foodyou.common.event.EventNotifier
 import com.maksimowiczm.foodyou.common.event.EventStore
 import com.maksimowiczm.foodyou.common.event.StreamCommand
@@ -12,11 +14,16 @@ import com.maksimowiczm.foodyou.common.event.forStream
 import com.maksimowiczm.foodyou.common.event.handleTogether
 import com.maksimowiczm.foodyou.common.load
 import com.maksimowiczm.foodyou.common.observe
+import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
+import com.maksimowiczm.foodyou.stash.application.BatchChecksToStore
 import com.maksimowiczm.foodyou.stash.application.StashService
+import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashId
+import com.maksimowiczm.foodyou.stash.domain.food
+import com.maksimowiczm.foodyou.stash.domain.negligibleWeight
 import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
@@ -28,7 +35,9 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 /**
  * @property choice what the user chose for it. Only this is remembered.
@@ -46,20 +55,25 @@ class AssumedEatingService(
     private val stashService: StashService,
     private val mealPlanService: MealPlanService,
     private val accountService: AccountService,
+    private val foodDiaryService: FoodDiaryService,
 ) {
     /**
      * Adds foods to a stash like [StashService.addFoods] and assumes them eaten. The batches, their
      * use plans and the choices to remember are stored in one write: a batch left without a plan
-     * would never count as eaten.
+     * would never count as eaten. The same list with the same [ids] is added only once.
      */
-    suspend fun addFoods(purchases: List<Purchase>, stashId: StashId?, addedAt: Instant) =
-        keepRunning {
-            stashService.addFoods(purchases.map { it.food }, stashId, addedAt) { batches ->
-                batches.zip(purchases) { batch, (_, choice, lastChoice) ->
-                    setPlan(batch.id, addedAt = addedAt, at = addedAt, choice.or(lastChoice))
-                } + remember(purchases.map { (food, choice) -> food.id to choice })
-            }
+    suspend fun addFoods(
+        purchases: List<Purchase>,
+        stashId: StashId?,
+        addedAt: Instant,
+        ids: List<BatchId> = purchases.map { BatchId() },
+    ) = keepRunning {
+        stashService.addFoods(purchases.map { it.food }, stashId, addedAt, ids) { batches ->
+            batches.zip(purchases) { batch, (_, choice, lastChoice) ->
+                setPlan(batch.id, addedAt = addedAt, at = addedAt, choice.or(lastChoice))
+            } + remember(purchases.map { (food, choice) -> food.id to choice })
         }
+    }
 
     /**
      * Changes the use plan of a batch, or gives it its first one, and remembers the [choice] for
@@ -98,6 +112,76 @@ class AssumedEatingService(
             )
         }
         store(*commands.toTypedArray())
+    }
+
+    /**
+     * Saves leftover checks of several foods, each checked once. All of them are stored in one
+     * write or, when that fails, none. Can be repeated: what was logged is not gone any more. A
+     * food that was used up meanwhile is left out, because its food is logged already.
+     *
+     * Everything is logged for the first profile. It follows later changes to the food if
+     * [isTracked].
+     */
+    suspend fun checkFoods(checks: List<FoodCheck>, at: Instant, isTracked: Boolean) =
+        saveChecks(at, isTracked) { batches, meals, now ->
+            checks.flatMap { (stashId, food, left, isThrownAway) ->
+                val ofFood = batches.filter {
+                    it.batch.stashId == stashId && it.batch.snapshot.id.food == food.food
+                }
+                checkLeftovers(ofFood, left, isThrownAway, meals, now)
+            }
+        }
+
+    /**
+     * Saves a leftover check of one batch, whatever other batches of its food there are. What is
+     * gone was eaten, unless it [isThrownAway].
+     */
+    suspend fun checkBatch(
+        id: BatchId,
+        left: FoodSnapshotQuantity,
+        isThrownAway: Boolean,
+        at: Instant,
+        isTracked: Boolean,
+    ) =
+        saveChecks(at, isTracked) { batches, meals, now ->
+            val batch = batches.filter { it.batch.id == id }
+            checkLeftovers(batch, FoodLeft.Amount(left), isThrownAway, meals, now)
+        }
+
+    private suspend fun saveChecks(
+        at: Instant,
+        isTracked: Boolean,
+        check: (List<AssumedBatch>, AssumedMeals, now: LocalDateTime) -> List<CheckResult>,
+    ) = keepRunning {
+        val profileId = checkNotNull(accountService.observe().first()?.profiles?.firstOrNull()).id
+        val mealPlan = checkNotNull(mealPlanService.observe().first())
+        val timeZone = TimeZone.currentSystemDefault()
+
+        stashService.checkBatches(foodDiaryService::creationOf) { batches ->
+            val meals = AssumedMeals(mealPlan, loadHabits().otherFoodMealIn(mealPlan))
+            val assumed = batches.map { batch ->
+                batch.toAssumedBatch { stream -> eventStore.load(stream) }
+            }
+            val checked = check(assumed, meals, at.toLocalDateTime(timeZone))
+            BatchChecksToStore(
+                checks = checked.map { it.toBatchCheck(profileId, timeZone, isTracked) },
+                alongside =
+                    checked
+                        .filter { it.left > negligibleWeight }
+                        .map { startAgain(it, at, timeZone) },
+            )
+        }
+    }
+
+    /** The earlier plans of the batch no longer count. Skipped meals that are not over stay so. */
+    private fun startAgain(
+        checked: CheckResult,
+        at: Instant,
+        timeZone: TimeZone,
+    ): StreamCommand {
+        val id = checked.batch.id
+        val restart = UsePlanCommand.Restart(id, at, timeZone, checked.loggedMealId)
+        return usePlanDecider.forStream(usePlanStream(id), restart)
     }
 
     suspend fun forgetFood(food: FoodSnapshotId.Tracked) =
@@ -144,18 +228,19 @@ class AssumedEatingService(
                 .map { eventsByStream ->
                     batches
                         .map { batch ->
-                            val plans = eventsByStream[usePlanStream(batch.id)].orEmpty()
-                            val skips = eventsByStream[skipStream(batch.id)].orEmpty()
-                            AssumedBatch(
-                                batch,
-                                plans.filterIsInstance<UsePlanEvent>().toUsePlans(),
-                                skips.filterIsInstance<SkipEvent>().toSkips(),
-                            )
+                            batch.toAssumedBatch { stream -> eventsByStream[stream].orEmpty() }
                         }
                         .filter { it.usePlans.isNotEmpty() }
                 }
                 .distinctUntilChanged()
         }
+
+    private inline fun Batch.toAssumedBatch(eventsOf: (stream: String) -> Iterable<DomainEvent>) =
+        AssumedBatch(
+            batch = this,
+            usePlans = eventsOf(usePlanStream(id)).filterIsInstance<UsePlanEvent>().toUsePlans(),
+            skips = eventsOf(skipStream(id)).filterIsInstance<SkipEvent>().toSkips(),
+        )
 
     private fun setPlan(id: BatchId, addedAt: Instant, at: Instant, choice: ChosenPlan) =
         usePlanDecider.forStream(

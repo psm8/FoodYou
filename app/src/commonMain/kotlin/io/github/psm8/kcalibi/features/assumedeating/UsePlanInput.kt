@@ -103,7 +103,7 @@ internal fun UsePlanInput(
 }
 
 @Composable
-private fun Choice(label: String, isSelected: Boolean, onClick: () -> Unit) {
+internal fun Choice(label: String, isSelected: Boolean, onClick: () -> Unit) {
     FilterChip(
         selected = isSelected,
         onClick = onClick,

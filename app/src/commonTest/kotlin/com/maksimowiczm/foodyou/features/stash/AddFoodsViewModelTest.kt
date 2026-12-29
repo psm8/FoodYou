@@ -14,6 +14,8 @@ import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.domain.kilocalories
 import com.maksimowiczm.foodyou.common.event.InMemoryEventNotifier
+import com.maksimowiczm.foodyou.features.diary.NoReferences
+import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.stash.application.StashService
@@ -70,6 +72,7 @@ class AddFoodsViewModelTest {
             stashService,
             MealPlanService(eventStore, notifier),
             AccountService(eventStore, notifier),
+            FoodDiaryService(eventStore, notifier, NoReferences, NoReferences),
         )
     private val savedState = SavedStateHandle()
 
