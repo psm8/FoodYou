@@ -118,7 +118,6 @@ import io.github.psm8.kcalibi.assumedeating.AssumedPortion
 import io.github.psm8.kcalibi.features.assumedeating.CurrentMealCard
 import io.github.psm8.kcalibi.features.assumedeating.rememberSkipWithUndo
 import io.github.psm8.kcalibi.features.dailygoal.GoalCard
-import io.github.psm8.kcalibi.features.leftovercheck.LeftoverCheckCard
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
@@ -144,7 +143,6 @@ fun HomeScreen(
     onQuickEntry: (QuickFoodDiaryEntryId) -> Unit,
     onStashes: () -> Unit,
     onAddToStash: () -> Unit,
-    onCheckLeftovers: () -> Unit,
     onScalePhoto: () -> Unit,
     initialQuery: String?,
     modifier: Modifier = Modifier,
@@ -233,7 +231,6 @@ fun HomeScreen(
         onSkip = onSkip,
         onStashes = onStashes,
         onAddToStash = onAddToStash,
-        onCheckLeftovers = onCheckLeftovers,
         onScalePhoto = onScalePhoto,
         snackbarHostState = snackbarHostState,
         modifier = modifier,
@@ -292,7 +289,6 @@ fun HomeScreenContent(
     onSkip: (List<AssumedPortion>) -> Unit,
     onStashes: () -> Unit,
     onAddToStash: () -> Unit,
-    onCheckLeftovers: () -> Unit,
     onScalePhoto: () -> Unit,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
@@ -629,16 +625,6 @@ fun HomeScreenContent(
                                             )
                                         }
 
-                                    HomeCard.LeftoverCheck ->
-                                        item(key = it.name) {
-                                            LeftoverCheckCard(
-                                                contentPadding = PaddingValues(horizontal = 16.dp),
-                                                onCheckLeftovers =
-                                                    if (uiState.hasPhotoServer) onScalePhoto
-                                                    else onCheckLeftovers,
-                                            )
-                                        }
-
                                     HomeCard.CurrentMeal ->
                                         uiState.currentMeal?.let { currentMeal ->
                                             item(key = it.name) {
@@ -794,7 +780,6 @@ private fun HomeScreenPreview() {
             onSkip = {},
             onStashes = {},
             onAddToStash = {},
-            onCheckLeftovers = {},
             onScalePhoto = {},
             snackbarHostState = remember { SnackbarHostState() },
         )

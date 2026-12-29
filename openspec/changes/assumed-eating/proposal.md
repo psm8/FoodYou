@@ -12,7 +12,7 @@ Food diaries fail because every meal has to be logged after it is eaten, so peop
 - An optional packaging weight for each food, subtracted when a photo shows the food in its pack.
 - One tap says that a food or a whole meal was not eaten. The food is then spread over fewer remaining meals.
 - After 7 days, assumed food becomes ordinary diary entries that the app no longer changes by itself. The user can change any day, however old.
-- New Home cards: a daily calorie goal, a large leftover check button and the current meal. Cards can be ordered as before, with a new default order.
+- New Home cards: a daily calorie goal and the current meal. Cards can be ordered as before, with a new default order.
 - Adding a cooked dish to a stash can take its ingredients out, so that they are not counted twice.
 - Everything except reading photos works without a server.
 
