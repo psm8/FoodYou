@@ -88,7 +88,7 @@ internal fun CheckResult.toBatchCheck(
 
 private const val RECENT_DAYS = 7
 
-/** The days before this one are old. */
+/** The days before this one are settled. */
 internal fun firstRecentDay(today: LocalDate): LocalDate =
     today.minus(RECENT_DAYS, DateTimeUnit.DAY)
 
