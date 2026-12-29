@@ -31,7 +31,7 @@ class ConfirmedPhotosTest {
 
     private val mondayAt8 = instant("2026-01-05T08:00")
     private val wednesdayAt9 = instant("2026-01-07T09:00")
-    private val aWeekOfDinners = UseChoice(UsePeriod.Days(7), setOf(dinner.id))
+    private val aWeekOfDinners = ChosenPlan(UsePeriod.Days(7), setOf(dinner.id))
 
     @Test
     fun ham500gWith120gLeft_logs380gAndAssumes120gForTheComingMeals() = fixture.runPhotoTest {
@@ -131,7 +131,7 @@ class ConfirmedPhotosTest {
         addHam(500.0)
         stashService.handle(StashListCommand.Create(work, "Work"))
         service.addFoods(
-            listOf(Purchase(ham(200.0), aWeekOfDinners, UseChoice())),
+            listOf(Purchase(ham(200.0), aWeekOfDinners, ChosenPlan())),
             work,
             mondayAt8,
         )
@@ -146,7 +146,7 @@ class ConfirmedPhotosTest {
         addHam(500.0)
         val cheese = food("Cheese", grams(100.0))
         service.addFoods(
-            listOf(Purchase(cheese, aWeekOfDinners, UseChoice())),
+            listOf(Purchase(cheese, aWeekOfDinners, ChosenPlan())),
             stashId = null,
             mondayAt8,
         )
@@ -324,7 +324,7 @@ class ConfirmedPhotosTest {
 
     private suspend fun EatingFixture.addHam(grams: Double) =
         service.addFoods(
-            listOf(Purchase(ham(grams), aWeekOfDinners, UseChoice())),
+            listOf(Purchase(ham(grams), aWeekOfDinners, ChosenPlan())),
             stashId = null,
             mondayAt8,
         )
@@ -356,7 +356,7 @@ class ConfirmedPhotosTest {
         ConfirmedPhoto.New(
             FoodDiaryEntryId(),
             stashId = null,
-            Purchase(ham(grams), aWeekOfDinners, UseChoice()),
+            Purchase(ham(grams), aWeekOfDinners, ChosenPlan()),
         )
 
     private fun eaten(grams: Double) = eaten(ham(grams), breakfast.id, wednesdayAt9)

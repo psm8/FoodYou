@@ -11,10 +11,10 @@ import com.maksimowiczm.foodyou.features.stash.FoodAmountDialog
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.EatingHabits
 import io.github.psm8.kcalibi.assumedeating.FoodLeft
 import io.github.psm8.kcalibi.assumedeating.Purchase
-import io.github.psm8.kcalibi.assumedeating.UseChoice
 import io.github.psm8.kcalibi.features.assumedeating.Choice
 import io.github.psm8.kcalibi.features.assumedeating.rememberPurchaseUsePlan
 import org.jetbrains.compose.resources.StringResource
@@ -31,7 +31,7 @@ private enum class AmountMeaning(val label: StringResource) {
 @Composable
 internal fun CheckFoodDialog(
     food: FoodToCheck,
-    lastChoice: (EatingHabits) -> UseChoice,
+    lastChoice: (EatingHabits) -> ChosenPlan,
     onDismissRequest: () -> Unit,
     onLeft: (FoodSnapshotQuantity, isThrownAway: Boolean) -> Unit,
     onNew: (Purchase) -> Unit,

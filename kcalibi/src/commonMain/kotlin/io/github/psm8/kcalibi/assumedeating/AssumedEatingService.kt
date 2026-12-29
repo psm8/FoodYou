@@ -48,8 +48,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class Purchase(
     val food: MeasuredFoodSnapshot,
-    val choice: UseChoice = UseChoice(),
-    val lastChoice: UseChoice,
+    val choice: ChosenPlan = ChosenPlan(),
+    val lastChoice: ChosenPlan,
 )
 
 class AssumedEatingService(
@@ -92,7 +92,7 @@ class AssumedEatingService(
      *
      * Does nothing when the batch was used up meanwhile, because no food is left to spread.
      */
-    suspend fun changeUsePlan(id: BatchId, choice: UseChoice, at: Instant) = keepRunning {
+    suspend fun changeUsePlan(id: BatchId, choice: ChosenPlan, at: Instant) = keepRunning {
         val batch = stashService.observeBatches().first().find { it.id == id }
         if (batch != null) {
             val food = batch.snapshot.id
@@ -327,13 +327,13 @@ class AssumedEatingService(
             skips = eventsOf(skipStream(id)).filterIsInstance<SkipEvent>().toSkips(),
         )
 
-    private fun setPlan(id: BatchId, addedAt: Instant, at: Instant, choice: UseChoice) =
+    private fun setPlan(id: BatchId, addedAt: Instant, at: Instant, choice: ChosenPlan) =
         usePlanDecider.forStream(
             usePlanStream(id),
             UsePlanCommand.SetPlan(id, addedAt, at, TimeZone.currentSystemDefault(), choice),
         )
 
-    private fun remember(choices: List<Pair<FoodSnapshotId, UseChoice>>) =
+    private fun remember(choices: List<Pair<FoodSnapshotId, ChosenPlan>>) =
         eatingHabitsDecider.forStream(HABITS_STREAM, EatingHabitsCommand.Remember(choices))
 
     private suspend fun store(vararg commands: StreamCommand) =

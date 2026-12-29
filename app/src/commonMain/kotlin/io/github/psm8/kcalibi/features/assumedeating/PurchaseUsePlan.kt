@@ -16,9 +16,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.shared.ui.saveable.jsonSaver
 import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.EatingHabits
 import io.github.psm8.kcalibi.assumedeating.Purchase
-import io.github.psm8.kcalibi.assumedeating.UseChoice
 import io.github.psm8.kcalibi.assumedeating.defaultUsePeriod
 import io.github.psm8.kcalibi.assumedeating.needsUsePeriod
 import kotlin.time.Clock
@@ -28,7 +28,7 @@ import org.koin.compose.viewmodel.koinViewModel
 /** The use plan in a dialog that adds food. [last] is used where the user changes nothing. */
 @Stable
 internal class PurchaseUsePlan(
-    private val last: UseChoice,
+    private val last: ChosenPlan,
     private val state: UsePlanUiState,
     form: MutableState<UsePlanForm>,
 ) {
@@ -81,7 +81,7 @@ internal class PurchaseUsePlan(
 
 /** Null until the eating habits are loaded. */
 @Composable
-internal fun rememberPurchaseUsePlan(lastChoice: (EatingHabits) -> UseChoice): PurchaseUsePlan? {
+internal fun rememberPurchaseUsePlan(lastChoice: (EatingHabits) -> ChosenPlan): PurchaseUsePlan? {
     val viewModel: UsePlanViewModel = koinViewModel()
     val form =
         rememberSaveable(stateSaver = jsonSaver<UsePlanForm>()) { mutableStateOf(UsePlanForm()) }

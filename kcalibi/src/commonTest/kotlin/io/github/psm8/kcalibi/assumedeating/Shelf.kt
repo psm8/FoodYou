@@ -37,11 +37,11 @@ internal class Shelf(val meals: AssumedMeals) {
     ) {
         val batch = Batch(BatchId(), stashId, food("Food", quantity), addedAt = instant(at))
         batches += AssumedBatch(batch, usePlans = emptyList(), skips = emptySet())
-        val choice = UseChoice(period, suited.map { it.id }.toSet())
+        val choice = ChosenPlan(period, suited.map { it.id }.toSet())
         if (period != null) changePlan(at, choice, batches.lastIndex)
     }
 
-    fun changePlan(at: String, choice: UseChoice, batch: Int = 0) =
+    fun changePlan(at: String, choice: ChosenPlan, batch: Int = 0) =
         change(batch) {
             it.plan(
                 UsePlanCommand.SetPlan(
