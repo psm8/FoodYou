@@ -24,7 +24,7 @@ To take in updates from the original app, run `git fetch upstream && git merge u
 |---|---|
 | `scripts/ci-local.sh` | Everything CI runs: `build docs secrets` |
 | `scripts/ci-local.sh build` | ktfmt on changed files, unit tests, debug APK |
-| `scripts/gradleq :core:jvmTest` | The fastest test loop |
+| `scripts/gradleq :core:jvmTest :kcalibi:jvmTest` | The fastest test loop |
 
 - Git hooks: gitleaks and ktfmt before a commit, Conventional Commits for the message.
 - When Claude stops after changing build inputs, a hook formats the changed files and tests the affected modules.

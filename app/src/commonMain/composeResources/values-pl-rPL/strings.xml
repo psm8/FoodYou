@@ -259,4 +259,5 @@
     <string name="error_open_food_facts_timeout">Open Food Facts odpowiada zbyt długo. Usługa może być tymczasowo niedostępna. Zamiast tego spróbuj zeskanować kod kreskowy produktu.</string>
     <string name="headline_username">Nazwa użytkownika</string>
     <string name="headline_password">Hasło</string>
+    <string name="neutral_assumed_eaten">Uznane za zjedzone</string>
 </resources>

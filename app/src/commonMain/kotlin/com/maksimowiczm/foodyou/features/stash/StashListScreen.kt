@@ -2,6 +2,7 @@ package com.maksimowiczm.foodyou.features.stash
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -42,6 +43,7 @@ import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.features.assumedeating.AssumedLabel
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
@@ -213,7 +215,7 @@ private fun StashListScreen(
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
-            stashes.forEachIndexed { index, (stash, batches) ->
+            stashes.forEachIndexed { index, (stash, batches, assumedBatches) ->
                 item(key = stash.id.value.toString()) {
                     StashHeader(
                         stash = stash,
@@ -235,6 +237,7 @@ private fun StashListScreen(
                 items(items = batches, key = { it.id.value.toString() }) {
                     BatchListItem(
                         batch = it,
+                        isAssumed = it.id in assumedBatches,
                         onEat = { onEat(it.id) },
                         onCorrectAmount = { onCorrectAmount(it.id) },
                         onMove = if (stashes.size > 1) ({ batchIdToMove = it.id }) else null,
@@ -249,6 +252,7 @@ private fun StashListScreen(
 @Composable
 private fun BatchListItem(
     batch: Batch,
+    isAssumed: Boolean,
     onEat: () -> Unit,
     onCorrectAmount: () -> Unit,
     onMove: (() -> Unit)?,
@@ -267,12 +271,15 @@ private fun BatchListItem(
                 onClick = onEat,
             ),
         supportingContent = {
-            Text(
-                stringResource(
-                    Res.string.neutral_added_on,
-                    LocalDateFormatter.current.formatDateShort(addedOn),
+            Column {
+                Text(
+                    stringResource(
+                        Res.string.neutral_added_on,
+                        LocalDateFormatter.current.formatDateShort(addedOn),
+                    )
                 )
-            )
+                if (isAssumed) AssumedLabel()
+            }
         },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {

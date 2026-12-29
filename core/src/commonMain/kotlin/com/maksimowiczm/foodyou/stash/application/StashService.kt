@@ -155,11 +155,14 @@ class StashService(
      * Adds each food as a new batch to the stash with [stashId], or to the first stash when it is
      * null or deleted. Creates a stash named "Home" when there is none. Adds nothing when one is
      * rejected.
+     *
+     * [alongside] can give a command for each new batch. Its events are stored in the same write.
      */
     suspend fun addFoods(
         snapshots: List<MeasuredFoodSnapshot>,
         stashId: StashId?,
         addedAt: Instant,
+        alongside: (BatchCommand.Add) -> StreamCommand? = { null },
     ) {
         runCommand {
             val stashes = loadStashes()
@@ -171,9 +174,12 @@ class StashService(
                     STASH_LIST_STREAM,
                     StashListCommand.Create(targetStashId, "Home"),
                 )
-            val addBatches = snapshots.map {
+            val addBatches = snapshots.flatMap {
                 val command = BatchCommand.Add(BatchId(), targetStashId, it, addedAt)
-                batchDecider.forStream(batchStream(command.id), command)
+                listOfNotNull(
+                    batchDecider.forStream(batchStream(command.id), command),
+                    alongside(command),
+                )
             }
 
             handleTogether(

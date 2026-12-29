@@ -1,6 +1,6 @@
 - Follow the conventions of the code around you.
 - Names come from `GLOSSARY.md`. A missing term gets added, or the name reconsidered.
-- `core` holds domain and application logic and does not know about UI; `app` holds features and Compose UI; `androidApp` is the Android shell.
+- `core` holds domain and application logic and does not know about UI; `kcalibi` holds our own rules and uses `core` as a library (ADR-0003); `app` holds features and Compose UI, ours in the package `io.github.psm8.kcalibi`; `androidApp` is the Android shell.
 - An interface needs a second implementation or a test fake for something slow or nondeterministic (HTTP, database, files, clock).
 - A type two features share is a contract: its package is named for that contract.
 - Every failure path is explicit. No silent catch.
@@ -13,7 +13,7 @@
 
 - State changes are a command handled by a pure `Decider` (`common/Decider.kt`), which returns events. The application `*Service` wires it with `asHandler(eventStore, eventStore + eventNotifier.asEventSink())`.
 - Commands for several streams that must be stored together go through `handleTogether`.
-- Events are stored as JSON tagged with the class name. Never rename, move, remove or retype an event class or field that has shipped; add a new event or an optional field.
+- Events are stored as JSON tagged with the class name, those of `kcalibi` with a fixed `@SerialName`, which a test pins. Never rename, move, remove or retype an event class or field that has shipped; add a new event or an optional field.
 - Register a new event family in `DomainEventMapper` (`subclassesOfSealed`), or storing it fails at run time.
 - Room tables other than the event store are read models, kept up to date by `*Synchronizer` and `*Projection` event handlers registered with `eventHandlerOf`. Never write to them from a service or a view model.
 - Exception: when a service's next command decides from its own read model, the service updates it in its sink, under its lock. See `StashService`.

@@ -3,11 +3,15 @@ package com.maksimowiczm.foodyou.app
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
+import com.maksimowiczm.foodyou.account.application.AccountService
+import com.maksimowiczm.foodyou.account.domain.AccountCommand
+import com.maksimowiczm.foodyou.account.domain.Profile
 import com.maksimowiczm.foodyou.app.infrastructure.room.ReadModelDatabase
 import com.maksimowiczm.foodyou.app.infrastructure.room.ReadModelDatabase.Companion.buildDatabase
 import com.maksimowiczm.foodyou.capabilities.foodbrowsing.userfood.SearchDao
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAddLoader
 import com.maksimowiczm.foodyou.common.domain.DeleteStrategy
+import com.maksimowiczm.foodyou.common.domain.Language
 import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
@@ -24,7 +28,10 @@ import com.maksimowiczm.foodyou.common.getOrNull
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
+import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
+import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
+import com.maksimowiczm.foodyou.mealplan.domain.MealPlanCommand
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.application.createDiaryEntry
 import com.maksimowiczm.foodyou.stash.domain.BatchState
@@ -43,6 +50,8 @@ import com.maksimowiczm.foodyou.userrecipe.application.UserRecipeService
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipe
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeCommand
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
+import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.features.assumedeating.DayFoodQuery
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.databasesDir
 import io.github.vinceglb.filekit.div
@@ -55,6 +64,8 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import org.koin.core.Koin
 
 class StashIntegrationTest {
@@ -507,6 +518,30 @@ class StashIntegrationTest {
             get<StashService>().observeBatches().first { batches ->
                 batches.singleOrNull()?.amountLeft?.toQuantity() == PackageQuantity(packages)
             }
+    }
+
+    @Test
+    fun food_added_to_a_stash_is_assumed_until_it_is_logged() = runTest {
+        runKoin {
+            val profile =
+                Profile(name = "Me", avatar = Profile.Avatar.Predefined.Variant.Person.toAvatar())
+            val meal = Meal(name = "Snacks", timeWindow = Meal.TimeWindow.AllDay)
+            get<AccountService>().handle(AccountCommand.AddProfile(profile))
+            get<MealPlanService>()
+                .handle(MealPlanCommand.Initialize(Language.English, listOf(meal)))
+            val date = addedAt.toLocalDateTime(TimeZone.currentSystemDefault()).date
+            val dayFood = get<DayFoodQuery>().observe(profile.id, date)
+            suspend fun waitForAssumed(packages: Double) = dayFood.first { day ->
+                day.assumed.map { it.food.quantity.toQuantity() } ==
+                    listOf(PackageQuantity(packages))
+            }
+
+            get<AssumedEatingService>().addFoods(listOf(bread), stashId = null, addedAt = addedAt)
+            assertEquals(meal.id, waitForAssumed(2.0).assumed.single().mealId)
+
+            val _ = logBread(250.0)
+            val _ = waitForAssumed(1.5)
+        }
     }
 
     @Test

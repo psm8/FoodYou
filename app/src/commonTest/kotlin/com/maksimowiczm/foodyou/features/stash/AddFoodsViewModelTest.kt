@@ -1,6 +1,7 @@
 package com.maksimowiczm.foodyou.features.stash
 
 import androidx.lifecycle.SavedStateHandle
+import com.maksimowiczm.foodyou.account.application.AccountService
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
@@ -11,9 +12,12 @@ import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.event.InMemoryEventNotifier
+import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.BatchAddedEvent
 import com.maksimowiczm.foodyou.stash.domain.StashId
+import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.assumedeating.UsePlanCreatedEvent
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -60,6 +64,7 @@ class AddFoodsViewModelTest {
 
         assertEquals(AddFoodsUiEvent.Saved, viewModel.uiEvents.first())
         assertEquals(listOf(measured(bread, 250), measured(cheese, 100)), eventStore.addedFoods())
+        assertEquals(2, eventStore.stored.filterIsInstance<UsePlanCreatedEvent>().size)
     }
 
     @Test
@@ -201,9 +206,18 @@ class AddFoodsViewModelTest {
         assertEquals(milk, viewModel().openFood.value?.food?.snapshot?.id)
     }
 
-    private fun viewModel() =
-        AddFoodsViewModel(
-            stashService = StashService(eventStore, InMemoryEventNotifier(), FakeBatchRepository()),
+    private fun viewModel(): AddFoodsViewModel {
+        val notifier = InMemoryEventNotifier()
+        val stashService = StashService(eventStore, notifier, FakeBatchRepository())
+        return AddFoodsViewModel(
+            stashService = stashService,
+            assumedEatingService =
+                AssumedEatingService(
+                    eventStore,
+                    stashService,
+                    MealPlanService(eventStore, notifier),
+                    AccountService(eventStore, notifier),
+                ),
             loadFood = { id ->
                 loading.await()
                 failure ?: RemoteData.Success(FoodToAdd(measured(id, 1), isLiquid = false))
@@ -211,6 +225,7 @@ class AddFoodsViewModelTest {
             findUserProduct = { barcode -> ownProduct.takeIf { barcode == ownBarcode } },
             savedStateHandle = savedState,
         )
+    }
 
     private fun AddFoodsViewModel.add(id: FoodSnapshotId.Tracked, grams: Int) {
         open(id)

@@ -1,0 +1,8 @@
+package io.github.psm8.kcalibi.features.assumedeating
+
+import org.koin.core.module.Module
+import org.koin.core.module.dsl.factoryOf
+
+internal fun Module.assumedEating() {
+    factoryOf(::DayFoodQuery)
+}

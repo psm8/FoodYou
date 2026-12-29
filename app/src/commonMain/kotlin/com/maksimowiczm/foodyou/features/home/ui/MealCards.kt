@@ -91,6 +91,7 @@ import com.valentinilk.shimmer.Shimmer
 import com.valentinilk.shimmer.ShimmerBounds
 import com.valentinilk.shimmer.rememberShimmer
 import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.features.assumedeating.AssumedFoodListItem
 import kotlin.math.roundToInt
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
@@ -156,7 +157,9 @@ private fun MealCard(
         rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf<HomeFoodState.Id?>(null) }
     val selectedFood =
         remember(selectedFoodId, state.foods) {
-            state.foods.singleOrNull { it.id == selectedFoodId }
+            state.foods.filterIsInstance<HomeFoodState.Logged>().singleOrNull {
+                it.id == selectedFoodId
+            }
         }
     if (selectedFood != null)
         AlertDialog(
@@ -424,6 +427,9 @@ private fun MealCard(
                                                 }
                                             } else null,
                                     )
+
+                                is HomeFoodState.Assumed ->
+                                    AssumedFoodListItem(food.portion.food, shimmer)
 
                                 is HomeFoodState.QuickAdd ->
                                     FoodListItem(
