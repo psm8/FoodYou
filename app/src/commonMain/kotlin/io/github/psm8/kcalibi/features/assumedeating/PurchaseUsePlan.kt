@@ -14,7 +14,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
-import com.maksimowiczm.foodyou.shared.ui.saveable.jsonSaver
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.EatingHabits
@@ -83,8 +82,7 @@ internal class PurchaseUsePlan(
 @Composable
 internal fun rememberPurchaseUsePlan(lastChoice: (EatingHabits) -> ChosenPlan): PurchaseUsePlan? {
     val viewModel: UsePlanViewModel = koinViewModel()
-    val form =
-        rememberSaveable(stateSaver = jsonSaver<UsePlanForm>()) { mutableStateOf(UsePlanForm()) }
+    val form = rememberSaveable(stateSaver = usePlanFormSaver) { mutableStateOf(UsePlanForm()) }
     val state = viewModel.uiState.collectAsStateWithLifecycle().value ?: return null
     return PurchaseUsePlan(lastChoice(state.habits), state, form)
 }
