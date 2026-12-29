@@ -10,6 +10,7 @@ import com.maksimowiczm.foodyou.common.event.InMemoryEventNotifier
 import com.maksimowiczm.foodyou.common.event.subscribe
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCompositionRepository
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCreatedEntryEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryMealRepository
 import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
@@ -19,7 +20,10 @@ import com.maksimowiczm.foodyou.mealplan.domain.MealPlanCommand
 import com.maksimowiczm.foodyou.stash.application.StashFoodDiarySynchronizer
 import com.maksimowiczm.foodyou.stash.application.StashService
 import kotlin.time.Instant
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 
 /** The services assumed eating needs, wired as in the app but on fakes. */
 internal class EatingFixture(
@@ -34,7 +38,7 @@ internal class EatingFixture(
     val stashService = StashService(eventStore, notifier, batches)
     val mealPlanService = MealPlanService(eventStore, notifier)
     private val accountService = AccountService(eventStore, notifier)
-    private val diaryService = FoodDiaryService(eventStore, notifier, NoReferences, NoReferences)
+    val diaryService = FoodDiaryService(eventStore, notifier, NoReferences, NoReferences)
     val service =
         AssumedEatingService(
             eventStore,
@@ -58,6 +62,13 @@ internal class EatingFixture(
         testScheduler.runCurrent()
     }
 
+    /** Runs [block] after [setUp], with the stash following the diary. */
+    fun runConnectedTest(block: suspend TestScope.() -> Unit) = runTest {
+        setUp()
+        connectDiary()
+        block()
+    }
+
     suspend fun setUp() {
         mealPlanService.handle(MealPlanCommand.Initialize(Language.English, meals.toList()))
         accountService.handle(AccountCommand.AddProfile(first))
@@ -70,6 +81,17 @@ internal class EatingFixture(
             stashId = null,
             addedAt,
         )
+
+    /** The assumed portions of January 2026. */
+    suspend fun portions(): List<AssumedPortion> {
+        val profile = checkNotNull(accountService.observe().first()).profiles.first()
+        return (1..31).flatMap {
+            service.observePortions(profile.id, LocalDate(2026, 1, it)).first()
+        }
+    }
+
+    /** The diary entries created so far. */
+    fun logged() = eventStore.writes.flatten().filterIsInstance<FoodDiaryEntryCreatedEntryEvent>()
 
     private object NoReferences :
         FoodDiaryEntryCompositionRepository, FoodDiaryEntryMealRepository {

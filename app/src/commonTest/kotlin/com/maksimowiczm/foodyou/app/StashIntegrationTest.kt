@@ -558,6 +558,32 @@ class StashIntegrationTest {
     }
 
     @Test
+    fun food_assumed_8_days_ago_becomes_a_diary_entry_of_that_day() = runTest {
+        runKoin {
+            val profile =
+                Profile(name = "Me", avatar = Profile.Avatar.Predefined.Variant.Person.toAvatar())
+            val meal = Meal(name = "Snacks", timeWindow = Meal.TimeWindow.AllDay)
+            get<AccountService>().handle(AccountCommand.AddProfile(profile))
+            get<MealPlanService>()
+                .handle(MealPlanCommand.Initialize(Language.English, listOf(meal)))
+            get<AssumedEatingService>()
+                .addFoods(
+                    listOf(Purchase(bread, lastChoice = ChosenPlan())),
+                    stashId = null,
+                    addedAt = addedAt,
+                )
+
+            get<AssumedEatingService>().logSettledDays(addedAt + 8.days)
+
+            val date = addedAt.toLocalDateTime(TimeZone.currentSystemDefault()).date
+            val day = get<DayFoodQuery>().observe(profile.id, date).first { it.logged.isNotEmpty() }
+            assertEquals(meal.id.value, day.logged.single().mealId)
+            assertEquals(emptyList(), day.assumed)
+            assertEquals(emptyList(), get<StashService>().observeBatches().first())
+        }
+    }
+
+    @Test
     fun read_model_from_before_stashes_is_migrated() = runTest {
         runKoin {
             val path = (FileKit.databasesDir / "Migration.db").path

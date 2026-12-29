@@ -49,7 +49,7 @@ data class FoodCheck(
     val isThrownAway: Boolean,
 )
 
-/** Food a leftover check logs in the diary. */
+/** Food a leftover check or a settled day logs in the diary. */
 internal data class EatenPortion(
     val food: MeasuredFoodSnapshot,
     val time: LocalDateTime,
@@ -57,8 +57,8 @@ internal data class EatenPortion(
 )
 
 /**
- * One batch after a leftover check. [loggedMealId] is the current meal when food was logged for it
- * before it was over.
+ * One batch after a leftover check or after its settled days were logged. [loggedMealId] is the
+ * current meal when food was logged for it before it was over.
  */
 internal data class CheckResult(
     val batch: Batch,
@@ -84,8 +84,25 @@ internal fun CheckResult.toBatchCheck(
     return BatchCheck(batch, entries, left)
 }
 
-/** Days further back than this stay as they are. */
-private const val DAYS_CHANGED_BY_A_CHECK = 7
+private const val RECENT_DAYS = 7
+
+/** The days before this one are settled. */
+internal fun firstRecentDay(today: LocalDate): LocalDate =
+    today.minus(RECENT_DAYS, DateTimeUnit.DAY)
+
+/**
+ * Logs the portions of settled days where they counted and leaves the rest of each batch as it is.
+ * They are untracked copies, because later changes to the food must not change a settled day.
+ */
+internal fun logSettledDays(
+    batches: List<AssumedBatch>,
+    meals: AssumedMeals,
+    today: LocalDate,
+): List<CheckResult> = batches.map { batch ->
+    val old = batch.portionsBefore(firstRecentDay(today), meals)
+    val left = batch.gramsLeft - old.sumOf { it.food.grams }
+    CheckResult(batch.batch, old, left.coerceAtLeast(0.0).grams, loggedMealId = null)
+}
 
 /**
  * Compares [left] with what the [batches] of one food in one stash hold, oldest first. What is gone
@@ -95,7 +112,7 @@ private const val DAYS_CHANGED_BY_A_CHECK = 7
  * skipped ones, because the user said that nothing was eaten there. When no such meal is left, it
  * was eaten in the current one. Food without a use plan always counts there.
  *
- * Portions older than [DAYS_CHANGED_BY_A_CHECK] are logged where they counted, whatever is left.
+ * The portions of settled days are logged where they counted, whatever is left.
  */
 internal fun checkLeftovers(
     batches: List<AssumedBatch>,
@@ -104,10 +121,9 @@ internal fun checkLeftovers(
     meals: AssumedMeals,
     now: LocalDateTime,
 ): List<CheckResult> {
-    val firstDay = now.date.minus(DAYS_CHANGED_BY_A_CHECK, DateTimeUnit.DAY)
-    val oldPortions = batches.map { it.portionsBefore(firstDay, meals) }
-    val expected =
-        batches.zip(oldPortions) { batch, old -> batch.gramsLeft - old.sumOf { it.food.grams } }
+    val firstDay = firstRecentDay(now.date)
+    val settledDaysLogged = logSettledDays(batches, meals, now.date)
+    val expected = settledDaysLogged.map { it.left.grams }
     val found =
         when (left) {
             FoodLeft.Everything -> batches.sumOf { it.gramsLeft }
@@ -130,7 +146,7 @@ internal fun checkLeftovers(
 
         CheckResult(
             batch = batch.batch,
-            eaten = oldPortions[index] + eaten,
+            eaten = settledDaysLogged[index].eaten + eaten,
             left = (expected[index] - gone[index] + added).coerceAtLeast(0.0).grams,
             loggedMealId = current?.id,
         )
@@ -153,7 +169,7 @@ private fun AssumedBatch.portionsBefore(
     val days = start.date..day.minus(1, DateTimeUnit.DAY)
     return assumedPortions(this, meals, days).map { portion ->
         val meal = meals.mealPlan.meals.first { it.id == portion.mealId }
-        EatenPortion(portion.food, MealOnDay(portion.date, meal).time, meal.id)
+        EatenPortion(portion.food.anonymize(), MealOnDay(portion.date, meal).time, meal.id)
     }
 }
 
@@ -161,8 +177,13 @@ private fun AssumedBatch.mealsToLog(
     firstDay: LocalDate,
     meals: AssumedMeals,
     now: LocalDateTime,
-): List<MealOnDay> =
-    meals.endedMeals(usePlans, firstDay, now).filterNot { Skip(it.date, it.meal.id) in skips }
+): List<MealOnDay> {
+    // After travelling west a settled day can be a recent one again.
+    val firstDayToLog = maxOf(firstDay, usePlans.firstOrNull()?.loggedBefore ?: firstDay)
+    return meals.endedMeals(usePlans, firstDayToLog, now).filterNot {
+        Skip(it.date, it.meal.id) in skips
+    }
+}
 
 private fun AssumedBatch.portion(grams: Double, time: LocalDateTime, meal: Meal): EatenPortion {
     val quantity = batch.snapshot.quantity.withWeight(grams.grams)

@@ -1,7 +1,6 @@
 package io.github.psm8.kcalibi.assumedeating
 
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
-import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlan
@@ -605,9 +604,6 @@ class AssumedPortionTest {
         }
         return skips
     }
-
-    private val MeasuredFoodSnapshot.kilocalories: Double
-        get() = checkNotNull(measuredNutritionFacts.energy.value).kilocalories
 
     private companion object {
         const val KCAL_PER_GRAM = 2.5

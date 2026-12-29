@@ -2,7 +2,6 @@ package io.github.psm8.kcalibi.assumedeating
 
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
-import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCreatedEntryEvent
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import kotlin.math.roundToInt
@@ -11,16 +10,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toInstant
-import kotlinx.datetime.toLocalDateTime
 
 class LeftoverCheckServiceTest {
     private val breakfast = meal("Breakfast", from = 7, until = 10)
@@ -35,58 +27,63 @@ class LeftoverCheckServiceTest {
     private val forBreakfast = ChosenPlan(UsePeriod.Days(7), setOf(breakfast.id))
 
     @Test
-    fun twoOfFiveFoodsChecked_areSavedInOneWriteAndTheOthersStayAsTheyWere() = runCheckTest {
-        val foods = List(5) { food("Food $it", servings(10.0)) }
-        fixture.add(forBreakfast, *foods.toTypedArray())
-        val before = fixture.portions()
-        eventStore.writes.clear()
+    fun twoOfFiveFoodsChecked_areSavedInOneWriteAndTheOthersStayAsTheyWere() =
+        fixture.runConnectedTest {
+            val foods = List(5) { food("Food $it", servings(10.0)) }
+            fixture.add(forBreakfast, *foods.toTypedArray())
+            val before = fixture.portions()
+            eventStore.writes.clear()
 
-        fixture.service.checkFoods(
-            listOf(check(foods[1], left = 4.0), check(foods[3], left = 10.0)),
-            wednesdayAt9,
-            isTracked = true,
-        )
-        testScheduler.runCurrent()
+            fixture.service.checkFoods(
+                listOf(check(foods[1], left = 4.0), check(foods[3], left = 10.0)),
+                wednesdayAt9,
+                isTracked = true,
+            )
+            testScheduler.runCurrent()
 
-        // The stash follows the new entries, but has nothing to change.
-        assertEquals(1, eventStore.writes.count { it.isNotEmpty() })
-        assertEquals(listOf(10.0, 4.0, 10.0, 10.0, 10.0), fixture.servingsLeft())
-        val untouched = setOf(foods[0].id, foods[2].id, foods[4].id)
-        assertEquals(
-            before.filter { it.food.id in untouched },
-            fixture.portions().filter { it.food.id in untouched },
-        )
-        assertEquals(
-            listOf(
-                Triple(5, breakfast.id, foods[1].copy(quantity = servings(3.0))),
-                Triple(6, breakfast.id, foods[1].copy(quantity = servings(3.0))),
-            ),
-            logged().map { Triple(it.day, it.mealId, it.snapshot) },
-        )
-        assertEquals(setOf(setOf(fixture.first.id)), logged().map { it.profileIds }.toSet())
-    }
-
-    @Test
-    fun appKilledRightAfterTheCheckWasStored_repeatingItLogsNothingTwice() = runCheckTest {
-        fixture.add(forBreakfast, pancakes)
-        val check = listOf(check(pancakes, left = 4.0))
-        eventStore.isKilledAfterWrite = true
-        assertFailsWith<IllegalStateException> {
-            fixture.service.checkFoods(check, wednesdayAt9, isTracked = true)
+            // The stash follows the new entries, but has nothing to change.
+            assertEquals(1, eventStore.writes.count { it.isNotEmpty() })
+            assertEquals(listOf(10.0, 4.0, 10.0, 10.0, 10.0), fixture.servingsLeft())
+            val untouched = setOf(foods[0].id, foods[2].id, foods[4].id)
+            assertEquals(
+                before.filter { it.food.id in untouched },
+                fixture.portions().filter { it.food.id in untouched },
+            )
+            assertEquals(
+                listOf(
+                    Triple(5, breakfast.id, foods[1].copy(quantity = servings(3.0))),
+                    Triple(6, breakfast.id, foods[1].copy(quantity = servings(3.0))),
+                ),
+                fixture.logged().map { Triple(it.day, it.mealId, it.snapshot) },
+            )
+            assertEquals(
+                setOf(setOf(fixture.first.id)),
+                fixture.logged().map { it.profileIds }.toSet(),
+            )
         }
 
-        val reopened = fixture.reopened()
-        with(reopened) { connectDiary() }
-        reopened.service.checkFoods(check, wednesdayAt9 + 1.minutes, isTracked = true)
-        testScheduler.runCurrent()
+    @Test
+    fun appKilledRightAfterTheCheckWasStored_repeatingItLogsNothingTwice() =
+        fixture.runConnectedTest {
+            fixture.add(forBreakfast, pancakes)
+            val check = listOf(check(pancakes, left = 4.0))
+            eventStore.isKilledAfterWrite = true
+            assertFailsWith<IllegalStateException> {
+                fixture.service.checkFoods(check, wednesdayAt9, isTracked = true)
+            }
 
-        assertEquals(listOf(5, 6), logged().map { it.day })
-        assertEquals(listOf(4.0), reopened.servingsLeft())
-        assertEquals(200.0, reopened.portions().sumOf { it.food.grams }, 0.01)
-    }
+            val reopened = fixture.reopened()
+            with(reopened) { connectDiary() }
+            reopened.service.checkFoods(check, wednesdayAt9 + 1.minutes, isTracked = true)
+            testScheduler.runCurrent()
+
+            assertEquals(listOf(5, 6), fixture.logged().map { it.day })
+            assertEquals(listOf(4.0), reopened.servingsLeft())
+            assertEquals(200.0, reopened.portions().sumOf { it.food.grams }, 0.01)
+        }
 
     @Test
-    fun sameListSavedTwiceAtOnce_logsTheFoodOnce() = runCheckTest {
+    fun sameListSavedTwiceAtOnce_logsTheFoodOnce() = fixture.runConnectedTest {
         fixture.add(forBreakfast, pancakes)
 
         repeat(2) {
@@ -100,17 +97,17 @@ class LeftoverCheckServiceTest {
         }
         testScheduler.advanceUntilIdle()
 
-        assertEquals(2, logged().size)
+        assertEquals(2, fixture.logged().size)
         assertEquals(listOf(4.0), fixture.servingsLeft())
     }
 
     @Test
-    fun foodUsedUpBeforeTheListIsSaved_doesNotStopTheOthers() = runCheckTest {
+    fun foodUsedUpBeforeTheListIsSaved_doesNotStopTheOthers() = fixture.runConnectedTest {
         val rice = food("Rice", servings(2.0))
         fixture.add(forBreakfast, pancakes, rice)
         val everything = check(rice, FoodLeft.Nothing)
         fixture.service.checkFoods(listOf(everything), wednesdayAt9, isTracked = true)
-        val before = logged().size
+        val before = fixture.logged().size
 
         fixture.service.checkFoods(
             listOf(everything, check(pancakes, left = 4.0)),
@@ -118,12 +115,12 @@ class LeftoverCheckServiceTest {
             isTracked = true,
         )
 
-        assertEquals(before + 2, logged().size)
+        assertEquals(before + 2, fixture.logged().size)
         assertEquals(listOf(4.0), fixture.servingsLeft())
     }
 
     @Test
-    fun foodInAnotherStash_isNotCompared() = runCheckTest {
+    fun foodInAnotherStash_isNotCompared() = fixture.runConnectedTest {
         val work = StashId()
         fixture.add(forBreakfast, pancakes)
         fixture.stashService.handle(StashListCommand.Create(work, "Work"))
@@ -147,7 +144,7 @@ class LeftoverCheckServiceTest {
     }
 
     @Test
-    fun skipOfAMealThatIsNotOver_staysAfterTheCheck() = runCheckTest {
+    fun skipOfAMealThatIsNotOver_staysAfterTheCheck() = fixture.runConnectedTest {
         fixture.add(forBreakfast, pancakes)
         val wednesday = LocalDate(2026, 1, 7)
         fixture.service.skip(fixture.portions().filter { it.date == wednesday })
@@ -166,26 +163,27 @@ class LeftoverCheckServiceTest {
     }
 
     @Test
-    fun newerBatchCorrectedAsEaten_isLoggedOverPastMealsAndTheOlderOneStays() = runCheckTest {
-        fixture.add(forBreakfast, pancakes)
-        fixture.add(forBreakfast, pancakes)
-        val newer = fixture.stashService.observeBatches().first().last().id
+    fun newerBatchCorrectedAsEaten_isLoggedOverPastMealsAndTheOlderOneStays() =
+        fixture.runConnectedTest {
+            fixture.add(forBreakfast, pancakes)
+            fixture.add(forBreakfast, pancakes)
+            val newer = fixture.stashService.observeBatches().first().last().id
 
-        fixture.service.checkBatch(
-            newer,
-            servings(4.0),
-            isThrownAway = false,
-            wednesdayAt9,
-            isTracked = true,
-        )
-        testScheduler.runCurrent()
+            fixture.service.checkBatch(
+                newer,
+                servings(4.0),
+                isThrownAway = false,
+                wednesdayAt9,
+                isTracked = true,
+            )
+            testScheduler.runCurrent()
 
-        assertEquals(listOf(10.0, 4.0), fixture.servingsLeft())
-        assertEquals(listOf(5, 6), logged().map { it.day })
-    }
+            assertEquals(listOf(10.0, 4.0), fixture.servingsLeft())
+            assertEquals(listOf(5, 6), fixture.logged().map { it.day })
+        }
 
     @Test
-    fun notTracked_logsAnUntrackedCopy() = runCheckTest {
+    fun notTracked_logsAnUntrackedCopy() = fixture.runConnectedTest {
         fixture.add(forBreakfast, pancakes)
 
         fixture.service.checkFoods(
@@ -195,7 +193,8 @@ class LeftoverCheckServiceTest {
         )
         testScheduler.runCurrent()
 
-        val ids = logged().map { assertIs<FoodSnapshotId.Anonymous>(it.snapshot.id).trackedId }
+        val ids =
+            fixture.logged().map { assertIs<FoodSnapshotId.Anonymous>(it.snapshot.id).trackedId }
         assertEquals<List<FoodSnapshotId?>>(List(2) { pancakes.id }, ids)
         assertEquals(listOf(4.0), fixture.servingsLeft())
     }
@@ -217,24 +216,4 @@ class LeftoverCheckServiceTest {
         stashService.observeBatches().first().map { batch ->
             batch.snapshot.copy(quantity = batch.amountLeft).grams / 50
         }
-
-    private suspend fun EatingFixture.portions() =
-        (1..31).flatMap {
-            service.observePortions(fixture.first.id, LocalDate(2026, 1, it)).first()
-        }
-
-    private fun logged() =
-        eventStore.writes.flatten().filterIsInstance<FoodDiaryEntryCreatedEntryEvent>()
-
-    private val FoodDiaryEntryCreatedEntryEvent.day: Int
-        get() = entryTimestamp.toLocalDateTime(TimeZone.currentSystemDefault()).day
-
-    private fun instant(time: String): Instant =
-        LocalDateTime.parse(time).toInstant(TimeZone.currentSystemDefault())
-
-    private fun runCheckTest(block: suspend TestScope.() -> Unit) = runTest {
-        fixture.setUp()
-        with(fixture) { connectDiary() }
-        block()
-    }
 }

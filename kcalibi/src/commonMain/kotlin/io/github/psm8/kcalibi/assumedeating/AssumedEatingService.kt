@@ -120,7 +120,7 @@ class AssumedEatingService(
      * food that was used up meanwhile is left out, because its food is logged already.
      *
      * Everything is logged for the first profile. It follows later changes to the food if
-     * [isTracked].
+     * [isTracked], except on settled days.
      */
     suspend fun checkFoods(checks: List<FoodCheck>, at: Instant, isTracked: Boolean) =
         saveChecks(at, isTracked) { batches, meals, now ->
@@ -148,9 +148,29 @@ class AssumedEatingService(
             checkLeftovers(batch, FoodLeft.Amount(left), isThrownAway, meals, now)
         }
 
+    /**
+     * Logs the assumed portions of settled days as diary entries, all in one write. Can be
+     * repeated. The entries do not follow later changes to the food, because only the user changes
+     * settled days.
+     *
+     * Does nothing while there is no profile or meal plan, because no food is assumed then.
+     */
+    suspend fun logSettledDays(at: Instant) {
+        if (accountService.observe().first()?.profiles.isNullOrEmpty()) return
+        if (mealPlanService.observe().first() == null) return
+
+        saveChecks(at, isTracked = false, changePlan = ::markSettledDaysLogged) {
+            batches,
+            meals,
+            now ->
+            logSettledDays(batches, meals, now.date)
+        }
+    }
+
     private suspend fun saveChecks(
         at: Instant,
         isTracked: Boolean,
+        changePlan: (CheckResult, at: Instant, TimeZone) -> UsePlanCommand = ::startAgain,
         check: (List<AssumedBatch>, AssumedMeals, now: LocalDateTime) -> List<CheckResult>,
     ) = keepRunning {
         val profileId = checkNotNull(accountService.observe().first()?.profiles?.firstOrNull()).id
@@ -168,21 +188,24 @@ class AssumedEatingService(
                 alongside =
                     checked
                         .filter { it.left > negligibleWeight }
-                        .map { startAgain(it, at, timeZone) },
+                        .map {
+                            val command = changePlan(it, at, timeZone)
+                            usePlanDecider.forStream(usePlanStream(it.batch.id), command)
+                        },
             )
         }
     }
 
     /** The earlier plans of the batch no longer count. Skipped meals that are not over stay so. */
-    private fun startAgain(
-        checked: CheckResult,
-        at: Instant,
-        timeZone: TimeZone,
-    ): StreamCommand {
-        val id = checked.batch.id
-        val restart = UsePlanCommand.Restart(id, at, timeZone, checked.loggedMealId)
-        return usePlanDecider.forStream(usePlanStream(id), restart)
-    }
+    private fun startAgain(checked: CheckResult, at: Instant, timeZone: TimeZone) =
+        UsePlanCommand.Restart(checked.batch.id, at, timeZone, checked.loggedMealId)
+
+    /** The plans stay, because starting again would change the portions of the recent days. */
+    private fun markSettledDaysLogged(checked: CheckResult, at: Instant, timeZone: TimeZone) =
+        UsePlanCommand.LogSettledDays(
+            checked.batch.id,
+            before = firstRecentDay(at.toLocalDateTime(timeZone).date),
+        )
 
     suspend fun forgetFood(food: FoodSnapshotId.Tracked) =
         store(eatingHabitsDecider.forStream(HABITS_STREAM, EatingHabitsCommand.Forget(food)))

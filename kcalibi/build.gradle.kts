@@ -34,6 +34,7 @@ kotlin {
             implementation(libs.kotlinx.coroutinesCore)
             implementation(libs.kotlinx.datetime)
             implementation(libs.kotlinx.serializationJson)
+            implementation(libs.touchlab.kermit)
         }
 
         commonTest.dependencies {

@@ -304,7 +304,7 @@ class LeftoverCheckTest {
                 now = now.plusMinutes(random.nextInt(0..4 * 24 * 60))
                 val index = shelf.batches.indices.random(random)
                 val batch = shelf.batches[index]
-                when (random.nextInt(5)) {
+                when (random.nextInt(6)) {
                     0 -> {
                         val suited = shelf.meals.mealPlan.meals.filter { random.nextBoolean() }
                         val choice = ChosenPlan(random.period(), suited.map { it.id }.toSet())
@@ -320,6 +320,23 @@ class LeftoverCheckTest {
                         val grams = batch.batch.leftGrams * random.share()
                         shelf.eat(index, grams)
                         eatenByHand += grams
+                    }
+                    3 -> {
+                        val before = shelf.portions()
+                        val loggedBefore = shelf.logged.size
+                        shelf.logSettledDays("$now")
+                        val (old, recent) =
+                            before.partition {
+                                it.date < now.date.minus(7, DateTimeUnit.DAY)
+                            }
+                        assertSamePortions(recent, shelf.portions(), "seed $seed")
+                        assertEquals(
+                            old.map { Triple(it.date, it.mealId, it.food.quantity) },
+                            shelf.logged.drop(loggedBefore).map {
+                                Triple(it.time.date, it.mealId, it.food.quantity)
+                            },
+                            "seed $seed",
+                        )
                     }
                     else -> {
                         val before = left()

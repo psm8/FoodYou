@@ -14,7 +14,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.maksimowiczm.foodyou.shared.ui.saveable.jsonSaver
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalDateFormatter
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
@@ -30,7 +29,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun ChangeUsePlanDialog(batch: Batch, usePlan: UsePlan?, onDismissRequest: () -> Unit) {
     val viewModel: UsePlanViewModel = koinViewModel()
     val state = viewModel.uiState.collectAsStateWithLifecycle().value ?: return
-    var form by rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf(UsePlanForm()) }
+    var form by rememberSaveable(stateSaver = usePlanFormSaver) { mutableStateOf(UsePlanForm()) }
 
     val last = state.habits.choiceFor(batch.snapshot.id)
     val lastDay = usePlan?.lastDay

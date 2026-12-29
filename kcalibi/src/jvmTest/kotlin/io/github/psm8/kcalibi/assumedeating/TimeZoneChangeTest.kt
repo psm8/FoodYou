@@ -1,11 +1,14 @@
 package io.github.psm8.kcalibi.assumedeating
 
+import co.touchlab.kermit.Logger
+import com.maksimowiczm.foodyou.analytics.domain.AppLaunchedEvent
 import java.util.TimeZone
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 
@@ -29,8 +32,32 @@ class TimeZoneChangeTest {
         )
         TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"))
 
-        val portions =
-            fixture.service.observePortions(fixture.first.id, LocalDate(2026, 1, 10)).first()
-        assertEquals(listOf(dinner.id), portions.map { it.mealId })
+        assertEquals(
+            listOf(LocalDate(2026, 1, 10) to dinner.id),
+            fixture.portions().map { it.date to it.mealId },
+        )
+    }
+
+    @Test
+    fun flownEastIntoTheNextDayWithTheAppOpen_logsTheFoodOfTheSettledDay() = runTest {
+        TimeZone.setDefault(TimeZone.getTimeZone("Europe/Warsaw"))
+        val fixture = EatingFixture(meal("Dinner", from = 16, until = 19))
+        fixture.setUp()
+        fixture.add(food("Salad", grams(300.0)), addedAt = Instant.parse("2026-01-05T16:00:00Z"))
+        val clock =
+            object : Clock {
+                override fun now() = Instant.parse("2026-01-12T20:00:00Z")
+            }
+
+        LogSettledDaysOnAppLaunchHandler(fixture.service, backgroundScope, Logger, clock)
+            .handle(AppLaunchedEvent("1.0", clock.now()))
+        testScheduler.runCurrent()
+        assertEquals(0, fixture.logged().size)
+
+        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"))
+        testScheduler.advanceTimeBy(1.minutes)
+        testScheduler.runCurrent()
+
+        assertEquals(1, fixture.logged().size)
     }
 }
