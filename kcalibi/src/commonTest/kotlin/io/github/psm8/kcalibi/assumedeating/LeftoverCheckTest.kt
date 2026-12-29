@@ -324,7 +324,7 @@ class LeftoverCheckTest {
                     3 -> {
                         val before = shelf.portions()
                         val loggedBefore = shelf.logged.size
-                        shelf.logOldDays("$now")
+                        shelf.logSettledDays("$now")
                         val (old, recent) =
                             before.partition {
                                 it.date < now.date.minus(7, DateTimeUnit.DAY)
