@@ -1,7 +1,7 @@
 package io.github.psm8.kcalibi.features.assumedeating
 
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
-import io.github.psm8.kcalibi.assumedeating.UseChoice
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.UsePeriod
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,13 +33,13 @@ class UsePlanFormTest {
 
     @Test
     fun choice_hasOnlyWhatWasTouched() {
-        assertEquals(UseChoice(), UsePlanForm().choice)
+        assertEquals(ChosenPlan(), UsePlanForm().choice)
         assertEquals(
-            UseChoice(UsePeriod.Days(3)),
+            ChosenPlan(UsePeriod.Days(3)),
             UsePlanForm().withPeriod(UsePeriod.Days(3)).choice,
         )
         assertEquals(
-            UseChoice(suitedMeals = setOf(breakfast)),
+            ChosenPlan(suitedMeals = setOf(breakfast)),
             UsePlanForm(suitedMeals = setOf(breakfast)).choice,
         )
     }

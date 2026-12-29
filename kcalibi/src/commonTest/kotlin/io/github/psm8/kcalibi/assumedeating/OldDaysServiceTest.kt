@@ -163,7 +163,7 @@ class OldDaysServiceTest {
     /** 13 dinners from the 5th to the 17th. */
     private suspend fun EatingFixture.addMeat() =
         service.addFoods(
-            listOf(Purchase(meat, UseChoice(UsePeriod.Days(13), setOf(dinner.id)), UseChoice())),
+            listOf(Purchase(meat, ChosenPlan(UsePeriod.Days(13), setOf(dinner.id)), ChosenPlan())),
             stashId = null,
             mondayAt12,
         )
