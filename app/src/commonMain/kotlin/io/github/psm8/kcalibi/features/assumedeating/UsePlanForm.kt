@@ -1,9 +1,16 @@
 package io.github.psm8.kcalibi.features.assumedeating
 
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
+import com.maksimowiczm.foodyou.shared.ui.saveable.jsonSaver
 import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.UsePeriod
 import kotlinx.serialization.Serializable
+
+/** Longer than any food lasts, and short enough to go through every meal quickly. */
+private const val MAX_DAYS = 999
+
+/** Keeps the form when the screen is created again. */
+internal val usePlanFormSaver = jsonSaver<UsePlanForm>()
 
 /**
  * What the user changed in a use plan. Null means not touched.
@@ -29,9 +36,4 @@ data class UsePlanForm(
 
     val choice: ChosenPlan
         get() = ChosenPlan(period, suitedMeals)
-
-    private companion object {
-        /** Longer than any food lasts, and short enough to go through every meal quickly. */
-        const val MAX_DAYS = 999
-    }
 }
