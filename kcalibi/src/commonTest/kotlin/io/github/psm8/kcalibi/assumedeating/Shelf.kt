@@ -23,7 +23,7 @@ internal class Shelf(val meals: AssumedMeals) {
     var batches = emptyList<AssumedBatch>()
         private set
 
-    /** What checks and old days have logged. */
+    /** What checks and settled days have logged. */
     val logged = mutableListOf<EatenPortion>()
 
     fun mealOf(id: MealId): Meal = meals.mealPlan.meals.single { it.id == id }
@@ -79,11 +79,11 @@ internal class Shelf(val meals: AssumedMeals) {
         return checked
     }
 
-    fun logOldDays(at: String) {
+    fun logSettledDays(at: String) {
         val today = LocalDateTime.parse(at).date
         val open = batches.filterNot { it.batch.isClosed }
-        store(logOldDays(open, meals, today)) {
-            UsePlanCommand.LogOldDays(it.batch.id, firstRecentDay(today))
+        store(logSettledDays(open, meals, today)) {
+            UsePlanCommand.LogSettledDays(it.batch.id, firstRecentDay(today))
         }
     }
 
