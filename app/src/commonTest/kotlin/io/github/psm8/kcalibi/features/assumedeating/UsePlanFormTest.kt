@@ -1,5 +1,6 @@
 package io.github.psm8.kcalibi.features.assumedeating
 
+import androidx.compose.runtime.saveable.SaverScope
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.UsePeriod
@@ -42,5 +43,14 @@ class UsePlanFormTest {
             ChosenPlan(suitedMeals = setOf(breakfast)),
             UsePlanForm(suitedMeals = setOf(breakfast)).choice,
         )
+    }
+
+    @Test
+    fun screens_canSaveAndRestoreTheForm() {
+        val form = UsePlanForm(customDays = "45", suitedMeals = setOf(breakfast))
+
+        val saved = with(usePlanFormSaver) { SaverScope { true }.save(form) }
+
+        assertEquals(form, usePlanFormSaver.restore(checkNotNull(saved)))
     }
 }
