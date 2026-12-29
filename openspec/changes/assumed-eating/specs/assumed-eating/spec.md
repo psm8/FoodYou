@@ -83,7 +83,7 @@ The system SHALL lower the assumed portions of a food by what diary entries take
 - **WHEN** the user logs a recipe with 200 g of pasta, and 1000 g of pasta is assumed
 - **THEN** the recipe counts in full and 800 g of pasta stays assumed
 
-### Requirement: Leave old days alone
+### Requirement: Leave settled days alone
 As a person looking at last month, I want it to stay as it was, so that I can trust my history.
 The system SHALL turn assumed portions older than 7 days into ordinary diary entries. It SHALL NOT change or remove diary entries by itself. The user SHALL be able to edit and delete entries of any day.
 
@@ -91,7 +91,7 @@ The system SHALL turn assumed portions older than 7 days into ordinary diary ent
 - **WHEN** a salad has been assumed for a lunch 8 days ago
 - **THEN** that lunch has an ordinary diary entry for it, and the salad is no longer in the stash
 
-#### Scenario: old day is edited
+#### Scenario: settled day is edited
 - **WHEN** the user changes an entry from 5 years ago
 - **THEN** the change is saved
 

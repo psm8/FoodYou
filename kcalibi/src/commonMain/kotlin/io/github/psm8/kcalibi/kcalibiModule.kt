@@ -5,7 +5,7 @@ import com.maksimowiczm.foodyou.common.event.di.eventHandler
 import com.maksimowiczm.foodyou.common.event.di.eventHandlerOf
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import io.github.psm8.kcalibi.assumedeating.ForgetDeletedFoodHandler
-import io.github.psm8.kcalibi.assumedeating.LogOldDaysOnAppLaunchHandler
+import io.github.psm8.kcalibi.assumedeating.LogSettledDaysOnAppLaunchHandler
 import io.github.psm8.kcalibi.dailygoal.DailyGoalService
 import io.github.psm8.kcalibi.packaging.PackagingWeightService
 import org.koin.core.module.dsl.factoryOf
@@ -16,5 +16,5 @@ val kcalibiModule = module {
     factoryOf(::DailyGoalService)
     factoryOf(::PackagingWeightService)
     eventHandlerOf(::ForgetDeletedFoodHandler)
-    eventHandler { LogOldDaysOnAppLaunchHandler(get(), applicationCoroutineScope(), get()) }
+    eventHandler { LogSettledDaysOnAppLaunchHandler(get(), applicationCoroutineScope(), get()) }
 }

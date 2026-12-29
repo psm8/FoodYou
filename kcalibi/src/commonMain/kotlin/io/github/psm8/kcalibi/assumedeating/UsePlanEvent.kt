@@ -45,5 +45,5 @@ data class UsedInDishEvent(
 
 /** The diary has everything that was assumed for the days [before] this one. */
 @Serializable
-@SerialName("kcalibi.old-days-logged")
-data class OldDaysLoggedEvent(val batchId: BatchId, val before: LocalDate) : UsePlanEvent
+@SerialName("kcalibi.settled-days-logged")
+data class SettledDaysLoggedEvent(val batchId: BatchId, val before: LocalDate) : UsePlanEvent

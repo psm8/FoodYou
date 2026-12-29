@@ -8,9 +8,9 @@ import com.maksimowiczm.foodyou.stash.domain.BatchId
 import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.ChosenPlanForgottenEvent
 import io.github.psm8.kcalibi.assumedeating.ChosenPlanRememberedEvent
-import io.github.psm8.kcalibi.assumedeating.OldDaysLoggedEvent
 import io.github.psm8.kcalibi.assumedeating.OtherFoodMealChosenEvent
 import io.github.psm8.kcalibi.assumedeating.ScalePhotoSavedEvent
+import io.github.psm8.kcalibi.assumedeating.SettledDaysLoggedEvent
 import io.github.psm8.kcalibi.assumedeating.Skip
 import io.github.psm8.kcalibi.assumedeating.SkipAddedEvent
 import io.github.psm8.kcalibi.assumedeating.SkipUndoneEvent
@@ -97,16 +97,16 @@ class AssumedEatingEventMappingTest {
     }
 
     @Test
-    fun oldDaysLogged_keepsStoredFormat() {
+    fun settledDaysLogged_keepsStoredFormat() {
         assertStored(
             """
             {
-                "type": "kcalibi.old-days-logged",
+                "type": "kcalibi.settled-days-logged",
                 "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
                 "before": "2026-01-10"
             }
             """,
-            OldDaysLoggedEvent(batchId, before = LocalDate(2026, 1, 10)),
+            SettledDaysLoggedEvent(batchId, before = LocalDate(2026, 1, 10)),
         )
     }
 

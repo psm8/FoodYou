@@ -146,7 +146,7 @@ class AssumedEatingService(
      * ingredients out before the rest is compared: what is in a dish was not eaten.
      *
      * Everything is logged for the first profile. It follows later changes to the food if
-     * [isTracked], except on old days.
+     * [isTracked], except on settled days.
      */
     suspend fun checkFoods(
         checks: List<FoodCheck>,
@@ -242,17 +242,21 @@ class AssumedEatingService(
     }
 
     /**
-     * Logs the assumed portions of old days as diary entries, all in one write. Can be repeated.
-     * The entries do not follow later changes to the food, because only the user changes old days.
+     * Logs the assumed portions of settled days as diary entries, all in one write. Can be
+     * repeated. The entries do not follow later changes to the food, because only the user changes
+     * settled days.
      *
      * Does nothing while there is no profile or meal plan, because no food is assumed then.
      */
-    suspend fun logOldDays(at: Instant) {
+    suspend fun logSettledDays(at: Instant) {
         if (accountService.observeAssumedFoodProfile().first() == null) return
         if (mealPlanService.observe().first() == null) return
 
-        saveChecks(at, isTracked = false, changePlan = ::markOldDaysLogged) { batches, meals, now ->
-            logOldDays(batches, meals, now.date)
+        saveChecks(at, isTracked = false, changePlan = ::markSettledDaysLogged) {
+            batches,
+            meals,
+            now ->
+            logSettledDays(batches, meals, now.date)
         }
     }
 
@@ -303,8 +307,8 @@ class AssumedEatingService(
         UsePlanCommand.Restart(checked.batch.id, at, timeZone, checked.loggedMealId)
 
     /** The plans stay, because starting again would change the portions of the recent days. */
-    private fun markOldDaysLogged(checked: CheckResult, at: Instant, timeZone: TimeZone) =
-        UsePlanCommand.LogOldDays(
+    private fun markSettledDaysLogged(checked: CheckResult, at: Instant, timeZone: TimeZone) =
+        UsePlanCommand.LogSettledDays(
             checked.batch.id,
             before = firstRecentDay(at.toLocalDateTime(timeZone).date),
         )
