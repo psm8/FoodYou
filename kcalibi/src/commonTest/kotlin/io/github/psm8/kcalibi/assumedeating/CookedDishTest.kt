@@ -117,12 +117,12 @@ class CookedDishTest {
     }
 
     @Test
-    fun oldDaysLoggedAfterCooking_everyDayStaysAsItWas() = fixture.runConnectedTest {
+    fun settledDaysLoggedAfterCooking_everyDayStaysAsItWas() = fixture.runConnectedTest {
         fixture.add(pasta(1400.0), aWeekOfDinners, mondayAt8)
         fixture.cook(stew, wednesdayAt12)
         val before = fixture.pastaByDay()
 
-        fixture.service.logOldDays(instant("2026-01-15T12:00"))
+        fixture.service.logSettledDays(instant("2026-01-15T12:00"))
         testScheduler.runCurrent()
 
         val logged = fixture.logged().map { it.day to it.snapshot }.filter { it.second.isPasta }
@@ -134,7 +134,7 @@ class CookedDishTest {
     }
 
     @Test
-    fun oldDayLoggedAfterTwoDishesUsedMoreThanWasComing_everyDayStaysAsItWas() =
+    fun settledDayLoggedAfterTwoDishesUsedMoreThanWasComing_everyDayStaysAsItWas() =
         fixture.runConnectedTest {
             fixture.add(pasta(1000.0), ChosenPlan(UsePeriod.Days(4), setOf(dinner.id)), mondayAt8)
             fixture.cook(
@@ -147,7 +147,7 @@ class CookedDishTest {
             )
             assertEquals(listOf(5 to 250, 6 to 200), fixture.pastaByDay())
 
-            fixture.service.logOldDays(instant("2026-01-13T12:00"))
+            fixture.service.logSettledDays(instant("2026-01-13T12:00"))
             testScheduler.runCurrent()
 
             assertEquals(listOf(250), fixture.logged().map { it.snapshot.grams.roundToInt() })

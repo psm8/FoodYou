@@ -49,7 +49,7 @@ data class FoodCheck(
     val isThrownAway: Boolean,
 )
 
-/** Food a leftover check or an old day logs in the diary. */
+/** Food a leftover check or a settled day logs in the diary. */
 internal data class EatenPortion(
     val food: MeasuredFoodSnapshot,
     val time: LocalDateTime,
@@ -57,8 +57,8 @@ internal data class EatenPortion(
 )
 
 /**
- * One batch after a leftover check or after its old days were logged. [loggedMealId] is the current
- * meal when food was logged for it before it was over. What is left is spread anew if
+ * One batch after a leftover check or after its settled days were logged. [loggedMealId] is the
+ * current meal when food was logged for it before it was over. What is left is spread anew if
  * [startsNewSpread].
  */
 internal data class CheckResult(
@@ -93,10 +93,10 @@ internal fun firstRecentDay(today: LocalDate): LocalDate =
     today.minus(RECENT_DAYS, DateTimeUnit.DAY)
 
 /**
- * Logs the portions of old days where they counted and leaves the rest of each batch as it is. They
- * are untracked copies, because later changes to the food must not change an old day.
+ * Logs the portions of settled days where they counted and leaves the rest of each batch as it is.
+ * They are untracked copies, because later changes to the food must not change a settled day.
  */
-internal fun logOldDays(
+internal fun logSettledDays(
     batches: List<AssumedBatch>,
     meals: AssumedMeals,
     today: LocalDate,
@@ -114,7 +114,7 @@ internal fun logOldDays(
  * skipped ones, because the user said that nothing was eaten there. When no such meal is left, it
  * was eaten in the current one. Food without a use plan always counts there.
  *
- * The portions of old days are logged where they counted, whatever is left.
+ * The portions of settled days are logged where they counted, whatever is left.
  */
 internal fun checkLeftovers(
     batches: List<AssumedBatch>,
@@ -124,8 +124,8 @@ internal fun checkLeftovers(
     now: LocalDateTime,
 ): List<CheckResult> {
     val firstDay = firstRecentDay(now.date)
-    val oldDaysLogged = logOldDays(batches, meals, now.date)
-    val expected = oldDaysLogged.map { it.left.grams }
+    val settledDaysLogged = logSettledDays(batches, meals, now.date)
+    val expected = settledDaysLogged.map { it.left.grams }
     val found =
         when (left) {
             FoodLeft.Everything -> batches.sumOf { it.gramsLeft }
@@ -148,7 +148,7 @@ internal fun checkLeftovers(
 
         CheckResult(
             batch = batch.batch,
-            eaten = oldDaysLogged[index].eaten + eaten,
+            eaten = settledDaysLogged[index].eaten + eaten,
             left = (expected[index] - gone[index] + added).coerceAtLeast(0.0).grams,
             loggedMealId = current?.id,
         )
@@ -180,7 +180,7 @@ private fun AssumedBatch.mealsToLog(
     meals: AssumedMeals,
     now: LocalDateTime,
 ): List<MealOnDay> {
-    // After travelling west an old day can be a recent one again.
+    // After travelling west a settled day can be a recent one again.
     val firstDayToLog = maxOf(firstDay, usePlans.firstOrNull()?.loggedBefore ?: firstDay)
     return meals.endedMeals(usePlans, firstDayToLog, now).filterNot {
         Skip(it.date, it.meal.id) in skips

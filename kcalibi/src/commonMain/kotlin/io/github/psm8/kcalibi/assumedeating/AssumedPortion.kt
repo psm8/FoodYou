@@ -64,7 +64,7 @@ private data class MealAmount(val meal: MealOnDay, val grams: Double)
  * A skipped meal gets nothing, which leaves more for the later ones. When the last meal of a plan
  * is skipped, the next suited meal that is not gets everything.
  *
- * Meals whose portions are logged as old days get nothing either, but still count as meals that
+ * Meals whose portions are logged as settled days get nothing either, but still count as meals that
  * have passed. What is left in the batch is less by what they got, so the later portions stay the
  * same.
  */

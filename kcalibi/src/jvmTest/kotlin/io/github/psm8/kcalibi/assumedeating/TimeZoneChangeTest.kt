@@ -38,14 +38,14 @@ class TimeZoneChangeTest {
     }
 
     @Test
-    fun flownEastIntoTheNextDayWithTheAppOpen_logsTheFoodOfTheOldDay() = runTest {
+    fun flownEastIntoTheNextDayWithTheAppOpen_logsTheFoodOfTheSettledDay() = runTest {
         TimeZone.setDefault(TimeZone.getTimeZone("Europe/Warsaw"))
         val fixture = EatingFixture(meal("Dinner", from = 16, until = 19))
         fixture.setUp()
         fixture.add(food("Salad", grams(300.0)), addedAt = Instant.parse("2026-01-05T16:00:00Z"))
         val clock = testClock { Instant.parse("2026-01-12T20:00:00Z") }
 
-        LogOldDaysOnAppLaunchHandler(fixture.service, backgroundScope, Logger, clock)
+        LogSettledDaysOnAppLaunchHandler(fixture.service, backgroundScope, Logger, clock)
             .handle(AppLaunchedEvent("1.0", clock.now()))
         testScheduler.runCurrent()
         assertEquals(0, fixture.logged().size)

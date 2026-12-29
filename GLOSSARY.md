@@ -114,7 +114,7 @@ Why the amount left in a **Batch** went down: eaten, thrown away, wrong count or
 Food from a **Batch** that counts as eaten in a meal because nobody has said otherwise. It becomes an ordinary diary entry after 7 days.
 _Avoid_: Planned meal, prediction, default entry
 
-**Old day**:
+**Settled day**:
 A day more than 7 days before today. What was assumed for it is logged as diary entries, and from then on only the user changes it: nothing is assumed there again.
 _Avoid_: Past day, closed day
 
