@@ -29,7 +29,7 @@ The stash already stores purchases as batches, and diary entries take food from 
 - Assumed portions belong to the first profile. Several people eating from one stash is not supported yet.
 - One query gives the logged and assumed food of a day. Home, the diary and the goal use it.
 - The photo list from #82 gets a third result, the leftover check, which is preselected for food in the stash. The AI is offered assumed food first.
-- What a photo means can be changed for each one, and nothing is asked before the first. This replaces the question in photo-logging. "Left" is preselected for food in a stash and "add as new" for other food, from the check button and from the photo button Home already had. So food that was just eaten takes one more tap. The preselection follows another food the user picks, until the user chooses a meaning.
+- What a photo means can be changed for each one, and nothing is asked before the first. This replaces the question in photo-logging. "Left" is preselected for food in a stash and "add as new" for other food. So food that was just eaten takes one more tap. The preselection follows another food the user picks, until the user chooses a meaning.
 - The weight is always the weight of the thing named. "Thrown away" shows what was thrown away, not what is left. It lowers the oldest batches and logs nothing, and the use plan goes on, because nobody said what is left. When only that was photographed and it is within 5 g of what the stash has, all of it is taken.
 - A photo checks all batches of the food in one stash, as the check by hand does, and not the oldest batch as in photo-logging. It is the first stash that has the food, and the user can choose another one that has it. New food goes to the same stash, or to the first one when no stash has the food. "Left" and "thrown away" cannot be saved for food no stash has.
 - Photos of the same food in one list show different food. Within one stash their order does not matter. When several stashes have the food and no stash was chosen, eaten photos take it in the order of the list. Eaten food leaves the stash first, then the rest is compared with what is left, and new food is added last:
@@ -48,7 +48,7 @@ The stash already stores purchases as batches, and diary entries take food from 
 - Packaging weight is stored per food, because foods from public databases cannot be edited. It is set in the photo list or on the food's details, and it is subtracted by the app for eaten food and for leftovers.
 - The daily goal is stored with the day it starts on, so past days keep theirs.
 - The current meal card always shows today and follows the clock, whatever day is selected on Home. It cannot add food, because Home adds food to the selected day.
-- The check button is shown without food to check too, so that it stays in one place. The check then says that there is no food to check.
+- Home has no button of its own for the leftover check. The photo button would open the same camera, so a second one only raises the question which is which. The check by hand opens from the stash. A bar at the bottom for the main actions is a separate idea (#149).
 - The new Home cards join the existing order setting. The default order changes only for users who never changed it.
 
 ## Testing Decisions
