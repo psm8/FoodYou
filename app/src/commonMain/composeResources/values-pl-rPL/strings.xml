@@ -292,7 +292,7 @@
     <string name="action_mark_all_assumed_as_not_eaten">Oznacz wszystko uznane za zjedzone jako niezjedzone</string>
     <string name="neutral_moved_to_later_meals">Niezjedzone. Przeniesiono na kolejne posiłki.</string>
     <string name="action_undo">Cofnij</string>
-    <string name="headline_leftover_check">Sprawdź, co zostało</string>
+    <string name="headline_leftover_check">Zaktualizuj, co zostało</string>
     <string name="description_leftover_check">Zaznacz, ile naprawdę zostało. To, czego brakuje, trafi do dziennika, do posiłków od ostatniego sprawdzenia. Pominięte produkty pozostaną bez zmian.</string>
     <string name="neutral_no_food_to_check">Nie ma tu jedzenia do sprawdzenia</string>
     <string name="action_nothing_eaten">Nic nie zjedzono</string>
@@ -317,7 +317,7 @@
     <string name="neutral_stash_should_have">%1$s: powinno być %2$s</string>
     <string name="error_food_in_no_stash">Według aplikacji nie masz tego jedzenia. Wybierz, co innego oznacza waga, albo dodaj je jako nowe.</string>
     <string name="warning_more_left_than_expected">To więcej, niż powinno być. Waga może obejmować opakowanie.</string>
-    <string name="action_check_without_photo">Sprawdź bez zdjęcia</string>
+    <string name="action_check_without_photo">Zaktualizuj bez zdjęcia</string>
     <string name="neutral_photo_saved">To zdjęcie jest już zapisane</string>
     <string name="action_take_ingredients_out">Odejmij użyte składniki (%1$s)</string>
     <string name="neutral_food_and_amount">%1$s: %2$s</string>
