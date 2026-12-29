@@ -121,8 +121,8 @@ class AddFoodsViewModelTest {
         val habits = assumedEatingService.observeHabits().first()
         val again = viewModel()
         again.open(rice)
-        assertTrue(measured(rice, 5000).needsUsePeriod(ChosenPlan()))
-        assertFalse(measured(rice, 5000).needsUsePeriod(again.lastChoice(habits)))
+        assertTrue(measured(rice, 5000).needsUsePeriod(ChosenPlan(), dailyGoal = null))
+        assertFalse(measured(rice, 5000).needsUsePeriod(again.lastChoice(habits), dailyGoal = null))
         again.confirm(rice, grams = 5000, habits = habits)
         again.save(stashId)
 

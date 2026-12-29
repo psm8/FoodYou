@@ -1,5 +1,6 @@
 package io.github.psm8.kcalibi.assumedeating
 
+import com.maksimowiczm.foodyou.common.domain.kilocalories
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlan
 import kotlin.test.Test
@@ -13,13 +14,24 @@ class EatingHabitsTest {
     private val snacks = Meal(name = "Snacks", timeWindow = Meal.TimeWindow.AllDay)
 
     @Test
-    fun needsUsePeriod_moreThan2000KcalWithoutAChoice() {
-        fun rice(grams: Double) = food("Rice", grams(grams), kilocaloriesPer100g = 100.0)
-
-        assertTrue(rice(2001.0).needsUsePeriod(remembered = ChosenPlan()))
-        assertFalse(rice(2000.0).needsUsePeriod(remembered = ChosenPlan()))
-        assertFalse(rice(5000.0).needsUsePeriod(remembered = ChosenPlan(UsePeriod.OneMeal)))
+    fun needsUsePeriod_withoutAGoal_moreThan2000KcalWithoutAChoice() {
+        assertTrue(rice(2001.0).needsUsePeriod(remembered = ChosenPlan(), dailyGoal = null))
+        assertFalse(rice(2000.0).needsUsePeriod(remembered = ChosenPlan(), dailyGoal = null))
+        assertFalse(rice(5000.0).needsUsePeriod(ChosenPlan(UsePeriod.OneMeal), dailyGoal = null))
     }
+
+    @Test
+    fun needsUsePeriod_withAGoal_moreThanTheGoal() {
+        val low = 1500.kilocalories
+        val high = 3000.kilocalories
+
+        assertTrue(rice(1501.0).needsUsePeriod(remembered = ChosenPlan(), low))
+        assertFalse(rice(1500.0).needsUsePeriod(remembered = ChosenPlan(), low))
+        assertFalse(rice(3000.0).needsUsePeriod(remembered = ChosenPlan(), high))
+    }
+
+    /** One kilocalorie per gram. */
+    private fun rice(grams: Double) = food("Rice", grams(grams), kilocaloriesPer100g = 100.0)
 
     @Test
     fun otherFoodMeal_deletedOrNoLongerAllDay_isNotUsed() {

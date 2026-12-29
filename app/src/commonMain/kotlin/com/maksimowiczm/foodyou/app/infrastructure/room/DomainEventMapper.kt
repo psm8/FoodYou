@@ -15,6 +15,7 @@ import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeEvent
 import io.github.psm8.kcalibi.assumedeating.EatingHabitsEvent
 import io.github.psm8.kcalibi.assumedeating.SkipEvent
 import io.github.psm8.kcalibi.assumedeating.UsePlanEvent
+import io.github.psm8.kcalibi.dailygoal.DailyGoalEvent
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -63,6 +64,7 @@ private val roomEventJson = Json {
             subclassesOfSealed<UsePlanEvent>()
             subclassesOfSealed<SkipEvent>()
             subclassesOfSealed<EatingHabitsEvent>()
+            subclassesOfSealed<DailyGoalEvent>()
         }
     }
     explicitNulls = false

@@ -116,6 +116,7 @@ import com.valentinilk.shimmer.rememberShimmer
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.assumedeating.AssumedPortion
 import io.github.psm8.kcalibi.features.assumedeating.rememberSkipWithUndo
+import io.github.psm8.kcalibi.features.dailygoal.GoalCard
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
@@ -613,6 +614,14 @@ fun HomeScreenContent(
                                                     onAddFood = onAddToStash,
                                                 )
                                             }
+                                        }
+
+                                    HomeCard.Goal ->
+                                        item(key = it.name) {
+                                            GoalCard(
+                                                home = uiState,
+                                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                            )
                                         }
                                 }
                             }

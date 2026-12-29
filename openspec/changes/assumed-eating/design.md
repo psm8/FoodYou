@@ -49,4 +49,5 @@ The stash already stores purchases as batches, and diary entries take food from 
 - [Even splits do not match what was eaten on each day] → Accepted: the total is right, and any entry can be changed.
 - [A photo of food in its packaging counts the packaging as food left] → A packaging weight (#87) fixes it. Until then the calories are slightly too low.
 - [The phone's clock is far ahead when settled days are logged] → Days that have not come yet are logged too, and correcting the clock does not take that back. Nothing counts twice, and the user can delete the entries.
+- [The daily goal is changed while the phone's clock is set back by days] → It applies from that wrong date on, so the later past days get it too. Only the goal shown for those days changes, not their food.
 - [A view of the original app forgets assumed food after an update] → One test compares the day's total on Home, in the diary and on the goal card.

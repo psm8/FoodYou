@@ -15,6 +15,8 @@ import io.github.psm8.kcalibi.assumedeating.SkipUndoneEvent
 import io.github.psm8.kcalibi.assumedeating.UsePeriod
 import io.github.psm8.kcalibi.assumedeating.UsePlanRestartedEvent
 import io.github.psm8.kcalibi.assumedeating.UsePlanSetEvent
+import io.github.psm8.kcalibi.dailygoal.DailyGoalRemovedEvent
+import io.github.psm8.kcalibi.dailygoal.DailyGoalSetEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Clock
@@ -167,6 +169,24 @@ class AssumedEatingEventMappingTest {
                     event,
                 )
             }
+    }
+
+    @Test
+    fun dailyGoalSetAndRemoved_keepStoredFormat() {
+        assertStored(
+            """
+            {
+                "type": "kcalibi.daily-goal-set",
+                "from": "2026-01-10",
+                "kilocalories": 2000.0
+            }
+            """,
+            DailyGoalSetEvent(LocalDate(2026, 1, 10), kilocalories = 2000.0),
+        )
+        assertStored(
+            """{"type": "kcalibi.daily-goal-removed", "from": "2026-01-10"}""",
+            DailyGoalRemovedEvent(LocalDate(2026, 1, 10)),
+        )
     }
 
     private fun assertStored(json: String, event: DomainEvent) {
