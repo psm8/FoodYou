@@ -9,7 +9,7 @@ import io.github.psm8.kcalibi.packaging.PackagingWeight
 import io.github.psm8.kcalibi.packaging.PackagingWeightService
 
 /**
- * Forgets the use choice and the packaging weight of a deleted product or recipe. Other foods
+ * Forgets the chosen plan and the packaging weight of a deleted product or recipe. Other foods
  * cannot be deleted.
  */
 class ForgetDeletedFoodHandler(

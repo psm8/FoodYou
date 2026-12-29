@@ -52,7 +52,7 @@ sealed interface UsePlanCommand {
         val addedAt: Instant,
         val at: Instant,
         val timeZone: TimeZone,
-        val choice: UseChoice,
+        val choice: ChosenPlan,
     ) : UsePlanCommand
 
     /**

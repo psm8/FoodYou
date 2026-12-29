@@ -43,9 +43,9 @@ import com.maksimowiczm.foodyou.stash.domain.Stash
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashSource
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.ConfirmedPhoto
 import io.github.psm8.kcalibi.assumedeating.Purchase
-import io.github.psm8.kcalibi.assumedeating.UseChoice
 import io.github.psm8.kcalibi.assumedeating.compare
 import io.github.psm8.kcalibi.assumedeating.purposeAndStash
 import io.github.psm8.kcalibi.packaging.PackagingWeight
@@ -501,7 +501,7 @@ internal class ScalePhotoViewModel(
     fun setPurchase(id: FoodDiaryEntryId, purchase: Purchase?) =
         update(id) {
             // Changing the amount must not forget what the user chose before.
-            val before = it.purchase?.choice ?: UseChoice()
+            val before = it.purchase?.choice ?: ChosenPlan()
             it.copy(purchase = purchase?.run { copy(choice = choice.or(before)) })
         }
 

@@ -16,9 +16,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.shared.ui.saveable.jsonSaver
 import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.EatingHabits
 import io.github.psm8.kcalibi.assumedeating.Purchase
-import io.github.psm8.kcalibi.assumedeating.UseChoice
 import io.github.psm8.kcalibi.assumedeating.defaultUsePeriod
 import io.github.psm8.kcalibi.assumedeating.needsUsePeriod
 import kotlin.time.Clock
@@ -31,7 +31,7 @@ import org.koin.compose.viewmodel.koinViewModel
  */
 @Stable
 internal class PurchaseUsePlan(
-    private val last: UseChoice,
+    private val last: ChosenPlan,
     private val state: UsePlanUiState,
     form: MutableState<UsePlanForm>,
     private val ingredients: DishIngredients?,
@@ -97,7 +97,7 @@ internal fun rememberPurchaseUsePlan(
     offersIngredients: Boolean = true,
     cookedBefore: List<MeasuredFoodSnapshot> = emptyList(),
     tookIngredients: Boolean? = null,
-    lastChoice: (EatingHabits) -> UseChoice,
+    lastChoice: (EatingHabits) -> ChosenPlan,
 ): PurchaseUsePlan? {
     val viewModel: UsePlanViewModel = koinViewModel()
     val stashes = koinViewModel<DishIngredientsViewModel>().stashes.collectAsStateWithLifecycle()

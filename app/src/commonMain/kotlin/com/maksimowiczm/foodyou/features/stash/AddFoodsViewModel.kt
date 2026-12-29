@@ -16,9 +16,9 @@ import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.EatingHabits
 import io.github.psm8.kcalibi.assumedeating.Purchase
-import io.github.psm8.kcalibi.assumedeating.UseChoice
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
@@ -122,7 +122,7 @@ internal class AddFoodsViewModel(
         val confirmed =
             food.copy(
                 snapshot = purchase.food,
-                useChoice = purchase.choice.or(food.useChoice),
+                chosenPlan = purchase.choice.or(food.chosenPlan),
                 lastChoice = purchase.lastChoice,
                 takesIngredients = purchase.takesIngredients,
                 batchId = food.batchId ?: BatchId(),
@@ -138,12 +138,12 @@ internal class AddFoodsViewModel(
      * What applies to the [open] food so far. A new food follows the foods already added, and an
      * added one keeps what it showed, whatever happens to the others.
      */
-    fun lastChoice(open: OpenFood, habits: EatingHabits): UseChoice {
+    fun lastChoice(open: OpenFood, habits: EatingHabits): ChosenPlan {
         val (index, food) = open
-        if (index != null) return food.useChoice.or(food.lastChoice)
+        if (index != null) return food.chosenPlan.or(food.lastChoice)
         return foods.value
             .fold(habits) { earlier, added ->
-                earlier.choosing(added.snapshot.id, added.useChoice)
+                earlier.choosing(added.snapshot.id, added.chosenPlan)
             }
             .choiceFor(food.snapshot.id)
     }
