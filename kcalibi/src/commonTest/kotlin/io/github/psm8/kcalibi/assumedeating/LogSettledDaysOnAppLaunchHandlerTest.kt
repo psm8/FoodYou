@@ -9,7 +9,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.test.TestScope
 
-class LogOldDaysOnAppLaunchHandlerTest {
+class LogSettledDaysOnAppLaunchHandlerTest {
     private val lunch = meal("Lunch", from = 12, until = 14)
     private val fixture = EatingFixture(lunch)
     private val mondayAt12 = instant("2026-01-05T12:30")
@@ -57,7 +57,7 @@ class LogOldDaysOnAppLaunchHandlerTest {
     }
 
     private suspend fun TestScope.launchApp() {
-        LogOldDaysOnAppLaunchHandler(fixture.service, backgroundScope, Logger, clock)
+        LogSettledDaysOnAppLaunchHandler(fixture.service, backgroundScope, Logger, clock)
             .handle(AppLaunchedEvent("1.0", time))
         testScheduler.runCurrent()
     }

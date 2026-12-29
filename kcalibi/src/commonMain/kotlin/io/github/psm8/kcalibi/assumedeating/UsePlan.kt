@@ -59,7 +59,7 @@ sealed interface UsePlanCommand {
     ) : UsePlanCommand
 
     /** Says that the diary has everything assumed on the days [before] this one. */
-    data class LogOldDays(val batchId: BatchId, val before: LocalDate) : UsePlanCommand
+    data class LogSettledDays(val batchId: BatchId, val before: LocalDate) : UsePlanCommand
 }
 
 /** The use plans a batch has had, oldest first. Past meals still follow the earlier ones. */
@@ -69,7 +69,7 @@ fun UsePlans.decide(command: UsePlanCommand): List<UsePlanEvent> =
     when (command) {
         is UsePlanCommand.SetPlan -> setPlan(command)
         is UsePlanCommand.Restart -> restart(command)
-        is UsePlanCommand.LogOldDays -> logOldDays(command)
+        is UsePlanCommand.LogSettledDays -> logSettledDays(command)
     }
 
 private fun UsePlans.setPlan(command: UsePlanCommand.SetPlan): List<UsePlanEvent> {
@@ -111,11 +111,11 @@ private fun UsePlans.restart(command: UsePlanCommand.Restart): List<UsePlanEvent
     return if (apply(event) == this) emptyList() else listOf(event)
 }
 
-private fun UsePlans.logOldDays(command: UsePlanCommand.LogOldDays): List<UsePlanEvent> {
+private fun UsePlans.logSettledDays(command: UsePlanCommand.LogSettledDays): List<UsePlanEvent> {
     val first = firstOrNull() ?: return emptyList()
     val firstAssumedDay = maxOf(first.start.date, first.loggedBefore ?: first.start.date)
     return if (command.before <= firstAssumedDay) emptyList()
-    else listOf(OldDaysLoggedEvent(command.batchId, command.before))
+    else listOf(SettledDaysLoggedEvent(command.batchId, command.before))
 }
 
 private fun UsePlan.toEvent(batchId: BatchId) =
@@ -147,7 +147,7 @@ fun UsePlans.apply(event: UsePlanEvent): UsePlans =
                 )
             }
 
-        is OldDaysLoggedEvent -> map { it.copy(loggedBefore = event.before) }
+        is SettledDaysLoggedEvent -> map { it.copy(loggedBefore = event.before) }
     }
 
 fun Iterable<UsePlanEvent>.toUsePlans(): UsePlans =

@@ -573,7 +573,7 @@ class StashIntegrationTest {
                     addedAt = addedAt,
                 )
 
-            get<AssumedEatingService>().logOldDays(addedAt + 8.days)
+            get<AssumedEatingService>().logSettledDays(addedAt + 8.days)
 
             val date = addedAt.toLocalDateTime(TimeZone.currentSystemDefault()).date
             val day = get<DayFoodQuery>().observe(profile.id, date).first { it.logged.isNotEmpty() }
