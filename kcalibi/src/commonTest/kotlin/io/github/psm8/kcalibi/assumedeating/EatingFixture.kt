@@ -33,7 +33,7 @@ internal class EatingFixture(private vararg val meals: Meal) {
 
     suspend fun add(vararg foods: MeasuredFoodSnapshot, addedAt: Instant) =
         service.addFoods(
-            foods.map { Purchase(it, lastChoice = UseChoice()) },
+            foods.map { Purchase(it, lastChoice = ChosenPlan()) },
             stashId = null,
             addedAt,
         )

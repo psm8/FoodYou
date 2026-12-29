@@ -10,14 +10,14 @@ import com.maksimowiczm.foodyou.common.domain.food.PackageQuantity
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipe
 import com.maksimowiczm.foodyou.userrecipe.domain.toSnapshot
-import io.github.psm8.kcalibi.assumedeating.UseChoice
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import kotlinx.serialization.Serializable
 
 /**
  * A food that was chosen but is not saved yet.
  *
  * @property readyWeight what a whole recipe weighs once cooked, null for any other food.
- * @property useChoice how long it lasts and which meals it suits, as far as the user chose.
+ * @property chosenPlan how long it lasts and which meals it suits, as far as the user chose.
  * @property lastChoice what the user was shown for the rest when setting the amount.
  */
 @Serializable
@@ -26,8 +26,8 @@ data class FoodToAdd(
     val isLiquid: Boolean,
     // Adding food to a stash keeps this class in saved state, which can be older than these fields.
     val readyWeight: Weight? = null,
-    val useChoice: UseChoice = UseChoice(),
-    val lastChoice: UseChoice = UseChoice(),
+    val chosenPlan: ChosenPlan = ChosenPlan(),
+    val lastChoice: ChosenPlan = ChosenPlan(),
 )
 
 /**
