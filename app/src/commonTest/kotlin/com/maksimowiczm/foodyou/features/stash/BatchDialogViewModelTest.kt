@@ -32,8 +32,8 @@ import com.maksimowiczm.foodyou.stash.domain.StashCorrectionReason
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.Purchase
-import io.github.psm8.kcalibi.assumedeating.UseChoice
 import io.github.psm8.kcalibi.assumedeating.UsePeriod
 import kotlin.math.roundToInt
 import kotlin.test.AfterTest
@@ -388,8 +388,8 @@ class BatchDialogViewModelTest {
             listOf(
                 Purchase(
                     cheese(300),
-                    UseChoice(UsePeriod.Days(7), setOf(lunch.id)),
-                    lastChoice = UseChoice(),
+                    ChosenPlan(UsePeriod.Days(7), setOf(lunch.id)),
+                    lastChoice = ChosenPlan(),
                 )
             ),
             stashId = null,

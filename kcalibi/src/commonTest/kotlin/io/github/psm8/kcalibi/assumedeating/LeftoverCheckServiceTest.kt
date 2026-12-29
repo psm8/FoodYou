@@ -32,7 +32,7 @@ class LeftoverCheckServiceTest {
     private val wednesdayAt9 = instant("2026-01-07T09:00")
 
     private val pancakes = food("Pancakes", servings(10.0))
-    private val forBreakfast = UseChoice(UsePeriod.Days(7), setOf(breakfast.id))
+    private val forBreakfast = ChosenPlan(UsePeriod.Days(7), setOf(breakfast.id))
 
     @Test
     fun twoOfFiveFoodsChecked_areSavedInOneWriteAndTheOthersStayAsTheyWere() = runCheckTest {
@@ -128,7 +128,7 @@ class LeftoverCheckServiceTest {
         fixture.add(forBreakfast, pancakes)
         fixture.stashService.handle(StashListCommand.Create(work, "Work"))
         fixture.service.addFoods(
-            listOf(Purchase(pancakes, forBreakfast, UseChoice())),
+            listOf(Purchase(pancakes, forBreakfast, ChosenPlan())),
             work,
             mondayAt8,
         )
@@ -201,9 +201,9 @@ class LeftoverCheckServiceTest {
     }
 
     private suspend fun EatingFixture.add(
-        choice: UseChoice,
+        choice: ChosenPlan,
         vararg foods: MeasuredFoodSnapshot,
-    ) = service.addFoods(foods.map { Purchase(it, choice, UseChoice()) }, null, mondayAt8)
+    ) = service.addFoods(foods.map { Purchase(it, choice, ChosenPlan()) }, null, mondayAt8)
 
     private suspend fun check(food: MeasuredFoodSnapshot, left: Double) =
         check(food, FoodLeft.Amount(servings(left)))
