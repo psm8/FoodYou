@@ -27,10 +27,10 @@ import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.EatingHabits
 import io.github.psm8.kcalibi.assumedeating.FoodLeft
 import io.github.psm8.kcalibi.assumedeating.Purchase
-import io.github.psm8.kcalibi.assumedeating.UseChoice
 import io.github.psm8.kcalibi.assumedeating.UsePeriod
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -104,11 +104,11 @@ class LeftoverCheckViewModelTest {
         add(food("Cheese", 300))
         add(food("Rice", 1000))
         val viewModel = viewModel()
-        val week = UseChoice(UsePeriod.Days(7), emptySet())
+        val week = ChosenPlan(UsePeriod.Days(7), emptySet())
 
         viewModel.answerNew(
             viewModel.row("Ham"),
-            Purchase(food("Ham", 300), UseChoice(), lastChoice = week),
+            Purchase(food("Ham", 300), ChosenPlan(), lastChoice = week),
         )
         viewModel.answerAmount(viewModel.row("Cheese"), grams(100), isThrownAway = false)
         assertEquals(2, viewModel.uiState.first { it?.checkedCount == 2 }!!.checkedCount)
@@ -185,7 +185,7 @@ class LeftoverCheckViewModelTest {
         val restored = viewModel(SavedStateHandle(beforeSaving))
         restored.answerNew(
             restored.row("Cheese"),
-            Purchase(food("Cheese", 200), UseChoice(), UseChoice()),
+            Purchase(food("Cheese", 200), ChosenPlan(), ChosenPlan()),
         )
         restored.save(isTracked = true)
         restored.savedUiEvent.first()
@@ -231,7 +231,7 @@ class LeftoverCheckViewModelTest {
         val viewModel = viewModel(savedState)
         val ham = viewModel.row("Ham")
         val lastChoice = viewModel.lastChoice(ham, EatingHabits())
-        viewModel.answerNew(ham, Purchase(food("Ham", 300), UseChoice(), lastChoice))
+        viewModel.answerNew(ham, Purchase(food("Ham", 300), ChosenPlan(), lastChoice))
         viewModel.answerAmount(viewModel.row("Cheese"), grams(100), isThrownAway = false)
         return viewModel
     }
@@ -255,7 +255,7 @@ class LeftoverCheckViewModelTest {
 
     private suspend fun add(food: MeasuredFoodSnapshot) =
         app.assumedEatingService.addFoods(
-            listOf(Purchase(food, UseChoice(), UseChoice())),
+            listOf(Purchase(food, ChosenPlan(), ChosenPlan())),
             home,
             monday,
         )

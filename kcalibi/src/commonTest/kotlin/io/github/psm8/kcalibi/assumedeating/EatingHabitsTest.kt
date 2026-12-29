@@ -16,9 +16,9 @@ class EatingHabitsTest {
     fun needsUsePeriod_moreThan2000KcalWithoutAChoice() {
         fun rice(grams: Double) = food("Rice", grams(grams), kilocaloriesPer100g = 100.0)
 
-        assertTrue(rice(2001.0).needsUsePeriod(remembered = UseChoice()))
-        assertFalse(rice(2000.0).needsUsePeriod(remembered = UseChoice()))
-        assertFalse(rice(5000.0).needsUsePeriod(remembered = UseChoice(UsePeriod.OneMeal)))
+        assertTrue(rice(2001.0).needsUsePeriod(remembered = ChosenPlan()))
+        assertFalse(rice(2000.0).needsUsePeriod(remembered = ChosenPlan()))
+        assertFalse(rice(5000.0).needsUsePeriod(remembered = ChosenPlan(UsePeriod.OneMeal)))
     }
 
     @Test
@@ -36,15 +36,15 @@ class EatingHabitsTest {
     @Test
     fun remembered_onlyWhenItDiffersFromTheLastChoice() {
         val rice = checkNotNull(food("Rice", grams(1.0)).id.tracked)
-        val oneMeal = UseChoice(UsePeriod.OneMeal, emptySet())
-        val threeMonths = UseChoice(UsePeriod.Months(3), emptySet())
-        val habits = EatingHabits(useChoices = mapOf(rice to threeMonths))
-        fun remember(vararg choices: UseChoice) =
+        val oneMeal = ChosenPlan(UsePeriod.OneMeal, emptySet())
+        val threeMonths = ChosenPlan(UsePeriod.Months(3), emptySet())
+        val habits = EatingHabits(chosenPlans = mapOf(rice to threeMonths))
+        fun remember(vararg choices: ChosenPlan) =
             habits.decide(EatingHabitsCommand.Remember(choices.map { rice to it }))
 
         assertEquals(emptyList(), remember(oneMeal, threeMonths))
         assertEquals(
-            listOf(UseChoiceRememberedEvent(rice, oneMeal)),
+            listOf(ChosenPlanRememberedEvent(rice, oneMeal)),
             remember(threeMonths, oneMeal),
         )
     }

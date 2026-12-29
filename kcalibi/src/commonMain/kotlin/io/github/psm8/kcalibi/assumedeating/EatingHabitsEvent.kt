@@ -10,13 +10,13 @@ import kotlinx.serialization.Serializable
 @Serializable sealed interface EatingHabitsEvent : DomainEvent
 
 @Serializable
-@SerialName("kcalibi.use-choice-remembered")
-data class UseChoiceRememberedEvent(val food: FoodSnapshotId.Tracked, val choice: UseChoice) :
+@SerialName("kcalibi.chosen-plan-remembered")
+data class ChosenPlanRememberedEvent(val food: FoodSnapshotId.Tracked, val choice: ChosenPlan) :
     EatingHabitsEvent
 
 @Serializable
-@SerialName("kcalibi.use-choice-forgotten")
-data class UseChoiceForgottenEvent(val food: FoodSnapshotId.Tracked) : EatingHabitsEvent
+@SerialName("kcalibi.chosen-plan-forgotten")
+data class ChosenPlanForgottenEvent(val food: FoodSnapshotId.Tracked) : EatingHabitsEvent
 
 /** [mealId] is null for the meals by time of day. */
 @Serializable

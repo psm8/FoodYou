@@ -127,7 +127,7 @@ class OldDaysTest {
         shelf.add(grams(6000.0), "2026-01-05T10:00", UsePeriod.Days(60), dinner)
         shelf.logOldDays("2026-02-20T12:00")
 
-        shelf.changePlan("2026-01-10T12:00", UseChoice(suitedMeals = setOf(breakfast.id)))
+        shelf.changePlan("2026-01-10T12:00", ChosenPlan(suitedMeals = setOf(breakfast.id)))
 
         assertEquals(LocalDate(2026, 2, 13), shelf.portions().first().date)
     }
@@ -136,7 +136,7 @@ class OldDaysTest {
         add(grams(1400.0), "2026-01-05T10:00", UsePeriod.Days(14), dinner)
         skip(6 to dinner)
         skip(12 to dinner)
-        changePlan("2026-01-14T12:00", UseChoice(UsePeriod.Days(20), setOf(dinner.id)))
+        changePlan("2026-01-14T12:00", ChosenPlan(UsePeriod.Days(20), setOf(dinner.id)))
     }
 
     private fun shelf() = Shelf(AssumedMeals(MealPlan(listOf(breakfast, lunch, dinner))))

@@ -58,9 +58,9 @@ import com.maksimowiczm.foodyou.stash.domain.Stash
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.EatingHabits
 import io.github.psm8.kcalibi.assumedeating.Purchase
-import io.github.psm8.kcalibi.assumedeating.UseChoice
 import io.github.psm8.kcalibi.features.assumedeating.rememberPurchaseUsePlan
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
@@ -190,7 +190,7 @@ fun AddFoodsScreen(
 @Composable
 private fun OpenFoodDialog(
     open: OpenFood,
-    lastChoice: (EatingHabits) -> UseChoice,
+    lastChoice: (EatingHabits) -> ChosenPlan,
     onDismissRequest: () -> Unit,
     onConfirm: (Purchase) -> Unit,
 ) {

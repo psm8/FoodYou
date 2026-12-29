@@ -6,7 +6,7 @@ import com.maksimowiczm.foodyou.common.event.EventHandler
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductDeletedEvent
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeDeletedEvent
 
-/** Forgets the use choice of a deleted product or recipe. Other foods cannot be deleted. */
+/** Forgets the chosen plan of a deleted product or recipe. Other foods cannot be deleted. */
 class ForgetDeletedFoodHandler(private val assumedEatingService: AssumedEatingService) :
     EventHandler<DomainEvent> {
     override suspend fun handle(event: DomainEvent) {
