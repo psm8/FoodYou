@@ -276,10 +276,13 @@ class ScalePhotoIntegrationTest {
         }
     }
 
-    private suspend fun ScalePhotoViewModel.sayAllWasEaten() =
+    /** Waits until the list shows it, because saving stores what is shown. */
+    private suspend fun ScalePhotoViewModel.sayAllWasEaten() {
         uiState.filterNotNull().first().photos.forEach {
             choosePurpose(it.id, PhotoPurpose.Eaten)
         }
+        val _ = uiState.filterNotNull().first { list -> list.photos.all { it.isEaten } }
+    }
 
     /**
      * Bread was logged before, so it is among the foods sent as well. That was before the stash was
