@@ -8,8 +8,8 @@ import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.EatingHabits
-import io.github.psm8.kcalibi.assumedeating.UseChoice
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.SharingStarted
@@ -44,7 +44,7 @@ class UsePlanViewModel(
                 initialValue = null,
             )
 
-    fun changeUsePlan(id: BatchId, choice: UseChoice) {
+    fun changeUsePlan(id: BatchId, choice: ChosenPlan) {
         viewModelScope.launch {
             assumedEatingService.changeUsePlan(id, choice, at = Clock.System.now())
         }

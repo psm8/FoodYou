@@ -119,7 +119,7 @@ class UsePlanTest {
             addedAt = Instant.parse("2026-01-10T12:00:00Z"),
             at = Instant.parse(at),
             timeZone = warsaw,
-            choice = UseChoice(period, suited.toSet()),
+            choice = ChosenPlan(period, suited.toSet()),
         )
 
     private fun plansAfter(vararg commands: UsePlanCommand): UsePlans =

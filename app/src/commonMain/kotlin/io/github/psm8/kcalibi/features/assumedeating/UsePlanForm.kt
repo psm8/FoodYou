@@ -1,7 +1,7 @@
 package io.github.psm8.kcalibi.features.assumedeating
 
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
-import io.github.psm8.kcalibi.assumedeating.UseChoice
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.UsePeriod
 import kotlinx.serialization.Serializable
 
@@ -27,8 +27,8 @@ data class UsePlanForm(
     fun isComplete(mustChoosePeriod: Boolean): Boolean =
         period != null || customDays == null && !mustChoosePeriod
 
-    val choice: UseChoice
-        get() = UseChoice(period, suitedMeals)
+    val choice: ChosenPlan
+        get() = ChosenPlan(period, suitedMeals)
 
     private companion object {
         /** Longer than any food lasts, and short enough to go through every meal quickly. */
