@@ -156,6 +156,6 @@ The system SHALL NOT subtract imported diary entries or quick entries.
 Accepted limits:
 
 - If the app is killed after a diary entry is stored and before the stash reacts, that entry is not subtracted. A correction fixes it.
-- A dish and its ingredients can both be in the stash, because adding a dish does not subtract its ingredients.
+- A dish and its ingredients can both be in the stash when the user declines to take the ingredients out.
 - Correcting the entry that emptied a batch does not restore it. The form says so and offers to add the food again.
 - While a batch has nothing left because of a wrong size, a raised entry takes too little from it and a new entry takes nothing, also after the size is corrected back. Correcting the batch fixes it. For a raised entry, editing its amount again also does; for a new entry, picking the stash.

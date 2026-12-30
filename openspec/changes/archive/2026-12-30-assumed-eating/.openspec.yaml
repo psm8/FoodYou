@@ -1,8 +1,11 @@
 schema: matt
 created: 2026-12-27
 x-base:
+  photo-logging:
+    Log eaten food: 9594bc681e533b73
   stash:
     Add food as a batch: 1b37b295379a5488
     Add a dish: 834ae8eb8b8d569a
     See what is left: 158e87c002239d4f
     Log forgotten food from a correction: 890ac7c545884542
+x-merged: true
