@@ -35,13 +35,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Lightbulb
-import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -151,12 +152,28 @@ fun AboutScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(Modifier.height(16.dp))
+            TextButton(onClick = { uriHandler.openUri(appConfig.originalAppUri) }) {
+                Text(
+                    text = stringResource(Res.string.description_based_on_food_you),
+                    textAlign = TextAlign.Center,
+                )
+            }
+            TextButton(onClick = { uriHandler.openUri(appConfig.licenseUri) }) {
+                Text(stringResource(Res.string.headline_gpl_license))
+            }
+            Text(
+                text = stringResource(Res.string.description_personal_project),
+                modifier = Modifier.widthIn(max = 400.dp).padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
             Spacer(Modifier.height(32.dp))
             AboutButtons(
                 onSourceCode = { uriHandler.openUri(appConfig.sourceCodeUri) },
                 onChangelog = { uriHandler.openUri(appConfig.changelogUri) },
                 onIdea = { uriHandler.openUri(appConfig.featureRequestUri) },
-                onEmail = { uriHandler.openUri(appConfig.emailContactUri) },
             )
             Spacer(Modifier.height(32.dp))
             ContributorsRow(
@@ -181,7 +198,6 @@ private fun AboutButtons(
     onSourceCode: () -> Unit,
     onChangelog: () -> Unit,
     onIdea: () -> Unit,
-    onEmail: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val buttonHeight = 56.dp
@@ -223,18 +239,6 @@ private fun AboutButtons(
             Icon(
                 imageVector = Icons.Outlined.Lightbulb,
                 contentDescription = stringResource(Res.string.action_feature_request_on_github),
-                modifier = Modifier.size(ButtonDefaults.iconSizeFor(buttonHeight)),
-            )
-        }
-        OutlinedButton(
-            onClick = onEmail,
-            shapes = ButtonDefaults.shapesFor(buttonHeight),
-            modifier = Modifier.height(buttonHeight),
-            contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight),
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Mail,
-                contentDescription = stringResource(Res.string.action_write_an_email),
                 modifier = Modifier.size(ButtonDefaults.iconSizeFor(buttonHeight)),
             )
         }

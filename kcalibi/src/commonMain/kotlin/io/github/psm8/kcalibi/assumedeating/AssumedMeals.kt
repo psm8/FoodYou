@@ -57,7 +57,9 @@ internal fun AssumedMeals.mealsOf(plan: UsePlan): MealOrder {
         return MealOrder(order, count.coerceAtLeast(1))
     }
 
-    val chosen = today.currentAt(time, current)
+    // When a check logged food for the current meal, the rest goes to the next one to end, not to
+    // another that also lasts now, such as an all-day one.
+    val chosen = if (current.id in plan.loggedMeals) null else today.currentAt(time, current)
     val chosenFirst = listOfNotNull(chosen) + today.filterNot { it == chosen }
     return MealOrder(chosenFirst.on(firstDay) + nextDays, count = 1)
 }
@@ -97,12 +99,12 @@ private fun List<Meal>.on(date: LocalDate): Sequence<MealOnDay> =
 private fun List<Meal>.onDaysAfter(date: LocalDate): Sequence<MealOnDay> =
     generateSequence(date.nextDay()) { it.nextDay() }.flatMap { on(it) }
 
-/** In the order they end. */
+/** In the order they end, an all-day meal after one that lasts until midnight. */
 private fun AssumedMeals.suiting(suitedMeals: Set<MealId>): List<Meal> =
     mealPlan.meals
         .filter { it.id in suitedMeals }
         .ifEmpty { otherFoodMeal?.let(::listOf) ?: mealPlan.meals }
-        .sortedBy { it.lastSecond }
+        .sortedWith(compareBy({ it.lastSecond }, { it.timeWindow == Meal.TimeWindow.AllDay }))
 
 private const val SECONDS_PER_DAY = 24 * 60 * 60
 

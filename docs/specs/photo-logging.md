@@ -8,7 +8,7 @@ Typing every meal takes over an hour a day, which is why logging gets abandoned.
 
 ## Solution
 
-One or several scale photos are taken in a row and confirmed together in one list, with the foods and weights filled in. Confirming logs the food as eaten, which takes it from the stash. A photo server set up by the user reads the photos and remembers the confirmed ones.
+One or several scale photos are taken in a row and confirmed together in one list, with the foods and weights filled in. A photo shows what is left of a food unless the user says that it was eaten, thrown away or is new. Confirming updates the diary and the stash to match. A photo server set up by the user reads the photos and remembers the confirmed ones.
 
 ## User Stories
 
@@ -58,11 +58,15 @@ The system SHALL collect photos in a list, each next to its food and weight, and
 
 ### Story: Log eaten food
 As a person who weighed a portion, I want it taken from my stash, so that the stash stays right.
-The system SHALL treat every photo as food that was eaten and log it in the diary, which takes it from the stash.
+The system SHALL log the food of a photo in the diary, which takes it from the stash, when the user says that it was eaten. A photo SHALL NOT mean "eaten" unless the user says so. What it means otherwise is described in `leftover-check`.
 
 #### Scenario: food is eaten
-- **WHEN** the user confirms 30 g of ham and the stash holds 100 g
+- **WHEN** the user changes a photo of 30 g of ham to "eaten" and confirms, and the stash holds 100 g
 - **THEN** 30 g is logged and the stash holds 70 g
+
+#### Scenario: meaning is not changed
+- **WHEN** the user confirms a photo of 30 g of ham without changing its meaning, and the stash holds 100 g
+- **THEN** the 30 g counts as what is left, and the stash holds 30 g
 
 ### Story: Remember confirmed photos
 As a person who corrects the app, I want it to learn from that, so that the same food is recognised next time.
@@ -99,13 +103,13 @@ The system SHALL hide photo logging until the user enters a server address and k
 ## Implementation Decisions
 
 - The photo server lives in the private repository `foodyou-server`, which owns the interface and everything about the AI model.
-- The app sends each photo with a list of foods to choose from: foods in the stash, then favourites, then recently logged foods and recipes, up to 50. The server answers with one of them, an unknown loose food by its English name, an unknown package or an unknown meal.
+- The app sends each photo with a list of foods to choose from: foods in the stash with those assumed eaten first, then favourites, then recently logged foods and recipes, up to 50. The server answers with one of them, an unknown loose food by its English name, an unknown package or an unknown meal.
 - The server reports what is visible and does no food arithmetic. The app converts ready weight and matches portions, so these rules can be tested without a server.
 - Photos are sent as soon as they are taken, so the list is mostly filled in when the last one is done. They are shrunk to 1280 px on the long side first.
 - Photos and their links are kept by the server. The app keeps only the photos in the open list and the confirmations not yet delivered.
-- The confirmation holds the food on the photo and the diary entry separately.
+- The confirmation holds the food on the photo, its weight without packaging, and the diary entry separately. Only eaten food has a diary entry. New food is sent as "left", because the server has no meaning for it.
 - The server address and key are stored encrypted, like the Open Food Facts login.
-- Confirming a photo creates a diary entry, and the stash reacts to it as to any other entry.
+- What a photo means, and how the photos of a list are saved together, is described in `leftover-check`.
 
 ## Testing Decisions
 
@@ -116,7 +120,6 @@ The system SHALL hide photo logging until the user enters a server address and k
 
 - Guessing meals the user has no recipe for.
 - Suggesting a recipe from its weighed ingredients.
-- Photos of what is left, and subtracting the weight of packaging.
 - Creating a product from its nutrition label.
 - Building up a plate without zeroing the scale.
 - One-tap logging of frequent meals.
@@ -129,4 +132,4 @@ The system SHALL hide photo logging until the user enters a server address and k
 Accepted limits:
 
 - A misread weight can look believable, such as 130 for 180. Nothing is saved without confirming, and the photo stays next to the weight.
-- A photo of food in its packaging counts the packaging as food. The weight can be changed by hand.
+- A photo of food in its packaging counts the packaging as food until the food has a packaging weight. The row says so.

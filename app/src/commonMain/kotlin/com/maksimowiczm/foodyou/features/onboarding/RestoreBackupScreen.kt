@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material3.Button
@@ -122,7 +122,6 @@ internal fun RestoreBackupScreen(
                             }
                     }
                 },
-                onContactEmail = { uriHandler.openUri(appConfig.emailContactUri) },
                 onOpenGithub = { uriHandler.openUri(appConfig.featureRequestUri) },
                 snackbarHostState = snackbarHostState,
             )
@@ -135,7 +134,6 @@ private fun RestoreBackupScreen(
     onBack: () -> Unit,
     onSkip: () -> Unit,
     onRestoreFoodYou3: () -> Unit,
-    onContactEmail: () -> Unit,
     onOpenGithub: () -> Unit,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
@@ -228,7 +226,7 @@ private fun RestoreBackupScreen(
                     content = { Text(stringResource(Res.string.headline_food_you_3)) },
                     leadingContent = {
                         Icon(
-                            painterResource(Res.drawable.ic_logo),
+                            imageVector = Icons.Default.Restore,
                             contentDescription = null,
                         )
                     },
@@ -245,7 +243,6 @@ private fun RestoreBackupScreen(
                 DifferentAppSection(
                     expanded = isDifferentAppExpanded,
                     onExpandedChange = { isDifferentAppExpanded = it },
-                    onContactEmail = onContactEmail,
                     onOpenGithub = onOpenGithub,
                     colors = colors,
                     modifier = Modifier.clip(MaterialTheme.shapes.large),
@@ -259,7 +256,6 @@ private fun RestoreBackupScreen(
 private fun DifferentAppSection(
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
-    onContactEmail: () -> Unit,
     onOpenGithub: () -> Unit,
     colors: ListItemColors,
     modifier: Modifier = Modifier,
@@ -303,19 +299,6 @@ private fun DifferentAppSection(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 SegmentedListItem(
-                    onClick = onContactEmail,
-                    shapes = ListItemDefaults.shapes(),
-                    colors = colors,
-                    content = { Text(stringResource(Res.string.action_contact_via_email)) },
-                    leadingContent = {
-                        Icon(
-                            Icons.Outlined.Email,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    },
-                )
-                SegmentedListItem(
                     onClick = onOpenGithub,
                     shapes = ListItemDefaults.shapes(),
                     colors = colors,
@@ -341,7 +324,6 @@ private fun RestoreBackupScreenPreview() {
             onBack = {},
             onSkip = {},
             onRestoreFoodYou3 = {},
-            onContactEmail = {},
             onOpenGithub = {},
             snackbarHostState = remember { SnackbarHostState() },
         )

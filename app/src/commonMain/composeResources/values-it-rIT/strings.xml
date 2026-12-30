@@ -224,7 +224,6 @@
     <string name="headline_random_theme">Tema casuale</string>
     <string name="description_random_theme">Verrà applicato un tema casuale ogni volta che viene avviata l'applicazione</string>
     <string name="headline_terms_of_use">Termini di utilizzo</string>
-    <string name="onboarding_privacy_tip">Questa app è open-source e costruita per te. Rispetta la tua privacy e le tue informazioni rimango private.</string>
     <string name="headline_add_profile">Aggiungi profilo</string>
     <string name="headline_how_do_you_want_to_be_called">Come vuoi essere chiamato?</string>
     <string name="headline_profile_name">Nome profilo</string>
@@ -233,7 +232,6 @@
     <string name="headline_welcome_user_message" description="Must be short welcome message">Ciao, %1$s!</string>
     <string name="headline_privacy">Privacy</string>
     <string name="headline_sponsor">Sostieni</string>
-    <string name="description_sponsor">Supporta la crescita dell'app</string>
     <string name="action_switch_profile">Cambia profilo</string>
     <string name="action_add_profile">Aggiungi profilo</string>
     <string name="action_refresh">Aggiorna</string>

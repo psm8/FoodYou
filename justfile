@@ -29,10 +29,6 @@ release:
       --out ./release-signed.apk \
       androidApp/build/outputs/apk/release/aligned.apk
 
-[working-directory('docs')]
-serve:
-    zensical serve
-
 # Fix apostrophes in strings.xml files
 fix-strings:
     @find app/src/commonMain/composeResources -type f -name "strings.xml" | while read -r file; do \

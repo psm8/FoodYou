@@ -1,13 +1,18 @@
-*Effective date: 27.12.2026*
+*Effective date: 30.12.2026*
 
-This Privacy Policy applies to the Food You app (the "Application") developed by Mateusz
-Maksimowicz (the "Service Provider"). The Application is provided on an "AS IS" basis.
+This Privacy Policy applies to the Kcalibi app (the "Application"). The
+[Kcalibi project](https://github.com/psm8/FoodYou) (the "Project") is responsible for it. The
+Application is provided on an "AS IS" basis.
 
 ## Information Collection and Use
 
-The Application does not collect, store, or transmit any personal or non-personal information, except
-for the photos described under [Photos of Food](#photos-of-food). All other data entered or generated
-within the Application is processed locally on your device and is never sent to the Service Provider.
+What you enter in the Application is stored on your device. The Application sends nothing to the
+Project. It sends data only:
+
+- to food databases, as described under [Third-Party Services](#third-party-services)
+- to a photo server, if you set one up, as described under [Photos of Food](#photos-of-food)
+
+If backups are turned on in the settings of your device, they can include the data of the Application.
 
 ## Photos of Food
 
@@ -15,7 +20,7 @@ You have the option to connect the Application to a photo server that reads the 
 from your photos. Without the address and key of such a server no photo is taken or sent.
 
 When you take a photo of food, the Application sends the photo to the server you set up as soon as it
-is taken, together with the names and identifiers of up to 50 foods and recipes from your stashes,
+is taken, together with the names, brands and identifiers of up to 50 foods and recipes from your stashes,
 your favorites and your diary. The identifier of a food can be its barcode. The Application adds no location to the photo.
 
 The Application keeps the photos on your device only while the list you took them for is open. It deletes
@@ -23,12 +28,13 @@ them when you save or leave the list, or, if the Application was closed before t
 photograph food. They are not part of the backups of your device.
 
 When you save the list, the Application tells the server, for each photo the server has read, which food
-it shows, its weight, that it was eaten and the identifier of the diary entry. The server uses this to
-recognize the same food later.
+it shows, its weight and whether it was eaten, thrown away or is left. Food you add as new is sent as
+left. For eaten food it also sends the identifier of the diary entry. The server uses this to recognize
+the same food later.
 
 When the server recognizes food without a pack, such as a tomato, that is not among those foods, the
 Application looks up its name in its built-in food database. If the food is not there and you allow
-searching USDA FoodData Central, only the name is sent there.
+searching USDA FoodData Central, the name is sent there, but not the photo.
 
 The server keeps the photos and passes them, with the names of the foods, to an artificial
 intelligence (AI) provider that recognizes the food. How long the photos are kept is decided by
@@ -36,7 +42,7 @@ whoever runs the server.
 
 You can ask the server to delete all your photos in the privacy settings of the Application. When you
 delete a product or recipe while a server is set up, the Application asks the server to delete the photos
-of that food. If the server does not accept what the Application has to tell it, for example because it
+of that food. If the server cannot take what the Application has to tell it, for example because it
 cannot be reached, the Application stores that on your device and sends it later. Contact whoever runs the server about copies the AI provider may keep.
 
 The address and key of the server are stored encrypted on your device, and the key is sent only to that
@@ -44,32 +50,35 @@ server. You can remove them at any time in the privacy settings of the Applicati
 are sent. Photos sent before stay on the server, so delete them first if you do not want that. Removing
 the server also drops everything still waiting to be sent to it, including deletions.
 
+The Application contacts the server also when you enter its address and key, to check them. Each request
+names the Application and its version, and the server sees the IP address of your device.
+
 ## Third-Party Services
 
-The Application may interact with third-party services to provide certain features, such as
-retrieving food or nutritional information.
+The Application searches the food databases below only if you allow it. You can change this at any
+time in the privacy settings of the Application. A request contains what is needed to find the food:
+the text you search for, a barcode or the identifier of a food. It also names the Application and its
+version, and the service sees the IP address of your device, as with any request on the internet.
 
-When used for food-related features, the Application retrieves publicly available food data from
-third-party services. These requests do not include personal information, and the retrieved data is
-stored locally on your device for offline use. The Service Provider does not collect or store this
-data on external servers.
+Even if you do not allow searching, the Application contacts the database a food came from when you
+refresh that food, and Open Food Facts when a picture of its product is shown. It also contacts a
+service when you enter your account or API key for it, to check them.
 
-The Application does not collect or transmit personal data unless explicitly stated otherwise in
-this policy.
+The food data found is stored on your device for offline use.
 
-The Application may interact with the following third-party services, each governed by their own
-privacy policies:
+Each service has its own privacy policy:
 
 - [Open Food Facts](https://world.openfoodfacts.org/privacy)</br>
   *You have the option to provide your own Open Food Facts account credentials. These are stored
-  locally on your device and are used exclusively to make requests to the service. The Service
-  Provider does not collect or store this data.*
+  encrypted on your device and are sent only to Open Food Facts, to sign you in.*
 - [USDA FoodData Central (operated by the United States Department of Agriculture)](https://www.usda.gov/privacy-policy)</br>
-  *You have the option to provide your own USDA API key. It is stored locally on your device and is
-  used exclusively to make requests to the service. The Service Provider does not collect or store
-  this API key.*
+  *You have the option to provide your own USDA API key. It is stored encrypted on your device and is
+  sent only to this service, with each request.*
 - [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement)</br>
-  *Used only if you choose to download sponsorship information in the Application.*
+  *Used only if you open a link to it, for example to report a crash. The Application copies the crash
+  report to the clipboard, and it is sent only if you paste it there yourself.*
+
+Other links in the Application open websites with their own privacy policies.
 
 ## Opt-Out Rights
 
@@ -79,7 +88,7 @@ process available on your device or through the application marketplace.
 ## Children's Privacy
 
 The Application does not knowingly collect any personal information from children under the age of
-13\. The Service Provider collects no data from children or adults. Photos of food are sent only to a
+13\. The Project collects no data from children or adults. Photos of food are sent only to a
 photo server that you set up yourself.
 
 ## Your Consent
@@ -88,20 +97,28 @@ By using the Application, you consent to this Privacy Policy.
 
 ## Changes to This Privacy Policy
 
-The Service Provider may update this Privacy Policy from time to time. Any changes will be reflected
+The Project may update this Privacy Policy from time to time. Any changes will be reflected
 on this page. You are advised to review this Privacy Policy periodically for any updates.
 
 ## Contact Us
 
-If you have any questions about this Privacy Policy or the Application's practices, please contact
-the Service Provider at:
+If you have any questions about this Privacy Policy or the Application's practices, please open an
+issue of the Project. Issues are public, so leave out personal data:
 
-- [maksimowicz.dev@gmail.com](mailto:maksimowicz.dev@gmail.com?subject=Food%20You%20App%20Privacy%20Policy%20Inquiry)
+- [github.com/psm8/FoodYou/issues](https://github.com/psm8/FoodYou/issues)
 
 ## Privacy Policy Changelog
 
 This section lists notable updates to this Privacy Policy to help you track what has changed over
 time.
+
+### 30.12.2026
+
+- Named Kcalibi and its project as responsible, with the GitHub issues as contact.
+- Described what is sent to food databases and when, and that backups of your device can include the data
+  of the Application.
+- Added that the photo server is told whether food was eaten, thrown away or is left.
+- Removed the download of sponsorship information, which the Application does not have.
 
 ### 27.12.2026
 
