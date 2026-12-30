@@ -112,7 +112,7 @@ fun SettingsScreen(
     onPersonalization: () -> Unit,
     onLanguage: () -> Unit,
     onStashes: () -> Unit,
-    onBiedronkaTest: () -> Unit,
+    onShopReceipts: () -> Unit,
     onPrivacy: () -> Unit,
     onAbout: () -> Unit,
     modifier: Modifier = Modifier,
@@ -133,7 +133,7 @@ fun SettingsScreen(
         onPersonalization = onPersonalization,
         onLanguage = onLanguage,
         onStashes = onStashes,
-        onBiedronkaTest = onBiedronkaTest,
+        onShopReceipts = onShopReceipts,
         onPrivacy = onPrivacy,
         onAbout = onAbout,
         modifier = modifier,
@@ -151,7 +151,7 @@ private fun SettingsScreen(
     onPersonalization: () -> Unit,
     onLanguage: () -> Unit,
     onStashes: () -> Unit,
-    onBiedronkaTest: () -> Unit,
+    onShopReceipts: () -> Unit,
     onPrivacy: () -> Unit,
     onAbout: () -> Unit,
     modifier: Modifier = Modifier,
@@ -228,7 +228,7 @@ private fun SettingsScreen(
                     onPersonalization = onPersonalization,
                     onLanguage = onLanguage,
                     onStashes = onStashes,
-                    onBiedronkaTest = onBiedronkaTest,
+                    onShopReceipts = onShopReceipts,
                     onPrivacy = onPrivacy,
                     onAbout = onAbout,
                 )
@@ -565,7 +565,7 @@ private fun Settings(
     onPersonalization: () -> Unit,
     onLanguage: () -> Unit,
     onStashes: () -> Unit,
-    onBiedronkaTest: () -> Unit,
+    onShopReceipts: () -> Unit,
     onPrivacy: () -> Unit,
     onAbout: () -> Unit,
     modifier: Modifier = Modifier,
@@ -597,11 +597,11 @@ private fun Settings(
             content = { Text(stringResource(Res.string.headline_stashes)) },
         )
         SegmentedListItem(
-            onClick = onBiedronkaTest,
+            onClick = onShopReceipts,
             shapes = ListItemDefaults.segmentedShapes(index = 3, count = 6),
             leadingContent = { Icon(Icons.Outlined.Receipt, contentDescription = null) },
             colors = colors,
-            content = { Text(stringResource(Res.string.headline_biedronka_test)) },
+            content = { Text(stringResource(Res.string.headline_shop_receipts)) },
         )
         SegmentedListItem(
             onClick = onPrivacy,
@@ -826,7 +826,7 @@ private fun SettingsScreenPreview() {
             onPersonalization = {},
             onLanguage = {},
             onStashes = {},
-            onBiedronkaTest = {},
+            onShopReceipts = {},
             onPrivacy = {},
             onAbout = {},
         )

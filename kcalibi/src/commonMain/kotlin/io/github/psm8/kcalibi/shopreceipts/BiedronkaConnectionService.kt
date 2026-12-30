@@ -6,72 +6,79 @@ import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.Result
 import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareCrypto
 import com.maksimowiczm.foodyou.common.map
-import com.maksimowiczm.foodyou.common.onSuccess
-import kotlin.time.Clock
-import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Keeps the login to Biedronka valid. Only one instance may exist, because it holds the lock. */
-class BiedronkaConnectionService
-internal constructor(
+internal class BiedronkaConnectionService(
     private val api: BiedronkaApi,
     private val repository: BiedronkaConnectionRepository,
     private val crypto: SoftwareCrypto,
-    private val clock: Clock,
     private val logger: Logger,
 ) {
     /** Held while tokens change: a second refresh would send a token that is no longer valid. */
     private val changingTokens = Mutex()
 
-    fun observe(): Flow<BiedronkaConnection?> = repository.observe()
-
     /** @param redirect where the shop's page sent the user after [login]. */
     suspend fun connect(login: BiedronkaLogin, redirect: String): Result<Unit, BiedronkaError> {
         val code = loginCodeOrNull(redirect) ?: return Err(BiedronkaError.LoginRejected)
         return changeTokens {
-            api.exchange(code, login).saved(clock.now(), refreshedAt = null).map {}
+            when (val answer = api.exchange(code, login)) {
+                is Result.Error -> answer
+                is Result.Success -> save { answer.data.encrypt(crypto) }
+            }
         }
     }
 
-    suspend fun refresh(): Result<Unit, BiedronkaError> = refreshUnlessNewerThan(null).map {}
+    /** Does not wait for a refresh that is running. Its new tokens are not saved. */
+    suspend fun disconnect() = withContext(NonCancellable) { repository.update { null } }
 
     /** Refreshes the login once when the shop does not accept it. */
-    internal suspend fun get(path: String): Result<String, BiedronkaError> {
-        val tokens =
-            repository.observe().first()?.decryptOrNull() ?: return Err(BiedronkaError.NotConnected)
+    suspend fun get(path: String): Result<String, BiedronkaError> {
+        val connection = repository.observe().first()
+        val tokens = connection?.decryptOrNull() ?: return Err(BiedronkaError.NotConnected)
         val answer = api.get(path, tokens.access)
         if (answer != Err(BiedronkaError.LoginRejected)) return answer
 
-        return when (val refreshed = refreshUnlessNewerThan(tokens)) {
+        return when (val refreshed = refresh(rejected = tokens)) {
             is Result.Error -> refreshed
             is Result.Success -> api.get(path, refreshed.data.access)
         }
     }
 
     /** @param rejected not refreshed again when another request has already replaced them. */
-    private suspend fun refreshUnlessNewerThan(
-        rejected: BiedronkaTokens?
+    private suspend fun refresh(
+        rejected: BiedronkaTokens
     ): Result<BiedronkaTokens, BiedronkaError> = changeTokens {
-        val connection = repository.observe().first()
-        val tokens =
-            connection?.decryptOrNull() ?: return@changeTokens Err(BiedronkaError.NotConnected)
-        if (rejected != null && rejected.access != tokens.access) return@changeTokens Ok(tokens)
+        val old = repository.observe().first()
+        val tokens = old?.decryptOrNull() ?: return@changeTokens Err(BiedronkaError.NotConnected)
+        if (rejected.access != tokens.access) return@changeTokens Ok(tokens)
 
-        api.refresh(tokens.refresh).saved(connection.connectedAt, refreshedAt = clock.now())
+        val new =
+            when (val answer = api.refresh(tokens.refresh)) {
+                is Result.Error -> return@changeTokens answer
+                is Result.Success -> answer.data
+            }
+        save { current ->
+            val encrypted = new.encrypt(crypto)
+            // Null after the user disconnected in the meantime.
+            current?.copy(
+                accessToken = encrypted.accessToken,
+                refreshToken = encrypted.refreshToken,
+            )
+        }
+            .map { new }
     }
 
-    private suspend fun Result<BiedronkaTokens, BiedronkaError>.saved(
-        connectedAt: Instant,
-        refreshedAt: Instant?,
-    ): Result<BiedronkaTokens, BiedronkaError> =
+    private suspend fun save(
+        transform: (BiedronkaConnection?) -> BiedronkaConnection?
+    ): Result<Unit, BiedronkaError> =
         try {
-            onSuccess { repository.save(it.encrypt(crypto, connectedAt, refreshedAt)) }
+            Ok(repository.update(transform))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

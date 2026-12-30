@@ -345,5 +345,43 @@
     <string name="neutral_calories_of_goal">%1$s z %2$s</string>
     <string name="neutral_including_assumed">w tym %1$s uznane za zjedzone</string>
     <string name="error_value_at_most">Najwyżej %1$s</string>
+    <string name="headline_shop_receipts">Paragony ze sklepów</string>
+    <string name="headline_log_in_to_biedronka">Logowanie do Biedronki</string>
+    <string name="description_connect_biedronka">Zaloguj się raz na konto, którego używasz w aplikacji Biedronki. Nowe paragony będą się tu pojawiać po otwarciu Kcalibi. Dane logowania są zaszyfrowane na tym telefonie.</string>
+    <string name="action_connect_shop">Połącz</string>
+    <string name="action_disconnect_shop">Odłącz</string>
+    <string name="action_log_in_again">Zaloguj się ponownie</string>
+    <string name="action_check_for_receipts">Sprawdź nowe paragony</string>
+    <string name="question_disconnect_biedronka">Odłączyć Biedronkę?</string>
+    <string name="description_disconnect_biedronka">Logowanie zostanie usunięte z tego telefonu, a kolejne paragony nie będą pobierane. Paragony, które już masz, zostaną.</string>
+    <string name="neutral_connected">Połączono</string>
+    <string name="neutral_checking_for_receipts">Sprawdzanie nowych paragonów…</string>
+    <string name="neutral_logging_in">Logowanie…</string>
+    <string name="neutral_last_checked">Ostatnio sprawdzono: %1$s</string>
+    <string name="neutral_no_receipts">Nie ma jeszcze paragonów. Zeskanuj kartę Moja Biedronka przy zakupach, a paragon pojawi się tutaj.</string>
+    <string name="neutral_date_unknown">Nieznana data</string>
+    <plurals name="neutral_products_on_receipt">
+        <item quantity="one">%1$d produkt</item>
+        <item quantity="few">%1$d produkty</item>
+        <item quantity="many">%1$d produktów</item>
+        <item quantity="other">%1$d produktu</item>
+    </plurals>
+    <plurals name="neutral_unreadable_receipts">
+        <item quantity="one">Nie można pokazać %1$d paragonu, bo ta wersja aplikacji nie umie go odczytać. Jest zachowany i aplikacja spróbuje ponownie po aktualizacji.</item>
+        <item quantity="few">Nie można pokazać %1$d paragonów, bo ta wersja aplikacji nie umie ich odczytać. Są zachowane i aplikacja spróbuje ponownie po aktualizacji.</item>
+        <item quantity="many">Nie można pokazać %1$d paragonów, bo ta wersja aplikacji nie umie ich odczytać. Są zachowane i aplikacja spróbuje ponownie po aktualizacji.</item>
+        <item quantity="other">Nie można pokazać %1$d paragonu, bo ta wersja aplikacji nie umie ich odczytać. Są zachowane i aplikacja spróbuje ponownie po aktualizacji.</item>
+    </plurals>
+    <string name="neutral_bought_pieces">%1$s szt.</string>
+    <string name="neutral_bought_kilograms">%1$s kg</string>
+    <string name="neutral_with_discount">%1$s, rabat %2$s</string>
+    <string name="neutral_bottle_deposits">Kaucja za butelki</string>
+    <string name="error_biedronka_login_failed">Logowanie nie powiodło się. Spróbuj ponownie.</string>
+    <string name="error_biedronka_login_expired">Biedronka wylogowała Cię z konta</string>
+    <string name="error_biedronka_no_connection">Nie udało się połączyć z Biedronką</string>
+    <string name="error_biedronka_not_working">Paragony z Biedronki chwilowo nie działają</string>
+    <string name="description_biedronka_login_expired">Zaloguj się ponownie, aby pobrać nowe paragony.</string>
+    <string name="description_biedronka_no_connection">Może brakować nowych paragonów. Sprawdź połączenie z internetem.</string>
+    <string name="description_biedronka_not_working">Może brakować nowych paragonów. Aplikacja spróbuje ponownie, gdy otworzysz ją później.</string>
 
 </resources>

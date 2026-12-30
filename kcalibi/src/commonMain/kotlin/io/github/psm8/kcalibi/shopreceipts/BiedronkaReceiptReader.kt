@@ -2,6 +2,10 @@ package io.github.psm8.kcalibi.shopreceipts
 
 import kotlin.math.absoluteValue
 import kotlin.math.roundToLong
+import kotlin.time.Instant
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -39,7 +43,7 @@ private class ReceiptNetwork(
                 depositsPaid.toGrosze() - depositsReturned.toGrosze().absoluteValue
             else depositLines.sumOf { it.total.toGrosze() }
         return Receipt(
-            date = date,
+            date = date?.toShopTime(),
             lines = lines.map { it.toLine() },
             deposits = Money(deposits),
             total = Money(total.toNumber().toGrosze()),
@@ -70,6 +74,14 @@ private class LineNetwork(
             discount = Money(discount.toGrosze().absoluteValue),
         )
 }
+
+private val SHOP_TIME_ZONE = TimeZone.of("Europe/Warsaw")
+
+/** Null when the app does not know the form. The rest of the receipt is still of use then. */
+private fun String.toShopTime(): LocalDateTime? =
+    Instant.parseOrNull(this)?.toLocalDateTime(SHOP_TIME_ZONE)
+        // Without an offset it is the time in the shop already. Read up to the seconds.
+        ?: LocalDateTime.Formats.ISO.parseOrNull(take(19))
 
 /** Zero when the shop left the field out. */
 private fun JsonPrimitive?.toGrosze(): Long =

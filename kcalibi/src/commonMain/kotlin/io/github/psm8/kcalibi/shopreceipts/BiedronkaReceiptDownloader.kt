@@ -21,61 +21,61 @@ private enum class ReceiptList(val address: String, val details: String) {
 private val ERRORS_OF_ONE_RECEIPT =
     setOf(BiedronkaError.HttpStatus(404), BiedronkaError.HttpStatus(500))
 
-/**
- * @property unreadable how many receipts came in a form the app does not know.
- * @property notSent how many listed receipts the shop has a problem with.
- * @property error why receipts are missing, or null when at most single ones are.
- */
-data class DownloadedReceipts(
-    val receipts: List<Receipt>,
-    val unreadable: Int,
-    val notSent: Int,
-    val error: BiedronkaError?,
-)
+/** How many receipts to start with when none is stored yet. */
+private const val FIRST_RECEIPTS = 10
 
-class BiedronkaReceiptDownloader(private val connection: BiedronkaConnectionService) {
+internal class BiedronkaReceiptDownloader(private val connection: BiedronkaConnectionService) {
     /**
-     * Goes on after a receipt the shop does not send. Stops at any other error and returns the
-     * receipts before it.
+     * Downloads the receipts that are newer than the oldest listed one of the [stored] ids, or the
+     * newest few when none is. Starts with the oldest, so that a download that ends early leaves no
+     * gap behind a newer receipt.
+     *
+     * @param onReceipt gets the id of each receipt and what the shop sent.
+     * @return why receipts are missing, or null when none that matters is.
      */
-    suspend fun downloadNewest(count: Int): DownloadedReceipts {
-        val ids = linkedMapOf<String, ReceiptList>()
-        var error =
-            addIds(ids, ReceiptList.Fresh, count) ?: addIds(ids, ReceiptList.Archived, count)
+    suspend fun downloadNew(
+        stored: Set<String>,
+        onReceipt: suspend (String, String) -> Unit,
+    ): BiedronkaError? {
+        val listed = linkedMapOf<String, ReceiptList>()
+        addIds(listed, ReceiptList.Fresh, stored)?.let {
+            return it
+        }
+        // The fresh receipts are of use without the archive.
+        val archiveError = addIds(listed, ReceiptList.Archived, stored)
 
-        val receipts = mutableListOf<Receipt>()
-        var unreadable = 0
-        val notSent = mutableListOf<BiedronkaError>()
-        for ((id, list) in ids.entries.take(count)) {
-            val answer = connection.get("${list.details}${id.encodeURLPathPart()}/")
-            when (answer) {
+        val ids = listed.keys.toList()
+        val oldestStored = ids.indexOfLast { it in stored }
+        val new = ids.take(if (oldestStored < 0) FIRST_RECEIPTS else oldestStored) - stored
+        for (id in new.asReversed()) {
+            val address = listed.getValue(id).details
+            when (val answer = connection.get("$address${id.encodeURLPathPart()}/")) {
+                is Result.Success -> onReceipt(id, answer.data)
                 is Result.Error -> {
-                    if (answer.error !in ERRORS_OF_ONE_RECEIPT) {
-                        error = answer.error
-                        break
-                    }
-                    notSent += answer.error
-                }
-                is Result.Success -> {
-                    val receipt = readBiedronkaReceipt(answer.data)
-                    if (receipt == null) unreadable++ else receipts += receipt
+                    if (answer.error !in ERRORS_OF_ONE_RECEIPT) return answer.error
+                    // The user waits for the newest one. An older one that never comes would be
+                    // reported each time, so it is only tried again.
+                    if (id == ids.first()) return answer.error
                 }
             }
         }
-        // Without any receipt it is the shop that fails, not single receipts.
-        if (receipts.isEmpty() && unreadable == 0) error = error ?: notSent.firstOrNull()
-        return DownloadedReceipts(receipts, unreadable, notSent.size, error)
+        return archiveError
     }
 
-    /** Adds the ids in [list] until there are [count]. Returns the error that ended it early. */
+    /**
+     * Adds the ids in [list] until there is a [stored] one, or enough to start with. Returns the
+     * error that ended it early.
+     */
     private suspend fun addIds(
         ids: MutableMap<String, ReceiptList>,
         list: ReceiptList,
-        count: Int,
+        stored: Set<String>,
     ): BiedronkaError? {
         val idsOfList = mutableSetOf<String>()
         var page = 0
-        while (ids.size < count) {
+        while (
+            ids.keys.none { it in stored } && (stored.isNotEmpty() || ids.size < FIRST_RECEIPTS)
+        ) {
             page++
             val answer =
                 when (val answer = connection.get("${list.address}?page=$page")) {

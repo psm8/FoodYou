@@ -2,6 +2,7 @@ package io.github.psm8.kcalibi.shopreceipts
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.datetime.LocalDateTime
 
 /** All receipts here are made up. */
 class BiedronkaReceiptReaderTest {
@@ -37,7 +38,7 @@ class BiedronkaReceiptReaderTest {
             ),
             receipt?.lines,
         )
-        assertEquals(true, receipt?.addsUp)
+        assertEquals(true, receipt.addsUp)
     }
 
     @Test
@@ -52,7 +53,7 @@ class BiedronkaReceiptReaderTest {
 
         assertEquals(listOf("Bread"), receipt?.lines?.map { it.name })
         assertEquals(Money(20), receipt?.deposits)
-        assertEquals(true, receipt?.addsUp)
+        assertEquals(true, receipt.addsUp)
     }
 
     @Test
@@ -65,12 +66,12 @@ class BiedronkaReceiptReaderTest {
             )
 
         assertEquals(Money(60), receipt?.deposits)
-        assertEquals(true, receipt?.addsUp)
+        assertEquals(true, receipt.addsUp)
     }
 
     @Test
     fun read_totalOneGroszOff_doesNotAddUp() {
-        assertEquals(false, read(total = "3.01", line(price = "3.0"))?.addsUp)
+        assertEquals(false, read(total = "3.01", line(price = "3.0")).addsUp)
     }
 
     @Test
@@ -78,7 +79,7 @@ class BiedronkaReceiptReaderTest {
         val receipt = read(total = "\"2,50\"", line(price = "\"3,00\"", discount = "\"-0,50\""))
 
         assertEquals(Money(50), receipt?.lines?.single()?.discount)
-        assertEquals(true, receipt?.addsUp)
+        assertEquals(true, receipt.addsUp)
     }
 
     @Test
@@ -101,6 +102,31 @@ class BiedronkaReceiptReaderTest {
             read(total = "3.0", """{"name": "Bread", "total_price_without_discount": 3.0}"""),
         )
     }
+
+    @Test
+    fun read_date_isTheTimeInTheShopWhateverTheForm() {
+        val noon = LocalDateTime(2026, 7, 1, 12, 0)
+
+        assertEquals(noon, dateOf("2026-07-01T10:00:00Z"))
+        assertEquals(noon, dateOf("2026-07-01T12:00:00+02:00"))
+        assertEquals(noon, dateOf("2026-07-01T12:00:00+0200"))
+        assertEquals(noon, dateOf("2026-07-01T12:00:00"))
+    }
+
+    @Test
+    fun read_dateInAnUnknownForm_keepsTheRestOfTheReceipt() {
+        val receipt =
+            readBiedronkaReceipt("""{"date": "yesterday", "total_price": 3.0, "items": []}""")
+
+        assertEquals(Receipt(null, emptyList(), Money(0), Money(300)), receipt)
+    }
+
+    private fun dateOf(text: String) =
+        readBiedronkaReceipt("""{"date": "$text", "total_price": 0, "items": []}""")?.date
+
+    /** How to tell that no line, discount or deposit was missed or misread. */
+    private val Receipt?.addsUp: Boolean?
+        get() = this?.let { lines.sumOf { it.paid.grosze } + deposits.grosze == total.grosze }
 
     private fun line(price: String, discount: String = "0") =
         """{"name": "Bread", "quantity": 1, "total_price_without_discount": $price, "total_discount": $discount}"""

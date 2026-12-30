@@ -9,14 +9,15 @@ import kotlin.time.Instant
 /**
  * The user's login to their account at Biedronka.
  *
- * @property connectedAt when the user logged in.
- * @property refreshedAt when the login was last refreshed without the user.
+ * @property checkedAt when the shop was last asked for new receipts. Null when it has not been
+ *   asked, or could not be reached.
+ * @property problem why receipts were missing then.
  */
 data class BiedronkaConnection(
     val accessToken: SoftwareEncrypted,
     val refreshToken: SoftwareEncrypted,
-    val connectedAt: Instant,
-    val refreshedAt: Instant?,
+    val checkedAt: Instant? = null,
+    val problem: ShopProblem? = null,
 ) {
     internal fun decrypt(crypto: SoftwareCrypto) =
         BiedronkaTokens(accessToken.decryptString(crypto), refreshToken.decryptString(crypto))
@@ -24,11 +25,9 @@ data class BiedronkaConnection(
 
 /** Not a data class, because its text would show the tokens in logs. */
 internal class BiedronkaTokens(val access: String, val refresh: String) {
-    fun encrypt(crypto: SoftwareCrypto, connectedAt: Instant, refreshedAt: Instant?) =
+    fun encrypt(crypto: SoftwareCrypto) =
         BiedronkaConnection(
             accessToken = SoftwareEncrypted.encryptString(access, crypto),
             refreshToken = SoftwareEncrypted.encryptString(refresh, crypto),
-            connectedAt = connectedAt,
-            refreshedAt = refreshedAt,
         )
 }

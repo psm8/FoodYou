@@ -1,0 +1,371 @@
+package io.github.psm8.kcalibi.features.shopreceipts
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import com.maksimowiczm.foodyou.shared.ui.component.ArrowBackIconButton
+import com.maksimowiczm.foodyou.shared.ui.extension.add
+import com.maksimowiczm.foodyou.shared.ui.utility.LocalDateFormatter
+import com.maksimowiczm.foodyou.shared.ui.utility.formatCompact
+import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.shopreceipts.BiedronkaLogin
+import io.github.psm8.kcalibi.shopreceipts.Money
+import io.github.psm8.kcalibi.shopreceipts.Receipt
+import io.github.psm8.kcalibi.shopreceipts.ReceiptLine
+import io.github.psm8.kcalibi.shopreceipts.Shop
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+
+/** Connects shops and shows what was bought there. */
+@Composable
+fun ShopReceiptsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val viewModel: ShopReceiptsViewModel = koinViewModel()
+    val state = viewModel.uiState.collectAsStateWithLifecycle().value
+    val loginPage = state?.login?.page
+
+    if (loginPage != null)
+        LoginScreen(loginPage, viewModel::finishLogin, viewModel::closeLogin, modifier)
+    else
+        ShopReceiptsScreen(
+            state = state,
+            onBack = onBack,
+            onLogin = viewModel::openLogin,
+            onCheck = viewModel::checkForReceipts,
+            onDisconnect = viewModel::disconnect,
+            modifier = modifier,
+        )
+}
+
+@Composable
+private fun LoginScreen(
+    login: BiedronkaLogin,
+    onRedirect: (String) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        onBackCompleted = onClose,
+    )
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(Res.string.headline_log_in_to_biedronka)) },
+                navigationIcon = { ArrowBackIconButton(onClose) },
+            )
+        },
+    ) { contentPadding ->
+        BiedronkaLoginPage(
+            login = login,
+            onRedirect = onRedirect,
+            modifier = Modifier.fillMaxSize().padding(contentPadding).imePadding(),
+        )
+    }
+}
+
+@Composable
+private fun ShopReceiptsScreen(
+    state: ShopReceiptsUiState?,
+    onBack: () -> Unit,
+    onLogin: () -> Unit,
+    onCheck: () -> Unit,
+    onDisconnect: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(Res.string.headline_shop_receipts)) },
+                navigationIcon = { ArrowBackIconButton(onBack) },
+            )
+        },
+    ) { contentPadding ->
+        if (state == null) return@Scaffold
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = contentPadding.add(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item { ConnectionCard(state, onLogin, onCheck, onDisconnect) }
+            if (state.unreadable > 0)
+                item {
+                    Text(
+                        text =
+                            pluralStringResource(
+                                Res.plurals.neutral_unreadable_receipts,
+                                state.unreadable,
+                                state.unreadable,
+                            ),
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            if (state.isConnected && state.receipts.isEmpty() && state.unreadable == 0)
+                item {
+                    Text(
+                        text = stringResource(Res.string.neutral_no_receipts),
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+            itemsIndexed(state.receipts, key = { _, it -> it.id.toString() }) { index, receipt ->
+                ReceiptCard(receipt, isNewest = index == 0)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConnectionCard(
+    state: ShopReceiptsUiState,
+    onLogin: () -> Unit,
+    onCheck: () -> Unit,
+    onDisconnect: () -> Unit,
+) {
+    var isDisconnecting by rememberSaveable { mutableStateOf(false) }
+    if (isDisconnecting)
+        DisconnectDialog(
+            onDismissRequest = { isDisconnecting = false },
+            onDisconnect = {
+                isDisconnecting = false
+                onDisconnect()
+            },
+        )
+
+    Card {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = stringResource(Res.string.headline_biedronka),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            if (state.message != null) ShopMessageText(state.message)
+            ConnectionStatus(state)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = if (state.needsLogin) onLogin else onCheck,
+                    shapes = ButtonDefaults.shapes(),
+                    enabled = !state.isBusy,
+                ) {
+                    Text(
+                        stringResource(
+                            when {
+                                !state.isConnected -> Res.string.action_connect_shop
+                                state.needsLogin -> Res.string.action_log_in_again
+                                else -> Res.string.action_check_for_receipts
+                            }
+                        )
+                    )
+                }
+                if (state.isConnected)
+                    TextButton(
+                        onClick = { isDisconnecting = true },
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
+                        Text(stringResource(Res.string.action_disconnect_shop))
+                    }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConnectionStatus(state: ShopReceiptsUiState) {
+    val checkedAt = state.checkedAt
+    when {
+        state.isBusy -> {
+            Text(
+                stringResource(
+                    if (state.login.isRunning) Res.string.neutral_logging_in
+                    else Res.string.neutral_checking_for_receipts
+                )
+            )
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        !state.isConnected -> Text(stringResource(Res.string.description_connect_biedronka))
+        state.message == null -> {
+            Text(stringResource(Res.string.neutral_connected))
+            if (checkedAt != null) {
+                val time = checkedAt.toLocalDateTime(TimeZone.currentSystemDefault())
+                Text(
+                    text =
+                        stringResource(
+                            Res.string.neutral_last_checked,
+                            LocalDateFormatter.current.formatDateTime(time),
+                        ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DisconnectDialog(onDismissRequest: () -> Unit, onDisconnect: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = {
+            Button(onClick = onDisconnect, shapes = ButtonDefaults.shapes()) {
+                Text(stringResource(Res.string.action_disconnect_shop))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) {
+                Text(stringResource(Res.string.action_cancel))
+            }
+        },
+        title = { Text(stringResource(Res.string.question_disconnect_biedronka)) },
+        text = { Text(stringResource(Res.string.description_disconnect_biedronka)) },
+    )
+}
+
+/** Shows the lines of the newest receipt at once, and those of the others when tapped. */
+@Composable
+private fun ReceiptCard(readReceipt: ReadReceipt, isNewest: Boolean) {
+    val (id, receipt) = readReceipt
+    var isOpen by rememberSaveable { mutableStateOf(isNewest) }
+
+    Card {
+        Column {
+            Surface(
+                onClick = { isOpen = !isOpen },
+                color = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                ReceiptHeader(id.shop, receipt, isOpen)
+            }
+            if (isOpen) {
+                HorizontalDivider()
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    receipt.lines.forEach { Line(it) }
+                    if (receipt.deposits.grosze != 0L)
+                        NameAndPrice(
+                            name = stringResource(Res.string.neutral_bottle_deposits),
+                            price = receipt.deposits,
+                        )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReceiptHeader(shop: Shop, receipt: Receipt, isOpen: Boolean) {
+    val lines = receipt.lines.size
+
+    Row(
+        modifier = Modifier.padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text =
+                    stringResource(
+                        when (shop) {
+                            Shop.Biedronka -> Res.string.headline_biedronka
+                        }
+                    ),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                text =
+                    receipt.date?.let { LocalDateFormatter.current.formatDateTime(it) }
+                        ?: stringResource(Res.string.neutral_date_unknown),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                text = pluralStringResource(Res.plurals.neutral_products_on_receipt, lines, lines),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        Text(text = receipt.total.text(), style = MaterialTheme.typography.titleMedium)
+        Icon(
+            imageVector =
+                if (isOpen) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+            contentDescription =
+                stringResource(if (isOpen) Res.string.action_hide else Res.string.action_show),
+        )
+    }
+}
+
+@Composable
+private fun Line(line: ReceiptLine) {
+    val amount =
+        stringResource(
+            if (line.isWeighed) Res.string.neutral_bought_kilograms
+            else Res.string.neutral_bought_pieces,
+            line.amount.formatCompact(decimals = 3),
+        )
+
+    Column {
+        NameAndPrice(line.name, line.paid)
+        Text(
+            text =
+                if (line.discount.grosze == 0L) amount
+                else
+                    stringResource(
+                        Res.string.neutral_with_discount,
+                        amount,
+                        line.discount.text(),
+                    ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+@Composable
+private fun NameAndPrice(name: String, price: Money) {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(text = name, modifier = Modifier.weight(1f))
+        Text(price.text())
+    }
+}
+
+@Composable
+private fun Card(content: @Composable () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        content = content,
+    )
+}
