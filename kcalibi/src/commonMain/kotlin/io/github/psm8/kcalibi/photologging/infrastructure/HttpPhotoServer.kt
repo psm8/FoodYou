@@ -33,10 +33,14 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.http.userAgent
+import io.ktor.utils.io.toByteArray
+import io.ktor.utils.io.writer
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.coroutineScope
 import kotlinx.io.IOException
 import kotlinx.serialization.json.Json
 
@@ -148,7 +152,20 @@ internal class HttpPhotoServer(
         bearerAuth(credentials.key)
     }
 
-    private fun requestBody(photo: ByteArray, foods: List<ListedFoodNetwork>) =
+    /**
+     * As bytes and not as a stream: when the server has closed the connection of the last request,
+     * the client opens a new one, but it cannot send a stream again.
+     */
+    private suspend fun requestBody(
+        photo: ByteArray,
+        foods: List<ListedFoodNetwork>,
+    ): ByteArrayContent = coroutineScope {
+        val form = form(photo, foods)
+        val bytes = writer { form.writeTo(channel) }.channel.toByteArray()
+        ByteArrayContent(bytes, form.contentType)
+    }
+
+    private fun form(photo: ByteArray, foods: List<ListedFoodNetwork>) =
         MultiPartFormDataContent(
             formData {
                 append(
