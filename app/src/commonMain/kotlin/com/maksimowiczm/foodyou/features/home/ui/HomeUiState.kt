@@ -6,14 +6,21 @@ import com.maksimowiczm.foodyou.account.domain.Profile
 import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
-import com.maksimowiczm.foodyou.features.stash.StashCardUiState
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.fooddiary.domain.QuickFoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
+import io.github.psm8.kcalibi.assumedeating.AssumedPortion
+import io.github.psm8.kcalibi.dailygoal.DailyGoals
+import io.github.psm8.kcalibi.features.stash.StashCardUiState
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.serialization.Serializable
 
+/**
+ * @property date the selected day, which [meals] and [activeMealId] belong to.
+ * @property currentMeal the meal of today that fits the time of day, whatever day is selected. Null
+ *   until it is loaded.
+ */
 @Immutable
 data class HomeUiState(
     val profiles: List<Profile> = emptyList(),
@@ -21,8 +28,10 @@ data class HomeUiState(
     val date: LocalDate,
     val meals: List<HomeMealState> = emptyList(),
     val activeMealId: MealId? = null,
+    val currentMeal: HomeMealState.Linked? = null,
     val homeCardsOrder: List<HomeCard> = HomeCard.defaultOrder,
     val stashCard: StashCardUiState? = null,
+    val dailyGoals: DailyGoals = DailyGoals(),
     val hasPhotoServer: Boolean = false,
 ) {
     val selectedProfile = profiles.singleOrNull { it.id == selectedProfileId }
@@ -44,9 +53,12 @@ sealed interface HomeMealState {
 }
 
 sealed interface HomeFoodState {
-    val id: Id
-    val time: LocalTime
     val measuredNutritionFacts: NutritionFacts
+
+    sealed interface Logged : HomeFoodState {
+        val id: Id
+        val time: LocalTime
+    }
 
     @Serializable
     sealed interface Id {
@@ -60,7 +72,7 @@ sealed interface HomeFoodState {
         override val id: Id.FoodDiary,
         override val time: LocalTime,
         val snapshot: MeasuredFoodSnapshot,
-    ) : HomeFoodState {
+    ) : Logged {
         override val measuredNutritionFacts = snapshot.measuredNutritionFacts
     }
 
@@ -70,5 +82,10 @@ sealed interface HomeFoodState {
         override val time: LocalTime,
         val name: String,
         override val measuredNutritionFacts: NutritionFacts,
-    ) : HomeFoodState
+    ) : Logged
+
+    @Immutable
+    data class Assumed(val portion: AssumedPortion) : HomeFoodState {
+        override val measuredNutritionFacts = portion.food.measuredNutritionFacts
+    }
 }

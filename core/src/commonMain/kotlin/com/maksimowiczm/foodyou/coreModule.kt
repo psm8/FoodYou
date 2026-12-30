@@ -8,10 +8,8 @@ import com.maksimowiczm.foodyou.fooddatacentral.foodDataCentral
 import com.maksimowiczm.foodyou.fooddiary.foodDiary
 import com.maksimowiczm.foodyou.mealplan.mealPlan
 import com.maksimowiczm.foodyou.openfoodfacts.openFoodFacts
-import com.maksimowiczm.foodyou.photologging.photoLogging
 import com.maksimowiczm.foodyou.preferences.preferences
 import com.maksimowiczm.foodyou.search.search
-import com.maksimowiczm.foodyou.stash.stash
 import com.maksimowiczm.foodyou.userproduct.userProduct
 import com.maksimowiczm.foodyou.userrecipe.userRecipe
 import org.koin.dsl.module
@@ -25,10 +23,8 @@ val coreModule = module {
     foodDiary()
     mealPlan()
     openFoodFacts()
-    photoLogging()
     preferences()
     search()
-    stash()
     userProduct()
     userRecipe()
 }

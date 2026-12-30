@@ -43,7 +43,6 @@ import com.maksimowiczm.foodyou.capabilities.fooddetails.rememberNutrientsExpand
 import com.maksimowiczm.foodyou.capabilities.fooddetails.rememberQuantityFormField
 import com.maksimowiczm.foodyou.capabilities.fooddetails.swissfoodcomposition.SwissFoodCompositionDetailsUiState
 import com.maksimowiczm.foodyou.capabilities.fooddetails.swissfoodcomposition.SwissFoodCompositionDetailsViewModel
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.withQuantityOrNull
 import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.Nutrient
@@ -63,6 +62,7 @@ import com.maksimowiczm.foodyou.shared.ui.utility.formatCompact
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.SwissFoodCompositionProductId
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.swissFoodCompositionDatabaseUrl
 import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.capabilities.foodtoadd.withQuantityOrNull
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime

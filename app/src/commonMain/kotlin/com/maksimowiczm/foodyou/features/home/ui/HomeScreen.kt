@@ -38,6 +38,8 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalWideNavigationRail
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRailDefaults
 import androidx.compose.material3.WideNavigationRailItem
@@ -90,7 +92,6 @@ import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
 import com.maksimowiczm.foodyou.common.domain.search.SearchQuery
 import com.maksimowiczm.foodyou.features.home.ui.calendar.CalendarCard
-import com.maksimowiczm.foodyou.features.stash.StashCard
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralProduct
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralProductId
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
@@ -112,6 +113,11 @@ import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import com.valentinilk.shimmer.ShimmerBounds
 import com.valentinilk.shimmer.rememberShimmer
 import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.assumedeating.AssumedPortion
+import io.github.psm8.kcalibi.features.assumedeating.CurrentMealCard
+import io.github.psm8.kcalibi.features.assumedeating.rememberSkipWithUndo
+import io.github.psm8.kcalibi.features.dailygoal.GoalCard
+import io.github.psm8.kcalibi.features.stash.StashCard
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
@@ -167,6 +173,9 @@ fun HomeScreen(
 
     val collections = rememberCollectionFilters()
 
+    val snackbarHostState = remember { SnackbarHostState() }
+    val onSkip = rememberSkipWithUndo(snackbarHostState)
+
     HomeScreenContent(
         initialQuery = initialQuery,
         uiState = uiState,
@@ -219,9 +228,11 @@ fun HomeScreen(
             }
         },
         onDeleteFood = viewModel::deleteFood,
+        onSkip = onSkip,
         onStashes = onStashes,
         onAddToStash = onAddToStash,
         onScalePhoto = onScalePhoto,
+        snackbarHostState = snackbarHostState,
         modifier = modifier,
     )
 }
@@ -275,9 +286,11 @@ fun HomeScreenContent(
     onCollectionSelected: (SearchCollection) -> Unit,
     onEntry: (HomeFoodState.Id) -> Unit,
     onDeleteFood: (HomeFoodState.Id) -> Unit,
+    onSkip: (List<AssumedPortion>) -> Unit,
     onStashes: () -> Unit,
     onAddToStash: () -> Unit,
     onScalePhoto: () -> Unit,
+    snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -446,6 +459,14 @@ fun HomeScreenContent(
                     )
                 }
             },
+            snackbarHost = {
+                // The floating buttons are drawn over it and would cover its action.
+                val hasFloatingButton = uiState.hasPhotoServer || isSearching.value
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.padding(bottom = if (hasFloatingButton) 80.dp else 0.dp),
+                )
+            },
         ) { contentPadding ->
             if (isSearching.value) {
                 Box(
@@ -579,6 +600,7 @@ fun HomeScreenContent(
                                                 onQuickAdd = onQuickAdd,
                                                 onEntry = onEntry,
                                                 onDeleteFood = onDeleteFood,
+                                                onSkip = onSkip,
                                             )
                                         }
 
@@ -591,6 +613,29 @@ fun HomeScreenContent(
                                                         PaddingValues(horizontal = 16.dp),
                                                     onOpen = onStashes,
                                                     onAddFood = onAddToStash,
+                                                )
+                                            }
+                                        }
+
+                                    HomeCard.Goal ->
+                                        item(key = it.name) {
+                                            GoalCard(
+                                                home = uiState,
+                                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                            )
+                                        }
+
+                                    HomeCard.CurrentMeal ->
+                                        uiState.currentMeal?.let { currentMeal ->
+                                            item(key = it.name) {
+                                                CurrentMealCard(
+                                                    state = currentMeal,
+                                                    shimmer = shimmer,
+                                                    contentPadding =
+                                                        PaddingValues(horizontal = 16.dp),
+                                                    onEntry = onEntry,
+                                                    onDeleteFood = onDeleteFood,
+                                                    onSkip = onSkip,
                                                 )
                                             }
                                         }
@@ -732,9 +777,11 @@ private fun HomeScreenPreview() {
             onCollectionSelected = {},
             onEntry = {},
             onDeleteFood = {},
+            onSkip = {},
             onStashes = {},
             onAddToStash = {},
             onScalePhoto = {},
+            snackbarHostState = remember { SnackbarHostState() },
         )
     }
 }

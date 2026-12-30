@@ -1,0 +1,34 @@
+package io.github.psm8.kcalibi.features.photologging
+
+import com.maksimowiczm.foodyou.shared.ui.extension.now
+import io.github.psm8.kcalibi.capabilities.foodtoadd.FoodToAddLoader
+import io.github.psm8.kcalibi.photologging.application.LooseFoodFinder
+import kotlinx.datetime.LocalDateTime
+import org.koin.core.module.Module
+import org.koin.core.module.dsl.factoryOf
+import org.koin.core.module.dsl.viewModel
+import org.koin.core.module.dsl.viewModelOf
+
+internal fun Module.photoLogging() {
+    factoryOf(::ListedFoodsLoader)
+    viewModel {
+        val loader = get<FoodToAddLoader>()
+        ScalePhotoViewModel(
+            get(),
+            get(),
+            get(),
+            get<ListedFoodsLoader>()::load,
+            loader::load,
+            loader::findUserProduct,
+            get<LooseFoodFinder>()::find,
+            get(),
+            get(),
+            get(),
+            get(),
+            get(),
+            get(),
+            now = { LocalDateTime.now() },
+        )
+    }
+    viewModelOf(::PhotoServerViewModel)
+}

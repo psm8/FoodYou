@@ -91,6 +91,9 @@ import com.valentinilk.shimmer.Shimmer
 import com.valentinilk.shimmer.ShimmerBounds
 import com.valentinilk.shimmer.rememberShimmer
 import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.assumedeating.AssumedPortion
+import io.github.psm8.kcalibi.features.assumedeating.AssumedFoodListItem
+import io.github.psm8.kcalibi.features.assumedeating.SkipMealButton
 import kotlin.math.roundToInt
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
@@ -106,6 +109,7 @@ fun MealCards(
     onQuickAdd: () -> Unit,
     onEntry: (HomeFoodState.Id) -> Unit,
     onDeleteFood: (HomeFoodState.Id) -> Unit,
+    onSkip: (List<AssumedPortion>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -120,6 +124,7 @@ fun MealCards(
                         shimmer = shimmer,
                         onEntry = onEntry,
                         onDeleteFood = onDeleteFood,
+                        onSkip = onSkip,
                         onAdd = { onAdd(it.id) },
                         onQuickAdd = onQuickAdd,
                     )
@@ -130,6 +135,7 @@ fun MealCards(
                         shimmer = shimmer,
                         onEntry = onEntry,
                         onDeleteFood = onDeleteFood,
+                        onSkip = onSkip,
                     )
             }
         }
@@ -137,11 +143,12 @@ fun MealCards(
 }
 
 @Composable
-private fun MealCard(
+internal fun MealCard(
     state: HomeMealState,
     shimmer: Shimmer,
     onEntry: (HomeFoodState.Id) -> Unit,
     onDeleteFood: (HomeFoodState.Id) -> Unit,
+    onSkip: (List<AssumedPortion>) -> Unit,
     modifier: Modifier = Modifier,
     onAdd: (() -> Unit)? = null,
     onQuickAdd: (() -> Unit)? = null,
@@ -156,7 +163,9 @@ private fun MealCard(
         rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf<HomeFoodState.Id?>(null) }
     val selectedFood =
         remember(selectedFoodId, state.foods) {
-            state.foods.singleOrNull { it.id == selectedFoodId }
+            state.foods.filterIsInstance<HomeFoodState.Logged>().singleOrNull {
+                it.id == selectedFoodId
+            }
         }
     if (selectedFood != null)
         AlertDialog(
@@ -425,6 +434,13 @@ private fun MealCard(
                                             } else null,
                                     )
 
+                                is HomeFoodState.Assumed ->
+                                    AssumedFoodListItem(
+                                        food = food.portion.food,
+                                        shimmer = shimmer,
+                                        onSkip = { onSkip(listOf(food.portion)) },
+                                    )
+
                                 is HomeFoodState.QuickAdd ->
                                     FoodListItem(
                                         headline = {
@@ -499,6 +515,11 @@ private fun MealCard(
                                     )
                             }
                         }
+                        val assumed = it.filterIsInstance<HomeFoodState.Assumed>()
+                        if (assumed.size > 1)
+                            SkipMealButton(
+                                onClick = { onSkip(assumed.map { food -> food.portion }) }
+                            )
                     }
                 }
             }
@@ -783,6 +804,7 @@ private fun MealCardsPreview() {
             onQuickAdd = {},
             onEntry = {},
             onDeleteFood = {},
+            onSkip = {},
             modifier = Modifier.verticalScroll(rememberScrollState()),
         )
     }

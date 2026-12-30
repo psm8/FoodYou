@@ -103,4 +103,6 @@ private fun HomeCard.stringResource(): String =
         HomeCard.Calendar -> stringResource(Res.string.headline_calendar)
         HomeCard.MealCards -> stringResource(Res.string.headline_meals)
         HomeCard.Stash -> stringResource(Res.string.headline_stashes)
+        HomeCard.Goal -> stringResource(Res.string.headline_daily_goal)
+        HomeCard.CurrentMeal -> stringResource(Res.string.headline_current_meal)
     }

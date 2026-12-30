@@ -11,7 +11,7 @@ A picture of food on a scale, from which the food and its weight are read.
 _Avoid_: Scan, food photo
 
 **Photo purpose**:
-What the weight on a **Scale photo** means: eaten, what's left or thrown away.
+What the weight on a **Scale photo** means: eaten, what's left, thrown away or new food. What's left makes the photo a **Leftover check**.
 _Avoid_: Mode
 
 **Example photo**:
@@ -35,7 +35,7 @@ A weighed amount of a recipe. Logged as whole servings when it is close enough t
 _Avoid_: Portion size, helping
 
 **Listed food**:
-One of up to 50 foods and recipes sent with a **Scale photo**, because the photo most likely shows one of them. Taken from the **Stashes**, then favorites, then the diary.
+One of up to 50 foods and recipes sent with a **Scale photo**, because the photo most likely shows one of them. Taken from the **Stashes**, food with **Assumed portions** first, then favorites, then the diary.
 _Avoid_: Known food, candidate
 
 **Loose food**:
@@ -51,7 +51,7 @@ What the **Photo server** reads from a **Scale photo**: the food and its weight.
 _Avoid_: Scan result, prediction
 
 **Photo list**:
-The **Scale photos** taken together, each with its food and weight. The user confirms them at once, for one meal and day.
+The **Scale photos** taken together, each with its food and weight. The user confirms them at once. What was eaten is logged for one meal and day.
 _Avoid_: Batch, queue
 
 **Photo update**:
@@ -73,7 +73,7 @@ One purchase or preparation of a food in a **Stash**, with the date it was added
 _Avoid_: Stash item, stash entry
 
 **Dish**:
-A cooked recipe kept in a **Stash** as a **Batch** of its own, separate from its ingredients.
+A cooked recipe kept in a **Stash** as a **Batch** of its own, separate from its ingredients. Adding it can take them out of the **Stashes**, which logs nothing.
 _Avoid_: Leftovers, prepared meal
 
 **Stash priority**:
@@ -106,9 +106,64 @@ A change to the amount left in a **Batch** so that it matches the real food, wit
 _Avoid_: Adjustment
 
 **Correction reason**:
-Why the amount left in a **Batch** went down: eaten, thrown away or wrong count. Eaten is stored as a diary entry that takes the food from the **Batch**, the others with the **Stash correction**.
+Why the amount left in a **Batch** went down: eaten, thrown away, wrong count or used in a **Dish**. Eaten is stored as a diary entry that takes the food from the **Batch**, or as a **Leftover check** when the **Batch** has a **Use plan**. The others are stored with the **Stash correction**.
+
+### Assumed eating
+
+**Assumed portion**:
+Food from a **Batch** that counts as eaten in a meal because nobody has said otherwise. It becomes an ordinary diary entry after 7 days.
+_Avoid_: Planned meal, prediction, default entry
+
+**Settled day**:
+A day more than 7 days before today. What was assumed for it is logged as diary entries, and from then on only the user changes it: nothing is assumed there again.
+_Avoid_: Past day, closed day
+
+**Use period**:
+The time over which a **Batch** is assumed to be eaten, from one meal to a number of days. Its end does not move when food is skipped.
+_Avoid_: Shelf life, expiry date
+
+**Suited meal**:
+A meal a food may be assumed for, such as breakfast for pancakes. A food without any suits every meal.
+_Avoid_: Default meal, meal slot
+
+**Use plan**:
+The **Use period** and **Suited meals** of a **Batch**. A **Batch** without one is not assumed eaten.
+
+**Assumed batch**:
+A **Batch** together with its **Use plans** and **Skips**, from which its **Assumed portions** are calculated.
+
+**Chosen plan**:
+The **Use period** and **Suited meals** the user last chose for a food, or only one of them. The next purchase of it uses them again.
+_Avoid_: Default plan, food settings
+
+**Eating habits**:
+What the user chose once for all later purchases: the **Chosen plans** and the **Other food meal**.
+_Avoid_: Preferences
+
+**Other food meal**:
+The all-day meal, such as Snacks, that all food without **Suited meals** is assumed for. When none is chosen, such food goes to the meals by time of day.
+_Avoid_: Default meal
+
+**Leftover check**:
+Saying what is really left of a food, by photo or by hand. What is gone is logged, or only taken out when it was thrown away, and the rest is assumed for later meals.
+_Avoid_: Proof, inventory
+
+**Skip**:
+Saying that an **Assumed portion** was not eaten, without saying how much is left.
+
+**Day's food**:
+The logged food and the **Assumed portions** of one profile on one day. Whatever adds up a day uses both.
+_Avoid_: Diary entries, daily log
 
 ### Home
+
+**Daily goal**:
+The calories a profile wants to stay under each day. A change counts from the day it is made, so earlier days keep the goal they had.
+_Avoid_: Limit, target
+
+**Current meal**:
+The meal of today whose time window contains the time of day, or else the nearest one.
+_Avoid_: Active meal, next meal
 
 **Home card**:
 A block on the Home screen, such as the calendar, the stashes or the meals. The user chooses the order.

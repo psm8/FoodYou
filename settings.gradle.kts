@@ -34,6 +34,8 @@ rootProject.name = "FoodYou"
 
 include(":core")
 
+include(":kcalibi")
+
 include(":app")
 
 include(":androidApp")
