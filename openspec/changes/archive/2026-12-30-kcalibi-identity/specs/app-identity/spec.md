@@ -68,9 +68,9 @@ The system SHALL say before first use and in the privacy settings that data stay
 - **THEN** it names Kcalibi and this project, and not the original author, as responsible
 
 ### Requirement: Texts in English and Polish
-As a Polish user, I want the new texts in Polish, so that I understand them.
-The system SHALL show the new texts of this change in English and Polish, and in English for other languages. Existing translations SHALL stay.
+As a Polish user, I want to read in Polish which app this is and where my data goes, so that I can decide.
+The system SHALL show the texts about its name, its origin and privacy in English and Polish, and in English for other languages. The translations of the original's texts SHALL stay.
 
 #### Scenario: German phone
 - **WHEN** the app language is German
-- **THEN** existing texts are German and the new ones are English
+- **THEN** the original's texts are German and those texts are English
