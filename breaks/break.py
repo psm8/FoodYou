@@ -88,6 +88,13 @@ G = {
  '11': [
   ('correctOnePack', L, 'loggedMealId = current?.id,', 'loggedMealId = null,'),
  ],
+ '12': [
+  ('foodNotEaten nothingEatenForLunch', K + 'assumedeating/AssumedPortion.kt', 'if (Skip(meal.date, meal.meal.id) in skips) continue', 'if (Skip(meal.date, meal.meal.id) in skips && remaining < 0) continue'),
+  ('aWeekLater', L, 'RECENT_DAYS = 7', 'RECENT_DAYS = 30'),
+  ('twoPacks', L, 'takeOldestFirst(expected, expected.sum() - found)', 'takeOldestFirst(expected.reversed(), expected.sum() - found).reversed()'),
+  ('about', F + 'features/about/ContributorsScreen.kt', 'items = contributors,', 'items = contributors.take(0),'),
+  ('leftoversMoveOn', 'androidApp/src/main/kotlin/com/maksimowiczm/foodyou/FoodYouAbstractActivity.kt', 'foodDiaryEntryTimestamps = timestampsPref.enabled,', 'foodDiaryEntryTimestamps = timestampsPref.enabled && !timestampsPref.enabled,'),
+ ],
 }
 scenes = []
 for names, path, old, new in G[sys.argv[1]]:
