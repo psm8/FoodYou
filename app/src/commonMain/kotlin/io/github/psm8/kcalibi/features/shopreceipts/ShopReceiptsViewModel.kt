@@ -2,7 +2,7 @@ package io.github.psm8.kcalibi.features.shopreceipts
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.maksimowiczm.foodyou.common.onError
+import com.maksimowiczm.foodyou.common.Result
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnectionRepository
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaLogin
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaReceiptService
@@ -44,8 +44,7 @@ internal class ShopReceiptsViewModel(
         login.update { LoginUiState(isRunning = true) }
         viewModelScope.launch {
             val result = receiptService.connect(page, redirect)
-            login.update { LoginUiState() }
-            val _ = result.onError { error -> login.update { it.copy(error = error) } }
+            login.update { LoginUiState(error = (result as? Result.Error)?.error) }
         }
     }
 

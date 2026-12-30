@@ -116,6 +116,7 @@ class BiedronkaReceiptReaderTest {
     @Test
     fun read_noDateOrInAnUnknownForm_isNoReceipt() {
         assertEquals(null, dateOf("yesterday"))
+        assertEquals(null, dateOf("+1000000000-01-01T00:00:00Z"))
         assertEquals(null, readBiedronkaReceipt("""{"total_price": 3.0, "items": []}"""))
     }
 

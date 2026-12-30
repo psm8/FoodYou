@@ -52,12 +52,12 @@ class BiedronkaReceiptDownloaderTest {
     fun downloadNew_someStored_takesOnlyNewerOnesUnchanged() = runTest {
         answers["/v8/transactions/?page=1"] = page(pageCount = 9, 5, 4, 3, 2, 1)
         receipts(5, 4, 3, 2, 1)
-        answers["/v8/transactions/5/"] = """{"form":  "new", "śmietana": 1.50}"""
+        answers["/v8/transactions/5/"] = """{"form":  "new", "śmietana": [1.50]}"""
 
         assertEquals(null, downloadNew("3"))
 
         assertEquals(
-            mapOf("4" to receipt(4), "5" to """{"form":  "new", "śmietana": 1.50}"""),
+            mapOf("4" to receipt(4), "5" to """{"form":  "new", "śmietana": [1.50]}"""),
             downloaded,
         )
         assertEquals("/v8/transactions/?page=1", shop.requests.first().path)
@@ -130,7 +130,7 @@ class BiedronkaReceiptDownloaderTest {
         receipts(4, 2)
         failures["/v8/transactions/3/"] = 429
 
-        assertEquals(BiedronkaError.HttpStatus(429), downloadNew("1"))
+        assertEquals(null, downloadNew("1"))
         assertEquals(listOf("2"), downloaded.keys.toList())
         assertEquals("/v8/transactions/3/", shop.requests.last().path)
 
@@ -153,22 +153,6 @@ class BiedronkaReceiptDownloaderTest {
         receipts(3)
         assertEquals(null, downloadNew("1", "6"))
         assertEquals(listOf("6", "3"), downloaded.keys.toList())
-    }
-
-    @Test
-    fun downloadNew_newestReceiptNotSent_saysWhy() = runTest {
-        answers["/v8/transactions/?page=1"] = page(pageCount = 1, 3, 2, 1)
-        receipts(2)
-        failures["/v8/transactions/3/"] = 500
-
-        assertEquals(BiedronkaError.HttpStatus(500), downloadNew("1"))
-        assertEquals(listOf("2"), downloaded.keys.toList())
-        assertEquals(BiedronkaError.HttpStatus(500), downloadNew("1", "2"))
-
-        answers["/v8/transactions/?page=1"] = page(pageCount = 1, 4, 3, 2, 1)
-        receipts(4)
-        assertEquals(null, downloadNew("1", "2"))
-        assertEquals(listOf("2", "4"), downloaded.keys.toList())
     }
 
     @Test
@@ -204,13 +188,13 @@ class BiedronkaReceiptDownloaderTest {
         answers[TOKEN_PATH] = "<html>Are you human?</html>"
         receipts(3)
 
-        assertEquals(BiedronkaError.UnknownAnswer, downloadNew("1"))
+        assertEquals(null, downloadNew("1"))
 
         assertEquals(emptyMap(), downloaded)
     }
 
     @Test
-    fun downloadNew_shopFailsAtAMissingOne_stopsButIsNoProblemOfTheNewOnes() = runTest {
+    fun downloadNew_shopFailsAtAMissingOne_stops() = runTest {
         answers["/v8/transactions/?page=1"] = page(pageCount = 1, 3, 2)
         receipts(3)
         for (status in listOf(403, 429, 503)) {
@@ -222,15 +206,6 @@ class BiedronkaReceiptDownloaderTest {
             assertEquals("/v8/transactions/0/", shop.requests.last().path)
         }
         assertEquals(listOf("3"), downloaded.keys.toList())
-    }
-
-    @Test
-    fun downloadNew_shopFailsAtAMissingOneThatIsTheNewest_saysWhy() = runTest {
-        answers["/v8/transactions/?page=1"] = page(pageCount = 1, 3, 2)
-        missing += "3"
-        failures["/v8/transactions/3/"] = 503
-
-        assertEquals(BiedronkaError.HttpStatus(503), downloadNew("2"))
     }
 
     @Test
@@ -296,7 +271,7 @@ class BiedronkaReceiptDownloaderTest {
     private val downloaded = linkedMapOf<String, String>()
     private val missing = linkedSetOf<String>()
 
-    /** Why the newest receipts did not arrive. */
+    /** Null also when the shop did not send all receipts. */
     private suspend fun downloadNew(vararg stored: String) =
         downloader()
             .downloadNew(

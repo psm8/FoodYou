@@ -212,7 +212,8 @@ class BiedronkaReceiptServiceTest {
     fun maintenancePageInsteadOfAReceipt_isNotKeptAndTheReceiptArrivesLater() = runTest {
         connected()
         val service = service()
-        for (page in listOf("<html>We will be back</html>", "[]")) {
+        val error = """{"code": 503, "message": "maintenance"}"""
+        for (page in listOf("<html>We will be back</html>", "[]", error)) {
             receipts["1"] = page
             service.checkNow()
 
@@ -257,6 +258,51 @@ class BiedronkaReceiptServiceTest {
             listOf("/v8/transactions/?page=1"),
             shop.requests.drop(requests).map { it.path },
         )
+    }
+
+    @Test
+    fun newestReceiptNotSent_isAProblemUntilItOrANewerOneArrives() = runTest {
+        connected()
+        val service = service()
+        receipts["2"] = BREAD
+        var notSent = "2"
+        answer = {
+            if (it.path == "/v8/transactions/$notSent/") Answer(500) else receiptsOfTheShop(it)
+        }
+        service.checkNow()
+        assertEquals(ShopProblem.ShopNotWorking, problem())
+        service.checkNow()
+        assertEquals(ShopProblem.ShopNotWorking, problem())
+
+        receipts["3"] = MILK
+        service.checkNow()
+        assertEquals(null, problem())
+
+        receipts["4"] = MILK
+        notSent = "4"
+        service.checkNow()
+        notSent = "none"
+        service.checkNow()
+        assertEquals(null, problem())
+    }
+
+    @Test
+    fun newestReceiptMissing_andTheShopFailsAtAnOlderMissingOne_isAProblem() = runTest {
+        connected()
+        val service = service()
+        service.checkNow()
+        receipts["2"] = BREAD
+        for (status in listOf(403, 429, 503)) {
+            repository.update { it?.copy(missing = linkedSetOf("0", "2"), problem = null) }
+            answer = {
+                if (it.path == "/v8/transactions/0/") Answer(status) else receiptsOfTheShop(it)
+            }
+
+            service.checkNow()
+
+            assertEquals("/v8/transactions/0/", shop.requests.last().path)
+            assertEquals(ShopProblem.ShopNotWorking, problem())
+        }
     }
 
     @Test
@@ -443,7 +489,7 @@ class BiedronkaReceiptServiceTest {
 
     private companion object {
         const val TOKENS = """{"access_token": "new", "refresh_token": "new-refresh"}"""
-        const val UNKNOWN = """{"form":  "new", "śmietana": 1.50}"""
+        const val UNKNOWN = """{"form":  "new", "produkty": [{"śmietana": 1.50}]}"""
         const val MILK =
             """{"date": "2026-01-09T10:00:00Z", "total_price": 3.0, "items":
                 [{"name": "Milk", "quantity": 1, "total_price_without_discount": 3.0}]}"""

@@ -144,10 +144,10 @@ internal constructor(
             updateMissing { it - stored.keys }
             when (newest) {
                 is Result.Error -> newest.error
-                // At each check, so that it is said until an update of the app can read it.
+                // At each check, so that it is said until the newest receipt is there and readable.
                 is Result.Success ->
                     BiedronkaError.UnknownAnswer.takeIf {
-                        stored[newest.data]?.let { it.read().receipt == null } ?: false
+                        newest.data != null && stored[newest.data]?.read()?.receipt == null
                     }
             }
         } catch (e: CancellationException) {

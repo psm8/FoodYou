@@ -6,6 +6,7 @@ import com.maksimowiczm.foodyou.common.Result
 import io.ktor.http.encodeURLPathPart
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -24,6 +25,15 @@ private enum class ReceiptList(val address: String, val details: String) {
 private val ERRORS_OF_ONE_RECEIPT =
     listOf(400, 404, 410, 500).map(BiedronkaError::HttpStatus) + BiedronkaError.NoReceipt
 
+/** The user has to know about these, whichever receipt was asked for. */
+private val ERRORS_OF_LOGIN_OR_CONNECTION =
+    setOf(
+        BiedronkaError.LoginRejected,
+        BiedronkaError.LoginNotSaved,
+        BiedronkaError.NoConnection,
+        BiedronkaError.ConnectionLost,
+    )
+
 /** How many receipts to start with when none is stored yet. */
 private const val FIRST_RECEIPTS = 10
 
@@ -37,7 +47,8 @@ internal class BiedronkaReceiptDownloader(private val connection: BiedronkaConne
      * @param onReceipt gets the id of each receipt and what the shop sent.
      * @param onMissing gets the id of each receipt that the shop did not send, and why. It has to
      *   be remembered, because the shop may not list it again.
-     * @return the id of the newest listed receipt, or why the newest ones did not arrive.
+     * @return the id of the newest listed receipt, which may not have arrived, or null when none is
+     *   listed. An error when a list could not be read or the login or connection was lost.
      */
     suspend fun downloadNew(
         stored: Set<String>,
@@ -58,22 +69,16 @@ internal class BiedronkaReceiptDownloader(private val connection: BiedronkaConne
         val ids = listed.keys.toList()
         val oldestKnown = ids.indexOfLast { it in known }
         val new = ids.take(if (oldestKnown < 0) FIRST_RECEIPTS else oldestKnown) - known
-        var error = archiveError
         for (id in new.asReversed() + (missing - stored)) {
             when (val answer = download(id, listed[id])) {
                 is Result.Success -> onReceipt(id, answer.data)
-                is Result.Error -> {
-                    val isOfOneReceipt = answer.error in ERRORS_OF_ONE_RECEIPT
-                    // The new receipts have all been asked for before a missing one.
-                    val isOfShop = answer.error.toShopProblem() == ShopProblem.ShopNotWorking
-                    if (!isOfOneReceipt && !(id in missing && isOfShop)) return answer
+                is Result.Error if answer.error in ERRORS_OF_ONE_RECEIPT ->
                     onMissing(id, answer.error)
-                    if (id == ids.firstOrNull()) error = answer.error
-                    if (!isOfOneReceipt) break
-                }
+                is Result.Error if answer.error in ERRORS_OF_LOGIN_OR_CONNECTION -> return answer
+                is Result.Error -> break
             }
         }
-        return error?.let(::Err) ?: Ok(ids.firstOrNull())
+        return archiveError?.let(::Err) ?: Ok(ids.firstOrNull())
     }
 
     /** @param list null when the receipt is no longer listed. It can be in the archive by now. */
@@ -90,10 +95,14 @@ internal class BiedronkaReceiptDownloader(private val connection: BiedronkaConne
     ): Result<String, BiedronkaError> {
         val answer = connection.get("${list.details}${id.encodeURLPathPart()}/")
         // Stored, it would take the place of the receipt.
-        if (answer is Result.Success && biedronkaJson.decodeOrNull<JsonObject>(answer.data) == null)
+        if (answer is Result.Success && !isReceipt(answer.data))
             return Err(BiedronkaError.NoReceipt)
         return answer
     }
+
+    /** Also in a form the app does not know. A receipt has a list of lines, unlike an error. */
+    private fun isReceipt(answer: String): Boolean =
+        biedronkaJson.decodeOrNull<JsonObject>(answer)?.values.orEmpty().any { it is JsonArray }
 
     /**
      * Adds the ids in [list] until there is a [known] one, or enough to start with. Returns the

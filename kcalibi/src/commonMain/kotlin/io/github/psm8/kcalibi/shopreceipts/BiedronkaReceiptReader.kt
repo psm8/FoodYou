@@ -3,6 +3,7 @@ package io.github.psm8.kcalibi.shopreceipts
 import kotlin.math.absoluteValue
 import kotlin.math.roundToLong
 import kotlin.time.Instant
+import kotlinx.datetime.DateTimeArithmeticException
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -32,6 +33,9 @@ internal fun readBiedronkaReceipt(answer: String): Receipt? =
         biedronkaJson.decodeFromString<ReceiptNetwork>(answer).toReceipt()
     } catch (_: IllegalArgumentException) {
         // Not logged, because the message quotes the receipt.
+        null
+    } catch (_: DateTimeArithmeticException) {
+        // The date is too far away.
         null
     }
 
@@ -83,12 +87,11 @@ private class LineNetwork(
         )
 }
 
-private val SHOP_TIME_ZONE = TimeZone.of("Europe/Warsaw")
-
 private val OFFSET_WITHOUT_COLON = Regex("""([+-]\d{2})(\d{2})$""")
 
 private fun String.toShopTime(): LocalDateTime =
-    Instant.parseOrNull(replace(OFFSET_WITHOUT_COLON, "$1:$2"))?.toLocalDateTime(SHOP_TIME_ZONE)
+    Instant.parseOrNull(replace(OFFSET_WITHOUT_COLON, "$1:$2"))
+        ?.toLocalDateTime(TimeZone.of("Europe/Warsaw"))
         // Without an offset it is the time in the shop already. Read up to the seconds.
         ?: LocalDateTime.parse(take(19))
 
