@@ -224,7 +224,6 @@
     <string name="headline_random_theme">Rastgele tema</string>
     <string name="description_random_theme">Uygulama her açıldığında sürpriz bir tema karşınıza çıkar</string>
     <string name="headline_terms_of_use">Kullanım koşulları</string>
-    <string name="onboarding_privacy_tip">Bu uygulama açık kaynaklıdır ve tamamen sizin için geliştirilmiştir. Gizliliğinize saygı duyar; verileriniz yalnızca cihazınızda kalır.</string>
     <string name="headline_add_profile">Profil ekle</string>
     <string name="headline_how_do_you_want_to_be_called">Size nasıl hitap edelim?</string>
     <string name="headline_profile_name">Profil adı</string>

@@ -224,7 +224,6 @@
     <string name="headline_random_theme">Thème aléatoire</string>
     <string name="description_random_theme">Un thème aléatoire sera appliqué à chaque démarrage de l'application</string>
     <string name="headline_terms_of_use">Conditions d'utilisation</string>
-    <string name="onboarding_privacy_tip">Cette application est open-source et construite pour vous. Elle respecte votre vie privée, vos informations restent privées.</string>
     <string name="headline_add_profile">Ajouter un profil</string>
     <string name="headline_how_do_you_want_to_be_called">Comment souhaitez-vous être appelé ?</string>
     <string name="headline_profile_name">Nom du profil</string>

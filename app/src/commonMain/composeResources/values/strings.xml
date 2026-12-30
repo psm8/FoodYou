@@ -277,7 +277,7 @@
     <string name="description_random_theme">A random theme will be applied each time the app is started</string>
 
     <string name="headline_terms_of_use">Terms of use</string>
-    <string name="onboarding_privacy_tip">This app is open-source and respects your privacy. Your personal data stays on your device unless you set up a service that needs it, such as a photo server.</string>
+    <string name="onboarding_privacy_tip">This app is open-source. Your data stays on your device, except for requests to food databases, such as the names and barcodes you search for. If you set up a photo server, your photos and the names of your foods and recipes go to that server and to an AI provider.</string>
 
     <string name="headline_add_profile">Add profile</string>
     <string name="headline_how_do_you_want_to_be_called">How do you want to be called?</string>
