@@ -172,7 +172,7 @@
     <string name="description_incomplete_nutrition_data">Niektóre z używanych produktów nie mają tej wartości, dlatego wyświetlana wartość może być niedokładna</string>
     <string name="description_open_food_facts">Wspólna, wolna i otwarta baza produktów spożywczych z całego świata</string>
     <string name="action_register">Zarejestruj się</string>
-    <string name="description_open_food_facts_credentials_message">Twoje dane logowania są bezpiecznie przechowywane i szyfrowane tylko na Twoim urządzeniu. Nikt inny nie ma do nich dostępu.</string>
+    <string name="description_open_food_facts_credentials_message">Twój login i hasło są przechowywane na urządzeniu w postaci zaszyfrowanej i wysyłane tylko do Open Food Facts, aby Cię zalogować.</string>
     <string name="error_open_food_facts_failed_to_authenticate">Nie udało się uwierzytelnić z Open Food Facts</string>
     <string name="error_open_food_facts_service_unavailable">Usługa Open Food Facts jest chwilowo niedostępna. Zarejestrowani użytkownicy nie mają limitów zapytań i mają priorytetowy dostęp w godzinach szczytu.</string>
     <string name="headline_source_code">Kod źródłowy</string>

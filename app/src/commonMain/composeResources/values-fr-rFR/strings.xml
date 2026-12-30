@@ -165,7 +165,6 @@
     <string name="description_open_food_facts">Une base de données collaborative, gratuite et ouverte sur les produits alimentaires du monde entier.</string>
     <string name="openfoodfacts_version_legacy" description="Old OpenFoodFacts search API">Classique</string>
     <string name="action_register">S'inscrire</string>
-    <string name="description_open_food_facts_credentials_message">Les identifiants de connexion sont chiffrés et stockés uniquement sur votre appareil. Personne d'autre ne peut accéder aux données sensibles.</string>
     <string name="error_open_food_facts_failed_to_authenticate">Échec de l'authentification avec Open Food Facts</string>
     <string name="error_open_food_facts_service_unavailable">Le service Open Food Facts est temporairement indisponible. Les utilisateurs enregistrés ne sont pas soumis à des limites de demande et bénéficient d'un accès prioritaire pendant les heures de pointe.</string>
     <string name="description_fooddata_central">FoodData Central est une source complète de données sur la composition des aliments de l'USDA, qui regroupe plusieurs types de données distincts</string>
