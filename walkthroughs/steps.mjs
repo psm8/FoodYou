@@ -52,6 +52,14 @@ export async function createFood(phone, { name, kcal }) {
   await phone.see(/^Lasts: |^How long will it last/)
 }
 
+/** Opens the question how much of a food made before was added. From the stashes. */
+export async function addAgain(phone, name) {
+  await phone.tap(icon('Add food'))
+  await phone.tap('Your food')
+  await phone.tap(name)
+  await phone.see('Cancel')
+}
+
 /** Fills in the open question. Without a period the food lasts one meal. */
 export async function buy(phone, { grams, lasts, meals = [] }) {
   await phone.setAmount(grams)

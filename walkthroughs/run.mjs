@@ -78,6 +78,7 @@ async function perform(name, scene) {
   } catch (error) {
     console.log(`FAIL ${name}: "${sentence}"\n     ${error.message.split('\n')[0]}`)
     writeFileSync(join(out, `${name}.png`), phone.screenshot())
+    writeFileSync(join(out, `${name}.log`), phone.log())
     await stopFilm?.()
     console.log(`     on the screen: ${phone.describeScreen()}`)
     return false

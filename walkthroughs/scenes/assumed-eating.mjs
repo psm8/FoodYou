@@ -1,6 +1,7 @@
 // Food in the stash counts as eaten by itself. The day of every scene starts on Monday, 1 March 2027.
+import { writeFileSync } from 'node:fs'
 import { icon } from '../phone.mjs'
-import { backToHome, buy, createFood, fillStash, firstStart, openSettings, openStashes } from '../steps.mjs'
+import { addAgain, backToHome, buy, createFood, fillStash, firstStart, openSettings, openStashes } from '../steps.mjs'
 
 const ASSUMED = 'Assumed eaten'
 const NOT_EATEN = icon('Mark as not eaten')
@@ -66,8 +67,7 @@ export const bigPurchaseAsks = {
     await phone.tap('Add')
     await phone.tap('Save')
     await say('Buy rice again, and the app remembers your answer.')
-    await phone.tap(icon('Add food'))
-    await phone.tap('Rice')
+    await addAgain(phone, 'Rice')
     await phone.see('Lasts: 3 months')
   },
 }
@@ -180,6 +180,9 @@ export const aWeekLater = {
     await phone.scrollTo(/^9\n/)
     await phone.scrollDaysTo(/^1\n/)
     await phone.tap(/^1\n/)
+    writeFileSync('walkthroughs/out/salad-1.png', phone.screenshot())
+    await new Promise((r) => setTimeout(r, 5000))
+    writeFileSync('walkthroughs/out/salad-2.png', phone.screenshot())
     await phone.scrollTo('Salad')
     await phone.see('300 g')
     await phone.gone(ASSUMED)
@@ -207,6 +210,6 @@ export const planChanges = {
     await say('The dinner of yesterday stays as it was.')
     await phone.scrollTo(/^1\n/)
     await phone.tap(/^1\n/)
-    await phone.see('300 g')
+    await phone.scrollTo('300 g')
   },
 }

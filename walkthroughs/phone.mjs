@@ -114,7 +114,10 @@ export class Phone {
     // Home has so much on it that the driver can need seconds to read it.
     return this.see(what, 4_000).then(
       () => true,
-      () => false,
+      (error) => {
+        if (!/Timeout|Timed out/.test(error.message)) console.log(`     looking for ${name(what)}: ${error.message}`)
+        return false
+      },
     )
   }
 
@@ -133,7 +136,11 @@ export class Phone {
     if (lower <= upper) throw new Error(`${name(what)} is not below ${name(above)}`)
   }
 
-  #bounds = async (what) => (await this.device.info(find(what))).bounds
+  async #bounds(what) {
+    await this.see(what)
+    return (await this.device.info(find(what))).bounds
+  }
+
   #top = async (what) => (await this.#bounds(what)).y
 
   /**
@@ -177,6 +184,8 @@ export class Phone {
     }
     throw new Error(`no page of ${host} was opened`)
   }
+
+  log = () => adb('logcat', '-d', '-t', '4000')
 
   screenshot = () => adb('exec-out', 'screencap', '-p')
 

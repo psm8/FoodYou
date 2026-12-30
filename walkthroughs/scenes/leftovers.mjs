@@ -1,6 +1,6 @@
 // Saying what is really left, by hand and with a photo.
 import { icon } from '../phone.mjs'
-import { backToHome, fillStash, firstStart, openStashes, photographHam, saveCheck, setUpPhotoServer } from '../steps.mjs'
+import { addAgain, backToHome, fillStash, firstStart, openStashes, photographHam, saveCheck, setUpPhotoServer } from '../steps.mjs'
 
 const CHECK = "Update what's left"
 
@@ -27,7 +27,7 @@ export const leftoversMoveOn = {
     await say('What is gone is logged evenly for Monday and Tuesday: three hundred grams each.')
     await phone.scrollTo(/^2\n/)
     await phone.tap(/^2\n/)
-    await phone.see('300 g')
+    await phone.scrollTo('300 g')
     await phone.tap(/^1\n/)
     await phone.see('300 g')
   },
@@ -50,7 +50,7 @@ export const severalFoods = {
     await say('Three foods count as eaten. Go through them without a photo, and without a connection.')
     await phone.tap(CHECK)
     await say('The yoghurt is unopened, and the soup is all gone.')
-    await phone.see('Soup')
+    await phone.see('Nothing eaten')
     await phone.tapInRow('All gone', 'Soup', 'Yoghurt')
     await phone.tap('Nothing eaten')
     await phone.see('2 foods checked')
@@ -90,9 +90,7 @@ export const twoPacks = {
     await firstStart(phone)
     await fillStash(phone, { name: 'Cheese', kcal: 300, grams: 200 })
     await openStashes(phone)
-    await phone.tap(icon('Add food'))
-    await phone.tap('Cheese')
-    await phone.see('Add')
+    await addAgain(phone, 'Cheese')
     await phone.setAmount(300)
     await phone.tap('Add')
     await phone.tap('Save')
