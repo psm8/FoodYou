@@ -33,8 +33,8 @@ const open = () => shell(`am start -W -n ${APP}/com.maksimowiczm.foodyou.MainAct
 
 /** Opens the app with no data at the given UTC time and connects the test driver. */
 async function start(time, language) {
-  shell(`pm clear ${APP}; pm grant ${APP} android.permission.CAMERA`)
-  shell(`cmd locale set-app-locales ${APP} --locales ${language}; settings put system show_touches 1`)
+  shell(`pm clear ${APP} && pm grant ${APP} android.permission.CAMERA`)
+  shell(`cmd locale set-app-locales ${APP} --locales ${language} && settings put system show_touches 1`)
   setClock(time)
   open()
   return connect()
@@ -47,7 +47,7 @@ async function connect() {
   return device
 }
 
-const setClock = (time) => shell(`cmd alarm set-timezone UTC; cmd alarm set-time ${Date.parse(`${time}Z`)}`)
+const setClock = (time) => shell(`cmd alarm set-timezone UTC && cmd alarm set-time ${Date.parse(`${time}Z`)}`)
 
 /** Opening the app sometimes hangs, so the start is tried up to three times. A scene never is. */
 export async function openApp(time, language = 'en-US') {
@@ -97,12 +97,17 @@ export class Phone {
 
   #wait = (what, timeout) => this.device.wait(find(what), { timeout })
 
-  /** The driver cannot wait for something to go away. */
+  /**
+   * The driver cannot wait for something to go away. One that misses what is there, or hangs, finds nothing either, so
+   * a new one looks and has to find the app afterwards.
+   */
   async gone(what) {
+    await this.lookAgain()
     for (let tries = 0; await this.isVisible(what); tries++) {
       if (tries === 10) throw new Error(`still on the screen: ${name(what)}`)
       await pause(500)
     }
+    await this.#wait({ pkg: APP }, 4_000)
   }
 
   /** A button that moves in the moment it is tapped was not tapped yet, so it is looked for again. */
@@ -125,10 +130,22 @@ export class Phone {
 
   tapAt = (x, y) => this.device.input.tap({ x, y })
 
-  /** Types into the field with this label. A tap while the screen still scrolls is lost. */
+  /** A tap while the screen still opens or scrolls is lost, so it is done once more when nothing came of it. */
+  async tapUntil(tap, isDone) {
+    await tap()
+    if (await isDone()) return
+    await this.lookAgain()
+    if (await isDone()) return
+    console.log('     tapping again')
+    await tap()
+  }
+
+  /** Types into the field with this label. */
   async type(label, text) {
-    await this.tap(label)
-    if (!(await this.isVisible(EDITED))) await this.tap(label)
+    await this.tapUntil(
+      () => this.tap(label),
+      () => this.isVisible(EDITED),
+    )
     await this.see(EDITED)
     this.#typeText(text)
   }
@@ -157,13 +174,17 @@ export class Phone {
   async scrollTo(what) {
     for (let swipes = 0; !(await this.isVisible(what)); swipes++) {
       if (swipes === 8) throw new Error(`not found after scrolling: ${name(what)}`)
-      if (swipes === 2) await this.lookAgain()
+      if (swipes === 2) {
+        await this.lookAgain()
+        continue
+      }
       await this.device.input.swipe({ x: 540, y: 1700 }, [{ x: 540, y: 900 }], 25)
     }
   }
 
   /** Looks at the screen with a new driver. */
   async lookAgain() {
+    console.log('     looking again with a new driver')
     await this.close()
     stopDriver()
     this.device = await connect()
@@ -248,7 +269,7 @@ export class Phone {
   async cameraClockStarted() {
     shell('logcat -c')
     for (let tries = 0; ; tries++) {
-      const times = shell('logcat -d -s Camera3-Stream:E').match(/timestamp -?\d+/g) ?? []
+      const times = shell('logcat -d -s Camera3-Stream:E').match(/(?<=: )timestamp -?\d+/g) ?? []
       if (times.length && !times.at(-1).includes('-')) return
       if (tries === 600) throw new Error(`the clock of the camera is at ${times.at(-1) ?? 'no time'}`)
       await pause(1_000)
@@ -266,7 +287,7 @@ export class Phone {
   /** Everything on the screen, for a scene that failed. Ends the driver, which cannot run beside it. */
   describeScreen() {
     stopDriver()
-    shell('uiautomator dump /sdcard/screen.xml')
+    shell('rm -f /sdcard/screen.xml; uiautomator dump /sdcard/screen.xml')
     return [...adb('exec-out', 'cat', '/sdcard/screen.xml').toString().matchAll(/ text="([^"]*)".*? content-desc="([^"]*)"/g)]
       .map(([, text, description]) => text || (description && `[${description}]`))
       .filter(Boolean)

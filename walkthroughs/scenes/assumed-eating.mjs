@@ -43,7 +43,7 @@ export const foodLastsAWeek = {
     await seeInCurrentMeal(phone, 'Dinner', 'Meat', '100 g')
     await say('The dinner on Sunday, the last of the seven, counts the same.')
     await phone.comeBackAt('2027-03-07T17:00')
-    await phone.see('100 g')
+    await seeInCurrentMeal(phone, 'Dinner', 'Meat', '100 g')
   },
 }
 
@@ -124,12 +124,12 @@ export const foodNotEaten = {
     await say('You did not eat it? One tap is enough.')
     await phone.tap(NOT_EATEN)
     await phone.see('Not eaten. Moved to later meals.')
-    await phone.gone('200 g')
+    await phone.see('0 kcal')
     await say('That was a mistake? Undo brings it back.')
     await phone.tap('Undo')
     await phone.see('200 g')
     await phone.tap(NOT_EATEN)
-    await phone.gone('200 g')
+    await phone.see('0 kcal')
     await say('Tomorrow the two dinners that are left count three hundred grams each.')
     await phone.comeBackAt('2027-03-02T17:00')
     await phone.see('300 g')
