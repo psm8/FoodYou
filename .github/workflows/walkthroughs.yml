@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [films]
+        group: [films, unfixed]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,7 +30,8 @@ jobs:
       - run: sudo chmod 666 /dev/kvm
       - run: |
           case "$GROUP" in
-            films) WALKTHROUGH_ARGS="--film crashReport" ;;
+            films) WALKTHROUGH_ARGS="--film correctOnePack" ;;
+            unfixed) WALKTHROUGH_ARGS="correctOnePack"; sed -i "s/val chosen = if (current.id in plan.loggedMeals) null else /val chosen = /" kcalibi/src/commonMain/kotlin/io/github/psm8/kcalibi/assumedeating/AssumedMeals.kt; git diff --exit-code --stat && exit 9 ;;
             film*) WALKTHROUGH_ARGS="--film --shard ${GROUP#film }" ;;
             *) WALKTHROUGH_ARGS=$(python3 breaks/break.py "$GROUP") ;;
           esac
