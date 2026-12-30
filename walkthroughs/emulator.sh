@@ -57,7 +57,8 @@ openssl req -newkey rsa:2048 -nodes -subj '/CN=Walkthrough photo server' -keyout
 openssl ca -batch -notext -selfsign -config out/ca.conf -keyfile out/key.pem -in out/request.pem \
   -startdate 20200101000000Z -enddate 20400101000000Z -out out/cert.pem
 hash=$(openssl x509 -subject_hash_old -noout -in out/cert.pem)
-phone root
+# Right after the start the phone can refuse it.
+for try in 1 2 3 4 5; do phone root && break; [ "$try" -lt 5 ]; sleep 3; done
 phone wait-for-device
 phone push out/cert.pem "/data/local/tmp/$hash.0"
 phone shell "set -e

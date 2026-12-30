@@ -38,6 +38,8 @@ export async function openStashes(phone) {
 /** From a screen opened in the settings. */
 export async function backToHome(phone) {
   await phone.back()
+  // While something is still being saved, going back is ignored.
+  if (!(await phone.isVisible('About')) && (await phone.isVisible(icon('Add food')))) await phone.back()
   await phone.see('About')
   await phone.back()
   await phone.see(icon('Scan barcode'))
