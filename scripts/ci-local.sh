@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The checks CI runs. Workflows may only call this script (scripts/check-workflows-call-ci-local.mjs
 # enforces it), so local runs and CI cannot drift apart.
-# Usage: scripts/ci-local.sh [build] [docs] [secrets] [workflows] [shell] [links] [audit] [walkthrough-app] [walkthroughs]
-#   (no args: build docs secrets; walkthroughs needs Linux with KVM; docs = workflows shell links audit actionlint, hook tests, OpenSpec)
+# Usage: scripts/ci-local.sh [build] [docs] [secrets] [workflows] [shell] [links] [audit] [walkthrough-app] [walkthroughs] [walkthrough-voice]
+#   (no args: build docs secrets; walkthroughs needs Linux with KVM, walkthrough-voice needs Windows; docs = workflows shell links audit actionlint, hook tests, OpenSpec)
 # Tools run at the pinned version: a matching local binary, else the pinned docker image (always the image in CI).
 # A tool with neither fails with an install hint; nothing is skipped.
 set -euo pipefail
@@ -163,11 +163,18 @@ walkthroughs() {
   PATH=$ANDROID_HOME/platform-tools:$PATH DEVICE=emulator-5580 node walkthroughs/run.mjs "${args[@]}"
 }
 
+# The voice is a part of Windows. Takes the films of the scenes from walkthroughs/out/clips.
+walkthrough-voice() {
+  command -v ffmpeg >/dev/null || choco install ffmpeg --version=8.0.0 --yes --no-progress
+  step "walkthrough-voice: voice and captions"
+  node walkthroughs/voice.mjs walkthroughs/out/clips
+}
+
 [ $# -gt 0 ] || set -- build docs secrets
 for job in "$@"; do
   case "$job" in
-    build | docs | secrets | workflows | shell | links | audit | walkthrough-app | walkthroughs) "$job" ;;
-    *) echo "usage: $0 [build] [docs] [secrets] [workflows] [shell] [links] [audit] [walkthrough-app] [walkthroughs]" >&2; exit 2 ;;
+    build | docs | secrets | workflows | shell | links | audit | walkthrough-app | walkthroughs | walkthrough-voice) "$job" ;;
+    *) echo "usage: $0 [build] [docs] [secrets] [workflows] [shell] [links] [audit] [walkthrough-app] [walkthroughs] [walkthrough-voice]" >&2; exit 2 ;;
   esac
 done
 step "ci-local: green ($*)"
