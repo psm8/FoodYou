@@ -192,9 +192,11 @@ export const photoOfNewFood = {
     await phone.scrollTo('Add as new')
     await phone.tap('Add as new')
     await phone.tap('Save')
-    await phone.see('Daily goal')
+    await say('Nothing was logged. Both packs are assumed eaten.')
+    await phone.see('220 kcal')
+    await phone.see('including 220 kcal assumed eaten')
     await openStashes(phone)
-    await say('The stash has both packs, and nothing was logged.')
+    await say('The stash has both.')
     await phone.see('100 g')
     await phone.see('120 g')
   },
