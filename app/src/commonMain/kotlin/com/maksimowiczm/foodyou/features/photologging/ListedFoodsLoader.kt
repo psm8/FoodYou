@@ -7,7 +7,7 @@ import com.maksimowiczm.foodyou.common.getOrNull
 import com.maksimowiczm.foodyou.features.home.integration.HomeDao
 import com.maksimowiczm.foodyou.features.home.integration.HomeEntryPayload
 import com.maksimowiczm.foodyou.photologging.domain.listedFoodIds
-import com.maksimowiczm.foodyou.stash.application.StashService
+import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -17,7 +17,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** Loads the listed foods, likeliest first. */
 internal class ListedFoodsLoader(
-    private val stashService: StashService,
+    private val assumedEatingService: AssumedEatingService,
     private val appProfileManager: AppProfileManager,
     private val homeDao: HomeDao,
     private val foodLoader: FoodToAddLoader,
@@ -26,7 +26,7 @@ internal class ListedFoodsLoader(
         val profile = appProfileManager.observeAppProfile().first()
         val ids =
             listedFoodIds(
-                stash = stashService.observeBatches().first().map { it.snapshot.id },
+                stash = assumedEatingService.foodsInStashes(),
                 favorites = profile.favoriteFoods,
                 recentlyLogged =
                     homeDao

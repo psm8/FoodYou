@@ -18,7 +18,6 @@ import com.maksimowiczm.foodyou.common.domain.food.forceWeight
 import com.maksimowiczm.foodyou.common.fold
 import com.maksimowiczm.foodyou.common.getOrNull
 import com.maksimowiczm.foodyou.common.onError
-import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
@@ -28,6 +27,7 @@ import com.maksimowiczm.foodyou.mealplan.domain.mealAt
 import com.maksimowiczm.foodyou.photologging.application.PhotoUpdateService
 import com.maksimowiczm.foodyou.photologging.application.ScalePhotoReader
 import com.maksimowiczm.foodyou.photologging.domain.LooseFoodMatch
+import com.maksimowiczm.foodyou.photologging.domain.PhotoPurpose
 import com.maksimowiczm.foodyou.photologging.domain.PhotoUpdate
 import com.maksimowiczm.foodyou.photologging.domain.RecognisedFood
 import com.maksimowiczm.foodyou.photologging.domain.Recognition
@@ -36,8 +36,17 @@ import com.maksimowiczm.foodyou.photologging.domain.fitsRoughly
 import com.maksimowiczm.foodyou.photologging.domain.toListedFood
 import com.maksimowiczm.foodyou.stash.application.NewDiaryEntry
 import com.maksimowiczm.foodyou.stash.application.StashService
-import com.maksimowiczm.foodyou.stash.application.createDiaryEntries
+import com.maksimowiczm.foodyou.stash.domain.Batch
+import com.maksimowiczm.foodyou.stash.domain.EntryStashes
+import com.maksimowiczm.foodyou.stash.domain.Stash
+import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashSource
+import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
+import io.github.psm8.kcalibi.assumedeating.ConfirmedPhoto
+import io.github.psm8.kcalibi.assumedeating.Purchase
+import io.github.psm8.kcalibi.assumedeating.compare
+import io.github.psm8.kcalibi.assumedeating.purposeAndStash
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -49,6 +58,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -77,7 +87,7 @@ internal sealed interface ScalePhotoUiEvent {
     data class FoodSearchFailed(val error: Exception) : ScalePhotoUiEvent
 }
 
-/** Logs the food on several scale photos at once. Nothing is saved before [save]. */
+/** Logs or checks the food on several scale photos at once. Nothing is saved before [save]. */
 internal class ScalePhotoViewModel(
     private val photoReader: ScalePhotoReader,
     private val photoUpdates: PhotoUpdateService,
@@ -86,8 +96,8 @@ internal class ScalePhotoViewModel(
     private val loadFood: suspend (FoodSnapshotId.Tracked) -> RemoteData<FoodToAdd>,
     private val findUserProduct: suspend (barcode: String) -> FoodSnapshotId.UserProduct?,
     private val findLooseFood: suspend (name: String) -> Result<List<LooseFoodMatch>, Exception>,
-    private val foodDiaryService: FoodDiaryService,
-    private val stashService: StashService,
+    private val assumedEatingService: AssumedEatingService,
+    stashService: StashService,
     mealPlanService: MealPlanService,
     appProfileManager: AppProfileManager,
     private val savedStateHandle: SavedStateHandle,
@@ -101,12 +111,15 @@ internal class ScalePhotoViewModel(
     )
 
     /**
-     * @property id the diary entry the photo becomes. A list restored after it was saved has the
-     *   same ones, so it cannot be logged twice.
+     * @property id the diary entry the photo can become. A list restored after it was saved has the
+     *   same ones, so nothing is saved twice.
      * @property isStored whether the photo can be shown.
-     * @property food the food to log, null when not known yet.
+     * @property food the food in the photo, null when not known yet.
      * @property amount what the scale shows, in grams or, for a liquid, in millilitres: a
      *   millilitre counts as a gram.
+     * @property purpose null when the user chose none.
+     * @property stashId null when the user chose none.
+     * @property purchase the food to add as new with how long it lasts, null while that is open.
      */
     @Serializable
     private data class OpenPhoto(
@@ -121,6 +134,9 @@ internal class ScalePhotoViewModel(
         val isAmountInvalid: Boolean = false,
         val isServingChosen: Boolean? = null,
         val stashSource: StashSource? = null,
+        val purpose: PhotoPurpose? = null,
+        val stashId: StashId? = null,
+        val purchase: Purchase? = null,
     ) {
         /** Servings or weight chosen for another amount say nothing about this one. */
         fun withAmount(amount: Double?, isInvalid: Boolean) =
@@ -138,8 +154,12 @@ internal class ScalePhotoViewModel(
                 isFoodUnsure = isUnsure,
                 isServingChosen = isServingChosen.takeIf { isSameFood },
                 stashSource = stashSource.takeIf { isSameFood },
+                stashId = stashId.takeIf { isSameFood },
+                purchase = purchase.takeIf { isSameFood },
             )
         }
+
+        fun withoutFood() = copy(food = null, stashSource = null, stashId = null, purchase = null)
     }
 
     private data class PickedFood(val id: FoodSnapshotId.Tracked, val isUnsure: Boolean = false)
@@ -158,15 +178,24 @@ internal class ScalePhotoViewModel(
         photoStorage.deleteAllExcept(openPhotos().map { it.id }.toSet())
     }
 
-    /** Null before the first photo is taken. */
+    /** True once the list is being saved or left. Its photos are deleted then. */
+    private var isClosed = false
+
+    /** Null before the first photo is taken. Stays as it is while the screen closes. */
     val uiState =
         combine(
                 photoList,
                 mealPlanService.observe().filterNotNull(),
                 appProfileManager.observeAppProfileId().filterNotNull(),
-            ) { list, mealPlan, profileId ->
-                list?.toUiState(mealPlan, profileId)
+                stashService.observeStashes(),
+                stashService.observeBatches(),
+            ) { list, mealPlan, profileId, stashes, batches ->
+                list
+                    ?.toUiState(mealPlan, profileId, stashes, batches)
+                    ?.comparedWith(EntryStashes(stashes, batches, released = emptySet()))
             }
+            // The list compared with what it changed itself would show other meanings.
+            .filter { !isClosed }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5.seconds),
@@ -175,9 +204,6 @@ internal class ScalePhotoViewModel(
 
     private val eventChannel = Channel<ScalePhotoUiEvent>()
     val uiEvents = eventChannel.receiveAsFlow()
-
-    /** True once the list is being saved or left. Its photos are deleted then. */
-    private var isClosed = false
 
     private val keepPhotoListJob =
         photoList
@@ -195,15 +221,19 @@ internal class ScalePhotoViewModel(
             photos =
                 list.photos.map {
                     // Which food was loading is not known any more, only that it was not this one.
-                    if (it.isLoadingFood)
-                        it.copy(food = null, isLoadingFood = false, stashSource = null)
-                    else it
+                    if (it.isLoadingFood) it.withoutFood().copy(isLoadingFood = false) else it
                 }
         )
     }
 
-    private fun PhotoList.toUiState(mealPlan: MealPlan, profileId: ProfileId) =
-        PhotoListUiState(
+    private suspend fun PhotoList.toUiState(
+        mealPlan: MealPlan,
+        profileId: ProfileId,
+        stashes: List<Stash>,
+        batches: List<Batch>,
+    ): PhotoListUiState {
+        val saved = assumedEatingService.savedPhotos(photos.map { it.id })
+        return PhotoListUiState(
             photos =
                 photos.map {
                     ScalePhotoUiState(
@@ -218,6 +248,18 @@ internal class ScalePhotoViewModel(
                         isAmountInvalid = it.isAmountInvalid,
                         isServingChosen = it.isServingChosen,
                         chosenStashSource = it.stashSource,
+                        purposeAndStash =
+                            it.food?.let { food ->
+                                purposeAndStash(
+                                    food.snapshot.id,
+                                    it.purpose,
+                                    it.stashId,
+                                    stashes,
+                                    batches,
+                                )
+                            },
+                        purchase = it.purchase,
+                        isSaved = it.id in saved,
                     )
                 },
             profileId = profileId,
@@ -226,6 +268,7 @@ internal class ScalePhotoViewModel(
                 mealPlan.meals.find { it.id == mealId } ?: mealPlan.mealAt(dateTime.time),
             dateTime = dateTime,
         )
+    }
 
     private fun openPhotos(): List<OpenPhoto> = photoList.value?.photos.orEmpty()
 
@@ -392,13 +435,32 @@ internal class ScalePhotoViewModel(
             it.copy(stashSource = source)
         }
 
+    fun choosePurpose(id: FoodDiaryEntryId, purpose: PhotoPurpose) =
+        update(id) {
+            it.copy(purpose = purpose)
+        }
+
+    /** Chooses where the food is checked, or where new food goes. */
+    fun chooseStash(id: FoodDiaryEntryId, stashId: StashId) =
+        update(id) {
+            it.copy(stashId = stashId)
+        }
+
+    /** Says how long new food lasts. Null while an answer is missing. */
+    fun setPurchase(id: FoodDiaryEntryId, purchase: Purchase?) =
+        update(id) {
+            // Changing the amount must not forget what the user chose before.
+            val before = it.purchase?.choice ?: ChosenPlan()
+            it.copy(purchase = purchase?.run { copy(choice = choice.or(before)) })
+        }
+
     fun selectMeal(mealId: MealId) = photoList.update { it?.copy(mealId = mealId) }
 
     fun selectDateTime(dateTime: LocalDateTime) = photoList.update {
         it?.copy(dateTime = dateTime)
     }
 
-    /** Logs all the food as eaten. It follows later changes to the food if [isTracked]. */
+    /** Saves every photo as what it means. Logged food follows later changes if [isTracked]. */
     fun save(isTracked: Boolean) {
         val state = uiState.value ?: return
         if (!state.canSave) return
@@ -406,12 +468,12 @@ internal class ScalePhotoViewModel(
         if (isClosed) return
         isClosed = true
 
-        val entries = state.photos.mapNotNull { it.toDiaryEntry(state, isTracked) }
+        val photos = state.confirmedPhotos(isTracked)
         val confirmations = state.photos.mapNotNull { it.toConfirmation() }
         viewModelScope.launch {
             // Leaving the screen must not keep the server from learning what was logged.
             withContext(NonCancellable) {
-                createDiaryEntries(entries, foodDiaryService, stashService)
+                assumedEatingService.savePhotos(photos, now().toInstant(), isTracked)
                 photoUpdates.add(confirmations)
                 close()
             }
@@ -419,21 +481,63 @@ internal class ScalePhotoViewModel(
         }
     }
 
-    private fun ScalePhotoUiState.toDiaryEntry(
-        list: PhotoListUiState,
-        isTracked: Boolean,
-    ): NewDiaryEntry? = foodToSave?.let { food ->
-        NewDiaryEntry(
-            FoodDiaryEntryCommand.Create(
-                id = id,
-                profileIds = setOf(list.profileId),
-                snapshot = if (isTracked) food else food.anonymize(),
-                mealId = list.selectedMeal.id,
-                entryTimestamp = list.dateTime.toInstant(TimeZone.currentSystemDefault()),
-            ),
-            chosenStashSource,
+    /** Compares what is on the scale with the [stashes], as far as the list is filled in. */
+    private fun PhotoListUiState.comparedWith(stashes: EntryStashes): PhotoListUiState {
+        val confirmed = confirmedPhotos(isTracked = true)
+        return copy(
+            photos =
+                photos.map { photo ->
+                    val (purpose, _, stash) = photo.purposeAndStash ?: return@map photo
+                    val food = photo.food
+                    val isCompared =
+                        purpose == PhotoPurpose.Left || purpose == PhotoPurpose.ThrownAway
+                    if (!isCompared || stash == null || food == null) return@map photo
+                    photo.copy(
+                        comparison =
+                            stashes.compare(
+                                stash.id,
+                                food.snapshot.id,
+                                purpose,
+                                confirmed,
+                                TimeZone.currentSystemDefault(),
+                            )
+                    )
+                }
         )
     }
+
+    /** The complete photos that are not saved yet. */
+    private fun PhotoListUiState.confirmedPhotos(isTracked: Boolean): List<ConfirmedPhoto> =
+        photos.filter { it.isComplete && !it.isSaved }.map { it.toConfirmedPhoto(this, isTracked) }
+
+    /** Only for a complete photo. */
+    private fun ScalePhotoUiState.toConfirmedPhoto(
+        list: PhotoListUiState,
+        isTracked: Boolean,
+    ): ConfirmedPhoto {
+        val food = checkNotNull(foodToSave)
+        val (purpose, _, stash) = checkNotNull(purposeAndStash)
+        return when (purpose) {
+            PhotoPurpose.Eaten ->
+                ConfirmedPhoto.Eaten(
+                    NewDiaryEntry(
+                        FoodDiaryEntryCommand.Create(
+                            id = id,
+                            profileIds = setOf(list.profileId),
+                            snapshot = if (isTracked) food else food.anonymize(),
+                            mealId = list.selectedMeal.id,
+                            entryTimestamp = list.dateTime.toInstant(),
+                        ),
+                        chosenStashSource,
+                    )
+                )
+            PhotoPurpose.Left -> ConfirmedPhoto.Left(id, checkNotNull(stash).id, food)
+            PhotoPurpose.ThrownAway -> ConfirmedPhoto.ThrownAway(id, checkNotNull(stash).id, food)
+            PhotoPurpose.New -> ConfirmedPhoto.New(id, stash?.id, checkNotNull(purchase))
+        }
+    }
+
+    private fun LocalDateTime.toInstant() = toInstant(TimeZone.currentSystemDefault())
 
     /** Null for a photo the server has not read, because it does not know that photo. */
     private fun ScalePhotoUiState.toConfirmation(): PhotoUpdate.Confirm? {
@@ -443,7 +547,8 @@ internal class ScalePhotoViewModel(
             photoId = read.recognition.photoId,
             foodId = food.id as? FoodSnapshotId.Tracked ?: return null,
             weight = food.quantity.absoluteQuantity.forceWeight(),
-            diaryEntryId = id,
+            diaryEntryId = id.takeIf { isEaten },
+            purpose = purposeAndStash?.purpose ?: return null,
         )
     }
 

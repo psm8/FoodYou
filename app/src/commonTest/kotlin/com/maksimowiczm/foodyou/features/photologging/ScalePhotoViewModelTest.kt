@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import co.touchlab.kermit.Logger
 import com.maksimowiczm.foodyou.account.application.AccountService
 import com.maksimowiczm.foodyou.account.domain.Profile
+import com.maksimowiczm.foodyou.account.domain.ProfileAddedEvent
 import com.maksimowiczm.foodyou.app.application.AppProfileManager
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
 import com.maksimowiczm.foodyou.common.Err
@@ -41,6 +42,7 @@ import com.maksimowiczm.foodyou.photologging.application.PhotoUpdateService
 import com.maksimowiczm.foodyou.photologging.application.ScalePhotoReader
 import com.maksimowiczm.foodyou.photologging.domain.ListedFood
 import com.maksimowiczm.foodyou.photologging.domain.LooseFoodMatch
+import com.maksimowiczm.foodyou.photologging.domain.PhotoPurpose
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerError
 import com.maksimowiczm.foodyou.photologging.domain.PhotoUpdate
 import com.maksimowiczm.foodyou.photologging.domain.RecognisedFood
@@ -48,7 +50,14 @@ import com.maksimowiczm.foodyou.photologging.domain.Recognition
 import com.maksimowiczm.foodyou.stash.application.StashFoodDiarySynchronizer
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.Batch
+import com.maksimowiczm.foodyou.stash.domain.StashId
+import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import com.maksimowiczm.foodyou.stash.domain.StashSource
+import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
+import io.github.psm8.kcalibi.assumedeating.Purchase
+import io.github.psm8.kcalibi.assumedeating.StashComparison
+import io.github.psm8.kcalibi.assumedeating.UsePeriod
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -118,10 +127,26 @@ class ScalePhotoViewModelTest {
     private var listedFoods = listOf(ham, milk)
     private val server = FakePhotoServer(recognised(ham, 30.0))
     private val eventStore =
-        FakeEventStore("MealPlan" to MealAddedEvent(breakfast), "MealPlan" to MealAddedEvent(lunch))
+        FakeEventStore(
+            "Account" to ProfileAddedEvent(profile),
+            "MealPlan" to MealAddedEvent(breakfast),
+            "MealPlan" to MealAddedEvent(lunch),
+        )
     private val notifier = InMemoryEventNotifier()
     private val stashService = StashService(eventStore, notifier, FakeBatchRepository())
+    private val mealPlanService = MealPlanService(eventStore, notifier)
+    private val accountService = AccountService(eventStore, notifier)
     private val diaryService = FoodDiaryService(eventStore, notifier, NoReferences, NoReferences)
+
+    private val assumedEatingService =
+        AssumedEatingService(
+            eventStore,
+            notifier,
+            stashService,
+            mealPlanService,
+            accountService,
+            diaryService,
+        )
 
     @BeforeTest fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
@@ -377,9 +402,9 @@ class ScalePhotoViewModelTest {
         assertEquals(setOf<MealId?>(breakfast.id), entries.map { it.mealId }.toSet())
         assertEquals(
             listOf<PhotoUpdate>(
-                PhotoUpdate.Confirm(photoId, ham.id, 30.grams, first),
-                PhotoUpdate.Confirm(photoId, milk.id, 200.grams, second),
-                PhotoUpdate.Confirm(photoId, stew.id, 350.grams, third),
+                PhotoUpdate.Confirm(photoId, ham.id, 30.grams, first, PhotoPurpose.Eaten),
+                PhotoUpdate.Confirm(photoId, milk.id, 200.grams, second, PhotoPurpose.Eaten),
+                PhotoUpdate.Confirm(photoId, stew.id, 350.grams, third, PhotoPurpose.Eaten),
             ),
             server.updates,
         )
@@ -401,7 +426,9 @@ class ScalePhotoViewModelTest {
         assertEquals(ScalePhotoUiEvent.Saved, viewModel.uiEvents.first())
         assertEquals(2, loggedEntries().size)
         assertEquals(
-            listOf<PhotoUpdate>(PhotoUpdate.Confirm(photoId, ham.id, 30.grams, read)),
+            listOf<PhotoUpdate>(
+                PhotoUpdate.Confirm(photoId, ham.id, 30.grams, read, PhotoPurpose.Eaten)
+            ),
             updates.waiting.value,
         )
     }
@@ -566,9 +593,13 @@ class ScalePhotoViewModelTest {
     private fun SavedStateHandle.copy() = SavedStateHandle(keys().associateWith { get<String>(it) })
 
     context(scope: TestScope)
-    private fun ScalePhotoViewModel.addNext(answer: Result<Recognition, PhotoServerError>) {
+    private fun ScalePhotoViewModel.addNext(
+        answer: Result<Recognition, PhotoServerError>,
+        purpose: PhotoPurpose? = PhotoPurpose.Eaten,
+    ) {
         server.answer = answer
         addPhoto(byteArrayOf(1, 2, 3))
+        if (purpose != null) choosePurpose(state().photos.last().id, purpose)
         scope.testScheduler.runCurrent()
     }
 
@@ -803,13 +834,202 @@ class ScalePhotoViewModelTest {
         assertFalse(viewModel.photo().isLoadingFood)
     }
 
+    @Test
+    fun leftoverCheck_ham500gAt120g_logs380gAndLeaves120gOnceConfirmed() = runTest {
+        fillStash(ham.weighing(500.0))
+        server.answer = recognised(ham, 120.0)
+        val viewModel = photograph(purpose = null)
+        assertEquals(PhotoPurpose.Left, viewModel.photo().purposeAndStash?.purpose)
+        assertEquals(emptyList(), loggedEntries())
+
+        repeat(2) { viewModel.save(isTracked = true) }
+
+        assertEquals(ScalePhotoUiEvent.Saved, viewModel.uiEvents.first())
+        assertEquals(listOf(grams(380.0)), loggedEntries().map { it.snapshot.quantity })
+        assertEquals(120.0, hamLeft())
+        assertEquals(
+            listOf<PhotoUpdate>(
+                PhotoUpdate.Confirm(photoId, ham.id, 120.grams, null, PhotoPurpose.Left)
+            ),
+            server.updates,
+        )
+    }
+
+    @Test
+    fun leftoverCheck_anotherFoodPicked_meaningFollowsItUntilTheUserChoosesOne() = runTest {
+        val viewModel = takePhoto(purpose = null)
+        val id = viewModel.photo().id
+
+        viewModel.pickFood(id, stew.id)
+        assertEquals(PhotoPurpose.New, viewModel.photo().purposeAndStash?.purpose)
+
+        viewModel.choosePurpose(id, PhotoPurpose.Eaten)
+        viewModel.pickFood(id, ham.id)
+        assertEquals(PhotoPurpose.Eaten, viewModel.photo().purposeAndStash?.purpose)
+    }
+
+    @Test
+    fun leftoverCheck_looseTomatoThatWasLookedUp_isAddedAsNewOnceItIsSaidHowLongItLasts() =
+        runTest {
+            lookUpGate.complete(Unit)
+            server.answer =
+                Ok(
+                    Recognition(
+                        photoId,
+                        RecognisedFood.Loose("tomato"),
+                        120.grams,
+                        isWithoutScale = false,
+                    )
+                )
+            val viewModel = takePhoto(purpose = null)
+            val id = viewModel.photo().id
+            assertEquals(PhotoPurpose.New, viewModel.photo().purposeAndStash?.purpose)
+            assertFalse(viewModel.state().canSave)
+            val aWeek = ChosenPlan(UsePeriod.Days(7))
+
+            viewModel.setPurchase(id, Purchase(rawTomato.weighing(120.0), aWeek, ChosenPlan()))
+            assertTrue(viewModel.state().canSave)
+            // The answer was for less food, so it has to be given again.
+            viewModel.changeAmount(id, "150")
+            assertFalse(viewModel.state().canSave)
+            viewModel.setPurchase(
+                id,
+                Purchase(rawTomato.weighing(150.0), ChosenPlan(), ChosenPlan()),
+            )
+            val _ = viewModel.state()
+            viewModel.save(isTracked = true)
+
+            assertEquals(ScalePhotoUiEvent.Saved, viewModel.uiEvents.first())
+            assertEquals(emptyList(), loggedEntries())
+            val tomato = stashService.observeBatches().first().last()
+            assertEquals(rawTomato.weighing(150.0), tomato.snapshot)
+            assertEquals(
+                aWeek.period,
+                assumedEatingService.observeHabits().first().choiceFor(rawTomato.id).period,
+            )
+            assertEquals(
+                listOf<PhotoUpdate>(
+                    PhotoUpdate.Confirm(photoId, rawTomato.id, 150.grams, null, PhotoPurpose.New)
+                ),
+                server.updates,
+            )
+        }
+
+    @Test
+    fun leftoverCheck_30gOfHamThrownAway_leaves70gAndLogsNothing() = runTest {
+        val viewModel = takePhoto(purpose = null)
+
+        viewModel.choosePurpose(viewModel.photo().id, PhotoPurpose.ThrownAway)
+        val _ = viewModel.state()
+        viewModel.save(isTracked = true)
+
+        assertEquals(70.0, hamLeft())
+        assertEquals(emptyList(), loggedEntries())
+    }
+
+    @Test
+    fun leftoverCheck_leftOfFoodInNoStash_cannotBeSaved() = runTest {
+        val viewModel = takePhoto(purpose = null)
+        val id = viewModel.photo().id
+        viewModel.choosePurpose(id, PhotoPurpose.Left)
+        assertTrue(viewModel.state().canSave)
+
+        viewModel.pickFood(id, stew.id)
+
+        assertFalse(viewModel.state().canSave)
+    }
+
+    @Test
+    fun leftoverCheck_offline_canBeFilledInByHand() = runTest {
+        server.answer = Err(PhotoServerError.NoConnection)
+        val viewModel = takePhoto(purpose = null)
+        val id = viewModel.photo().id
+
+        viewModel.pickFood(id, ham.id)
+        viewModel.changeAmount(id, "60")
+        val _ = viewModel.state()
+        viewModel.save(isTracked = true)
+
+        assertEquals(60.0, hamLeft())
+        assertEquals(emptyList(), server.updates)
+    }
+
+    @Test
+    fun leftoverCheck_appRestored_keepsWhatTheUserChose() = runTest {
+        val viewModel = takePhoto(purpose = null)
+        val work = StashId()
+        stashService.handle(StashListCommand.Create(work, "Work"))
+        val id = viewModel.photo().id
+        viewModel.choosePurpose(id, PhotoPurpose.New)
+        viewModel.chooseStash(id, work)
+        viewModel.setPurchase(id, Purchase(ham.weighing(30.0), ChosenPlan(), ChosenPlan()))
+        val before = viewModel.photo()
+
+        val restored = viewModel(savedState.copy()).photo()
+
+        assertEquals(work, restored.purposeAndStash?.stash?.id)
+        assertEquals(before.purposeAndStash, restored.purposeAndStash)
+        assertEquals(before.foodToSave, restored.foodToSave)
+    }
+
+    @Test
+    fun leftoverCheck_moreLeftThanTheEatenHamLeaves_isPointedOut() = runTest {
+        fillStash(ham.weighing(500.0))
+        server.answer = recognised(ham, 450.0)
+        val viewModel = photograph(purpose = null)
+        assertEquals(false, viewModel.photo().comparison?.isMore)
+
+        viewModel.addNext(recognised(ham, 100.0), PhotoPurpose.Eaten)
+
+        val (left, eaten) = viewModel.state().photos
+        assertEquals(StashComparison(400.grams, isMore = true), left.comparison)
+        assertNull(eaten.comparison)
+    }
+
+    @Test
+    fun leftoverCheck_newStewSaved_theClosingScreenStaysAsItWas() = runTest {
+        server.answer = Err(PhotoServerError.NoConnection)
+        val viewModel = takePhoto(purpose = null)
+        val id = viewModel.photo().id
+        viewModel.pickFood(id, stew.id)
+        viewModel.changeAmount(id, "200")
+        viewModel.setPurchase(id, Purchase(stew.weighing(200.0), ChosenPlan(), ChosenPlan()))
+        val before = viewModel.photo()
+
+        viewModel.save(isTracked = true)
+
+        assertEquals(ScalePhotoUiEvent.Saved, viewModel.uiEvents.first())
+        assertEquals(2, stashService.observeBatches().first().size)
+        assertEquals(before, viewModel.photo())
+    }
+
+    @Test
+    fun leftoverCheck_appKilledAfterAllHamWasThrownAway_theRestoredListCanBeSaved() = runTest {
+        fillStash(ham.weighing(30.0))
+        server.answer = recognised(ham, 30.0)
+        val viewModel = photograph(PhotoPurpose.ThrownAway)
+        val beforeSaving = savedState.copy()
+        viewModel.save(isTracked = true)
+        assertEquals(emptyList(), stashService.observeBatches().first())
+
+        val restored = viewModel(beforeSaving)
+        assertTrue(restored.photo().isSaved)
+        assertTrue(restored.state().canSave)
+        restored.save(isTracked = true)
+
+        assertEquals(ScalePhotoUiEvent.Saved, restored.uiEvents.first())
+        assertEquals(emptyList(), loggedEntries())
+    }
+
     /** A photo taken on Friday at 13:00 with 100 g of ham in the stash since Monday. */
-    private suspend fun TestScope.takePhoto(): ScalePhotoViewModel {
+    private suspend fun TestScope.takePhoto(
+        purpose: PhotoPurpose? = PhotoPurpose.Eaten
+    ): ScalePhotoViewModel {
         fillStash(ham.snapshot)
         listOf(ham, milk, stew, ownProduct, rawTomato, driedTomato).forEach {
             loadable[it.id] = it
         }
-        return photograph()
+        return photograph(purpose)
     }
 
     /** Food in the stash since Monday, which follows the diary. */
@@ -823,9 +1043,11 @@ class ScalePhotoViewModelTest {
         stashService.addFoods(foods.toList(), stashId = null, addedAt = monday.instant())
     }
 
-    private fun TestScope.photograph(): ScalePhotoViewModel {
+    private fun TestScope.photograph(
+        purpose: PhotoPurpose? = PhotoPurpose.Eaten
+    ): ScalePhotoViewModel {
         val viewModel = viewModel(savedState)
-        viewModel.addNext(server.answer)
+        viewModel.addNext(server.answer, purpose)
         return viewModel
     }
 
@@ -861,11 +1083,10 @@ class ScalePhotoViewModelTest {
                     looseFoodSearchError?.let { error -> Err(error) }
                         ?: Ok(looseFoodMatches[it].orEmpty())
                 },
-                foodDiaryService = diaryService,
+                assumedEatingService = assumedEatingService,
                 stashService = stashService,
-                mealPlanService = MealPlanService(eventStore, notifier),
-                appProfileManager =
-                    AppProfileManager(AccountService(eventStore, notifier), ActiveProfile(profile)),
+                mealPlanService = mealPlanService,
+                appProfileManager = AppProfileManager(accountService, ActiveProfile(profile)),
                 savedStateHandle = savedState,
                 now = { fridayAt13 },
             )

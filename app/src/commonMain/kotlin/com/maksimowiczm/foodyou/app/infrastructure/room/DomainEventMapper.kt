@@ -13,6 +13,7 @@ import com.maksimowiczm.foodyou.stash.domain.StashSourceEvent
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductEvent
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeEvent
 import io.github.psm8.kcalibi.assumedeating.EatingHabitsEvent
+import io.github.psm8.kcalibi.assumedeating.ScalePhotoEvent
 import io.github.psm8.kcalibi.assumedeating.SkipEvent
 import io.github.psm8.kcalibi.assumedeating.UsePlanEvent
 import io.github.psm8.kcalibi.dailygoal.DailyGoalEvent
@@ -63,6 +64,7 @@ private val roomEventJson = Json {
             subclassesOfSealed<StashSourceEvent>()
             subclassesOfSealed<UsePlanEvent>()
             subclassesOfSealed<SkipEvent>()
+            subclassesOfSealed<ScalePhotoEvent>()
             subclassesOfSealed<EatingHabitsEvent>()
             subclassesOfSealed<DailyGoalEvent>()
         }

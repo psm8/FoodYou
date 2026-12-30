@@ -358,6 +358,10 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                 entry<ScalePhoto> {
                     ScalePhotoScreen(
                         onBack = { backStack.removeLastIf<ScalePhoto>() },
+                        onCheckByHand = {
+                            backStack.removeLastIf<ScalePhoto>()
+                            backStack.add(LeftoverCheck)
+                        },
                         onCreateRecipe = { backStack.add(CreateRecipe()) },
                         createdRecipeId = createdPhotoRecipeId,
                         onCreatedRecipePicked = { createdPhotoRecipeId = null },

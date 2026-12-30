@@ -11,7 +11,7 @@ A picture of food on a scale, from which the food and its weight are read.
 _Avoid_: Scan, food photo
 
 **Photo purpose**:
-What the weight on a **Scale photo** means: eaten, what's left or thrown away.
+What the weight on a **Scale photo** means: eaten, what's left, thrown away or new food. What's left makes the photo a **Leftover check**.
 _Avoid_: Mode
 
 **Example photo**:
@@ -35,7 +35,7 @@ A weighed amount of a recipe. Logged as whole servings when it is close enough t
 _Avoid_: Portion size, helping
 
 **Listed food**:
-One of up to 50 foods and recipes sent with a **Scale photo**, because the photo most likely shows one of them. Taken from the **Stashes**, then favorites, then the diary.
+One of up to 50 foods and recipes sent with a **Scale photo**, because the photo most likely shows one of them. Taken from the **Stashes**, food with **Assumed portions** first, then favorites, then the diary.
 _Avoid_: Known food, candidate
 
 **Loose food**:
@@ -51,7 +51,7 @@ What the **Photo server** reads from a **Scale photo**: the food and its weight.
 _Avoid_: Scan result, prediction
 
 **Photo list**:
-The **Scale photos** taken together, each with its food and weight. The user confirms them at once, for one meal and day.
+The **Scale photos** taken together, each with its food and weight. The user confirms them at once. What was eaten is logged for one meal and day.
 _Avoid_: Batch, queue
 
 **Photo update**:

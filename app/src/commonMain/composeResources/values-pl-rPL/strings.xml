@@ -312,6 +312,13 @@
         <item quantity="other">Sprawdzono %1$d produktu</item>
     </plurals>
     <string name="question_discard_check">Wyjść bez zapisywania? Wpisane dane zostaną utracone.</string>
+    <string name="neutral_this_was_eaten">Tyle zjedzono</string>
+    <string name="neutral_this_was_thrown_away">Tyle wyrzucono</string>
+    <string name="neutral_stash_should_have">%1$s: powinno być %2$s</string>
+    <string name="error_food_in_no_stash">Według aplikacji nie masz tego jedzenia. Wybierz, co innego oznacza waga, albo dodaj je jako nowe.</string>
+    <string name="warning_more_left_than_expected">To więcej, niż powinno być. Waga może obejmować opakowanie.</string>
+    <string name="action_check_without_photo">Zaktualizuj bez zdjęcia</string>
+    <string name="neutral_photo_saved">To zdjęcie jest już zapisane</string>
     <string name="description_added_to_past_meals">%1$s trafi do dziennika, do posiłków od ostatniego sprawdzenia</string>
     <string name="headline_current_meal">Bieżący posiłek</string>
     <string name="headline_daily_goal">Dzienny cel</string>

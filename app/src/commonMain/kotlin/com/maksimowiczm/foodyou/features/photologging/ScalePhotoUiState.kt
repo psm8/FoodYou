@@ -17,15 +17,20 @@ import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.toQuantityOrNull
 import com.maksimowiczm.foodyou.common.domain.food.totalWeight
 import com.maksimowiczm.foodyou.common.domain.grams
+import com.maksimowiczm.foodyou.features.stash.FoodFromStash
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.photologging.domain.LooseFoodMatch
+import com.maksimowiczm.foodyou.photologging.domain.PhotoPurpose
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerError
 import com.maksimowiczm.foodyou.photologging.domain.RecipePortion
 import com.maksimowiczm.foodyou.photologging.domain.Recognition
 import com.maksimowiczm.foodyou.photologging.domain.ingredientWeight
 import com.maksimowiczm.foodyou.photologging.domain.recipePortion
 import com.maksimowiczm.foodyou.stash.domain.StashSource
+import io.github.psm8.kcalibi.assumedeating.Purchase
+import io.github.psm8.kcalibi.assumedeating.PurposeAndStash
+import io.github.psm8.kcalibi.assumedeating.StashComparison
 import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.Serializable
 
@@ -47,11 +52,20 @@ data class PhotoListUiState(
     val selectedMeal: Meal,
     val dateTime: LocalDateTime,
 ) {
-    val canSave: Boolean = photos.all { it.foodToSave != null }
+    val canSave: Boolean = photos.all { it.isComplete }
+
+    /** The eaten food that saving takes from the stashes before that of the [photo]. */
+    internal fun eatenBefore(photo: ScalePhotoUiState): List<FoodFromStash> =
+        photos
+            .takeWhile { it.id != photo.id }
+            .filter { it.isEaten && !it.isSaved }
+            .mapNotNull { before ->
+                before.measuredFood?.let { FoodFromStash(it, before.chosenStashSource) }
+            }
 }
 
 /**
- * @property id the diary entry the photo becomes.
+ * @property id the diary entry the photo can become.
  * @property photo null until it is stored.
  * @property isFoodUnsure whether another food than the recognised [food] can fit too.
  * @property isLoadingFood whether a loose food is looked up or a picked food is still loading.
@@ -61,6 +75,10 @@ data class PhotoListUiState(
  * @property isServingChosen whether the user chose servings over the weight of a recipe, null when
  *   the user chose neither.
  * @property chosenStashSource null when the user chose none.
+ * @property purposeAndStash null while the food is not known.
+ * @property purchase the food to add as new with how long it lasts, null while that is open.
+ * @property isSaved whether it was saved before the app was closed. Changes come too late then.
+ * @property comparison null when the photo is not compared with a stash.
  */
 @Immutable
 data class ScalePhotoUiState(
@@ -75,7 +93,13 @@ data class ScalePhotoUiState(
     val isAmountInvalid: Boolean,
     val isServingChosen: Boolean?,
     val chosenStashSource: StashSource?,
+    val purposeAndStash: PurposeAndStash?,
+    val purchase: Purchase?,
+    val isSaved: Boolean,
+    val comparison: StashComparison? = null,
 ) {
+    val isEaten: Boolean = purposeAndStash?.purpose == PhotoPurpose.Eaten
+
     /** A scale shows grams, and a millilitre of a liquid counts as a gram. */
     val amountType: QuantityType =
         if (food?.isLiquid == true) QuantityType.Milliliter else QuantityType.Gram
@@ -86,12 +110,14 @@ data class ScalePhotoUiState(
     val portion: RecipePortion? =
         (amountOnScale as? AbsoluteQuantity.Weight)?.let { food?.recipePortionOrNull(it.weight) }
 
-    /** Whether [portion] is logged as servings instead of its weight. */
-    val isServingUsed: Boolean = isServingChosen ?: (portion?.isNearWholeServings == true)
+    /** Whether [portion] is logged as servings instead of its weight. Only food eaten can be. */
+    val isServingUsed: Boolean =
+        isEaten && (isServingChosen ?: (portion?.isNearWholeServings == true))
 
     /** Whether one serving is suggested because a recipe was photographed away from the scale. */
     val isServingWithoutScale: Boolean =
-        reading is PhotoReading.Done &&
+        isEaten &&
+            reading is PhotoReading.Done &&
             reading.recognition.isWithoutScale &&
             amount == null &&
             !isAmountInvalid &&
@@ -105,7 +131,7 @@ data class ScalePhotoUiState(
 
     val otherMatches: List<LooseFoodMatch> = looseFoodMatches.filter { it.id != food?.snapshot?.id }
 
-    private val eatenQuantity: Quantity? =
+    private val quantity: Quantity? =
         when {
             isServingWithoutScale -> ServingQuantity(1.0)
             portion == null -> amountOnScale
@@ -113,15 +139,28 @@ data class ScalePhotoUiState(
             else -> portion.weight.toAbsoluteQuantity()
         }
 
-    /** The food with its amount to log, null while the food or a usable amount is missing. */
-    val measuredFood: MeasuredFoodSnapshot? = eatenQuantity?.let {
+    /** The food with its amount to save, null while the food or a usable amount is missing. */
+    val measuredFood: MeasuredFoodSnapshot? = quantity?.let {
         food?.snapshot?.withQuantityOrNull(it)
     }
 
-    /** What can be logged, null while the food can still change without the user. */
+    /** What can be saved, null while the food can still change without the user. */
     val foodToSave: MeasuredFoodSnapshot? = measuredFood.takeIf {
         reading != PhotoReading.InProgress && !isLoadingFood
     }
+
+    /** Whether nothing is missing for what the photo means, or nothing has to be saved. */
+    val isComplete: Boolean =
+        isSaved ||
+            foodToSave != null &&
+                when (purposeAndStash?.purpose) {
+                    null -> false
+                    PhotoPurpose.Eaten -> true
+                    PhotoPurpose.Left,
+                    PhotoPurpose.ThrownAway -> purposeAndStash.stash != null
+                    // How long it lasts was answered for another amount otherwise.
+                    PhotoPurpose.New -> purchase?.food == foodToSave
+                }
 }
 
 /** Null for a food that is not a recipe, and for a recipe that weighs nothing. */
