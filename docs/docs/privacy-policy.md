@@ -50,6 +50,9 @@ server. You can remove them at any time in the privacy settings of the Applicati
 are sent. Photos sent before stay on the server, so delete them first if you do not want that. Removing
 the server also drops everything still waiting to be sent to it, including deletions.
 
+The Application contacts the server also when you enter its address and key, to check them. Each request
+names the Application and its version, and the server sees the IP address of your device.
+
 ## Third-Party Services
 
 The Application searches the food databases below only if you allow it. You can change this at any
@@ -72,8 +75,10 @@ Each service has its own privacy policy:
   *You have the option to provide your own USDA API key. It is stored encrypted on your device and is
   sent only to this service, with each request.*
 - [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement)</br>
-  *Used only if you open a link to the Project, for example to report a crash. The Application copies
-  the crash report to the clipboard, and it is sent only if you paste it there yourself.*
+  *Used only if you open a link to it, for example to report a crash. The Application copies the crash
+  report to the clipboard, and it is sent only if you paste it there yourself.*
+
+Other links in the Application open websites with their own privacy policies.
 
 ## Opt-Out Rights
 

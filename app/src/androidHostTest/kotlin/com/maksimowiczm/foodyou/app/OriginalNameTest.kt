@@ -14,6 +14,7 @@ class OriginalNameTest {
             """\bFood.You\b|(?<!psm8/|Theme\.)\bFoodYou\b|(?i:food-you|maksimowicz(?!m\.foodyou))|[/=]com\.maksimowiczm"""
         )
 
+    // Not across an empty line: a heading can end in "Food" and the next text start with "You".
     private val wrappedName = Regex("""\bFood[ \t\r]*\n[ \t]*You\b""")
 
     private val credit =
