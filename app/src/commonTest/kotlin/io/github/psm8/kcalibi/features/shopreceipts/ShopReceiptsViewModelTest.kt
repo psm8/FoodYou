@@ -105,7 +105,9 @@ class ShopReceiptsViewModelTest {
         assertNull(state { it.login.isRunning }.login.page)
 
         connectionBreaks.complete(Unit)
-        assertEquals(BiedronkaError.ConnectionLost, state { !it.login.isRunning }.login.error)
+        val login = state { !it.login.isRunning }.login
+        assertEquals(BiedronkaError.ConnectionLost, login.error)
+        assertNull(login.page)
     }
 
     @Test

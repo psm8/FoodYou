@@ -25,15 +25,6 @@ private enum class ReceiptList(val address: String, val details: String) {
 private val ERRORS_OF_ONE_RECEIPT =
     listOf(400, 404, 410, 500).map(BiedronkaError::HttpStatus) + BiedronkaError.NoReceipt
 
-/** The user has to know about these, whichever receipt was asked for. */
-private val ERRORS_OF_LOGIN_OR_CONNECTION =
-    setOf(
-        BiedronkaError.LoginRejected,
-        BiedronkaError.LoginNotSaved,
-        BiedronkaError.NoConnection,
-        BiedronkaError.ConnectionLost,
-    )
-
 /** How many receipts to start with when none is stored yet. */
 private const val FIRST_RECEIPTS = 10
 
@@ -74,7 +65,10 @@ internal class BiedronkaReceiptDownloader(private val connection: BiedronkaConne
                 is Result.Success -> onReceipt(id, answer.data)
                 is Result.Error if answer.error in ERRORS_OF_ONE_RECEIPT ->
                     onMissing(id, answer.error)
-                is Result.Error if answer.error in ERRORS_OF_LOGIN_OR_CONNECTION -> return answer
+                // Other than a shop that does not work, the user has to know this whichever receipt
+                // was asked for.
+                is Result.Error if answer.error.toShopProblem() != ShopProblem.ShopNotWorking ->
+                    return answer
                 is Result.Error -> break
             }
         }

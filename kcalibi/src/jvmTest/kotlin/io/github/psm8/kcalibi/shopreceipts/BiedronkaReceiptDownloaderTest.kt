@@ -1,5 +1,6 @@
 package io.github.psm8.kcalibi.shopreceipts
 
+import androidx.datastore.preferences.core.emptyPreferences
 import com.maksimowiczm.foodyou.common.Result
 import io.github.psm8.kcalibi.fakes.InMemoryPreferences
 import io.ktor.client.request.HttpRequestPipeline
@@ -225,6 +226,18 @@ class BiedronkaReceiptDownloaderTest {
 
         failures["/v8/transactions/1/"] = CONNECTION_LOST
         assertEquals(BiedronkaError.ConnectionLost, downloadNew("2"))
+    }
+
+    @Test
+    fun downloadNew_savedLoginGoneBeforeAMissingOne_saysSo() = runTest {
+        answers["/v8/transactions/?page=1"] = page(pageCount = 1, 3, 2)
+        receipts(3)
+        missing += "1"
+        whenAsked = {
+            if (it.path == "/v8/transactions/3/") preferences.data.value = emptyPreferences()
+        }
+
+        assertEquals(BiedronkaError.NotConnected, downloadNew("2"))
     }
 
     @Test
