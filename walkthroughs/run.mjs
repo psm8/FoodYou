@@ -70,6 +70,8 @@ async function perform(name, scene) {
     })
     if (values.film) {
       await cues.at(-1).held
+      // Time to see what the last step did.
+      await pause(3_000)
       const story = { title: scene.title, cues: cues.map(({ at, text }) => ({ at, text })), end: seconds() }
       await film.stop(join(clips, `${name}.mp4`))
       writeFileSync(join(clips, `${name}.json`), JSON.stringify(story, null, 2))
@@ -90,8 +92,8 @@ async function describeFailure(name, phone, film) {
   try {
     writeFileSync(join(out, `${name}.png`), phone.screenshot())
     writeFileSync(join(out, `${name}.log`), phone.log())
-    await film?.stop()
     console.log(`     on the screen: ${phone.describeScreen()}`)
+    await film?.stop()
   } catch (error) {
     console.log(`     the failure could not be described: ${error.message}`)
   }

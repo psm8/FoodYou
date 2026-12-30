@@ -296,13 +296,20 @@ export class Phone {
 
   /** Films until `stop` is called, which saves the clip. `since` is the time of its first picture. */
   async film() {
-    // Enough for sharp text.
-    const recorder = spawn('adb', ['-s', SERIAL, 'shell', 'screenrecord', '--bit-rate', '6000000', FILM])
+    // The emulator is too slow to film every pixel, and the clips are not larger than this.
+    const size = ['--size', '720x1600', '--bit-rate', '4000000']
+    const recorder = spawn('adb', ['-s', SERIAL, 'shell', 'screenrecord', ...size, FILM])
     const ended = new Promise((resolve) => recorder.on('close', resolve))
     await pause(500)
     const since = Date.now()
     await pause(1_000)
     const stop = async (file) => {
+      if (file) {
+        // The recorder is behind and drops what it has not written. A film also ends with the last change on the
+        // screen, so this change shows that it has everything before.
+        await this.press('Home')
+        await pause(8_000)
+      }
       shell('pkill -INT screenrecord')
       await ended
       if (file) adb('pull', FILM, file)

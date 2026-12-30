@@ -22,9 +22,11 @@ for (const name of readdirSync(clips).filter((file) => file.endsWith('.json')).m
   mkdirSync(work)
   copyFileSync('C:/Windows/Fonts/segoeui.ttf', join(work, 'font.ttf'))
   const { title, cues, end } = JSON.parse(readFileSync(join(clips, `${name}.json`)))
+  const film = join(clips, `${name}.mp4`)
+  if (secondsOf(film) < end) throw new Error(`${name}: the film ends before the scene`)
   speak(cues)
   // The recording has a frame only when the screen changed. A steady one can be cut anywhere.
-  ffmpeg('-i', join(clips, `${name}.mp4`), '-vf', `fps=30,tpad=stop_mode=clone:stop_duration=${end}`, '-t', end, 'steady.mp4')
+  ffmpeg('-i', film, '-vf', 'fps=30', '-t', end, 'steady.mp4')
   cues.forEach((cue, index) => captioned(index, cue, cues[index + 1]?.at ?? end))
   writeFileSync(join(work, 'parts.txt'), cues.map((_, index) => `file ${index}.mp4`).join('\n'))
   const file = join(voiced, `${name}.mp4`)
