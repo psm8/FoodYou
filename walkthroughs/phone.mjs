@@ -124,6 +124,8 @@ export class Phone {
   async scrollTo(what) {
     for (let swipes = 0; !(await this.isVisible(what)); swipes++) {
       if (swipes === 8) throw new Error(`not found after scrolling: ${name(what)}`)
+      // After the content changed, the driver sees the old one until the page moves. At its end only back works.
+      if (swipes > 0) await this.device.input.swipe({ x: 540, y: 1300 }, [{ x: 540, y: 1500 }], 25)
       await this.device.input.swipe({ x: 540, y: 1700 }, [{ x: 540, y: 900 }], 25)
     }
   }

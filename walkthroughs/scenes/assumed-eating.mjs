@@ -1,5 +1,4 @@
 // Food in the stash counts as eaten by itself. The day of every scene starts on Monday, 1 March 2027.
-import { writeFileSync } from 'node:fs'
 import { icon } from '../phone.mjs'
 import { addAgain, backToHome, buy, createFood, fillStash, firstStart, openSettings, openStashes } from '../steps.mjs'
 
@@ -180,9 +179,6 @@ export const aWeekLater = {
     await phone.scrollTo(/^9\n/)
     await phone.scrollDaysTo(/^1\n/)
     await phone.tap(/^1\n/)
-    writeFileSync('walkthroughs/out/salad-1.png', phone.screenshot())
-    await new Promise((r) => setTimeout(r, 5000))
-    writeFileSync('walkthroughs/out/salad-2.png', phone.screenshot())
     await phone.scrollTo('Salad')
     await phone.see('300 g')
     await phone.gone(ASSUMED)

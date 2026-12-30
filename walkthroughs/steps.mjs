@@ -56,6 +56,8 @@ export async function createFood(phone, { name, kcal }) {
 export async function addAgain(phone, name) {
   await phone.tap(icon('Add food'))
   await phone.tap('Your food')
+  // A tap while the screen still opens is lost.
+  if (!(await phone.isVisible(name))) await phone.tap('Your food')
   await phone.tap(name)
   await phone.see('Cancel')
 }
