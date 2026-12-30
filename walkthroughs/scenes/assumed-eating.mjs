@@ -1,6 +1,6 @@
 // Food in the stash counts as eaten by itself. The day of every scene starts on Monday, 1 March 2027.
 import { icon } from '../phone.mjs'
-import { addAgain, backToHome, buy, createFood, fillStash, firstStart, openSettings, openStashes } from '../steps.mjs'
+import { addAgain, backToHome, buy, createFood, fillStash, firstStart, openSettings, openStashes, seeInCurrentMeal } from '../steps.mjs'
 
 const ASSUMED = 'Assumed eaten'
 const NOT_EATEN = icon('Mark as not eaten')
@@ -23,8 +23,7 @@ export const boughtFoodCounts = {
     await backToHome(phone)
     await say('Home counts it in the current meal, dinner. You logged nothing.')
     await phone.see('including 300 kcal assumed eaten')
-    await phone.seeBelow('Salad', 'Dinner')
-    await phone.see('300 g')
+    await seeInCurrentMeal(phone, 'Dinner', 'Salad')
   },
 }
 
@@ -41,8 +40,7 @@ export const foodLastsAWeek = {
     await buy(phone, { grams: 700, lasts: 'A week', meals: ['Dinner'] })
     await backToHome(phone)
     await say('Tonight counts one of seven dinners: one hundred grams.')
-    await phone.seeBelow('Meat', 'Dinner')
-    await phone.see('100 g')
+    await seeInCurrentMeal(phone, 'Dinner', 'Meat', '100 g')
     await say('The dinner on Sunday, the last of the seven, counts the same.')
     await phone.comeBackAt('2027-03-07T17:00')
     await phone.see('100 g')
@@ -169,7 +167,7 @@ export const aWeekLater = {
   perform: async ({ phone, say }) => {
     await say('On the first of March a salad counts as eaten for lunch.')
     await phone.see(ASSUMED)
-    await phone.seeBelow('Salad', 'Lunch')
+    await seeInCurrentMeal(phone, 'Lunch', 'Salad')
     await say('Seven days pass, and you open the app on the ninth. The salad is no longer in the stash.')
     await phone.comeBackAt('2027-03-09T12:00')
     await openStashes(phone)

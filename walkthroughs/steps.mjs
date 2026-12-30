@@ -33,6 +33,15 @@ export async function backToHome(phone) {
   await phone.see(icon('Scan barcode'))
 }
 
+/** Checks that the current meal on Home has this food. The card of the stashes, right below it, lists it too. */
+export async function seeInCurrentMeal(phone, meal, ...foods) {
+  await phone.seeBelow(meal, 'Current meal')
+  for (const food of foods) {
+    await phone.seeBelow(food, meal)
+    await phone.seeBelow('Stashes', food)
+  }
+}
+
 export async function setGoal(phone, goal) {
   await phone.tap('Set a daily goal')
   await phone.setAmount(goal)

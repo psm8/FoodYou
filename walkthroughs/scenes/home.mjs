@@ -1,5 +1,5 @@
 // The daily goal and the cards on Home.
-import { backToHome, fillStash, firstStart, openSettings, setGoal } from '../steps.mjs'
+import { backToHome, fillStash, firstStart, openSettings, seeInCurrentMeal, setGoal } from '../steps.mjs'
 
 export const dailyGoal = {
   title: 'Set a daily goal',
@@ -49,16 +49,13 @@ export const nothingEatenForLunch = {
   },
   perform: async ({ phone, say }) => {
     await say('The current meal is lunch, with two foods the app assumes you eat.')
-    await phone.seeBelow('Soup', 'Current meal')
-    await phone.seeBelow('Bread', 'Current meal')
+    await seeInCurrentMeal(phone, 'Lunch', 'Soup', 'Bread')
     await say('You skipped lunch? One tap says that you ate none of it.')
     await phone.tap('Mark all assumed food as not eaten')
     await phone.see('Not eaten. Moved to later meals.')
     await say('At dinner both are back.')
     await phone.comeBackAt('2027-03-01T17:00')
-    await phone.seeBelow('Dinner', 'Current meal')
-    await phone.seeBelow('Soup', 'Dinner')
-    await phone.seeBelow('Bread', 'Dinner')
+    await seeInCurrentMeal(phone, 'Dinner', 'Soup', 'Bread')
   },
 }
 
