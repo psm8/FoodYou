@@ -1,6 +1,6 @@
 // Food in the stash counts as eaten by itself. The day of every scene starts on Monday, 1 March 2027.
 import { icon } from '../phone.mjs'
-import { addAgain, backToHome, buy, createFood, fillStash, firstStart, openSettings, openStashes, seeInCurrentMeal } from '../steps.mjs'
+import { addAgain, backToHome, buy, createFood, fillStash, firstStart, openSetting, openStashes, seeInCurrentMeal } from '../steps.mjs'
 
 const ASSUMED = 'Assumed eaten'
 const NOT_EATEN = icon('Mark as not eaten')
@@ -97,8 +97,7 @@ export const snacksInOnePlace = {
   prepare: firstStart,
   perform: async ({ phone, say }) => {
     await say('Food you have not tied to a meal goes by the time of day. In the personalization you can choose Snacks instead.')
-    await openSettings(phone)
-    await phone.tap('Personalization')
+    await openSetting(phone, 'Personalization')
     await phone.scrollTo('Food for any meal')
     await phone.tap('Food for any meal')
     await phone.tap('Snacks')

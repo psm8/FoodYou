@@ -1,5 +1,5 @@
 // What several scenes do in the same way, through the screens of the app.
-import { icon } from './phone.mjs'
+import { icon, pause } from './phone.mjs'
 import { PHOTO_SERVER } from './photo-server.mjs'
 
 /** The first start, up to Home. The food databases stay off, so nothing real is asked. */
@@ -19,9 +19,17 @@ export async function openSettings(phone) {
   await phone.see('Personalization')
 }
 
-export async function openStashes(phone) {
+/** Opens one screen of the settings, from Home. */
+export async function openSetting(phone, screen) {
   await openSettings(phone)
-  await phone.tap('Stashes')
+  await phone.tap(screen)
+  // A tap while the settings still open is lost.
+  await pause(1_000)
+  if (await phone.isVisible('Switch profile', 500)) await phone.tap(screen)
+}
+
+export async function openStashes(phone) {
+  await openSetting(phone, 'Stashes')
   await phone.see(icon('Add food'))
 }
 
@@ -104,9 +112,8 @@ export async function fillStash(phone, ...foods) {
 }
 
 export async function setUpPhotoServer(phone) {
-  await phone.readyForPhotos(PHOTO_SERVER.address)
-  await openSettings(phone)
-  await phone.tap('Privacy')
+  await phone.reaches(PHOTO_SERVER.address)
+  await openSetting(phone, 'Privacy')
   await phone.scrollTo('Set up')
   await phone.tap('Set up')
   await phone.type('Server address', PHOTO_SERVER.address)
@@ -114,13 +121,22 @@ export async function setUpPhotoServer(phone) {
   await phone.tap('Save')
   await phone.see('Delete all photos')
   await backToHome(phone)
+  await openCamera(phone)
+  await phone.cameraClockStarted()
+  await phone.back()
+  await phone.see(icon('Scan barcode'))
+}
+
+/** From Home. */
+async function openCamera(phone) {
+  await phone.tap(icon('Photograph food on a scale'))
+  await phone.see('Update without a photo')
+  await phone.seePicture()
 }
 
 /** Takes a photo of the ham on the scale, from Home, and waits until it is read. */
 export async function photographHam(phone) {
-  await phone.tap(icon('Photograph food on a scale'))
-  await phone.see('Update without a photo')
-  await phone.seePicture()
+  await openCamera(phone)
   await phone.tap(icon('Photograph food on a scale'))
   // The camera of the emulator is slow.
   await phone.see('Ham', 60_000)
