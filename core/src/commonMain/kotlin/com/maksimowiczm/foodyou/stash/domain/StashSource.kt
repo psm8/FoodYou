@@ -3,23 +3,24 @@
 package com.maksimowiczm.foodyou.stash.domain
 
 import com.maksimowiczm.foodyou.common.Decider
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** Where the user wants a diary entry to take its food from. */
 @Serializable
 sealed interface StashSource {
-    @Serializable data class FromStash(val stashId: StashId) : StashSource
+    @Serializable @SerialName("from-stash") data class FromStash(val stashId: StashId) : StashSource
 
     /** Follows the batch, also when it moves to another stash. */
-    @Serializable data class FromBatch(val batchId: BatchId) : StashSource
+    @Serializable @SerialName("from-batch") data class FromBatch(val batchId: BatchId) : StashSource
 
     /**
      * Every food from the stash where the entry used it up, or else from the first stash that has
      * it. An entry without a choice does the same, so this is stored only to go back to it.
      */
-    @Serializable data object Automatic : StashSource
+    @Serializable @SerialName("automatic") data object Automatic : StashSource
 
-    @Serializable data object NotFromStash : StashSource
+    @Serializable @SerialName("not-from-stash") data object NotFromStash : StashSource
 }
 
 /**
