@@ -33,9 +33,13 @@ async function start(time, language) {
   shell(`cmd locale set-app-locales ${APP} --locales ${language}; settings put system show_touches 1`)
   setClock(time)
   open()
+  return connect()
+}
+
+async function connect() {
   const device = (await within(20_000, 'finding the phone', android.devices())).find((it) => it.serial() === SERIAL)
   device.setDefaultTimeout(20_000)
-  await within(75_000, 'starting the driver', device.wait({ text: 'Kcalibi' }, { timeout: 70_000 }))
+  await within(75_000, 'starting the driver', device.wait({ pkg: APP }, { timeout: 70_000 }))
   return device
 }
 
@@ -85,11 +89,16 @@ export class Phone {
   }
 
   /** A button that moves in the moment it is tapped was not tapped yet, so it is looked for again. */
-  tap = (what) =>
-    this.device.tap(find(what)).catch((error) => {
-      if (!error.message.includes('StaleObjectException')) throw error
-      return this.device.tap(find(what))
-    })
+  async tap(what) {
+    for (let tries = 1; ; tries++) {
+      try {
+        return await this.device.tap(find(what))
+      } catch (error) {
+        if (tries === 5 || !error.message.includes('StaleObjectException')) throw error
+        await pause(300)
+      }
+    }
+  }
 
   back = () => this.device.input.press('Back')
 
@@ -124,10 +133,16 @@ export class Phone {
   async scrollTo(what) {
     for (let swipes = 0; !(await this.isVisible(what)); swipes++) {
       if (swipes === 8) throw new Error(`not found after scrolling: ${name(what)}`)
-      // After the content changed, the driver sees the old one until the page moves. At its end only back works.
-      if (swipes > 0) await this.device.input.swipe({ x: 540, y: 1300 }, [{ x: 540, y: 1500 }], 25)
+      // After the shown day changed, a driver that was there before can miss the new food.
+      if (swipes === 2) await this.#reconnect()
       await this.device.input.swipe({ x: 540, y: 1700 }, [{ x: 540, y: 900 }], 25)
     }
+  }
+
+  async #reconnect() {
+    await this.close()
+    stopDriver()
+    this.device = await connect()
   }
 
   /** Checks that one text is further down the screen than another. */
@@ -178,13 +193,17 @@ export class Phone {
 
   clearLog = () => shell('logcat -c')
 
-  /** Checks that the last tap opened a web page of this host. Android hides the path. */
-  async opened(host) {
+  /** Checks that the last tap opened this address. The log has only its host, the list of open pages all of it. */
+  async opened(address) {
+    const { origin } = new URL(address)
+    let pages = []
     for (let tries = 0; tries < 20; tries++) {
-      if (shell('logcat -d -s ActivityTaskManager:I').includes(`act=android.intent.action.VIEW dat=https://${host}/`)) return
+      const isNew = shell('logcat -d -s ActivityTaskManager:I').includes(`act=android.intent.action.VIEW dat=${origin}/`)
+      pages = shell('dumpsys activity activities; dumpsys activity recents; dumpsys activity starter').match(/dat=https:\S+/g) ?? []
+      if (isNew && pages.includes(`dat=${address}`)) return
       await pause(500)
     }
-    throw new Error(`no page of ${host} was opened`)
+    throw new Error(`${address} was not opened, but ${[...new Set(pages)].join(', ') || 'nothing'}`)
   }
 
   log = () => adb('logcat', '-d', '-t', '4000')
