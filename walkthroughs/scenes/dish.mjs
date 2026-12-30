@@ -24,7 +24,7 @@ export const dishFromTheStash = {
   at: '2027-03-01T17:00',
   prepare: async (phone) => {
     await firstStart(phone)
-    await fillStash(phone, { name: 'Pasta', kcal: 350, grams: 1200, lasts: 'A week' })
+    await fillStash(phone, { name: 'Pasta', kcal: 350, grams: 1200, lasts: 'A week', meals: ['Dinner'] })
     await createRecipe(phone, 'Pasta bake', 'Pasta', 500)
     await phone.comeBackAt('2027-03-01T17:30')
     await openStashes(phone)

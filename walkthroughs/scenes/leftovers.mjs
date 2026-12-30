@@ -41,6 +41,7 @@ export const leftoversMoveOn = {
     await phone.scrollTo('300 g')
     // The day before has no pancakes, so the next ones are not those of Tuesday.
     await phone.tap(/^28\n/)
+    await phone.lookAgain()
     await phone.gone('300 g')
     await phone.tap(/^1\n/)
     await phone.see('300 g')

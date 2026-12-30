@@ -73,6 +73,8 @@ const find = (what) => {
   return typeof what === 'string' ? { text: what } : what
 }
 
+const isTimeout = (error) => /Timeout|Timed out/.test(error.message)
+
 const name = (what) => String(what.desc ?? what)
 
 const EDITED = { clazz: 'android.widget.EditText', focused: true }
@@ -82,7 +84,18 @@ export class Phone {
     this.device = device
   }
 
-  see = (what, timeout = 20_000) => this.device.wait(find(what), { timeout })
+  /** After a change of the screen the driver can miss what is there, so a new one looks as well. */
+  async see(what, timeout = 20_000) {
+    try {
+      return await this.#wait(what, timeout / 2)
+    } catch (error) {
+      if (!isTimeout(error)) throw error
+    }
+    await this.lookAgain()
+    return this.#wait(what, timeout / 2)
+  }
+
+  #wait = (what, timeout) => this.device.wait(find(what), { timeout })
 
   /** The driver cannot wait for something to go away. */
   async gone(what) {
@@ -94,11 +107,13 @@ export class Phone {
 
   /** A button that moves in the moment it is tapped was not tapped yet, so it is looked for again. */
   async tap(what) {
+    await this.see(what)
     for (let tries = 1; ; tries++) {
       try {
         return await this.device.tap(find(what))
       } catch (error) {
         if (tries === 5 || !error.message.includes('StaleObjectException')) throw error
+        if (tries === 3) await this.lookAgain()
         await pause(300)
       }
     }
@@ -110,17 +125,18 @@ export class Phone {
 
   tapAt = (x, y) => this.device.input.tap({ x, y })
 
-  /** Types into the field with this label. */
+  /** Types into the field with this label. A tap while the screen still scrolls is lost. */
   async type(label, text) {
     await this.tap(label)
-    await this.device.wait(EDITED)
+    if (!(await this.isVisible(EDITED))) await this.tap(label)
+    await this.see(EDITED)
     this.#typeText(text)
   }
 
   /** Replaces the amount in the open dialog, which has one field. */
   async setAmount(amount) {
     await this.tap({ clazz: 'android.widget.EditText' })
-    await this.device.wait(EDITED)
+    await this.see(EDITED)
     shell('input keycombination 113 29') // Ctrl+A
     this.#typeText(amount)
   }
@@ -129,10 +145,10 @@ export class Phone {
 
   /** Home has so much on it that the driver can need seconds to read it. */
   async isVisible(what, timeout = 4_000) {
-    return this.see(what, timeout).then(
+    return this.#wait(what, timeout).then(
       () => true,
       (error) => {
-        if (/Timeout|Timed out/.test(error.message)) return false
+        if (isTimeout(error)) return false
         throw error
       },
     )
@@ -141,13 +157,13 @@ export class Phone {
   async scrollTo(what) {
     for (let swipes = 0; !(await this.isVisible(what)); swipes++) {
       if (swipes === 8) throw new Error(`not found after scrolling: ${name(what)}`)
-      // After the shown day changed, a driver that was there before can miss the new food.
-      if (swipes === 2) await this.#reconnect()
+      if (swipes === 2) await this.lookAgain()
       await this.device.input.swipe({ x: 540, y: 1700 }, [{ x: 540, y: 900 }], 25)
     }
   }
 
-  async #reconnect() {
+  /** Looks at the screen with a new driver. */
+  async lookAgain() {
     await this.close()
     stopDriver()
     this.device = await connect()
