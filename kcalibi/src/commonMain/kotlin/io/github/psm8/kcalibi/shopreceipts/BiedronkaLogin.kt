@@ -44,5 +44,6 @@ internal fun pkceChallenge(verifier: String): String =
 /** Null when the shop did not let the user in. */
 internal fun loginCodeOrNull(redirect: String): String? {
     val url = parseUrl(redirect) ?: return null
+    // Both ported clients look in the fragment too.
     return url.parameters["code"] ?: parseQueryString(url.encodedFragment)["code"]
 }

@@ -22,6 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.maksimowiczm.foodyou.shared.ui.component.ArrowBackIconButton
 import com.maksimowiczm.foodyou.shared.ui.extension.add
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalDateFormatter
@@ -59,6 +62,10 @@ fun BiedronkaTestScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         },
     ) { contentPadding ->
         if (login != null) {
+            NavigationBackHandler(
+                state = rememberNavigationEventState(NavigationEventInfo.None),
+                onBackCompleted = viewModel::closeLogin,
+            )
             BiedronkaLoginPage(
                 login = login,
                 onRedirect = viewModel::finishLogin,
@@ -117,7 +124,7 @@ private fun Connection(
                 Text(stringResource(Res.string.action_refresh_login))
             }
             Button(onClick = viewModel::download, enabled = state.isIdle) {
-                Text(stringResource(Res.string.action_download_receipts))
+                Text(stringResource(Res.string.action_download_receipts, RECEIPTS_TO_TEST))
             }
         }
     }
@@ -147,6 +154,11 @@ private fun Count(state: BiedronkaTestUiState, onLookUp: () -> Unit) {
         if (state.unreadable > 0)
             Text(
                 stringResource(Res.string.error_receipts_unreadable, state.unreadable),
+                color = MaterialTheme.colorScheme.error,
+            )
+        if (state.notSent > 0)
+            Text(
+                stringResource(Res.string.error_receipts_not_sent, state.notSent),
                 color = MaterialTheme.colorScheme.error,
             )
         Text(stringResource(Res.string.neutral_food_lines, count.foodLines))

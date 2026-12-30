@@ -14,14 +14,14 @@ class BiedronkaTestUiStateTest {
 
     @Test
     fun withDownloaded_errorBeforeTheFirstReceipt_keepsThoseShown() {
-        val failed = DownloadedReceipts(emptyList(), 0, BiedronkaError.NoConnection)
+        val failed = DownloadedReceipts(emptyList(), 0, 0, BiedronkaError.NoConnection)
 
         assertEquals(shown, shown.withDownloaded(failed))
     }
 
     @Test
     fun withDownloaded_errorAfterSomeReceipts_showsThemAsIncomplete() {
-        val partial = DownloadedReceipts(listOf(receipt), 0, BiedronkaError.NoConnection)
+        val partial = DownloadedReceipts(listOf(receipt), 0, 0, BiedronkaError.NoConnection)
 
         val state = shown.withDownloaded(partial)
 

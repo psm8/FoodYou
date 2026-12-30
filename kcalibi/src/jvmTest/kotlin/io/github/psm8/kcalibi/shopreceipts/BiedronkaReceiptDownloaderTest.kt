@@ -12,8 +12,10 @@ import kotlinx.coroutines.test.runTest
 class BiedronkaReceiptDownloaderTest {
     private val answers = mutableMapOf<String, String>()
     private val client = biedronkaHttpClient()
+    private var blockedPath: String? = null
     private val shop = FakeBiedronka { request ->
-        answers[request.path]?.let { Answer(200, it) } ?: Answer(404)
+        if (request.path == blockedPath) Answer(403)
+        else answers[request.path]?.let { Answer(200, it) } ?: Answer(404)
     }
 
     @AfterTest
@@ -60,7 +62,12 @@ class BiedronkaReceiptDownloaderTest {
         answers["/v8/transactions/?page=1"] = """{"receipts": [], "page_count": 1}"""
 
         assertEquals(
-            DownloadedReceipts(emptyList(), unreadable = 0, error = BiedronkaError.UnknownAnswer),
+            DownloadedReceipts(
+                emptyList(),
+                unreadable = 0,
+                notSent = 0,
+                error = BiedronkaError.UnknownAnswer,
+            ),
             downloader().downloadNewest(10),
         )
     }
@@ -79,14 +86,27 @@ class BiedronkaReceiptDownloaderTest {
     }
 
     @Test
-    fun downloadNewest_receiptFails_stopsAndKeepsThoseBeforeIt() = runTest {
+    fun downloadNewest_receiptNotSent_isCountedAndNotReplacedByAnOlderOne() = runTest {
+        answers["/v8/transactions/?page=1"] = page(pageCount = 1, 1, 2, 3, 4)
+        receipts(1, 3, 4)
+
+        val downloaded = downloader().downloadNewest(3)
+
+        assertEquals(listOf("1", "3"), downloaded.dates)
+        assertEquals(1, downloaded.notSent)
+        assertEquals(null, downloaded.error)
+    }
+
+    @Test
+    fun downloadNewest_blockedAtAReceipt_stopsAndKeepsThoseBeforeIt() = runTest {
         answers["/v8/transactions/?page=1"] = page(pageCount = 1, 1, 2, 3)
         receipts(1, 3)
+        blockedPath = "/v8/transactions/2/"
 
         val downloaded = downloader().downloadNewest(3)
 
         assertEquals(listOf("1"), downloaded.dates)
-        assertEquals(BiedronkaError.HttpStatus(404), downloaded.error)
+        assertEquals(BiedronkaError.BlockedByBotProtection, downloaded.error)
         assertEquals("/v8/transactions/2/", shop.requests.last().path)
     }
 

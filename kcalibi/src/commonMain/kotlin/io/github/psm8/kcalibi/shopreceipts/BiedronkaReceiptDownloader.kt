@@ -4,7 +4,6 @@ import com.maksimowiczm.foodyou.common.Result
 import io.ktor.http.encodeURLPathPart
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 
 private const val FRESH_RECEIPTS = "v8/transactions/"
@@ -14,26 +13,36 @@ private const val ARCHIVED_RECEIPTS = "v7/transactions/archived/"
 
 /**
  * @property unreadable how many receipts came in a form the app does not know.
- * @property error why receipts are missing, or null when all of them came.
+ * @property notSent how many listed receipts the shop answered with an HTTP error.
+ * @property error why receipts are missing, or null when nothing ended the download early.
  */
 data class DownloadedReceipts(
     val receipts: List<Receipt>,
     val unreadable: Int,
+    val notSent: Int,
     val error: BiedronkaError?,
 )
 
 class BiedronkaReceiptDownloader(private val connection: BiedronkaConnectionService) {
-    /** Stops at the first receipt that cannot be downloaded and returns those before it. */
+    /**
+     * Goes on after a receipt the shop does not send, because asking again may never help. Stops at
+     * any other error and returns the receipts before it.
+     */
     suspend fun downloadNewest(count: Int): DownloadedReceipts {
         val ids = linkedSetOf<String>()
         var error = addIds(ids, FRESH_RECEIPTS, count) ?: addIds(ids, ARCHIVED_RECEIPTS, count)
 
         val receipts = mutableListOf<Receipt>()
         var unreadable = 0
+        var notSent = 0
         for (id in ids.take(count)) {
             val answer = connection.get("$FRESH_RECEIPTS${id.encodeURLPathPart()}/")
             when (answer) {
                 is Result.Error -> {
+                    if (answer.error is BiedronkaError.HttpStatus) {
+                        notSent++
+                        continue
+                    }
                     error = error ?: answer.error
                     break
                 }
@@ -43,7 +52,7 @@ class BiedronkaReceiptDownloader(private val connection: BiedronkaConnectionServ
                 }
             }
         }
-        return DownloadedReceipts(receipts, unreadable, error)
+        return DownloadedReceipts(receipts, unreadable, notSent, error)
     }
 
     /** Adds the ids in [list] until there are [count]. Returns the error that ended it early. */
@@ -83,9 +92,4 @@ private class PageNetwork(
     @SerialName("page_count") val pageCount: Int,
 )
 
-@Serializable
-private class ReceiptIdNetwork(val id: JsonPrimitive) {
-    init {
-        require(id !is JsonNull) { "No id" }
-    }
-}
+@Serializable private class ReceiptIdNetwork(val id: JsonPrimitive)

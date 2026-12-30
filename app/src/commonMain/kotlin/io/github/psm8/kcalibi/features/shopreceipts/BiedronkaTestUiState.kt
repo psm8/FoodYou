@@ -20,6 +20,7 @@ internal data class LinePosition(val receipt: Int, val line: Int)
  * @property isDownloaded also true when the shop had no receipts.
  * @property isIncomplete whether an error ended the download of [receipts] early.
  * @property unreadable how many downloaded receipts the app could not read.
+ * @property notSent how many receipts the shop did not send.
  * @property lookupsLeft null when no barcodes are being looked up.
  */
 @Immutable
@@ -31,6 +32,7 @@ internal data class BiedronkaTestUiState(
     val receipts: List<Receipt> = emptyList(),
     val isIncomplete: Boolean = false,
     val unreadable: Int = 0,
+    val notSent: Int = 0,
     val notFood: Set<LinePosition> = emptySet(),
     val results: Map<Barcode, BarcodeResult> = emptyMap(),
     val lookupsLeft: Int? = null,
@@ -56,6 +58,7 @@ internal data class BiedronkaTestUiState(
             receipts = downloaded.receipts,
             isIncomplete = downloaded.error != null,
             unreadable = downloaded.unreadable,
+            notSent = downloaded.notSent,
             notFood = emptySet(),
         )
     }
