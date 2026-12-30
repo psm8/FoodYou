@@ -45,6 +45,7 @@ class HttpPhotoServerTest {
     private var status = 200
     private var answer = ""
     private var location: String? = null
+    private var breaksOffWithoutAnswer = false
 
     /** Stands in for the photo server on this computer. */
     private var fakeServer = startServer(port = 0)
@@ -62,6 +63,10 @@ class HttpPhotoServerTest {
                         contentType = exchange.requestHeaders.getFirst("Content-Type"),
                         body = exchange.requestBody.readBytes().decodeToString(),
                     )
+                if (breaksOffWithoutAnswer) {
+                    exchange.close()
+                    return@createContext
+                }
                 location?.let { exchange.responseHeaders.add("Location", it) }
                 val bytes = answer.encodeToByteArray()
                 exchange.sendResponseHeaders(
@@ -303,6 +308,17 @@ class HttpPhotoServerTest {
 
         assertEquals(Err(PhotoServerError.DailyLimitReached), recognise())
         assertContains(requests.last().body, "a photo")
+    }
+
+    /** Each photo the server reads counts for the daily limit and is sent to the AI provider. */
+    @Test
+    fun recognise_connectionBreaksOffAfterThePhoto_doesNotSendItAgain() = runTest {
+        status = 204
+        assertEquals(Ok(), checkKey("secret"))
+        breaksOffWithoutAnswer = true
+
+        assertEquals(Err(PhotoServerError.NoConnection), recognise())
+        assertEquals(listOf("/key", "/recognitions"), requests.map { it.path })
     }
 
     @Test

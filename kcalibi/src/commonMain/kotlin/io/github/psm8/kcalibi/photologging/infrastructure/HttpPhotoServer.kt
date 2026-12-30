@@ -24,6 +24,7 @@ import io.ktor.client.request.delete
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.put
@@ -33,14 +34,10 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.http.userAgent
-import io.ktor.utils.io.toByteArray
-import io.ktor.utils.io.writer
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.coroutineScope
 import kotlinx.io.IOException
 import kotlinx.serialization.json.Json
 
@@ -150,22 +147,12 @@ internal class HttpPhotoServer(
     private fun HttpRequestBuilder.authorize(credentials: PhotoServerCredentials.Decrypted) {
         userAgent(networkConfig.userAgent)
         bearerAuth(credentials.key)
+        // The server can close an idle connection just before the next photo, which then fails.
+        // Sending it again would count twice for the daily limit, so no connection is reused.
+        header(HttpHeaders.Connection, "close")
     }
 
-    /**
-     * As bytes and not as a stream: when the server has closed the connection of the last request,
-     * the client opens a new one, but it cannot send a stream again.
-     */
-    private suspend fun requestBody(
-        photo: ByteArray,
-        foods: List<ListedFoodNetwork>,
-    ): ByteArrayContent = coroutineScope {
-        val form = form(photo, foods)
-        val bytes = writer { form.writeTo(channel) }.channel.toByteArray()
-        ByteArrayContent(bytes, form.contentType)
-    }
-
-    private fun form(photo: ByteArray, foods: List<ListedFoodNetwork>) =
+    private fun requestBody(photo: ByteArray, foods: List<ListedFoodNetwork>) =
         MultiPartFormDataContent(
             formData {
                 append(
