@@ -68,6 +68,22 @@ G = {
   ('photoOfNewFood', 'app/src/commonMain/kotlin/io/github/psm8/kcalibi/features/photologging/ScalePhotoViewModel.kt', '            PhotoPurpose.Eaten ->\n                ConfirmedPhoto.Eaten(', '            PhotoPurpose.Eaten, PhotoPurpose.New ->\n                ConfirmedPhoto.Eaten('),
   ('privacyInSettings', F + 'features/privacy/PrivacyScreen.kt', 'privacyPolicyUri: String = LocalAppConfig.current.privacyPolicyUri', 'privacyPolicyUri: String = LocalAppConfig.current.sourceCodeUri'),
  ],
+ '8': [
+  ('leftoversMoveOn severalFoods', L, 'loggedMealId = current?.id,', 'loggedMealId = current?.id ?: meals.suitedMealAt(batch.usePlans, now.time)?.id,'),
+  ('packagingWeight', E, 'storePackagingWeights(packagingWeights),', 'storePackagingWeights(packagingWeights.take(0)),'),
+  ('about', S + 'values/strings.xml', '>Special thanks to<', '>Thanks<'),
+  ('crashReport', 'androidApp/src/main/kotlin/com/maksimowiczm/foodyou/CrashReportActivity.kt', 'message = errorMessage,', 'message = "",'),
+ ],
+ '9': [
+  ('dishFromTheStash', E, '            plan(foods.filter { it.id in added.ids }, addedAt) +\n', '            plan(foods.filter { it.id in added.ids && added.ids.isEmpty() }, addedAt) +\n'),
+  ('about', F + 'app/infrastructure/FoodYouConfig.kt', 'licenseUri = "https://www.gnu.org/licenses/gpl-3.0.html"', 'licenseUri = "https://www.gnu.org/"'),
+ ],
+ '10': [
+  ('severalFoods', L, 'val isEaten = !isThrownAway && gone', 'val isEaten = !isThrownAway && left != FoodLeft.Nothing && gone'),
+  ('correctOnePack', L, 'loggedMealId = current?.id,', 'loggedMealId = null,'),
+  ('about', S + 'values/strings.xml', 'It comes without warranty and is not connected', 'It is not connected'),
+  ('bigPurchaseAsks', E, '        } + remember(planned.map { it.purchase.food.id to it.purchase.choice })', '        } + remember(planned.drop(1).map { it.purchase.food.id to it.purchase.choice })'),
+ ],
 }
 scenes = []
 for names, path, old, new in G[sys.argv[1]]:
