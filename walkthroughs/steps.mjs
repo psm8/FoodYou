@@ -15,7 +15,7 @@ export async function firstStart(phone) {
 
 /** The button has no description, so it is tapped where it is. */
 export async function openSettings(phone) {
-  await phone.tapUntil(
+  await phone.doUntil(
     () => phone.tapAt(1000, 212),
     () => phone.isVisible('Personalization'),
   )
@@ -25,7 +25,7 @@ export async function openSettings(phone) {
 /** Opens one screen of the settings, from Home. */
 export async function openSetting(phone, screen) {
   await openSettings(phone)
-  await phone.tapUntil(
+  await phone.doUntil(
     () => phone.tap(screen),
     async () => {
       await pause(1_500)
@@ -41,9 +41,8 @@ export async function openStashes(phone) {
 
 /** From a screen opened in the settings. */
 export async function backToHome(phone) {
-  await phone.back()
   // While something is still being saved, going back is ignored.
-  if (!(await phone.isVisible('About')) && (await phone.isVisible(icon('Add food')))) await phone.back()
+  await phone.doUntil(phone.back, () => phone.isVisible('About'))
   await phone.see('About')
   await phone.back()
   await phone.see(icon('Scan barcode'))
@@ -80,7 +79,7 @@ export async function createFood(phone, { name, kcal }) {
 /** Opens the question how much of a food made before was added. From the stashes. */
 export async function addAgain(phone, name) {
   await phone.tap(icon('Add food'))
-  await phone.tapUntil(
+  await phone.doUntil(
     () => phone.tap('Your food'),
     () => phone.isVisible(name),
   )
