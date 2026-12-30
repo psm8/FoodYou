@@ -30,7 +30,7 @@ jobs:
       - run: sudo chmod 666 /dev/kvm
       - run: |
           case "$GROUP" in
-            films) WALKTHROUGH_ARGS="--film privacyOnFirstStart crashReport donations about privacyInSettings" ;;
+            films) WALKTHROUGH_ARGS="--film crashReport" ;;
             film*) WALKTHROUGH_ARGS="--film --shard ${GROUP#film }" ;;
             *) WALKTHROUGH_ARGS=$(python3 breaks/break.py "$GROUP") ;;
           esac
