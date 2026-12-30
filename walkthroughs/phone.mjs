@@ -1,15 +1,16 @@
-// The emulator a scene uses: it starts the app fresh, taps and types like a user, and films.
+// The emulator a scene uses: starts the app fresh, taps and types like a user, and films.
 import { execFileSync, spawn } from 'node:child_process'
 import { _android as android } from 'playwright-core'
 
 const APP = 'io.github.psm8.kcalibi'
 const DRIVER = 'com.microsoft.playwright.androiddriver'
+const FILM = '/sdcard/scene.mp4'
 
 // adb also reaches real phones, and a scene clears the data of the app.
 const SERIAL = process.env.DEVICE ?? ''
 if (!/^emulator-\d+$/.test(SERIAL)) throw new Error(`DEVICE must name an emulator, not "${SERIAL}"`)
 
-export const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const within = (ms, what, promise) =>
   Promise.race([
@@ -19,49 +20,173 @@ const within = (ms, what, promise) =>
     }),
   ])
 
-export const adb = (...args) =>
+const adb = (...args) =>
   execFileSync('adb', ['-s', SERIAL, ...args], { maxBuffer: 1 << 26, timeout: 60_000, killSignal: 'SIGKILL' })
 
 const shell = (command) => adb('shell', command).toString()
 
-/** Opens the app with no data at the given local time and connects the test driver. */
-async function start(time) {
-  shell(`pm clear ${APP}`)
-  shell('settings put system show_touches 1')
+const open = () => shell(`am start -W -n ${APP}/com.maksimowiczm.foodyou.MainActivity`)
+
+/** Opens the app with no data at the given UTC time and connects the test driver. */
+async function start(time, language) {
+  shell(`pm clear ${APP}; pm grant ${APP} android.permission.CAMERA`)
+  shell(`cmd locale set-app-locales ${APP} --locales ${language}; settings put system show_touches 1`)
   setClock(time)
-  shell(`am start -W -n ${APP}/com.maksimowiczm.foodyou.MainActivity`)
+  open()
   const device = (await within(20_000, 'finding the phone', android.devices())).find((it) => it.serial() === SERIAL)
   device.setDefaultTimeout(20_000)
-  await within(75_000, 'starting the driver', device.wait({ text: 'Agree & Continue' }, { timeout: 70_000 }))
+  await within(75_000, 'starting the driver', device.wait({ text: 'Kcalibi' }, { timeout: 70_000 }))
   return device
 }
 
 const setClock = (time) => shell(`cmd alarm set-timezone UTC; cmd alarm set-time ${Date.parse(`${time}Z`)}`)
 
 /** Opening the app sometimes hangs, so the start is tried up to three times. A scene never is. */
-export async function openApp(time) {
+export async function openApp(time, language = 'en-US') {
   for (let attempt = 1; ; attempt++) {
     try {
-      return new Phone(await start(time))
+      return new Phone(await start(time, language))
     } catch (error) {
       console.log(`start ${attempt} of 3 failed: ${error.message.split('\n')[0]}`)
       if (attempt === 3) throw error
-      for (const name of [DRIVER, `${DRIVER}.test`]) shell(`am force-stop ${name}`)
+      stopDriver()
     }
   }
 }
+
+const stopDriver = () => shell(`am force-stop ${DRIVER}; am force-stop ${DRIVER}.test`)
+
+/** Finds a button that shows only an icon by its description. */
+export const icon = (description) => ({ desc: description })
+
+const find = (what) => (typeof what === 'string' || what instanceof RegExp ? { text: what } : what)
+
+const EDITED = { clazz: 'android.widget.EditText', focused: true }
 
 export class Phone {
   constructor(device) {
     this.device = device
   }
 
-  see = (text, options) => this.device.wait(find(text), options)
-  gone = (text) => this.device.wait(find(text), { state: 'gone' })
-  tap = (text) => this.device.tap(find(text))
+  see = (what, timeout = 20_000) => this.device.wait(find(what), { timeout })
+
+  gone = (what) => this.device.wait(find(what), { state: 'gone' })
+
+  tap = (what) => this.device.tap(find(what))
+
+  back = () => this.device.input.press('Back')
+
+  /** Types into the field with this label. */
+  async type(label, text) {
+    await this.tap(label)
+    await this.device.wait(EDITED)
+    this.#typeText(text)
+  }
+
+  /** Replaces the amount in the open dialog, which has one field. */
+  async setAmount(amount) {
+    await this.tap({ clazz: 'android.widget.EditText' })
+    await this.device.wait(EDITED)
+    shell('input keycombination 113 29') // Ctrl+A
+    this.#typeText(amount)
+  }
+
+  #typeText = (text) => shell(`input text '${String(text).replaceAll(' ', '%s')}'`)
+
+  async isVisible(what) {
+    return this.see(what, 1_500).then(
+      () => true,
+      () => false,
+    )
+  }
+
+  async scrollTo(what) {
+    for (let swipes = 0; !(await this.isVisible(what)); swipes++) {
+      if (swipes === 8) throw new Error(`not found after scrolling: ${JSON.stringify(find(what))}`)
+      await this.device.input.swipe({ x: 540, y: 1700 }, [{ x: 540, y: 900 }], 25)
+    }
+  }
+
+  /** Checks that one text is further down the screen than another. */
+  async seeBelow(what, above) {
+    await this.see(above)
+    await this.see(what)
+    const [upper, lower] = [await this.#top(above), await this.#top(what)]
+    if (lower <= upper) throw new Error(`"${what}" is not below "${above}"`)
+  }
+
+  #bounds = async (what) => (await this.device.info(find(what))).bounds
+  #top = async (what) => (await this.#bounds(what)).y
+
+  /**
+   * Taps a button that every row of a list has, in the given row. The driver only finds the one in the first row,
+   * and the others are as far from the name of their row.
+   */
+  async tapInRow(button, row, firstRow) {
+    const { x, y, width, height } = await this.#bounds(button)
+    const down = (await this.#top(row)) - (await this.#top(firstRow))
+    await this.device.input.tap({ x: Math.round(x + width / 2), y: Math.round(y + height / 2 + down) })
+  }
+
+  /** Swipes the calendar back until it shows this day. */
+  async scrollDaysTo(day) {
+    for (let swipes = 0; !(await this.isVisible(day)); swipes++) {
+      if (swipes === 5) throw new Error(`the calendar does not show ${day}`)
+      const y = (await this.#bounds(/^\d+\n/)).y + 50
+      await this.device.input.swipe({ x: 250, y }, [{ x: 800, y }], 25)
+    }
+  }
+
+  /** Moves the clock and opens the app again, as a user who comes back later. */
+  async comeBackAt(time) {
+    shell(`am force-stop ${APP}`)
+    setClock(time)
+    open()
+    await this.see('Kcalibi')
+  }
+
+  setLanguage = (language) => shell(`cmd locale set-app-locales ${APP} --locales ${language}`)
+
+  /** The crash screen, without a crash: only the root user of the emulator can open it. */
+  openCrashReport = (report) =>
+    shell(`am start -W -n ${APP}/com.maksimowiczm.foodyou.CrashReportActivity --es report '${report}'`)
+
+  clearLog = () => shell('logcat -c')
+
+  /** Checks that the last tap opened a web page of this host. Android hides the path. */
+  async opened(host) {
+    for (let tries = 0; tries < 20; tries++) {
+      if (shell('logcat -d -s ActivityTaskManager:I').includes(`act=android.intent.action.VIEW dat=https://${host}/`)) return
+      await pause(500)
+    }
+    throw new Error(`no page of ${host} was opened`)
+  }
+
   screenshot = () => adb('exec-out', 'screencap', '-p')
-  setClock = setClock
+
+  /** Everything on the screen, for a scene that failed. Ends the driver, which cannot run beside it. */
+  describeScreen() {
+    stopDriver()
+    shell('uiautomator dump /sdcard/screen.xml')
+    return [...adb('exec-out', 'cat', '/sdcard/screen.xml').toString().matchAll(/ text="([^"]*)".*? content-desc="([^"]*)"/g)]
+      .map(([, text, description]) => text || (description && `[${description}]`))
+      .filter(Boolean)
+      .join(' | ')
+  }
+
+  /** Films until the returned function is called, which saves the clip. */
+  async film() {
+    const recorder = spawn('adb', ['-s', SERIAL, 'shell', 'screenrecord', '--bit-rate', '6000000', FILM])
+    const ended = new Promise((resolve) => recorder.on('close', resolve))
+    await pause(1_500)
+    return async (file) => {
+      shell('pkill -INT screenrecord')
+      await ended
+      if (file) adb('pull', FILM, file)
+    }
+  }
+
+  close = () => within(10_000, 'closing the driver', this.device.close()).catch((error) => console.log(error.message))
 }
 
-const find = (selector) => (typeof selector === 'string' || selector instanceof RegExp ? { text: selector } : selector)
-export { shell, spawn }
+export { pause }

@@ -11,7 +11,7 @@ export const PHOTO_SERVER = { address: `https://10.0.2.2:${PORT}`, key: 'walkthr
 export async function startPhotoServer(certificateDir) {
   // What the next photos show: the name of a food on the phone, its weight and whether it is in a pack.
   let shown
-  const received = { photos: [], confirmations: [] }
+  let confirmations = []
 
   const server = createServer(
     { key: readFileSync(`${certificateDir}/key.pem`), cert: readFileSync(`${certificateDir}/cert.pem`) },
@@ -26,7 +26,7 @@ export async function startPhotoServer(certificateDir) {
       if (request.url === '/key') return reply(204)
       if (request.method === 'POST' && request.url === '/recognitions') {
         const { photo, foods } = await readForm(request, body)
-        received.photos.push(photo)
+        if (!isJpeg(photo)) return reply(400)
         const listed = foods.find(({ name }) => name.includes(shown.food))
         return reply(200, {
           photoId: randomUUID(),
@@ -36,14 +36,25 @@ export async function startPhotoServer(certificateDir) {
         })
       }
       if (request.method === 'PUT') {
-        received.confirmations.push(JSON.parse(body))
+        confirmations.push(JSON.parse(body))
         return reply(204)
       }
       reply(404)
     },
   )
   await new Promise((resolve) => server.listen(PORT, resolve))
-  return { received, show: (food) => (shown = food), close: () => server.close() }
+  return {
+    show: (food) => {
+      shown = food
+      confirmations = []
+    },
+    /** Checks what the app told the server about the photo. */
+    confirmed: ({ grams, meaning }) => {
+      if (confirmations.length !== 1 || confirmations[0].grams !== grams || confirmations[0].meaning !== meaning)
+        throw new Error(`the server was told ${JSON.stringify(confirmations)}`)
+    },
+    close: () => server.close(),
+  }
 }
 
 async function readForm(request, body) {
@@ -53,5 +64,7 @@ async function readForm(request, body) {
     foods: JSON.parse(await text(form.get('foods'))),
   }
 }
+
+const isJpeg = (photo) => photo[0] === 0xff && photo[1] === 0xd8
 
 const text = (part) => (typeof part === 'string' ? part : part.text())

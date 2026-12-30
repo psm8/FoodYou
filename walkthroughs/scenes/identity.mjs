@@ -1,0 +1,93 @@
+// Which app this is, whom it credits and what it says about privacy.
+import { icon } from '../phone.mjs'
+import { firstStart, openSettings } from '../steps.mjs'
+
+const ORIGINAL = 'Based on Food You by Mateusz Maksimowicz'
+
+export const about = {
+  title: 'What Kcalibi is based on',
+  at: '2027-03-01T17:00',
+  prepare: firstStart,
+  perform: async ({ phone, say }) => {
+    await say('Open About to see which app this is and who made what.')
+    await openSettings(phone)
+    await phone.tap('About')
+    await phone.see('Kcalibi')
+    await phone.see('GPL-3.0 license')
+    await say('Kcalibi is a personal project, mostly written with AI, and not connected to the author of Food You.')
+    await phone.see(/^Kcalibi is a personal project, mostly written with AI\. .*not connected to or endorsed by/)
+    await say('It is based on Food You by Mateusz Maksimowicz. The credit leads there.')
+    phone.clearLog()
+    await phone.tap(ORIGINAL)
+    await phone.opened('github.com')
+  },
+}
+
+export const donations = {
+  title: 'Who gets a donation',
+  at: '2027-03-01T17:00',
+  prepare: firstStart,
+  perform: async ({ phone, say }) => {
+    await say('A donation goes to the author of Food You, and the settings say so.')
+    await openSettings(phone)
+    await phone.see('Support the author of Food You')
+    await phone.tap('Sponsor')
+    phone.clearLog()
+    await phone.tap('ko-fi.com/maksimowiczm')
+    await phone.opened('ko-fi.com')
+  },
+}
+
+export const crashReport = {
+  title: 'Report a crash',
+  at: '2027-03-01T17:00',
+  prepare: async (phone) => {
+    await firstStart(phone)
+    phone.openCrashReport('Invented error for this video')
+  },
+  perform: async ({ phone, say }) => {
+    await say('If the app ever crashes, it shows what went wrong.')
+    await phone.see('Oops! Something went wrong')
+    await say('Copy and report opens the issues of this project.')
+    phone.clearLog()
+    await phone.tap('Copy & report')
+    await phone.opened('github.com')
+  },
+}
+
+export const privacyOnFirstStart = {
+  title: 'Where your data goes',
+  at: '2027-03-01T17:00',
+  perform: async ({ phone, say }) => {
+    await say('Before you start, the app tells you where your data goes: food searches go to food databases.')
+    await phone.see(/food databases/)
+    await say('Only when you set up a photo server, photos and food names go to that server and an AI provider.')
+    await phone.see(/photo server.*AI provider/)
+    await say('The privacy policy has the details.')
+    phone.clearLog()
+    await phone.tap('Privacy policy')
+    await phone.opened('github.com')
+  },
+}
+
+export const privacyInGerman = {
+  title: 'New texts in English on a German phone',
+  at: '2027-03-01T17:00',
+  language: 'de-DE',
+  perform: async ({ phone, say }) => {
+    await say('On a German phone the app is German. Where a new text has no translation yet, it is English.')
+    await phone.see('Bevor du loslegst')
+    await phone.see(/food databases/)
+  },
+}
+
+export const privacyInPolish = {
+  title: 'New texts in Polish',
+  at: '2027-03-01T17:00',
+  language: 'pl-PL',
+  perform: async ({ phone, say }) => {
+    await say('On a Polish phone the new texts are Polish too.')
+    await phone.see('Zanim zaczniesz')
+    await phone.see(/dostawc/)
+  },
+}

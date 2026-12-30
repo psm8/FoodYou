@@ -1,0 +1,87 @@
+// Performs the scenes on the emulator in DEVICE and checks each result.
+// Usage: node run.mjs [--film] [--shard 1/4] [scene ...]     (no scene: all of them)
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { parseArgs } from 'node:util'
+import { openApp, pause } from './phone.mjs'
+import { startPhotoServer } from './photo-server.mjs'
+
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { film: { type: 'boolean' }, shard: { type: 'string', default: '1/1' } },
+})
+
+const here = import.meta.dirname
+const out = join(here, 'out')
+const clips = join(out, 'clips')
+mkdirSync(out, { recursive: true })
+rmSync(clips, { recursive: true, force: true })
+if (values.film) mkdirSync(clips)
+
+const scenes = await chooseScenes()
+const server = await startPhotoServer(out)
+const failed = []
+for (const [name, scene] of scenes) {
+  if (await perform(name, scene)) continue
+  failed.push(name)
+  if (values.film) break
+}
+server.close()
+
+console.log(`\n${scenes.length - failed.length} of ${scenes.length} scenes passed`)
+if (failed.length) {
+  console.log(`failed: ${failed.join(', ')}`)
+  rmSync(clips, { recursive: true, force: true })
+}
+process.exit(failed.length ? 1 : 0)
+
+async function chooseScenes() {
+  const all = {}
+  for (const file of readdirSync(join(here, 'scenes')).sort()) Object.assign(all, await import(`./scenes/${file}`))
+  const unknown = positionals.filter((name) => !all[name])
+  if (unknown.length) throw new Error(`no scene named ${unknown.join(', ')}`)
+  const [shard, shards] = values.shard.split('/').map(Number)
+  return Object.entries(all)
+    .filter(([name]) => !positionals.length || positionals.includes(name))
+    .filter((_, index) => index % shards === shard - 1)
+}
+
+/** A scene is performed once: when it fails, it stays failed. */
+async function perform(name, scene) {
+  const startedAt = Date.now()
+  let sentence = 'before the first sentence'
+  const cues = []
+  const phone = await openApp(scene.at, scene.language)
+  let stopFilm
+  try {
+    await scene.prepare?.(phone, server)
+    if (values.film) stopFilm = await phone.film()
+    const filmedAt = Date.now()
+    await scene.perform({
+      phone,
+      server,
+      say: async (text) => {
+        sentence = text
+        if (!values.film) return
+        await cues.at(-1)?.held
+        // About the speed of the voice. The voice itself is added later, on a machine that has it.
+        cues.push({ at: Date.now() - filmedAt, text, held: pause(1_000 + text.split(' ').length * 330) })
+        await pause(1_200)
+      },
+    })
+    await cues.at(-1)?.held
+    await stopFilm?.(join(clips, `${name}.mp4`))
+    if (values.film)
+      writeFileSync(join(clips, `${name}.json`), JSON.stringify({ title: scene.title, cues: cues.map(({ at, text }) => ({ at, text })) }, null, 2))
+    console.log(`PASS ${name} (${Math.round((Date.now() - startedAt) / 1000)} s)`)
+    return true
+  } catch (error) {
+    console.log(`FAIL ${name}: "${sentence}"\n     ${error.message.split('\n')[0]}`)
+    writeFileSync(join(out, `${name}.png`), phone.screenshot())
+    await stopFilm?.()
+    console.log(`     on the screen: ${phone.describeScreen()}`)
+    return false
+  } finally {
+    await phone.close()
+  }
+}
