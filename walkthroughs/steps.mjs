@@ -105,6 +105,7 @@ export async function fillStash(phone, ...foods) {
 }
 
 export async function setUpPhotoServer(phone) {
+  await phone.readyForPhotos(PHOTO_SERVER.address)
   await openSettings(phone)
   await phone.tap('Privacy')
   await phone.scrollTo('Set up')

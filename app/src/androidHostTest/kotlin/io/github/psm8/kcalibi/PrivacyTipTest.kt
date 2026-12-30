@@ -6,10 +6,10 @@ import kotlin.test.assertEquals
 
 class PrivacyTipTest {
 
-    // An update of the original can bring back its translations, which promise that nothing is
-    // sent.
+    // An update of the original can bring back its translations, which promise that all data stays
+    // private.
     @Test
-    fun `the privacy tip is in English and Polish, and other languages show the English one`() {
+    fun `only English and Polish have a privacy tip`() {
         val languages =
             checkNotNull(File("src/commonMain/composeResources").listFiles())
                 .filter { it.name.startsWith("values") }

@@ -210,6 +210,20 @@ export class Phone {
 
   screenshot = () => adb('exec-out', 'screencap', '-p')
 
+  /**
+   * After the clock moved, the camera of the emulator can lose photos, so it is started again. Then waits until the
+   * phone reaches the server on this address.
+   */
+  async readyForPhotos(address) {
+    shell('pkill -f camera.provider; pkill cameraserver; true')
+    const { hostname, port } = new URL(address)
+    const isReady = `service check media.camera | grep -vq 'not found' && echo | nc -w 2 ${hostname} ${port} >/dev/null && echo ready`
+    for (let tries = 0; !shell(`${isReady}; true`).includes('ready'); tries++) {
+      if (tries === 30) throw new Error('the camera or the photo server is not ready')
+      await pause(1_000)
+    }
+  }
+
   /** Waits until the camera shows something. A black screen makes a much smaller file. */
   async seePicture() {
     for (let tries = 0; this.screenshot().length < 200_000; tries++) {
