@@ -5,6 +5,7 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { join, resolve } from 'node:path'
 
 const PAUSE = 0.4 // seconds after a sentence
+const MAX_SPEED = 2
 const LINE = 46 // characters of a caption that fit in its width
 
 const clips = resolve(process.argv[2])
@@ -51,19 +52,25 @@ $voice.Dispose()`,
   run('powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'speak.ps1')
 }
 
-/** The part of the film from this sentence to the next. Its last picture stays until the sentence is spoken. */
+/**
+ * The part of the film from this sentence to the next. Its last picture stays until the sentence is spoken. What is
+ * longer than the sentence is mostly waiting for the emulator, so it is played faster.
+ */
 function captioned(index, { at, text }, next) {
   writeFileSync(join(work, `${index}.txt`), wrap(text))
-  const filmed = next - at
-  const length = Math.max(filmed, secondsOf(`${index}.wav`) + PAUSE)
+  const spoken = secondsOf(`${index}.wav`) + PAUSE
+  const speed = Math.min(MAX_SPEED, Math.max(1, (next - at) / spoken))
+  const filmed = (next - at) / speed
+  const length = Math.max(filmed, spoken)
   const picture = [
+    `setpts=PTS/${speed}`,
     'scale=720:-2',
     `tpad=stop_mode=clone:stop_duration=${length - filmed + 1}`,
     'pad=iw:ih+200:0:0:color=0x202020',
     `drawtext=fontfile=font.ttf:textfile=${index}.txt:expansion=none:fontcolor=white:fontsize=30:line_spacing=8:x=(w-text_w)/2:y=h-100-text_h/2`,
   ].join(',')
   ffmpeg(
-    ...['-ss', at, '-t', filmed, '-i', 'steady.mp4', '-i', `${index}.wav`],
+    ...['-ss', at, '-t', next - at, '-i', 'steady.mp4', '-i', `${index}.wav`],
     ...['-filter_complex', `[0:v]${picture}[v];[1:a]aresample=44100,apad[a]`, '-map', '[v]', '-map', '[a]', '-t', length],
     ...['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '26', '-pix_fmt', 'yuv420p', '-c:a', 'aac', `${index}.mp4`],
   )

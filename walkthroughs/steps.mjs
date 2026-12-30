@@ -13,9 +13,10 @@ export async function firstStart(phone) {
   await phone.see('Set a daily goal')
 }
 
-/** The button has no description, so it is tapped where it is. */
+/** The button has no description, so it is tapped where it is. A tap while Home still opens is lost. */
 export async function openSettings(phone) {
   await phone.tapAt(1000, 212)
+  if (!(await phone.isVisible('Personalization'))) await phone.tapAt(1000, 212)
   await phone.see('Personalization')
 }
 
@@ -24,10 +25,12 @@ export async function openSetting(phone, screen) {
   await openSettings(phone)
   await phone.tap(screen)
   // A tap while the settings still open is lost.
-  for (let tries = 0; await phone.isVisible('Switch profile', 500); tries++) {
-    if (tries === 5) return phone.tap(screen)
+  for (let tries = 0; tries < 5; tries++) {
+    if (!(await phone.isVisible('Switch profile', 500))) return
     await pause(500)
   }
+  await phone.lookAgain()
+  if (await phone.isVisible('Switch profile')) await phone.tap(screen)
 }
 
 export async function openStashes(phone) {
