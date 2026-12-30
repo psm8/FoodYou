@@ -6,6 +6,7 @@ import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.Result
 import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareCrypto
 import com.maksimowiczm.foodyou.common.map
+import com.maksimowiczm.foodyou.common.onSuccess
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
@@ -68,15 +69,9 @@ internal constructor(
     private suspend fun Result<BiedronkaTokens, BiedronkaError>.saved(
         connectedAt: Instant,
         refreshedAt: Instant?,
-    ): Result<BiedronkaTokens, BiedronkaError> {
-        val tokens =
-            when (this) {
-                is Result.Error -> return this
-                is Result.Success -> data
-            }
-        return try {
-            repository.save(tokens.encrypt(crypto, connectedAt, refreshedAt))
-            Ok(tokens)
+    ): Result<BiedronkaTokens, BiedronkaError> =
+        try {
+            onSuccess { repository.save(it.encrypt(crypto, connectedAt, refreshedAt)) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -84,7 +79,6 @@ internal constructor(
             logger.e { "Could not save the login of Biedronka: ${e::class.simpleName}" }
             Err(BiedronkaError.LoginNotSaved)
         }
-    }
 
     /** Not cancelled halfway: the only valid token would be lost with the answer. */
     private suspend fun <T> changeTokens(block: suspend () -> T): T =

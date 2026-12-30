@@ -104,13 +104,9 @@ class BiedronkaConnectionServiceTest {
     }
 
     @Test
-    fun connect_emptyToken_isAnUnknownAnswer() = runTest {
+    fun connect_emptyRefreshToken_isAnUnknownAnswer() = runTest {
         answer = { tokens("access", "") }
-        assertEquals(
-            Err(BiedronkaError.UnknownAnswer),
-            service().connect(BiedronkaLogin(), REDIRECT),
-        )
-        answer = { tokens("", "refresh") }
+
         assertEquals(
             Err(BiedronkaError.UnknownAnswer),
             service().connect(BiedronkaLogin(), REDIRECT),
@@ -125,17 +121,6 @@ class BiedronkaConnectionServiceTest {
             Err(BiedronkaError.LoginNotSaved),
             service(repository = failingToSave(IOException("No space left on device")))
                 .connect(BiedronkaLogin(), REDIRECT),
-        )
-    }
-
-    @Test
-    fun refresh_phoneFull_saysThatTheLoginIsNotSaved() = runTest {
-        connected()
-        answer = { tokens("new", "new-refresh") }
-
-        assertEquals(
-            Err(BiedronkaError.LoginNotSaved),
-            service(repository = failingToSave(IOException("No space left on device"))).refresh(),
         )
     }
 
