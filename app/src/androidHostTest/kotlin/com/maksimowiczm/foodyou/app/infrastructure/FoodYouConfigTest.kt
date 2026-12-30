@@ -32,6 +32,11 @@ class FoodYouConfigTest {
     }
 
     @Test
+    fun `food databases are told the name, version and repository of Kcalibi`() {
+        assertEquals("Kcalibi/1.2.3 (https://github.com/psm8/kcalibi)", texts["getUserAgent"])
+    }
+
+    @Test
     fun `every link is a valid https address`() {
         val links = texts - setOf("getVersionName", "getUserAgent")
 
