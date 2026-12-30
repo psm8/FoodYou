@@ -26,16 +26,23 @@ data class BatchCheck(
 fun BatchCheck.toCommands(
     taken: Map<FoodDiaryEntryId, TakenFood> = emptyMap()
 ): List<BatchCommand> {
-    val unit = batch.snapshot.quantity
-    val allTaken =
-        eaten.associate {
-            it.id to TakenFood(it.snapshot.quantity.amountIn(unit), it.entryTimestamp)
-        } + taken
-    val takenWeight = allTaken.values.map { it.amount.weightIn(unit) }.sum()
     val correction =
         BatchCommand.Correct(
-            amountLeft = unit.withWeight(left + takenWeight),
+            amountLeft = batch.snapshot.quantity.withWeight(leftBefore(taken)),
             reason = StashCorrectionReason.ThrownAway,
         )
-    return listOf(correction) + allTaken.map { (id, food) -> BatchCommand.SetTaken(id, food) }
+    return listOf(correction) +
+        allTaken(taken).map { (id, food) -> BatchCommand.SetTaken(id, food) }
 }
+
+/** What must be in the batch before food is taken, so that [BatchCheck.left] is left after it. */
+internal fun BatchCheck.leftBefore(taken: Map<FoodDiaryEntryId, TakenFood>): Weight =
+    left + allTaken(taken).values.map { it.amount.weightIn(batch.snapshot.quantity) }.sum()
+
+private fun BatchCheck.allTaken(
+    taken: Map<FoodDiaryEntryId, TakenFood>
+): Map<FoodDiaryEntryId, TakenFood> =
+    eaten.associate {
+        val amount = it.snapshot.quantity.amountIn(batch.snapshot.quantity)
+        it.id to TakenFood(amount, it.entryTimestamp)
+    } + taken

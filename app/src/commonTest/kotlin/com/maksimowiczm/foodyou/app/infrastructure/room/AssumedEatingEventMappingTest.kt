@@ -17,6 +17,7 @@ import io.github.psm8.kcalibi.assumedeating.SkipUndoneEvent
 import io.github.psm8.kcalibi.assumedeating.UsePeriod
 import io.github.psm8.kcalibi.assumedeating.UsePlanRestartedEvent
 import io.github.psm8.kcalibi.assumedeating.UsePlanSetEvent
+import io.github.psm8.kcalibi.assumedeating.UsedInDishEvent
 import io.github.psm8.kcalibi.dailygoal.DailyGoalRemovedEvent
 import io.github.psm8.kcalibi.dailygoal.DailyGoalSetEvent
 import kotlin.test.Test
@@ -75,6 +76,21 @@ class AssumedEatingEventMappingTest {
             }
             """,
             UsePlanRestartedEvent(batchId, start, setOf(meal)),
+        )
+    }
+
+    @Test
+    fun usedInDish_keepsStoredFormat() {
+        assertStored(
+            """
+            {
+                "type": "kcalibi.used-in-dish",
+                "batchId": {"value": "22222222-2222-2222-2222-222222222222"},
+                "at": "2026-01-10T17:00",
+                "grams": 500.0
+            }
+            """,
+            UsedInDishEvent(batchId, start, grams = 500.0),
         )
     }
 

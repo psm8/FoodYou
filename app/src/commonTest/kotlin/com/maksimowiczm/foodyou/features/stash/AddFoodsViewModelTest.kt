@@ -1,5 +1,6 @@
 package com.maksimowiczm.foodyou.features.stash
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.SavedStateHandle
 import com.maksimowiczm.foodyou.account.application.AccountService
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
@@ -10,6 +11,7 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.NutrientValue.Companion.toNutrientValue
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
+import com.maksimowiczm.foodyou.common.domain.food.TrackedCompositeFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.domain.kilocalories
@@ -20,6 +22,7 @@ import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.stash.application.StashService
 import com.maksimowiczm.foodyou.stash.domain.BatchAddedEvent
+import com.maksimowiczm.foodyou.stash.domain.EntryStashes
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import io.github.psm8.kcalibi.assumedeating.ChosenPlan
@@ -29,13 +32,16 @@ import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.UsePeriod
 import io.github.psm8.kcalibi.assumedeating.UsePlanSetEvent
 import io.github.psm8.kcalibi.assumedeating.needsUsePeriod
+import io.github.psm8.kcalibi.features.assumedeating.DishIngredients
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +54,11 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 
 class AddFoodsViewModelTest {
     private val stashId = StashId()
@@ -230,6 +241,124 @@ class AddFoodsViewModelTest {
     }
 
     @Test
+    fun save_listRestoredAsItWasBeforeSaving_addsOnlyWhatIsNew() = runTest {
+        val viewModel = viewModel()
+        viewModel.add(milk, grams = 100)
+        val beforeSaving = savedState.keys().associateWith { savedState.get<Any>(it) }
+        viewModel.save(stashId)
+
+        val restored = viewModel(SavedStateHandle(beforeSaving))
+        restored.add(bread, grams = 200)
+        restored.save(stashId)
+
+        assertEquals(listOf(measured(milk, 100), measured(bread, 200)), eventStore.addedFoods())
+    }
+
+    @Test
+    fun save_listStoredBeforeFoodsHadBatchIds_addsItOnce() = runTest {
+        viewModel().add(milk, grams = 100)
+        val stored = Json.parseToJsonElement(savedState.get<String>("foods_to_add")!!).jsonArray
+        val old = JsonArray(stored.map { JsonObject(it.jsonObject - "batchId") }).toString()
+        assertNotEquals(stored.toString(), old)
+
+        val restoredState = SavedStateHandle(mapOf("foods_to_add" to old))
+        val restored = viewModel(restoredState)
+        val beforeSaving = restoredState.keys().associateWith { restoredState.get<Any>(it) }
+        restored.save(stashId)
+        viewModel(SavedStateHandle(beforeSaving)).save(stashId)
+
+        assertEquals(listOf(measured(milk, 100)), eventStore.addedFoods())
+    }
+
+    @Test
+    fun save_dishThatTakesItsIngredients_lowersTheStash() = runTest {
+        assumedEatingService.addFoods(
+            listOf(Purchase(measured(milk, 1000), lastChoice = ChosenPlan())),
+            stashId = null,
+            Clock.System.now(),
+        )
+        val viewModel = viewModel()
+
+        viewModel.open(bread)
+        viewModel.confirm(dish(milkGrams = 300, takesIngredients = true))
+        viewModel.open(bread)
+        viewModel.confirm(dish(milkGrams = 200, takesIngredients = false))
+        viewModel.save(null)
+
+        val left = stashService.observeBatches().first().map { it.amountLeft }
+        assertEquals(measured(milk, 700).quantity, left.first())
+        assertEquals(3, left.size)
+    }
+
+    @Test
+    fun cookedBefore_isWhatTheEarlierDishesInTheListTake() = runTest {
+        val viewModel = viewModel()
+        val dishes = listOf(true, false, true).map { dish(milkGrams = 300, it) }
+        dishes.forEach {
+            viewModel.open(bread)
+            viewModel.confirm(it)
+        }
+
+        viewModel.openAdded(2)
+        assertEquals(listOf(dishes[0].food), viewModel.cookedBefore(viewModel.openFood.value!!))
+
+        viewModel.open(bread)
+        assertEquals(
+            listOf(dishes[0].food, dishes[2].food),
+            viewModel.cookedBefore(viewModel.openFood.value!!),
+        )
+    }
+
+    @Test
+    fun remove_dishThatTookAllMilk_leavesItToTheNextDish() = runTest {
+        assumedEatingService.addFoods(
+            listOf(Purchase(measured(milk, 500), lastChoice = ChosenPlan())),
+            stashId = null,
+            Clock.System.now(),
+        )
+        val viewModel = viewModel()
+        // As in the dialog, when the user changes nothing.
+        suspend fun add(dish: Purchase) {
+            viewModel.open(bread)
+            val stashes =
+                EntryStashes(
+                    stashService.observeStashes().first(),
+                    stashService.observeBatches().first(),
+                    released = emptySet(),
+                )
+            val cookedBefore = viewModel.cookedBefore(viewModel.openFood.value!!)
+            val ingredients = DishIngredients(stashes, cookedBefore, mutableStateOf(null))
+            viewModel.confirm(dish.copy(takesIngredients = ingredients.areTakenFor(dish.food)))
+        }
+        add(dish(milkGrams = 500, takesIngredients = false))
+        add(dish(milkGrams = 300, takesIngredients = false))
+
+        viewModel.remove(0)
+        viewModel.save(null)
+
+        assertEquals(
+            listOf(measured(milk, 200).quantity, measured(milk, 300).quantity),
+            stashService.observeBatches().first().map { it.amountLeft },
+        )
+    }
+
+    private fun dish(milkGrams: Int, takesIngredients: Boolean) =
+        Purchase(
+            MeasuredFoodSnapshot(
+                TrackedCompositeFoodSnapshot(
+                    id = FoodSnapshotId.UserRecipe(Uuid.random()),
+                    name = FoodName(fallback = "Dish"),
+                    brand = null,
+                    image = null,
+                    components = listOf(measured(milk, milkGrams)),
+                ),
+                measured(milk, milkGrams).quantity,
+            ),
+            lastChoice = ChosenPlan(),
+            takesIngredients = takesIngredients,
+        )
+
+    @Test
     fun open_foodThatCannotBeLoaded_isReported() = runTest {
         val viewModel = viewModel()
         failure = RemoteData.NotFound
@@ -338,7 +467,7 @@ class AddFoodsViewModelTest {
         assertEquals(milk, viewModel().openFood.value?.food?.snapshot?.id)
     }
 
-    private fun viewModel() =
+    private fun viewModel(savedStateHandle: SavedStateHandle = savedState) =
         AddFoodsViewModel(
             stashService = stashService,
             assumedEatingService = assumedEatingService,
@@ -347,7 +476,7 @@ class AddFoodsViewModelTest {
                 failure ?: RemoteData.Success(FoodToAdd(measured(id, 1), isLiquid = false))
             },
             findUserProduct = { barcode -> ownProduct.takeIf { barcode == ownBarcode } },
-            savedStateHandle = savedState,
+            savedStateHandle = savedStateHandle,
         )
 
     private fun AddFoodsViewModel.add(

@@ -5,12 +5,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.scannedFoodId
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.toPurchase
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.takingIngredients
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.toNewFood
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
+import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.getOrNull
 import com.maksimowiczm.foodyou.shared.ui.saveable.savedState
 import com.maksimowiczm.foodyou.stash.application.StashService
+import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import io.github.psm8.kcalibi.assumedeating.ChosenPlan
@@ -56,7 +59,11 @@ internal class AddFoodsViewModel(
             )
 
     val foods: StateFlow<List<FoodToAdd>>
-        field = savedState(savedStateHandle, FOODS_KEY, emptyList<FoodToAdd>())
+        field =
+            savedState(savedStateHandle, FOODS_KEY, emptyList<FoodToAdd>()).apply {
+                // A list stored by an older version of the app has none.
+                update { foods -> foods.map { it.copy(batchId = it.batchId ?: BatchId()) } }
+            }
 
     val openFood: StateFlow<OpenFood?>
         field = savedState<OpenFood?>(savedStateHandle, OPEN_FOOD_KEY, null)
@@ -117,6 +124,8 @@ internal class AddFoodsViewModel(
                 snapshot = purchase.food,
                 chosenPlan = purchase.choice.or(food.chosenPlan),
                 lastChoice = purchase.lastChoice,
+                takesIngredients = purchase.takesIngredients,
+                batchId = food.batchId ?: BatchId(),
             )
         foods.update {
             if (index == null) it + confirmed
@@ -139,6 +148,10 @@ internal class AddFoodsViewModel(
             .choiceFor(food.snapshot.id)
     }
 
+    /** The dishes that take their ingredients out before the [open] food does. */
+    fun cookedBefore(open: OpenFood): List<MeasuredFoodSnapshot> =
+        foods.value.take(open.index ?: foods.value.size).takingIngredients()
+
     fun remove(index: Int) = foods.update { it.filterIndexed { i, _ -> i != index } }
 
     fun save(stashId: StashId?) {
@@ -147,11 +160,9 @@ internal class AddFoodsViewModel(
 
         viewModelScope.launch {
             assumedEatingService.addFoods(
-                purchases = foods.value.map { it.toPurchase() },
-                stashId = stashId,
+                foods = foods.value.map { it.toNewFood(stashId) },
                 addedAt = Clock.System.now(),
             )
-            // Foods restored after saving would be added a second time.
             foods.value = emptyList()
             eventChannel.send(AddFoodsUiEvent.Saved)
         }

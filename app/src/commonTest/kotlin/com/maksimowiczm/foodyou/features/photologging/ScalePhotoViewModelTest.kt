@@ -30,6 +30,7 @@ import com.maksimowiczm.foodyou.features.diary.ActiveProfile
 import com.maksimowiczm.foodyou.features.diary.NoReferences
 import com.maksimowiczm.foodyou.features.stash.FakeBatchRepository
 import com.maksimowiczm.foodyou.features.stash.FakeEventStore
+import com.maksimowiczm.foodyou.features.stash.addFoods
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralApiError
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCreatedEntryEvent
@@ -133,12 +134,14 @@ class ScalePhotoViewModelTest {
             "MealPlan" to MealAddedEvent(lunch),
         )
     private val notifier = InMemoryEventNotifier()
-    private val stashService = StashService(eventStore, notifier, FakeBatchRepository())
+    private var stashService = StashService(eventStore, notifier, FakeBatchRepository())
     private val mealPlanService = MealPlanService(eventStore, notifier)
     private val accountService = AccountService(eventStore, notifier)
     private val diaryService = FoodDiaryService(eventStore, notifier, NoReferences, NoReferences)
 
-    private val assumedEatingService =
+    private var assumedEatingService = assumedEatingService()
+
+    private fun assumedEatingService() =
         AssumedEatingService(
             eventStore,
             notifier,
@@ -987,6 +990,30 @@ class ScalePhotoViewModelTest {
     }
 
     @Test
+    fun leftoverCheck_newSandwichesTakeHam_theRestIsComparedWithWhatTheyLeave() = runTest {
+        fillStash(ham.weighing(500.0))
+        server.answer = recognised(sandwich, 270.0)
+        listedFoods = listOf(sandwich, ham)
+        val viewModel = photograph(PhotoPurpose.New)
+        val twoSandwiches = checkNotNull(viewModel.photo().foodToSave)
+        viewModel.setPurchase(
+            viewModel.photo().id,
+            Purchase(twoSandwiches, ChosenPlan(), ChosenPlan(), takesIngredients = true),
+        )
+
+        viewModel.addNext(recognised(ham, 430.0), PhotoPurpose.Left)
+
+        val state = viewModel.state()
+        val (new, left) = state.photos
+        assertEquals(emptyList(), state.cookedBefore(new))
+        assertEquals(listOf(twoSandwiches), state.cookedBefore(left))
+        assertEquals(430.0, checkNotNull(left.comparison).expected.grams, 0.01)
+        viewModel.save(isTracked = true)
+        assertEquals(ScalePhotoUiEvent.Saved, viewModel.uiEvents.first())
+        assertEquals(emptyList(), loggedEntries())
+    }
+
+    @Test
     fun leftoverCheck_newStewSaved_theClosingScreenStaysAsItWas() = runTest {
         server.answer = Err(PhotoServerError.NoConnection)
         val viewModel = takePhoto(purpose = null)
@@ -1001,6 +1028,31 @@ class ScalePhotoViewModelTest {
         assertEquals(ScalePhotoUiEvent.Saved, viewModel.uiEvents.first())
         assertEquals(2, stashService.observeBatches().first().size)
         assertEquals(before, viewModel.photo())
+    }
+
+    @Test
+    fun leftoverCheck_newStewMissingInTheStashList_isBackOnceTheListIsRestored() = runTest {
+        server.answer = Err(PhotoServerError.NoConnection)
+        val viewModel = takePhoto(purpose = null)
+        val id = viewModel.photo().id
+        viewModel.pickFood(id, stew.id)
+        viewModel.changeAmount(id, "200")
+        viewModel.setPurchase(id, Purchase(stew.weighing(200.0), ChosenPlan(), ChosenPlan()))
+        val beforeSaving = savedState.copy()
+        val _ = viewModel.state()
+        viewModel.save(isTracked = true)
+        assertEquals(ScalePhotoUiEvent.Saved, viewModel.uiEvents.first())
+
+        // As if the app was killed before the stash list was updated.
+        stashService = StashService(eventStore, notifier, FakeBatchRepository())
+        assumedEatingService = assumedEatingService()
+        val restored = viewModel(beforeSaving)
+
+        assertTrue(restored.photo().isSaved)
+        assertEquals(
+            listOf(stew.weighing(200.0)),
+            stashService.observeBatches().first().map { it.snapshot },
+        )
     }
 
     @Test

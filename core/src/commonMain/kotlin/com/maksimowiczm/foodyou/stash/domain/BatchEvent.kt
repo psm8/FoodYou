@@ -49,6 +49,7 @@ data class BatchAmountCorrectedEvent(
 enum class StashCorrectionReason {
     ThrownAway,
     WrongCount,
+    UsedInDish,
 }
 
 /**

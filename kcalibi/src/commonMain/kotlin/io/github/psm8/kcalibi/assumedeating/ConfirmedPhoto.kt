@@ -15,6 +15,7 @@ import com.maksimowiczm.foodyou.stash.application.afterSaving
 import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.EntryStashes
 import com.maksimowiczm.foodyou.stash.domain.StashId
+import com.maksimowiczm.foodyou.stash.domain.cook
 import com.maksimowiczm.foodyou.stash.domain.food
 import com.maksimowiczm.foodyou.stash.domain.withWeight
 import kotlin.math.abs
@@ -101,8 +102,15 @@ fun EntryStashes.compare(
     timeZone: TimeZone,
 ): StashComparison {
     val eaten = photos.filterIsInstance<ConfirmedPhoto.Eaten>().map { it.entry }
+    val takingIngredients =
+        photos
+            .filterIsInstance<ConfirmedPhoto.New>()
+            .map { it.purchase }
+            .filter { it.takesIngredients }
     val held =
-        afterSaving(eaten, timeZone)
+        cook(takingIngredients.map { it.food })
+            .after
+            .afterSaving(eaten, timeZone)
             .batches
             .filter { it.isOf(stashId, food) }
             .sumOf { it.gramsLeft }
@@ -116,9 +124,9 @@ fun EntryStashes.compare(
 }
 
 /**
- * Checks the food on the [photos] against the [batches], oldest first, after eaten food was taken
- * from them. Photos of the same food in one stash are different food, so their weights are added
- * up, in any order. Food that was thrown away is not logged.
+ * Checks the food on the [photos] against the [batches], oldest first, after new dishes and eaten
+ * food were taken from them. Photos of the same food in one stash are different food, so their
+ * weights are added up, in any order. Food that was thrown away is not logged.
  *
  * What is left after some was eaten in the current meal is for later ones, as in [checkLeftovers].
  */

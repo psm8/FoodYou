@@ -3,6 +3,7 @@
 package io.github.psm8.kcalibi.assumedeating
 
 import com.maksimowiczm.foodyou.common.Decider
+import com.maksimowiczm.foodyou.common.domain.Weight
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import kotlin.time.Instant
@@ -24,6 +25,9 @@ import kotlinx.datetime.toLocalDateTime
  *
  * Everything assumed for the days before [loggedBefore] is in the diary, so nothing is assumed
  * there again. It is the same in all plans of a batch.
+ *
+ * [usedInDishes] is what dishes used from the batch while this plan was the current one, oldest
+ * first.
  */
 data class UsePlan(
     val start: LocalDateTime,
@@ -32,7 +36,11 @@ data class UsePlan(
     val isDayOfPurchase: Boolean,
     val loggedMeals: Set<MealId> = emptySet(),
     val loggedBefore: LocalDate? = null,
+    val usedInDishes: List<UsedInDish> = emptyList(),
 )
+
+/** What a dish used of the batch at [at]. */
+data class UsedInDish(val at: LocalDateTime, val grams: Double)
 
 sealed interface UsePlanCommand {
     /**
@@ -58,6 +66,14 @@ sealed interface UsePlanCommand {
         val loggedMealId: MealId?,
     ) : UsePlanCommand
 
+    /** Says that a dish used [weight] of the batch. The use plan of the rest goes on. */
+    data class UseInDish(
+        val batchId: BatchId,
+        val at: Instant,
+        val timeZone: TimeZone,
+        val weight: Weight,
+    ) : UsePlanCommand
+
     /** Says that the diary has everything assumed on the days [before] this one. */
     data class LogSettledDays(val batchId: BatchId, val before: LocalDate) : UsePlanCommand
 }
@@ -69,6 +85,7 @@ fun UsePlans.decide(command: UsePlanCommand): List<UsePlanEvent> =
     when (command) {
         is UsePlanCommand.SetPlan -> setPlan(command)
         is UsePlanCommand.Restart -> restart(command)
+        is UsePlanCommand.UseInDish -> useInDish(command)
         is UsePlanCommand.LogSettledDays -> logSettledDays(command)
     }
 
@@ -111,6 +128,13 @@ private fun UsePlans.restart(command: UsePlanCommand.Restart): List<UsePlanEvent
     return if (apply(event) == this) emptyList() else listOf(event)
 }
 
+private fun UsePlans.useInDish(command: UsePlanCommand.UseInDish): List<UsePlanEvent> {
+    val current = lastOrNull() ?: return emptyList()
+    // As for a changed plan.
+    val at = maxOf(command.at.toLocalDateTime(command.timeZone), current.start)
+    return listOf(UsedInDishEvent(command.batchId, at, command.weight.grams))
+}
+
 private fun UsePlans.logSettledDays(command: UsePlanCommand.LogSettledDays): List<UsePlanEvent> {
     val first = firstOrNull() ?: return emptyList()
     val firstAssumedDay = maxOf(first.start.date, first.loggedBefore ?: first.start.date)
@@ -134,7 +158,12 @@ fun UsePlans.apply(event: UsePlanEvent): UsePlans =
                     loggedBefore = first?.loggedBefore,
                 )
             if (first?.start?.date == event.start.date)
-                listOf(plan.copy(loggedMeals = first.loggedMeals))
+                listOf(
+                    plan.copy(
+                        loggedMeals = first.loggedMeals,
+                        usedInDishes = first.usedInDishes,
+                    )
+                )
             else this + plan
         }
 
@@ -144,8 +173,15 @@ fun UsePlans.apply(event: UsePlanEvent): UsePlans =
                     start = event.start,
                     isDayOfPurchase = false,
                     loggedMeals = event.loggedMeals,
+                    usedInDishes = emptyList(),
                 )
             }
+
+        is UsedInDishEvent -> {
+            val current = last()
+            val usedInDishes = current.usedInDishes + UsedInDish(event.at, event.grams)
+            dropLast(1) + current.copy(usedInDishes = usedInDishes)
+        }
 
         is SettledDaysLoggedEvent -> map { it.copy(loggedBefore = event.before) }
     }

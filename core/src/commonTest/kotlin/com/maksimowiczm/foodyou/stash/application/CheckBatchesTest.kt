@@ -7,6 +7,7 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.stash.StashFixture
+import com.maksimowiczm.foodyou.stash.addFoods
 import com.maksimowiczm.foodyou.stash.bread
 import com.maksimowiczm.foodyou.stash.cheese
 import com.maksimowiczm.foodyou.stash.domain.BatchCheck
@@ -83,7 +84,8 @@ class CheckBatchesTest {
             stash.checkBatches(
                 diary::creationOf,
                 listOf(NewDiaryEntry(eaten(bread(30.0)), null)),
-            ) { open ->
+                addedAt = friday,
+            ) { open, _ ->
                 checked = open.map { it.amountLeft }
                 val gone = listOf(eaten(bread(350.0)))
                 BatchChecksToStore(listOf(BatchCheck(open.single(), gone, 120.grams)), emptyList())
@@ -98,8 +100,11 @@ class CheckBatchesTest {
     fun checkBatches_moreEatenBeforeTheCheckThanThereWas_leavesWhatTheCheckSays() = runStashTest {
         add(bread(10.0))
 
-        stash.checkBatches(diary::creationOf, listOf(NewDiaryEntry(eaten(bread(30.0)), null))) {
-            open ->
+        stash.checkBatches(
+            diary::creationOf,
+            listOf(NewDiaryEntry(eaten(bread(30.0)), null)),
+            addedAt = friday,
+        ) { open, _ ->
             BatchChecksToStore(
                 listOf(BatchCheck(open.single(), emptyList(), 50.grams)),
                 emptyList(),
@@ -154,35 +159,33 @@ class CheckBatchesTest {
     @Test
     fun addFoods_sameIdsAgain_addsThemOnce() = runStashTest {
         val ids = listOf(BatchId(), BatchId())
-        val foods = listOf(bread(100.0), cheese(200.0))
+        val foods = listOf(new(bread(100.0), ids[0]), new(cheese(200.0), ids[1]))
 
-        repeat(2) { stash.addFoods(foods, stashId = null, addedAt = monday, ids = ids) }
+        repeat(2) { stash.addFoods(foods, addedAt = monday) }
 
         assertEquals(ids, batches().map { it.id })
         assertEquals(1, eventStore.storedAtOnce.size)
     }
 
     @Test
-    fun addFoods_onlySomeIdsAddedBefore_failsInsteadOfDroppingTheOthers() = runStashTest {
-        val known = BatchId()
-        stash.addFoods(listOf(bread(100.0)), stashId = null, addedAt = monday, ids = listOf(known))
+    fun addFoods_onlySomeIdsAddedBefore_addsTheOthers() = runStashTest {
+        val known = new(bread(100.0))
+        stash.addFoods(listOf(known), addedAt = monday)
 
-        assertFailsWith<IllegalArgumentException> {
-            stash.addFoods(
-                listOf(bread(100.0), cheese(200.0)),
-                stashId = null,
-                addedAt = monday,
-                ids = listOf(known, BatchId()),
-            )
-        }
+        stash.addFoods(listOf(known, new(cheese(200.0))), addedAt = monday)
+
+        assertEquals(listOf(weight(100.0), weight(200.0)), left())
     }
+
+    private fun new(food: MeasuredFoodSnapshot, id: BatchId = BatchId()) =
+        NewBatch(id, food, stashId = null, takesIngredients = false)
 
     private suspend fun StashFixture.check(
         batch: Int,
         entries: List<FoodDiaryEntryCommand.Create>,
         leftGrams: Double,
     ) =
-        stash.checkBatches(diary::creationOf) { open ->
+        stash.checkBatches(diary::creationOf, addedAt = friday) { open, _ ->
             BatchChecksToStore(
                 listOf(BatchCheck(open[batch], entries, leftGrams.grams)),
                 emptyList(),
@@ -191,7 +194,7 @@ class CheckBatchesTest {
 
     /** Entries without a check. */
     private suspend fun StashFixture.save(vararg entries: NewDiaryEntry) =
-        stash.checkBatches(diary::creationOf, entries.toList()) {
+        stash.checkBatches(diary::creationOf, entries.toList(), addedAt = friday) { _, _ ->
             BatchChecksToStore(emptyList(), emptyList())
         }
 

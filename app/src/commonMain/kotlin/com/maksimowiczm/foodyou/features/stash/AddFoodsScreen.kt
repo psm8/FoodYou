@@ -47,7 +47,10 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.maksimowiczm.foodyou.capabilities.foodbrowsing.SearchViewModel
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.takingIngredients
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.toPurchase
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
+import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.features.userrecipe.FoodPicker
 import com.maksimowiczm.foodyou.shared.ui.component.DiscardChangesDialog
 import com.maksimowiczm.foodyou.shared.ui.extension.LaunchedCollectWithLifecycle
@@ -61,6 +64,7 @@ import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.EatingHabits
 import io.github.psm8.kcalibi.assumedeating.Purchase
+import io.github.psm8.kcalibi.features.assumedeating.UsedIngredients
 import io.github.psm8.kcalibi.features.assumedeating.rememberPurchaseUsePlan
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
@@ -144,6 +148,7 @@ fun AddFoodsScreen(
             OpenFoodDialog(
                 open = open,
                 lastChoice = { viewModel.lastChoice(open, it) },
+                cookedBefore = viewModel.cookedBefore(open),
                 onDismissRequest = viewModel::close,
                 onConfirm = {
                     viewModel.confirm(it)
@@ -191,11 +196,17 @@ fun AddFoodsScreen(
 private fun OpenFoodDialog(
     open: OpenFood,
     lastChoice: (EatingHabits) -> ChosenPlan,
+    cookedBefore: List<MeasuredFoodSnapshot>,
     onDismissRequest: () -> Unit,
     onConfirm: (Purchase) -> Unit,
 ) {
     val (snapshot, isLiquid) = open.food
-    val usePlan = rememberPurchaseUsePlan(lastChoice) ?: return
+    val usePlan =
+        rememberPurchaseUsePlan(
+            cookedBefore = cookedBefore,
+            tookIngredients = open.food.takesIngredients,
+            lastChoice = lastChoice,
+        ) ?: return
 
     FoodAmountDialog(
         title = snapshot.snapshot.headline(LocalFoodNameSelector.current),
@@ -283,13 +294,23 @@ private fun FoodsToAddSheet(
 ) {
     ModalBottomSheet(onDismissRequest = onDismissRequest) {
         LazyColumn {
-            itemsIndexed(foods) { index, (snapshot) ->
+            itemsIndexed(foods) { index, food ->
+                val snapshot = food.snapshot
                 ListItem(
                     headlineContent = {
                         Text(snapshot.snapshot.headline(LocalFoodNameSelector.current))
                     },
                     modifier = Modifier.clickable { onClick(index) },
-                    supportingContent = { Text(snapshot.quantity.stringResource()) },
+                    supportingContent = {
+                        Column {
+                            Text(snapshot.quantity.stringResource())
+                            if (food.toPurchase().takesIngredients)
+                                UsedIngredients(
+                                    dish = snapshot,
+                                    cookedBefore = foods.take(index).takingIngredients(),
+                                )
+                        }
+                    },
                     trailingContent = {
                         IconButton(
                             onClick = { onRemove(index) },

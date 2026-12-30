@@ -36,7 +36,12 @@ internal fun CheckFoodDialog(
     onLeft: (FoodSnapshotQuantity, isThrownAway: Boolean) -> Unit,
     onNew: (Purchase) -> Unit,
 ) {
-    val usePlan = rememberPurchaseUsePlan(lastChoice) ?: return
+    val usePlan =
+        rememberPurchaseUsePlan(
+            cookedBefore = food.cookedBefore,
+            tookIngredients = (food.answer as? CheckAnswer.New)?.food?.takesIngredients,
+            lastChoice = lastChoice,
+        ) ?: return
     var meaning by rememberSaveable { mutableStateOf(food.answer.meaning) }
 
     FoodAmountDialog(

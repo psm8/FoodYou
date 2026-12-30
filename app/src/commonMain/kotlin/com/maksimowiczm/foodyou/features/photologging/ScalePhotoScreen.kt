@@ -294,6 +294,7 @@ fun ScalePhotoScreen(
                         )
                         PhotoPurposeInput(
                             photo = photo,
+                            cookedBefore = state.cookedBefore(photo),
                             onChoosePurpose = { viewModel.choosePurpose(photo.id, it) },
                             onChooseStash = { viewModel.chooseStash(photo.id, it) },
                             onPurchase = { viewModel.setPurchase(photo.id, it) },
@@ -306,7 +307,7 @@ fun ScalePhotoScreen(
                                 savedEntry = null,
                                 chosen = photo.chosenStashSource,
                                 onChoose = { viewModel.chooseStashSource(photo.id, it) },
-                                savedBefore = state.eatenBefore(photo),
+                                savedBefore = state.savedBefore(photo),
                             )
                     }
                 }

@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.toPurchase
 import com.maksimowiczm.foodyou.features.diary.rememberIsTracked
 import com.maksimowiczm.foodyou.features.stash.StashPicker
 import com.maksimowiczm.foodyou.shared.ui.component.ArrowBackIconButton
@@ -49,6 +50,7 @@ import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.assumedeating.FoodLeft
 import io.github.psm8.kcalibi.features.assumedeating.AssumedLabel
 import io.github.psm8.kcalibi.features.assumedeating.Choice
+import io.github.psm8.kcalibi.features.assumedeating.UsedIngredients
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -190,6 +192,11 @@ private fun FoodToCheckListItem(
             Column {
                 Text(food.expected.quantity.stringResource())
                 if (food.isAssumed) AssumedLabel()
+                (food.answer as? CheckAnswer.New)
+                    ?.food
+                    ?.toPurchase()
+                    ?.takeIf { it.takesIngredients }
+                    ?.let { UsedIngredients(it.food, food.cookedBefore) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
                             nothingEaten to Res.string.action_nothing_eaten,

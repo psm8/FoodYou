@@ -15,19 +15,31 @@ import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.toQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.features.stash.FoodFromStash
+import com.maksimowiczm.foodyou.features.stash.after
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.photologging.domain.PhotoPurpose
 import com.maksimowiczm.foodyou.photologging.domain.RecognisedFood
 import com.maksimowiczm.foodyou.photologging.domain.Recognition
+import com.maksimowiczm.foodyou.stash.domain.Batch
+import com.maksimowiczm.foodyou.stash.domain.BatchId
+import com.maksimowiczm.foodyou.stash.domain.EntryStashes
+import com.maksimowiczm.foodyou.stash.domain.Stash
+import com.maksimowiczm.foodyou.stash.domain.StashId
+import com.maksimowiczm.foodyou.stash.domain.preview
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
+import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.PurposeAndStash
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
 
 class ScalePhotoUiStateTest {
     private val bread =
@@ -116,19 +128,51 @@ class ScalePhotoUiStateTest {
         val saved = state(slicedBread(), amount = 60.0).copy(isSaved = true)
         val unsaved = state(slicedBread(), amount = 10.0)
         val next = state(slicedBread(), amount = 40.0)
-        val meal = Meal(name = "Snacks", timeWindow = Meal.TimeWindow.AllDay)
-        val list =
-            PhotoListUiState(
-                listOf(saved, unsaved, next),
-                ProfileId(),
-                listOf(meal),
-                meal,
-                LocalDateTime(2026, 1, 9, 13, 0),
-            )
+        val list = photoList(saved, unsaved, next)
 
         assertEquals(
             listOf(FoodFromStash(unsaved.measuredFood!!, chosen = null)),
-            list.eatenBefore(next),
+            list.savedBefore(next).eaten,
+        )
+    }
+
+    @Test
+    fun eatenBreadNextToSandwichesThatTakeAllOfIt_isNotTakenFromTheStash() {
+        val eaten = state(slicedBread(), amount = 100.0)
+        val sandwiches = state(sandwich, amount = 540.0, purpose = PhotoPurpose.New)
+        val purchase =
+            Purchase(sandwiches.measuredFood!!, ChosenPlan(), ChosenPlan(), takesIngredients = true)
+        val added = sandwiches.copy(purchase = purchase)
+        val home = Stash(StashId(), "Home")
+        val at = Instant.parse("2026-01-09T12:00:00Z")
+        val stashes =
+            EntryStashes(
+                listOf(home),
+                listOf(Batch(BatchId(), home.id, bread(500.0).single(), at)),
+                released = emptySet(),
+            )
+        fun takenFrom(list: PhotoListUiState): List<Stash> {
+            fun entry(food: MeasuredFoodSnapshot) =
+                FoodDiaryEntry(FoodDiaryEntryId(), setOf(ProfileId()), food, at, mealId = null)
+            return stashes
+                .after(list.savedBefore(eaten), TimeZone.UTC, ::entry)
+                .preview(entry(eaten.measuredFood!!), saved = null, chosen = null, TimeZone.UTC)
+                .stashes
+        }
+
+        assertEquals(listOf(home), takenFrom(photoList(eaten)))
+        assertEquals(emptyList(), takenFrom(photoList(eaten, added)))
+        assertEquals(listOf(home), takenFrom(photoList(eaten, added.copy(isSaved = true))))
+    }
+
+    private fun photoList(vararg photos: ScalePhotoUiState): PhotoListUiState {
+        val meal = Meal(name = "Snacks", timeWindow = Meal.TimeWindow.AllDay)
+        return PhotoListUiState(
+            photos.toList(),
+            ProfileId(),
+            listOf(meal),
+            meal,
+            LocalDateTime(2026, 1, 9, 13, 0),
         )
     }
 

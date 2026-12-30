@@ -36,11 +36,13 @@ private val PhotoPurpose.label: StringResource
 
 /**
  * Asks what the weight on a [photo] means. For new food also how long it lasts, which [onPurchase]
- * gets as soon as the answer is complete, and null while it is not.
+ * gets as soon as the answer is complete, and null while it is not. A new dish takes its
+ * ingredients after the ones in [cookedBefore].
  */
 @Composable
 internal fun PhotoPurposeInput(
     photo: ScalePhotoUiState,
+    cookedBefore: List<MeasuredFoodSnapshot>,
     onChoosePurpose: (PhotoPurpose) -> Unit,
     onChooseStash: (StashId) -> Unit,
     onPurchase: (Purchase?) -> Unit,
@@ -74,7 +76,13 @@ internal fun PhotoPurposeInput(
                 if (selected.stashes.size != 1)
                     StashPicker(selected.stashes, selected.stash?.id, onChooseStash)
                 key(food.snapshot.id) {
-                    NewFoodInput(food.snapshot.id, photo.measuredFood, photo.purchase, onPurchase)
+                    NewFoodInput(
+                        food.snapshot.id,
+                        photo.measuredFood,
+                        photo.purchase,
+                        cookedBefore,
+                        onPurchase,
+                    )
                 }
             }
         }
@@ -121,12 +129,16 @@ private fun NewFoodInput(
     id: FoodSnapshotId,
     food: MeasuredFoodSnapshot?,
     purchase: Purchase?,
+    cookedBefore: List<MeasuredFoodSnapshot>,
     onPurchase: (Purchase?) -> Unit,
 ) {
     // The camera and the search replace the list, and the form with it.
     val before = remember { purchase }
     val usePlan =
-        rememberPurchaseUsePlan { habits ->
+        rememberPurchaseUsePlan(
+            cookedBefore = cookedBefore,
+            tookIngredients = before?.takesIngredients,
+        ) { habits ->
             before?.let { it.choice.or(it.lastChoice) } ?: habits.choiceFor(id)
         } ?: return
     usePlan.Input(food)

@@ -34,6 +34,7 @@ import com.maksimowiczm.foodyou.features.stash.AddToStashViewModel
 import com.maksimowiczm.foodyou.features.stash.FakeBatchRepository
 import com.maksimowiczm.foodyou.features.stash.FakeEventStore
 import com.maksimowiczm.foodyou.features.stash.StashListViewModel
+import com.maksimowiczm.foodyou.features.stash.addFoods
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.application.QuickFoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.domain.QuickFoodDiaryEntryId
@@ -46,6 +47,7 @@ import com.maksimowiczm.foodyou.preferences.domain.HomeCardsOrderPreference
 import com.maksimowiczm.foodyou.preferences.domain.UserPreferences
 import com.maksimowiczm.foodyou.preferences.domain.UserPreferencesRepository
 import com.maksimowiczm.foodyou.stash.application.StashService
+import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
@@ -121,7 +123,7 @@ class AssumedFoodOnScreensTest {
         homeDao.entries.value = listOf(loggedToday(first, salad(50)))
 
         AddToStashViewModel(stashService, assumedEatingService)
-            .add(Purchase(salad(300), lastChoice = ChosenPlan()), stashId = null)
+            .add(Purchase(salad(300), lastChoice = ChosenPlan()), stashId = null, BatchId())
 
         val meal = mealOnHome(first)
         assertEquals(
@@ -363,7 +365,12 @@ class AssumedFoodOnScreensTest {
                 dailyGoalService,
             )
         val state = viewModel.uiState.filterNotNull().first()
-        return PurchaseUsePlan(ChosenPlan(), state, mutableStateOf(UsePlanForm()))
+        return PurchaseUsePlan(
+            ChosenPlan(),
+            state,
+            mutableStateOf(UsePlanForm()),
+            ingredients = null,
+        )
     }
 
     private val HomeMealState.kilocalories: Double?

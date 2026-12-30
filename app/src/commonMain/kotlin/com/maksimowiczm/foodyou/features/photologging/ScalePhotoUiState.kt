@@ -18,6 +18,7 @@ import com.maksimowiczm.foodyou.common.domain.food.toQuantityOrNull
 import com.maksimowiczm.foodyou.common.domain.food.totalWeight
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.features.stash.FoodFromStash
+import com.maksimowiczm.foodyou.features.stash.SavedBefore
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.photologging.domain.LooseFoodMatch
@@ -54,14 +55,32 @@ data class PhotoListUiState(
 ) {
     val canSave: Boolean = photos.all { it.isComplete }
 
-    /** The eaten food that saving takes from the stashes before that of the [photo]. */
-    internal fun eatenBefore(photo: ScalePhotoUiState): List<FoodFromStash> =
-        photos
-            .takeWhile { it.id != photo.id }
-            .filter { it.isEaten && !it.isSaved }
-            .mapNotNull { before ->
-                before.measuredFood?.let { FoodFromStash(it, before.chosenStashSource) }
-            }
+    /**
+     * What saving takes from the stashes before the food of the eaten [photo]: all new dishes in
+     * the list come first, and then the eaten food in its order.
+     */
+    internal fun savedBefore(photo: ScalePhotoUiState) =
+        SavedBefore(
+            cooked = photos.takingIngredients(),
+            eaten =
+                photos
+                    .takeWhile { it.id != photo.id }
+                    .filter { it.isEaten && !it.isSaved }
+                    .mapNotNull { before ->
+                        before.measuredFood?.let { FoodFromStash(it, before.chosenStashSource) }
+                    },
+        )
+
+    /** The new dishes that take their ingredients out of the stashes before the [photo] does. */
+    internal fun cookedBefore(photo: ScalePhotoUiState): List<MeasuredFoodSnapshot> =
+        photos.takeWhile { it.id != photo.id }.takingIngredients()
+
+    private fun List<ScalePhotoUiState>.takingIngredients() = filter {
+        it.purposeAndStash?.purpose == PhotoPurpose.New && !it.isSaved
+    }
+        .mapNotNull { it.purchase }
+        .filter { it.takesIngredients }
+        .map { it.food }
 }
 
 /**

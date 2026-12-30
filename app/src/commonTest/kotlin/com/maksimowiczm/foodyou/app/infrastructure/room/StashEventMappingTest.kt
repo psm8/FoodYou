@@ -160,6 +160,7 @@ class StashEventMappingTest {
         assertEquals(JsonObject(emptyMap()), stored(nothingLeft)["amountLeft"])
         assertEquals(nothingLeft, DomainEventMapper.toDomainEvent(entity(nothingLeft)))
         assertEquals("WrongCount", StashCorrectionReason.WrongCount.name)
+        assertEquals("UsedInDish", StashCorrectionReason.UsedInDish.name)
         val raised = event.copy(reason = null)
         assertEquals(JsonObject(stored(event) - "reason"), stored(raised))
         assertEquals(raised, DomainEventMapper.toDomainEvent(entity(raised)))
