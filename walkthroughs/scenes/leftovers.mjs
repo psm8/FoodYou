@@ -147,9 +147,10 @@ export const correctOnePack = {
     await backToHome(phone)
     await say('Fifty grams are logged for lunch.')
     await seeInCurrentMeal(phone, 'Lunch', '50 g')
-    await say('The rest counts for dinner.')
-    await phone.comeBackAt('2027-03-01T17:00')
-    await seeInCurrentMeal(phone, 'Dinner', 'Cheese', '150 g')
+    await say('Lunch is settled now, so the rest counts in the snacks of today.')
+    await phone.see('including 450 kcal assumed eaten')
+    await phone.scrollTo(icon('Mark as not eaten'))
+    await phone.seeBelow(icon('Mark as not eaten'), 'Snacks')
   },
 }
 

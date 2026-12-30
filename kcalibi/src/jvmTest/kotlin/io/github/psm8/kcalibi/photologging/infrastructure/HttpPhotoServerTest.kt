@@ -107,6 +107,8 @@ class HttpPhotoServerTest {
         assertEquals("/recognitions", request.path)
         assertEquals("Bearer secret", request.authorization)
         assertContains(request.contentType!!, "multipart/form-data")
+        val boundary = request.contentType.substringAfter("boundary=")
+        assertEquals("--$boundary--", request.body.trimEnd().lines().last())
         val (photoPart, foodsPart) = request.body.split("name=\"foods\"").let { it[0] to it[1] }
         assertContains(photoPart, "Content-Type: image/jpeg")
         assertContains(photoPart, "a photo")
