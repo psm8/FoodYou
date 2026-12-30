@@ -65,6 +65,8 @@ const find = (what) => {
   return typeof what === 'string' ? { text: what } : what
 }
 
+const name = (what) => String(what.desc ?? what)
+
 const EDITED = { clazz: 'android.widget.EditText', focused: true }
 
 export class Phone {
@@ -77,12 +79,17 @@ export class Phone {
   /** The driver cannot wait for something to go away. */
   async gone(what) {
     for (let tries = 0; await this.isVisible(what); tries++) {
-      if (tries === 10) throw new Error(`still on the screen: ${what}`)
+      if (tries === 10) throw new Error(`still on the screen: ${name(what)}`)
       await pause(500)
     }
   }
 
-  tap = (what) => this.device.tap(find(what))
+  /** A button that moves in the moment it is tapped was not tapped yet, so it is looked for again. */
+  tap = (what) =>
+    this.device.tap(find(what)).catch((error) => {
+      if (!error.message.includes('StaleObjectException')) throw error
+      return this.device.tap(find(what))
+    })
 
   back = () => this.device.input.press('Back')
 
@@ -104,7 +111,8 @@ export class Phone {
   #typeText = (text) => shell(`input text '${String(text).replaceAll(' ', '%s')}'`)
 
   async isVisible(what) {
-    return this.see(what, 1_500).then(
+    // Home has so much on it that the driver can need seconds to read it.
+    return this.see(what, 4_000).then(
       () => true,
       () => false,
     )
@@ -112,7 +120,7 @@ export class Phone {
 
   async scrollTo(what) {
     for (let swipes = 0; !(await this.isVisible(what)); swipes++) {
-      if (swipes === 8) throw new Error(`not found after scrolling: ${JSON.stringify(find(what))}`)
+      if (swipes === 8) throw new Error(`not found after scrolling: ${name(what)}`)
       await this.device.input.swipe({ x: 540, y: 1700 }, [{ x: 540, y: 900 }], 25)
     }
   }
@@ -122,7 +130,7 @@ export class Phone {
     await this.see(above)
     await this.see(what)
     const [upper, lower] = [await this.#top(above), await this.#top(what)]
-    if (lower <= upper) throw new Error(`"${what}" is not below "${above}"`)
+    if (lower <= upper) throw new Error(`${name(what)} is not below ${name(above)}`)
   }
 
   #bounds = async (what) => (await this.device.info(find(what))).bounds
@@ -171,6 +179,14 @@ export class Phone {
   }
 
   screenshot = () => adb('exec-out', 'screencap', '-p')
+
+  /** Waits until the camera shows something. A black screen makes a much smaller file. */
+  async seePicture() {
+    for (let tries = 0; this.screenshot().length < 200_000; tries++) {
+      if (tries === 30) throw new Error('the camera shows nothing')
+      await pause(1_000)
+    }
+  }
 
   /** Everything on the screen, for a scene that failed. Ends the driver, which cannot run beside it. */
   describeScreen() {

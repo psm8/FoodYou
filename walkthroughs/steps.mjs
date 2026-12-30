@@ -69,6 +69,12 @@ export async function buy(phone, { grams, lasts, meals = [] }) {
   await phone.see(icon('Add food'))
 }
 
+/** Saves the answers of a check. The app takes no other step until they are saved. */
+export async function saveCheck(phone) {
+  await phone.tap('Save')
+  await phone.see(icon('Add food'))
+}
+
 /** Creates foods and puts them in the stash. Starts and ends on Home. */
 export async function fillStash(phone, ...foods) {
   await openStashes(phone)
@@ -95,6 +101,7 @@ export async function setUpPhotoServer(phone) {
 export async function photographHam(phone) {
   await phone.tap(icon('Photograph food on a scale'))
   await phone.see('Update without a photo')
+  await phone.seePicture()
   await phone.tap(icon('Photograph food on a scale'))
   // The camera of the emulator is slow.
   await phone.see('Ham', 60_000)

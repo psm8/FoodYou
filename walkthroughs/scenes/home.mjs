@@ -11,7 +11,7 @@ export const dailyGoal = {
     await say('Home now counts today against your goal of two thousand.')
     await phone.see('0 of 2000 kcal')
     await say('Shopping counts too. Everything you just bought is assumed eaten.')
-    await fillStash(phone, { name: 'Pizza', kcal: 250, grams: 1000 })
+    await fillStash(phone, { name: 'Pizza', kcal: 250, grams: 1000, lasts: 'One meal' })
     await phone.see('2500 of 2000 kcal')
     await phone.see('Exceeded by 500 calories')
     await phone.see('including 2500 kcal assumed eaten')

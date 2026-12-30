@@ -86,9 +86,10 @@ export const foodForItsMeal = {
     await backToHome(phone)
     await say('It is evening, but they count in the breakfast of today and not in dinner.')
     await phone.see('including 500 kcal assumed eaten')
-    await phone.scrollTo('Pancakes')
-    await phone.seeBelow('Pancakes', 'Breakfast')
-    await phone.seeBelow('Lunch', 'Pancakes')
+    // The stash on Home names the pancakes too, but only a meal has this button.
+    await phone.scrollTo('Lunch')
+    await phone.seeBelow(NOT_EATEN, 'Breakfast')
+    await phone.seeBelow('Lunch', NOT_EATEN)
   },
 }
 
@@ -108,8 +109,8 @@ export const snacksInOnePlace = {
     await say('Now add crisps at noon.')
     await fillStash(phone, { name: 'Crisps', kcal: 500, grams: 100 })
     await say('They count in the snacks of today, not in lunch.')
-    await phone.scrollTo('Crisps')
-    await phone.seeBelow('Crisps', 'Snacks')
+    await phone.scrollTo(NOT_EATEN)
+    await phone.seeBelow(NOT_EATEN, 'Snacks')
   },
 }
 
@@ -192,7 +193,7 @@ export const planChanges = {
     await firstStart(phone)
     await fillStash(phone, { name: 'Rice', kcal: 350, grams: 900, lasts: '3 days', meals: ['Dinner'] })
     await phone.see('300 g')
-    await phone.comeBackAt('2027-03-02T12:00')
+    await phone.comeBackAt('2027-03-02T17:00')
     await openStashes(phone)
   },
   perform: async ({ phone, say }) => {
@@ -202,9 +203,9 @@ export const planChanges = {
     await phone.tap('Save')
     await backToHome(phone)
     await say('The six hundred grams that are left are now spread over seven dinners.')
-    await phone.scrollTo(/^1\n/)
     await phone.see(/^85\.7\d* g$/)
     await say('The dinner of yesterday stays as it was.')
+    await phone.scrollTo(/^1\n/)
     await phone.tap(/^1\n/)
     await phone.see('300 g')
   },

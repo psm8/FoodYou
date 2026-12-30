@@ -1,6 +1,6 @@
 // Saying what is really left, by hand and with a photo.
 import { icon } from '../phone.mjs'
-import { backToHome, fillStash, firstStart, openStashes, photographHam, setUpPhotoServer } from '../steps.mjs'
+import { backToHome, fillStash, firstStart, openStashes, photographHam, saveCheck, setUpPhotoServer } from '../steps.mjs'
 
 const CHECK = "Update what's left"
 
@@ -20,7 +20,7 @@ export const leftoversMoveOn = {
     await phone.setAmount(400)
     await phone.tap('Confirm')
     await phone.see('400 g left')
-    await phone.tap('Save')
+    await saveCheck(phone)
     await backToHome(phone)
     await say('The rest moves to the breakfast of today.')
     await phone.see('400 g')
@@ -54,7 +54,7 @@ export const severalFoods = {
     await phone.tapInRow('All gone', 'Soup', 'Yoghurt')
     await phone.tap('Nothing eaten')
     await phone.see('2 foods checked')
-    await phone.tap('Save')
+    await saveCheck(phone)
     await say('The soup has left the stash. The yoghurt is still there, and so is the bread you did not check.')
     await phone.gone('Soup')
     await phone.see('150 g')
@@ -75,7 +75,7 @@ export const thrownAway = {
     await say('The salad went bad and you threw it away.')
     await phone.tap(CHECK)
     await phone.tap('All thrown away')
-    await phone.tap('Save')
+    await saveCheck(phone)
     await phone.see('No food in this stash')
     await backToHome(phone)
     await say('Lunch no longer counts it, and nothing is logged.')
@@ -92,6 +92,7 @@ export const twoPacks = {
     await openStashes(phone)
     await phone.tap(icon('Add food'))
     await phone.tap('Cheese')
+    await phone.see('Add')
     await phone.setAmount(300)
     await phone.tap('Add')
     await phone.tap('Save')
@@ -105,7 +106,7 @@ export const twoPacks = {
     await phone.tap('Enter amount')
     await phone.setAmount(250)
     await phone.tap('Confirm')
-    await phone.tap('Save')
+    await saveCheck(phone)
     await say('The older pack counts as eaten first. The newer one has two hundred and fifty grams.')
     await phone.see('250 g')
     await phone.gone('200 g')
