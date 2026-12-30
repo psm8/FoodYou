@@ -243,7 +243,11 @@ export class Phone {
     let pages = []
     for (let tries = 0; tries < 20; tries++) {
       pages = shell('dumpsys activity activities; dumpsys activity recents').match(/dat=https:\S+/g) ?? []
-      if (pages.includes(`dat=${address}`)) return
+      if (pages.includes(`dat=${address}`)) {
+        // For the film. The page itself is not checked, so no scene depends on another site.
+        if (this.isFilming) await pause(12_000)
+        return
+      }
       await pause(500)
     }
     throw new Error(`${address} was not opened, but ${[...new Set(pages)].join(', ') || 'nothing'}`)
@@ -298,6 +302,7 @@ export class Phone {
   async film() {
     // The emulator is too slow to film every pixel, and the clips are not larger than this.
     const size = ['--size', '720x1600', '--bit-rate', '4000000']
+    this.isFilming = true
     const recorder = spawn('adb', ['-s', SERIAL, 'shell', 'screenrecord', ...size, FILM])
     const ended = new Promise((resolve) => recorder.on('close', resolve))
     await pause(500)
