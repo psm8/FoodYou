@@ -65,8 +65,8 @@ internal class BiedronkaReceiptDownloader(private val connection: BiedronkaConne
                 is Result.Success -> onReceipt(id, answer.data)
                 is Result.Error if answer.error in ERRORS_OF_ONE_RECEIPT ->
                     onMissing(id, answer.error)
-                // Other than a shop that does not work, the user has to know this whichever receipt
-                // was asked for.
+                // The user has to know about a lost login or connection, whichever receipt was
+                // asked for.
                 is Result.Error if answer.error.toShopProblem() != ShopProblem.ShopNotWorking ->
                     return answer
                 is Result.Error -> break
