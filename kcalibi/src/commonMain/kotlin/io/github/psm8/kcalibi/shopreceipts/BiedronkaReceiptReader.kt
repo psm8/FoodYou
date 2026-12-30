@@ -1,0 +1,84 @@
+package io.github.psm8.kcalibi.shopreceipts
+
+import kotlin.math.absoluteValue
+import kotlin.math.roundToLong
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+
+// The shop sends many more fields, among them the card and the cashier.
+internal val biedronkaJson = Json { ignoreUnknownKeys = true }
+
+/**
+ * Null when the app does not know the form of the [answer]. Ported from ha-lidl-app, see
+ * THIRD_PARTY_NOTICES.md.
+ */
+internal fun readBiedronkaReceipt(answer: String): Receipt? =
+    try {
+        biedronkaJson.decodeFromString<ReceiptNetwork>(answer).toReceipt()
+    } catch (_: IllegalArgumentException) {
+        // Not logged, because the message quotes the receipt.
+        null
+    }
+
+@Serializable
+private class ReceiptNetwork(
+    val date: String? = null,
+    @SerialName("total_price") val total: JsonPrimitive,
+    val items: List<LineNetwork>,
+    @SerialName("sold_returnable_packagings_value") val depositsPaid: JsonPrimitive? = null,
+    @SerialName("collected_returnable_packagings_value")
+    val depositsReturned: JsonPrimitive? = null,
+) {
+    fun toReceipt(): Receipt {
+        val (depositLines, lines) = items.partition { it.isDeposit }
+        val deposits =
+            if (depositLines.isEmpty())
+                depositsPaid.toGrosze() - depositsReturned.toGrosze().absoluteValue
+            else depositLines.sumOf { it.total.toGrosze() }
+        return Receipt(
+            date = date,
+            lines = lines.map { it.toLine() },
+            deposits = Money(deposits),
+            total = Money(total.toNumber().toGrosze()),
+        )
+    }
+}
+
+@Serializable
+private class LineNetwork(
+    val name: String,
+    val ean: JsonPrimitive? = null,
+    val quantity: JsonPrimitive? = null,
+    @SerialName("measure_unit") val unit: String? = null,
+    @SerialName("total_price_without_discount") val price: JsonPrimitive? = null,
+    @SerialName("total_discount") val discount: JsonPrimitive? = null,
+    @SerialName("total_price") val total: JsonPrimitive? = null,
+) {
+    val isDeposit: Boolean
+        get() = name.contains("kaucj", ignoreCase = true)
+
+    fun toLine() =
+        ReceiptLine(
+            name = name.trim(),
+            barcode = ean?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }?.let(::Barcode),
+            amount = quantity?.contentOrNull?.let { quantity.toNumber() } ?: 1.0,
+            isWeighed = unit.equals("KG", ignoreCase = true),
+            price = Money(requireNotNull(price) { "No price" }.toNumber().toGrosze()),
+            discount = Money(discount.toGrosze().absoluteValue),
+        )
+}
+
+/** Zero when the shop left the field out. */
+private fun JsonPrimitive?.toGrosze(): Long =
+    if (this?.contentOrNull == null) 0 else toNumber().toGrosze()
+
+/** Numbers can be texts, with a comma. */
+private fun JsonPrimitive.toNumber(): Double =
+    requireNotNull(content.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }) {
+        "Not a number"
+    }
+
+private fun Double.toGrosze(): Long = (this * 100).roundToLong()

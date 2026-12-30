@@ -18,6 +18,7 @@ import io.github.psm8.kcalibi.features.dailygoal.dailyGoal
 import io.github.psm8.kcalibi.features.leftovercheck.leftoverCheck
 import io.github.psm8.kcalibi.features.packaging.packaging
 import io.github.psm8.kcalibi.features.photologging.photoLogging
+import io.github.psm8.kcalibi.features.shopreceipts.shopReceipts
 import io.github.psm8.kcalibi.features.stash.stash
 import org.koin.dsl.module
 
@@ -36,6 +37,7 @@ val featuresModule = module {
     privacy()
     profile()
     settings()
+    shopReceipts()
     stash()
     assumedEating()
     dailyGoal()
