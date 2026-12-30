@@ -26,10 +26,10 @@ import com.maksimowiczm.foodyou.capabilities.fooddetails.openfoodfacts.OpenFoodF
 import com.maksimowiczm.foodyou.capabilities.fooddetails.rememberNutrientsExpanded
 import com.maksimowiczm.foodyou.common.domain.FileUri
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.Nutrient
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
-import com.maksimowiczm.foodyou.features.stash.AddToStashIconButton
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsProductId
 import com.maksimowiczm.foodyou.openfoodfacts.domain.toSnapshot
 import com.maksimowiczm.foodyou.shared.ui.component.FavoriteIconButton
@@ -38,6 +38,8 @@ import com.maksimowiczm.foodyou.shared.ui.extension.add
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.features.packaging.PackagingWeightButton
+import io.github.psm8.kcalibi.features.stash.AddToStashIconButton
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -62,6 +64,7 @@ fun OpenFoodFactsDetailsScreen(
 
     if (details != null) {
         OpenFoodFactsDetailsScreenContent(
+            foodId = FoodSnapshotId.OpenFoodFacts(id.barcode),
             headline = details.food.headline(nameSelector),
             isFavorite = details.isFavorite,
             isLoading = details.isLoading,
@@ -93,6 +96,7 @@ fun OpenFoodFactsDetailsScreen(
 
 @Composable
 private fun OpenFoodFactsDetailsScreenContent(
+    foodId: FoodSnapshotId.Tracked,
     headline: String?,
     isFavorite: Boolean,
     isLoading: Boolean,
@@ -163,6 +167,7 @@ private fun OpenFoodFactsDetailsScreenContent(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                     )
                 }
+            item { PackagingWeightButton(foodId, Modifier.padding(horizontal = 8.dp)) }
             item {
                 FoodSourceLink(
                     sourceUrl = sourceUrl,

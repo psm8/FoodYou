@@ -3,6 +3,7 @@ package com.maksimowiczm.foodyou.app
 import com.maksimowiczm.foodyou.capabilities.capabilitiesModule
 import com.maksimowiczm.foodyou.coreModule
 import com.maksimowiczm.foodyou.features.featuresModule
+import io.github.psm8.kcalibi.kcalibiModule
 import org.koin.core.KoinApplication
 import org.koin.core.context.startKoin
 import org.koin.dsl.KoinAppDeclaration
@@ -20,6 +21,7 @@ fun initFoodYouKoinApplication(appModule: AppModule, config: KoinAppDeclaration?
             appModule.module,
             capabilitiesModule,
             coreModule,
+            kcalibiModule,
             featuresModule,
         )
 

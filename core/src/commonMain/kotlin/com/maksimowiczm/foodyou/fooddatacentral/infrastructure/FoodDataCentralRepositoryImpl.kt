@@ -11,6 +11,7 @@ import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.Result
 import com.maksimowiczm.foodyou.common.domain.search.SearchQuery
+import com.maksimowiczm.foodyou.common.getOrThrow
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralApiError
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralProduct
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralProductId
@@ -41,7 +42,7 @@ internal class FoodDataCentralRepositoryImpl(
         parameters: FoodDataCentralSearchParameters,
         pageSize: Int,
         remoteEnabled: Boolean,
-        apiKey: String?,
+        apiKey: Result<String?, FoodDataCentralApiError>,
         onNewProduct: suspend (Set<FoodDataCentralProduct>) -> Unit,
     ): Flow<PagingData<FoodDataCentralProduct>> {
         val config = PagingConfig(pageSize = pageSize)
@@ -84,6 +85,38 @@ internal class FoodDataCentralRepositoryImpl(
             }
     }
 
+    override suspend fun searchUnbranded(
+        query: String,
+        apiKey: String?,
+        onNewProduct: suspend (Set<FoodDataCentralProduct>) -> Unit,
+    ): Result<List<FoodDataCentralProduct>, Exception> =
+        try {
+            val entities =
+                networkDataSource
+                    .queryProducts(
+                        query = query,
+                        page = 1,
+                        pageSize = UNBRANDED_PAGE_SIZE,
+                        apiKey = apiKey,
+                        dataTypes =
+                            (FoodDataCentralSearchParameters.DataType.entries -
+                                    FoodDataCentralSearchParameters.DataType.Branded)
+                                .map { it.filter },
+                        requireAllWords = true,
+                    )
+                    .foods
+                    .map(mapper::foodDataCentralProductEntity)
+            // Without paging keys, which would make the paged search skip its own first page.
+            val changed = dao.insertProductsWithPagingKeys(entities, keys = emptyList())
+            onNewProduct(changed.map(mapper::foodDataCentralProduct).toSet())
+            Ok(entities.map(mapper::foodDataCentralProduct))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.e(e) { "Could not search FoodData Central for food without a brand" }
+            Err(e)
+        }
+
     override fun count(parameters: FoodDataCentralSearchParameters): Flow<Int> {
         return when (parameters.query) {
             is FoodDataCentralUrlSearchQuery -> dao.observeCountByFdcId(parameters.query.fdcId)
@@ -99,7 +132,7 @@ internal class FoodDataCentralRepositoryImpl(
     override fun observe(
         id: FoodDataCentralProductId,
         remoteEnabled: Boolean,
-        apiKey: String?,
+        apiKey: Result<String?, FoodDataCentralApiError>,
     ): Flow<RemoteData<FoodDataCentralProduct>> = channelFlow {
         send(RemoteData.Loading(null))
 
@@ -111,7 +144,7 @@ internal class FoodDataCentralRepositoryImpl(
             if (remoteEnabled) {
                 try {
                     val openFoodFactsProduct =
-                        networkDataSource.getProduct(fdcId, apiKey).getOrThrow()
+                        networkDataSource.getProduct(fdcId, apiKey.getOrThrow()).getOrThrow()
                     val entity = mapper.foodDataCentralProductEntity(openFoodFactsProduct)
                     dao.upsertProduct(entity)
                     send(RemoteData.Success(mapper.foodDataCentralProduct(entity)))
@@ -159,4 +192,9 @@ internal class FoodDataCentralRepositoryImpl(
 
     private fun Set<FoodDataCentralSearchParameters.DataType>?.orAll() =
         this ?: FoodDataCentralSearchParameters.DataType.entries
+
+    private companion object {
+        /** The most one request can return. Results are sorted by data type, not by relevance. */
+        const val UNBRANDED_PAGE_SIZE = 200
+    }
 }

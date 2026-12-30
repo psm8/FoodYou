@@ -1,0 +1,15 @@
+package io.github.psm8.kcalibi.photologging.application
+
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
+import com.maksimowiczm.foodyou.common.event.EventHandler
+import com.maksimowiczm.foodyou.userproduct.domain.UserProductDeletedEvent
+import io.github.psm8.kcalibi.photologging.domain.PhotoUpdate
+
+/** Deletes the photos of a deleted product from the photo server. */
+class DeletePhotosOfProductHandler(private val photoUpdates: PhotoUpdateService) :
+    EventHandler<UserProductDeletedEvent> {
+    override suspend fun handle(event: UserProductDeletedEvent) {
+        val id = FoodSnapshotId.UserProduct(event.userProductId.value)
+        photoUpdates.add(listOf(PhotoUpdate.DeletePhotosOf(id)))
+    }
+}

@@ -86,6 +86,18 @@ class StreamCommand(
 inline fun <C, reified E : DomainEvent, S> Decider<C, E, S>.forStream(stream: String, command: C) =
     StreamCommand(stream) { source -> decideFrom(source, stream, command) }
 
+/** Several commands for one stream. Each is decided after what the ones before it changed. */
+inline fun <C, reified E : DomainEvent, S> Decider<C, E, S>.forStream(
+    stream: String,
+    commands: List<C>,
+) =
+    StreamCommand(stream) { source ->
+        var state = source.load<E>(stream).fold(initialState, evolve)
+        commands.flatMap { command ->
+            decide(command, state).also { events -> state = events.fold(state, evolve) }
+        }
+    }
+
 /**
  * Handles commands for different streams as one: all are decided first, then their events are
  * stored in one go and passed to [afterStore], which must not contain [store]. When one command is

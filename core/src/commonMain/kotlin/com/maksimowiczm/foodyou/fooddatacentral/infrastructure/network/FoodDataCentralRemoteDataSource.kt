@@ -31,7 +31,12 @@ internal class FoodDataCentralRemoteDataSource(
     private val logger = logger.withTag(TAG)
 
     override suspend fun verify(apiKey: String) {
-        val _ = getProduct(id = 67, apiKey = apiKey).getOrThrow()
+        val _ =
+            getProduct(id = 67, apiKey = apiKey).onFailure {
+                // The key is checked before the food, so a missing food means that the key is
+                // valid.
+                if (it !is FoodDataCentralApiError.ProductNotFound) throw it
+            }
     }
 
     suspend fun getProduct(id: Int, apiKey: String?): Result<DetailedFood> {
@@ -78,6 +83,7 @@ internal class FoodDataCentralRemoteDataSource(
         pageSize: Int,
         apiKey: String?,
         dataTypes: List<String>?,
+        requireAllWords: Boolean = false,
     ): FoodDataCentralFoodPageResponse {
         return rateLimiter.withRateLimit(
             onRateLimit = {
@@ -94,6 +100,7 @@ internal class FoodDataCentralRemoteDataSource(
                     parameter("api_key", apiKey ?: "DEMO_KEY")
                     parameter("sortBy", "dataType.keyword")
                     parameter("sortOrder", "asc")
+                    if (requireAllWords) parameter("requireAllWords", true)
                     dataTypes?.let { parameter("dataType", dataTypes.joinToString(",")) }
                 }
 

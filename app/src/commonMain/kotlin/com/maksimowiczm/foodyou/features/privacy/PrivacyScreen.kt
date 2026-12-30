@@ -31,6 +31,7 @@ import com.maksimowiczm.foodyou.shared.ui.extension.add
 import com.maksimowiczm.foodyou.shared.ui.extension.toggle
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalAppConfig
 import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.features.photologging.PhotoServerPrivacyCard
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -40,6 +41,7 @@ fun PrivacyScreen(
     onBack: () -> Unit,
     onFoodDataCentralApiKey: () -> Unit,
     onOpenFoodFactsLogin: () -> Unit,
+    onPhotoServer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
@@ -69,7 +71,7 @@ fun PrivacyScreen(
             contentPadding = paddingValues.add(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            item { FoodYouPrivacyCard(shape = PrivacyCardDefaults.shape(0, 3, true)) }
+            item { FoodYouPrivacyCard(shape = PrivacyCardDefaults.shape(0, 4, true)) }
             item {
                 OpenFoodFactsPrivacyCard(
                     selected = foodSearchPreferences.allowOpenFoodFacts,
@@ -81,7 +83,7 @@ fun PrivacyScreen(
                     onLogin = onOpenFoodFactsLogin,
                     onLogout = { viewModel.signOutFromOpenFoodFacts() },
                     shapes =
-                        PrivacyCardDefaults.shapes(1, 3, foodSearchPreferences.allowOpenFoodFacts),
+                        PrivacyCardDefaults.shapes(1, 4, foodSearchPreferences.allowOpenFoodFacts),
                 )
             }
             item {
@@ -95,9 +97,20 @@ fun PrivacyScreen(
                     shapes =
                         PrivacyCardDefaults.shapes(
                             2,
-                            3,
+                            4,
                             foodSearchPreferences.allowFoodDataCentralUSDA,
                         ),
+                )
+            }
+            item {
+                val isSetUp = foodSearchPreferences.isPhotoServerSetUp
+                PhotoServerPrivacyCard(
+                    isSetUp = isSetUp,
+                    isDeletingPhotos = foodSearchPreferences.isDeletingPhotos,
+                    onSetUp = onPhotoServer,
+                    onRemove = viewModel::removePhotoServer,
+                    onDeletePhotos = viewModel::deleteAllPhotos,
+                    shape = PrivacyCardDefaults.shape(3, 4, isSetUp),
                 )
             }
         }

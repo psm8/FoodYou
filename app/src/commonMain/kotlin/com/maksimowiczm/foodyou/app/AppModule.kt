@@ -11,6 +11,7 @@ import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareCrypto
 import com.maksimowiczm.foodyou.common.infrastructure.network.NetworkConfig
 import com.maksimowiczm.foodyou.shared.ui.utility.FoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.FoodNameSelectorImpl
+import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import org.koin.core.definition.KoinDefinition
 import org.koin.core.module.Module
@@ -30,6 +31,7 @@ class AppModule(
         foodYouConfig().binds(arrayOf(NetworkConfig::class))
         applicationCoroutineScope(coroutineScope)
 
+        single<Clock> { Clock.System }
         factoryOf(::AppProfileManager)
 
         dataStore()

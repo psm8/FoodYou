@@ -143,7 +143,7 @@ The system SHALL NOT subtract imported diary entries or quick entries.
 ## Testing Decisions
 
 - The allocation function is tested with plain data: priority, oldest first, dates, recipes and shortages.
-- Scenarios about edits are tested as commands and resulting events in the fast core tests.
+- Scenarios about edits are tested as commands and resulting events in the fast JVM tests.
 - Logging, editing and deleting an entry have an integration test each. These need a device or emulator and are run before merging.
 
 ## Out of Scope

@@ -210,8 +210,8 @@ private enum class UnitType {
     MICROGRAMS;
 
     companion object {
-        fun fromString(unit: String): UnitType? =
-            when (unit.lowercase()) {
+        fun fromString(unit: String?): UnitType? =
+            when (unit?.lowercase()) {
                 "g" -> GRAMS
                 "mg" -> MILLIGRAMS
                 "ug",

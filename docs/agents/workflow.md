@@ -12,10 +12,10 @@ To take in updates from the original app, run `git fetch upstream && git merge u
 
 ## From idea to merge
 
-1. **Issue.** Every piece of work starts as a GitHub issue ([issue tracker](issue-tracker.md)).
-2. **Propose.** `/openspec-propose`: grilling, glossary and ADRs, a proposal with design, specs and tasks, then tickets once you say go.
+1. **Issue.** Every piece of work starts as a GitHub issue. An idea in plain words is enough ([kinds of issues](issue-tracker.md#kinds-of-issues)).
+2. **Propose.** `/openspec-propose`: grilling, glossary and ADRs, a proposal with design, specs and tasks, then tickets once you say go. A change that adds or moves screens gets a clickable prototype first (`prototype`), the owner picks a version, and every PR that changes a screen shows it in screenshots.
 3. **Build.** `/ps-autoloop <change>`: one ticket at a time, test first, one stacked PR per ticket.
-4. **Review.** `code-review` and `/ps-anti-ai-slop-code-review` until a round finds nothing.
+4. **Review.** `code-review` and `/ps-anti-ai-slop-code-review` until a round finds nothing. Then `ps-break-it` breaks the code, tries wrong entries and starts the PR description with what the owner has to decide and read.
 5. **Merge.** Stacked PRs into the feature branch with a merge commit, bottom one first; everything into `main` by squash, with the PR title as the commit subject. After the last ticket, `/openspec-archive-change` folds the change into `docs/specs/`, `GLOSSARY.md` and `docs/adr/`.
 
 ## Checks
@@ -24,7 +24,7 @@ To take in updates from the original app, run `git fetch upstream && git merge u
 |---|---|
 | `scripts/ci-local.sh` | Everything CI runs: `build docs secrets` |
 | `scripts/ci-local.sh build` | ktfmt on changed files, unit tests, debug APK |
-| `scripts/gradleq :core:jvmTest` | The fastest test loop |
+| `scripts/gradleq :core:jvmTest :kcalibi:jvmTest` | The fastest test loop |
 
 - Git hooks: gitleaks and ktfmt before a commit, Conventional Commits for the message.
 - When Claude stops after changing build inputs, a hook formats the changed files and tests the affected modules.

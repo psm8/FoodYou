@@ -26,10 +26,10 @@ import com.maksimowiczm.foodyou.capabilities.fooddetails.userproduct.UserProduct
 import com.maksimowiczm.foodyou.capabilities.fooddetails.userproduct.UserProductDetailsViewModel
 import com.maksimowiczm.foodyou.common.domain.FileUri
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.Nutrient
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
-import com.maksimowiczm.foodyou.features.stash.AddToStashIconButton
 import com.maksimowiczm.foodyou.shared.ui.component.FavoriteIconButton
 import com.maksimowiczm.foodyou.shared.ui.component.LoadingScreen
 import com.maksimowiczm.foodyou.shared.ui.extension.LaunchedCollectWithLifecycle
@@ -39,6 +39,8 @@ import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import com.maksimowiczm.foodyou.userproduct.domain.toSnapshot
+import io.github.psm8.kcalibi.features.packaging.PackagingWeightButton
+import io.github.psm8.kcalibi.features.stash.AddToStashIconButton
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -67,6 +69,7 @@ fun UserProductDetailsScreen(
         if (uiState == null) LoadingScreen(onBack)
         else
             UserProductDetailsScreenContent(
+                foodId = FoodSnapshotId.UserProduct(id.value),
                 headline = uiState.product.headline(LocalFoodNameSelector.current),
                 isFavorite = uiState.isFavorite,
                 isInStash = uiState.isInStash,
@@ -99,6 +102,7 @@ fun UserProductDetailsScreen(
 
 @Composable
 private fun UserProductDetailsScreenContent(
+    foodId: FoodSnapshotId.Tracked,
     headline: String?,
     isFavorite: Boolean,
     isInStash: Boolean,
@@ -170,6 +174,7 @@ private fun UserProductDetailsScreenContent(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                     )
                 }
+            item { PackagingWeightButton(foodId, Modifier.padding(horizontal = 8.dp)) }
             if (note != null)
                 item {
                     FoodNote(note, Modifier.padding(horizontal = 16.dp))

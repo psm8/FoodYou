@@ -37,7 +37,6 @@ import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.Nutrient
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
-import com.maksimowiczm.foodyou.features.stash.AddToStashIconButton
 import com.maksimowiczm.foodyou.shared.ui.component.FavoriteIconButton
 import com.maksimowiczm.foodyou.shared.ui.component.LoadingScreen
 import com.maksimowiczm.foodyou.shared.ui.extension.LaunchedCollectWithLifecycle
@@ -48,6 +47,8 @@ import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import com.maksimowiczm.foodyou.userrecipe.domain.toSnapshot
 import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.features.packaging.PackagingWeightButton
+import io.github.psm8.kcalibi.features.stash.AddToStashIconButton
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -78,6 +79,7 @@ fun UserRecipeDetailsScreen(
         if (uiState == null) LoadingScreen(onBack, modifier)
         else
             UserRecipeDetailsScreenContent(
+                foodId = FoodSnapshotId.UserRecipe(id.value),
                 headline = uiState.recipe.headline(LocalFoodNameSelector.current),
                 isFavorite = uiState.isFavorite,
                 isInStash = uiState.isInStash,
@@ -113,6 +115,7 @@ fun UserRecipeDetailsScreen(
 
 @Composable
 private fun UserRecipeDetailsScreenContent(
+    foodId: FoodSnapshotId.Tracked,
     headline: String?,
     isFavorite: Boolean,
     isInStash: Boolean,
@@ -214,6 +217,7 @@ private fun UserRecipeDetailsScreenContent(
                         }
                     }
                 }
+            item { PackagingWeightButton(foodId, Modifier.padding(horizontal = 8.dp)) }
             if (note != null)
                 item {
                     FoodNote(note, Modifier.padding(horizontal = 16.dp))

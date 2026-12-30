@@ -68,9 +68,10 @@ node_tools() {
 build() {
   step "build: ktfmt on the changed Kotlin files"
   scripts/ktfmt.sh check
-  step "build: unit tests (core on the JVM and Android host, app on the Android host) and the debug APK"
+  step "build: unit tests (core and kcalibi on the JVM and Android host, app on the Android host) and the debug APK"
   ./gradlew --console=plain --parallel --continue \
-    :core:jvmTest :core:testAndroidHostTest :app:testAndroidHostTest :androidApp:assembleDebug
+    :core:jvmTest :core:testAndroidHostTest :kcalibi:jvmTest :kcalibi:testAndroidHostTest \
+    :app:testAndroidHostTest :androidApp:assembleDebug
 }
 
 workflows() {

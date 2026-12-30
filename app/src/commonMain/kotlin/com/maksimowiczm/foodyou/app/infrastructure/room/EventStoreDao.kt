@@ -26,5 +26,15 @@ internal interface EventStoreDao {
     )
     fun observeAllByStream(stream: String): Flow<List<DomainEventEntity>>
 
+    @Query(
+        """
+        SELECT *
+        FROM EventStore
+        WHERE eventStream IN (:streams)
+        ORDER BY persistedAtEpochMs ASC, rowid ASC
+        """
+    )
+    fun observeAllByStreams(streams: List<String>): Flow<List<DomainEventEntity>>
+
     @Insert suspend fun insertAll(events: List<DomainEventEntity>)
 }

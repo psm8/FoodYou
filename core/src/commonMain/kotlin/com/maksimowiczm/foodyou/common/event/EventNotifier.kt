@@ -3,6 +3,7 @@ package com.maksimowiczm.foodyou.common.event
 import com.maksimowiczm.foodyou.common.EventSink
 import com.maksimowiczm.foodyou.common.EventSource
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
@@ -25,7 +26,12 @@ interface EventNotifier {
 inline fun <reified E> EventNotifier.subscribe(
     coroutineScope: CoroutineScope,
     handler: EventHandler<E>,
-) = coroutineScope.launch { events.filterIsInstance<E>().collect(handler::handle) }
+) =
+    // Subscribed when this returns: events that come before are not repeated, and the first ones
+    // come while the app is still starting.
+    coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
+        events.filterIsInstance<E>().collect(handler::handle)
+    }
 
 /**
  * Adapts [EventNotifier] into an [EventSink] by [notify]-ing each event, ignoring the stream id.

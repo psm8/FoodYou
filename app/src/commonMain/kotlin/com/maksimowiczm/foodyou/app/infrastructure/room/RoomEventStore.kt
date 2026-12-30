@@ -18,6 +18,11 @@ internal class RoomEventStore(private val eventStoreDao: EventStoreDao) : EventS
             entities.map(mapper::toDomainEvent)
         }
 
+    override fun observeAll(streams: List<String>): Flow<Map<String, List<DomainEvent>>> =
+        eventStoreDao.observeAllByStreams(streams).map { entities ->
+            entities.groupBy({ it.eventStream }, mapper::toDomainEvent)
+        }
+
     override suspend fun publishAll(eventsByStream: Map<String, List<DomainEvent>>) {
         val now = Clock.System.now()
         val roomEvents = eventsByStream.flatMap { (stream, events) ->

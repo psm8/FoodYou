@@ -28,13 +28,16 @@ import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.FoodDataCentr
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.FoodDataCentralProductDetails
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.Home
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.Language
+import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.LeftoverCheck
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.MealSchedule
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.NutritionFactsPersonalization
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.OpenFoodFactsAddDiaryEntry
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.OpenFoodFactsLoginDialog
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.OpenFoodFactsProductDetails
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.Personalization
+import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.PhotoServerDialog
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.Privacy
+import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.ScalePhoto
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.StashFoodSearch
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.StashList
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.SwissFoodCompositionAddDiaryEntry
@@ -77,8 +80,6 @@ import com.maksimowiczm.foodyou.features.privacy.PrivacyScreen
 import com.maksimowiczm.foodyou.features.profile.add.AddProfileScreen
 import com.maksimowiczm.foodyou.features.profile.edit.EditProfileScreen
 import com.maksimowiczm.foodyou.features.settings.SettingsScreen
-import com.maksimowiczm.foodyou.features.stash.AddFoodsScreen
-import com.maksimowiczm.foodyou.features.stash.StashListScreen
 import com.maksimowiczm.foodyou.features.userproduct.create.CreateProductScreen
 import com.maksimowiczm.foodyou.features.userproduct.edit.EditProductScreen
 import com.maksimowiczm.foodyou.features.userrecipe.create.CreateRecipeScreen
@@ -92,6 +93,11 @@ import com.maksimowiczm.foodyou.shared.ui.saveable.jsonSaver
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.SwissFoodCompositionProductId
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
+import io.github.psm8.kcalibi.features.leftovercheck.LeftoverCheckScreen
+import io.github.psm8.kcalibi.features.photologging.PhotoServerDialog
+import io.github.psm8.kcalibi.features.photologging.ScalePhotoScreen
+import io.github.psm8.kcalibi.features.stash.AddFoodsScreen
+import io.github.psm8.kcalibi.features.stash.StashListScreen
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -104,6 +110,9 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
     // Hands a product created while adding foods to a stash back to that screen.
     var createdStashProductId by
         rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf<UserProductId?>(null) }
+    // Hands a recipe created for a scale photo back to that screen.
+    var createdPhotoRecipeId by
+        rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf<UserRecipeId?>(null) }
 
     NavDisplay(
         backStack = backStack,
@@ -312,6 +321,7 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         },
                         onStashes = { backStack.add(StashList) },
                         onAddToStash = { backStack.add(StashFoodSearch) },
+                        onScalePhoto = { backStack.add(ScalePhoto) },
                         initialQuery = it.initialQuery,
                     )
                 }
@@ -331,7 +341,11 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                     StashListScreen(
                         onBack = { backStack.removeLastIf<StashList>() },
                         onAddFood = { backStack.add(StashFoodSearch) },
+                        onCheckLeftovers = { backStack.add(LeftoverCheck) },
                     )
+                }
+                entry<LeftoverCheck> {
+                    LeftoverCheckScreen(onBack = { backStack.removeLastIf<LeftoverCheck>() })
                 }
                 entry<StashFoodSearch> {
                     AddFoodsScreen(
@@ -339,6 +353,18 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         onCreateProduct = { backStack.add(CreateProduct()) },
                         createdProductId = createdStashProductId,
                         onCreatedProductOpened = { createdStashProductId = null },
+                    )
+                }
+                entry<ScalePhoto> {
+                    ScalePhotoScreen(
+                        onBack = { backStack.removeLastIf<ScalePhoto>() },
+                        onCheckByHand = {
+                            backStack.removeLastIf<ScalePhoto>()
+                            backStack.add(LeftoverCheck)
+                        },
+                        onCreateRecipe = { backStack.add(CreateRecipe()) },
+                        createdRecipeId = createdPhotoRecipeId,
+                        onCreatedRecipePicked = { createdPhotoRecipeId = null },
                     )
                 }
                 entry<Language> { LanguageScreen(onBack = { backStack.removeLastIf<Language>() }) }
@@ -360,6 +386,7 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         onBack = { backStack.removeLastIf<Privacy>() },
                         onFoodDataCentralApiKey = { backStack.add(FoodDataCentralApiKeyDialog) },
                         onOpenFoodFactsLogin = { backStack.add(OpenFoodFactsLoginDialog) },
+                        onPhotoServer = { backStack.add(PhotoServerDialog) },
                     )
                 }
                 entry<CreateRecipe> { route ->
@@ -368,7 +395,9 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         onCreate = { id ->
                             backStack.removeLastIf<CreateRecipe>()
                             val mealId = route.mealId
-                            if (mealId != null) {
+                            if (backStack.lastOrNull() is ScalePhoto) {
+                                createdPhotoRecipeId = id
+                            } else if (mealId != null) {
                                 backStack.add(
                                     UserRecipeAddDiaryEntry(
                                         id = id,
@@ -408,6 +437,12 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                     OpenFoodFactsLoginDialog(
                         onDismissRequest = { backStack.removeLastIf<OpenFoodFactsLoginDialog>() },
                         onSave = { backStack.removeLastIf<OpenFoodFactsLoginDialog>() },
+                    )
+                }
+                entry<PhotoServerDialog>(metadata = DialogSceneStrategy.dialog()) {
+                    PhotoServerDialog(
+                        onDismissRequest = { backStack.removeLastIf<PhotoServerDialog>() },
+                        onSave = { backStack.removeLastIf<PhotoServerDialog>() },
                     )
                 }
                 entry<FoodDataCentralAddDiaryEntry> { route ->
@@ -689,6 +724,10 @@ sealed interface FoodYouNavHostRoute : NavKey {
 
     @Serializable data object StashFoodSearch : FoodYouNavHostRoute
 
+    @Serializable data object LeftoverCheck : FoodYouNavHostRoute
+
+    @Serializable data object ScalePhoto : FoodYouNavHostRoute
+
     @Serializable data object Language : FoodYouNavHostRoute
 
     @Serializable data object NutritionFactsPersonalization : FoodYouNavHostRoute
@@ -708,6 +747,8 @@ sealed interface FoodYouNavHostRoute : NavKey {
     @Serializable data object FoodDataCentralApiKeyDialog : FoodYouNavHostRoute
 
     @Serializable data object OpenFoodFactsLoginDialog : FoodYouNavHostRoute
+
+    @Serializable data object PhotoServerDialog : FoodYouNavHostRoute
 
     @Serializable
     data class FoodDataCentralAddDiaryEntry(

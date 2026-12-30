@@ -10,4 +10,6 @@
    <include domain="sharedpref" path="."/>
    <exclude domain="sharedpref" path="device.xml"/>
 -->
+    <!-- Scale photos of an open list, see FileKitScalePhotoStorage. -->
+    <exclude domain="file" path="scale_photos" />
 </full-backup-content>
