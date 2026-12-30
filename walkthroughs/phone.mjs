@@ -37,7 +37,13 @@ async function start(time, language) {
   shell(`cmd locale set-app-locales ${APP} --locales ${language} && settings put system show_touches 1`)
   setClock(time)
   open()
-  return connect()
+  const device = await connect()
+  // Clearing the data also resets the language, sometimes only after it was set here.
+  if (!shell(`cmd locale get-app-locales ${APP}`).includes(language)) {
+    await device.close()
+    throw new Error(`the app is not in ${language}`)
+  }
+  return device
 }
 
 async function connect() {
