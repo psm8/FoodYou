@@ -247,7 +247,9 @@ export class Phone {
   async film() {
     const recorder = spawn('adb', ['-s', SERIAL, 'shell', 'screenrecord', '--bit-rate', '6000000', FILM])
     const ended = new Promise((resolve) => recorder.on('close', resolve))
-    await pause(1_500)
+    await pause(500)
+    this.filmedSince = Date.now()
+    await pause(1_000)
     return async (file) => {
       shell('pkill -INT screenrecord')
       await ended

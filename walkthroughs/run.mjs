@@ -1,5 +1,5 @@
 // Performs the scenes on the emulator in DEVICE and checks each result.
-// Usage: node run.mjs [--film] [--shard 1/4] [scene ...]     (no scene: all of them)
+// Usage: node run.mjs [--film] [--shard 1/4] [scene ...]     (no scene: all of them, films are in out/clips)
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -56,7 +56,7 @@ async function perform(name, scene) {
   try {
     await scene.prepare?.(phone, server)
     if (values.film) stopFilm = await phone.film()
-    const filmedAt = Date.now()
+    const seconds = () => (Date.now() - phone.filmedSince) / 1000
     await scene.perform({
       phone,
       server,
@@ -65,14 +65,16 @@ async function perform(name, scene) {
         if (!values.film) return
         await cues.at(-1)?.held
         // About the speed of the voice. The voice itself is added later, on a machine that has it.
-        cues.push({ at: Date.now() - filmedAt, text, held: pause(1_000 + text.split(' ').length * 330) })
+        cues.push({ at: seconds(), text, held: pause(1_000 + text.split(' ').length * 330) })
         await pause(1_200)
       },
     })
-    await cues.at(-1)?.held
-    await stopFilm?.(join(clips, `${name}.mp4`))
-    if (values.film)
-      writeFileSync(join(clips, `${name}.json`), JSON.stringify({ title: scene.title, cues: cues.map(({ at, text }) => ({ at, text })) }, null, 2))
+    if (values.film) {
+      await cues.at(-1).held
+      const story = { title: scene.title, cues: cues.map(({ at, text }) => ({ at, text })), end: seconds() }
+      await stopFilm(join(clips, `${name}.mp4`))
+      writeFileSync(join(clips, `${name}.json`), JSON.stringify(story, null, 2))
+    }
     console.log(`PASS ${name} (${Math.round((Date.now() - startedAt) / 1000)} s)`)
     return true
   } catch (error) {

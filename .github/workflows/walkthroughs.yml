@@ -3,12 +3,12 @@ name: walkthroughs
 on:
   pull_request:
   push:
-    branches: [feat/141-walkthroughs]
+    branches: [main]
   workflow_dispatch:
     inputs:
       film:
-        description: Film these scenes (names separated by spaces, or "all")
-        type: string
+        description: Film the scenes. The clips are in the artifacts
+        type: boolean
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -60,7 +60,7 @@ jobs:
       - run: scripts/ci-local.sh walkthroughs
         env:
           WALKTHROUGH_APK: app-to-test/androidApp-miniDevRelease.apk
-          WALKTHROUGH_ARGS: --shard ${{ matrix.shard }}/4
+          WALKTHROUGH_ARGS: --shard ${{ matrix.shard }}/4 ${{ inputs.film && '--film' || '' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
