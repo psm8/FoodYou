@@ -12,9 +12,16 @@ private const val FRESH_RECEIPTS = "v8/transactions/"
 private const val ARCHIVED_RECEIPTS = "v7/transactions/archived/"
 
 /**
+ * The statuses that can belong to one receipt, which may never come. Any other one, such as 429,
+ * concerns the shop or the app, so asking for the next receipt would only make it worse.
+ */
+private val ERRORS_OF_ONE_RECEIPT =
+    setOf(BiedronkaError.HttpStatus(404), BiedronkaError.HttpStatus(500))
+
+/**
  * @property unreadable how many receipts came in a form the app does not know.
- * @property notSent how many listed receipts the shop answered with an HTTP error.
- * @property error why receipts are missing, or null when nothing ended the download early.
+ * @property notSent how many listed receipts the shop has a problem with.
+ * @property error why receipts are missing, or null when at most single ones are.
  */
 data class DownloadedReceipts(
     val receipts: List<Receipt>,
@@ -25,8 +32,8 @@ data class DownloadedReceipts(
 
 class BiedronkaReceiptDownloader(private val connection: BiedronkaConnectionService) {
     /**
-     * Goes on after a receipt the shop does not send, because asking again may never help. Stops at
-     * any other error and returns the receipts before it.
+     * Goes on after a receipt the shop does not send. Stops at any other error and returns the
+     * receipts before it.
      */
     suspend fun downloadNewest(count: Int): DownloadedReceipts {
         val ids = linkedSetOf<String>()
@@ -34,17 +41,16 @@ class BiedronkaReceiptDownloader(private val connection: BiedronkaConnectionServ
 
         val receipts = mutableListOf<Receipt>()
         var unreadable = 0
-        var notSent = 0
+        val notSent = mutableListOf<BiedronkaError>()
         for (id in ids.take(count)) {
             val answer = connection.get("$FRESH_RECEIPTS${id.encodeURLPathPart()}/")
             when (answer) {
                 is Result.Error -> {
-                    if (answer.error is BiedronkaError.HttpStatus) {
-                        notSent++
-                        continue
+                    if (answer.error !in ERRORS_OF_ONE_RECEIPT) {
+                        error = answer.error
+                        break
                     }
-                    error = error ?: answer.error
-                    break
+                    notSent += answer.error
                 }
                 is Result.Success -> {
                     val receipt = readBiedronkaReceipt(answer.data)
@@ -52,7 +58,9 @@ class BiedronkaReceiptDownloader(private val connection: BiedronkaConnectionServ
                 }
             }
         }
-        return DownloadedReceipts(receipts, unreadable, notSent, error)
+        // Without any receipt it is the shop that fails, not single receipts.
+        if (receipts.isEmpty() && unreadable == 0) error = error ?: notSent.firstOrNull()
+        return DownloadedReceipts(receipts, unreadable, notSent.size, error)
     }
 
     /** Adds the ids in [list] until there are [count]. Returns the error that ended it early. */

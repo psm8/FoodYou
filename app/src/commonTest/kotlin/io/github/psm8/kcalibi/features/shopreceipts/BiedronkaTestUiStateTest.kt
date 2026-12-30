@@ -10,21 +10,22 @@ import kotlin.test.assertEquals
 class BiedronkaTestUiStateTest {
     private val receipt = Receipt("2026-01-01", emptyList(), Money(0), Money(0))
     private val shown =
-        BiedronkaTestUiState(isDownloaded = true, receipts = listOf(receipt, receipt))
+        BiedronkaTestUiState(
+            downloaded = DownloadedReceipts(listOf(receipt, receipt), 0, 0, null),
+            notFood = setOf(LinePosition(0, 0)),
+        )
 
     @Test
-    fun withDownloaded_errorBeforeTheFirstReceipt_keepsThoseShown() {
-        val failed = DownloadedReceipts(emptyList(), 0, 0, BiedronkaError.NoConnection)
+    fun withDownloaded_errorBeforeTheFirstReceipt_keepsReceiptsAndTicks() {
+        val failed = DownloadedReceipts(emptyList(), 0, 2, BiedronkaError.HttpStatus(404))
 
         assertEquals(shown, shown.withDownloaded(failed))
     }
 
     @Test
-    fun withDownloaded_errorAfterSomeReceipts_showsThemAsIncomplete() {
+    fun withDownloaded_errorAfterSomeReceipts_showsThemAllTicked() {
         val partial = DownloadedReceipts(listOf(receipt), 0, 0, BiedronkaError.NoConnection)
 
-        val state = shown.withDownloaded(partial)
-
-        assertEquals(listOf(receipt) to true, state.receipts to state.isIncomplete)
+        assertEquals(BiedronkaTestUiState(downloaded = partial), shown.withDownloaded(partial))
     }
 }

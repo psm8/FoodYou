@@ -32,6 +32,7 @@ import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.shopreceipts.BarcodeResult
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnection
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaError
+import io.github.psm8.kcalibi.shopreceipts.DownloadedReceipts
 import io.github.psm8.kcalibi.shopreceipts.Money
 import io.github.psm8.kcalibi.shopreceipts.Receipt
 import io.github.psm8.kcalibi.shopreceipts.ReceiptLine
@@ -80,9 +81,7 @@ fun BiedronkaTestScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item { Connection(state, connection, viewModel) }
-            if (state.isDownloaded) {
-                item { Count(state, viewModel::lookUpBarcodes) }
-            }
+            state.downloaded?.let { item { Count(state, it, viewModel::lookUpBarcodes) } }
             state.receipts.forEachIndexed { receiptIndex, receipt ->
                 item { ReceiptHeader(receipt) }
                 itemsIndexed(receipt.lines) { lineIndex, line ->
@@ -131,34 +130,38 @@ private fun Connection(
 }
 
 @Composable
-private fun Count(state: BiedronkaTestUiState, onLookUp: () -> Unit) {
+private fun Count(
+    state: BiedronkaTestUiState,
+    downloaded: DownloadedReceipts,
+    onLookUp: () -> Unit,
+) {
     val count = state.count
     val lookupsLeft = state.lookupsLeft
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             stringResource(
                 Res.string.neutral_receipts_add_up,
-                state.receipts.size,
-                state.receipts.count { it.addsUp },
+                downloaded.receipts.size,
+                downloaded.receipts.count { it.addsUp },
             )
         )
-        if (state.isIncomplete)
+        if (downloaded.error != null)
             Text(
                 stringResource(
                     Res.string.error_download_incomplete,
-                    state.receipts.size + state.unreadable,
+                    downloaded.receipts.size + downloaded.unreadable,
                     RECEIPTS_TO_TEST,
                 ),
                 color = MaterialTheme.colorScheme.error,
             )
-        if (state.unreadable > 0)
+        if (downloaded.unreadable > 0)
             Text(
-                stringResource(Res.string.error_receipts_unreadable, state.unreadable),
+                stringResource(Res.string.error_receipts_unreadable, downloaded.unreadable),
                 color = MaterialTheme.colorScheme.error,
             )
-        if (state.notSent > 0)
+        if (downloaded.notSent > 0)
             Text(
-                stringResource(Res.string.error_receipts_not_sent, state.notSent),
+                stringResource(Res.string.error_receipts_not_sent, downloaded.notSent),
                 color = MaterialTheme.colorScheme.error,
             )
         Text(stringResource(Res.string.neutral_food_lines, count.foodLines))

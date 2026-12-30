@@ -12,10 +12,9 @@ import kotlinx.coroutines.test.runTest
 class BiedronkaReceiptDownloaderTest {
     private val answers = mutableMapOf<String, String>()
     private val client = biedronkaHttpClient()
-    private var blockedPath: String? = null
+    private val failures = mutableMapOf<String, Int>()
     private val shop = FakeBiedronka { request ->
-        if (request.path == blockedPath) Answer(403)
-        else answers[request.path]?.let { Answer(200, it) } ?: Answer(404)
+        answers[request.path]?.let { Answer(200, it) } ?: Answer(failures[request.path] ?: 404)
     }
 
     @AfterTest
@@ -86,28 +85,52 @@ class BiedronkaReceiptDownloaderTest {
     }
 
     @Test
-    fun downloadNewest_receiptNotSent_isCountedAndNotReplacedByAnOlderOne() = runTest {
-        answers["/v8/transactions/?page=1"] = page(pageCount = 1, 1, 2, 3, 4)
-        receipts(1, 3, 4)
+    fun downloadNewest_receiptsNotSent_areCountedAndNotReplacedByOlderOnes() = runTest {
+        answers["/v8/transactions/?page=1"] = page(pageCount = 1, 1, 2, 3, 4, 5)
+        receipts(1, 4, 5)
+        failures["/v8/transactions/3/"] = 500
 
-        val downloaded = downloader().downloadNewest(3)
+        val downloaded = downloader().downloadNewest(4)
 
-        assertEquals(listOf("1", "3"), downloaded.dates)
-        assertEquals(1, downloaded.notSent)
+        assertEquals(listOf("1", "4"), downloaded.dates)
+        assertEquals(2, downloaded.notSent)
         assertEquals(null, downloaded.error)
     }
 
     @Test
-    fun downloadNewest_blockedAtAReceipt_stopsAndKeepsThoseBeforeIt() = runTest {
+    fun downloadNewest_noReceiptSent_saysWhy() = runTest {
+        answers["/v8/transactions/?page=1"] = page(pageCount = 1, 1, 2)
+
+        val downloaded = downloader().downloadNewest(2)
+
+        assertEquals(2, downloaded.notSent)
+        assertEquals(BiedronkaError.HttpStatus(404), downloaded.error)
+    }
+
+    @Test
+    fun downloadNewest_tooManyRequests_stopsWithThatErrorAndKeepsThoseBeforeIt() = runTest {
         answers["/v8/transactions/?page=1"] = page(pageCount = 1, 1, 2, 3)
         receipts(1, 3)
-        blockedPath = "/v8/transactions/2/"
+        failures["/v8/transactions/2/"] = 429
 
-        val downloaded = downloader().downloadNewest(3)
+        // The archive fails too, but that is not what ended the download.
+        val downloaded = downloader().downloadNewest(10)
 
         assertEquals(listOf("1"), downloaded.dates)
-        assertEquals(BiedronkaError.BlockedByBotProtection, downloaded.error)
+        assertEquals(BiedronkaError.HttpStatus(429), downloaded.error)
         assertEquals("/v8/transactions/2/", shop.requests.last().path)
+    }
+
+    @Test
+    fun downloadNewest_blockedAtAReceipt_stops() = runTest {
+        answers["/v8/transactions/?page=1"] = page(pageCount = 1, 1, 2)
+        receipts(2)
+        failures["/v8/transactions/1/"] = 403
+
+        val downloaded = downloader().downloadNewest(2)
+
+        assertEquals(emptyList(), downloaded.dates)
+        assertEquals(BiedronkaError.BlockedByBotProtection, downloaded.error)
     }
 
     @Test
