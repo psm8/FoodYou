@@ -29,7 +29,7 @@ export async function openSetting(phone, screen) {
     () => phone.tap(screen),
     async () => {
       await pause(1_500)
-      return !(await phone.isVisible('Switch profile', 500))
+      return !(await phone.isVisible('Switch profile'))
     },
   )
 }
