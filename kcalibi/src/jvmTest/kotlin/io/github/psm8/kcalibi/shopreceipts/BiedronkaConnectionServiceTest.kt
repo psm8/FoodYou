@@ -8,6 +8,7 @@ import co.touchlab.kermit.Severity
 import co.touchlab.kermit.StaticConfig
 import com.maksimowiczm.foodyou.common.Err
 import com.maksimowiczm.foodyou.common.Ok
+import com.maksimowiczm.foodyou.common.Result
 import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareCrypto
 import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareEncrypted
 import io.github.psm8.kcalibi.fakes.InMemoryPreferences
@@ -27,7 +28,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
@@ -230,26 +233,59 @@ class BiedronkaConnectionServiceTest {
     }
 
     @Test
-    fun refresh_screenLeftBeforeTheAnswer_stillSavesTheNewToken() = runTest {
-        connected()
-        val asked = CountDownLatch(1)
-        val left = CountDownLatch(1)
-        answer = {
-            asked.countDown()
-            left.await(10, TimeUnit.SECONDS)
-            tokens("new", "new-refresh")
-        }
-
-        val refreshing =
-            launch(Dispatchers.IO) {
-                val _ = service().refresh()
+    fun connectAndRefresh_screenLeftBeforeTheAnswer_stillSaveTheNewToken() = runTest {
+        for (changeTokens in tokenChanges) {
+            connected()
+            val asked = CountDownLatch(1)
+            val left = CountDownLatch(1)
+            answer = {
+                asked.countDown()
+                left.await(10, TimeUnit.SECONDS)
+                tokens("new", "new-refresh")
             }
-        asked.await(10, TimeUnit.SECONDS)
-        refreshing.cancel()
-        left.countDown()
-        refreshing.join()
 
-        assertEquals("new-refresh", savedRefreshToken())
+            val changing =
+                launch(Dispatchers.IO) {
+                    val _ = changeTokens(service())
+                }
+            asked.await(10, TimeUnit.SECONDS)
+            changing.cancel()
+            left.countDown()
+            changing.join()
+
+            assertEquals("new-refresh", savedRefreshToken())
+        }
+    }
+
+    @Test
+    fun refresh_whileNewTokensAreSaved_waitsAndSendsTheNewOne() = runTest {
+        for (changeTokens in tokenChanges) {
+            connected()
+            answer = { tokens("new", "new-refresh") }
+            lateinit var service: BiedronkaConnectionService
+            var second: Job? = null
+            val storage =
+                object : DataStore<Preferences> by preferences {
+                    override suspend fun updateData(
+                        transform: suspend (t: Preferences) -> Preferences
+                    ): Preferences {
+                        // Runs at once, up to where it has to wait.
+                        if (second == null)
+                            second =
+                                launch(start = CoroutineStart.UNDISPATCHED) {
+                                    val _ = service.refresh()
+                                }
+                        return preferences.updateData(transform)
+                    }
+                }
+            service = service(repository = BiedronkaConnectionRepository(storage))
+
+            assertEquals(Ok(Unit), changeTokens(service))
+            second!!.join()
+
+            val sent = parseQueryString(shop.requests.last().body)
+            assertEquals("new-refresh", sent["refresh_token"])
+        }
     }
 
     @Test
@@ -371,6 +407,12 @@ class BiedronkaConnectionServiceTest {
         assertEquals(Err(BiedronkaError.HttpStatus(302)), service().get("transactions/"))
         assertEquals(1, shop.requests.size)
     }
+
+    private val tokenChanges =
+        listOf<suspend (BiedronkaConnectionService) -> Result<Unit, BiedronkaError>>(
+            { it.connect(BiedronkaLogin(), REDIRECT) },
+            { it.refresh() },
+        )
 
     private suspend fun connected() =
         repository.save(

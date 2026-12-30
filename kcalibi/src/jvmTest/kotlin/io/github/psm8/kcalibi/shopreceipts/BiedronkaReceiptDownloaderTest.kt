@@ -29,10 +29,10 @@ class BiedronkaReceiptDownloaderTest {
         answers["/v8/transactions/?page=2"] = page(pageCount = 3, 3, 4)
         receipts(1, 2, 3, 4)
 
-        assertEquals(listOf("1", "2", "3"), downloader().downloadNewest(3).dates)
+        assertEquals(listOf("1", "2", "3", "4"), downloader().downloadNewest(4).dates)
         assertEquals(
             listOf("/v8/transactions/?page=1", "/v8/transactions/?page=2") +
-                listOf(1, 2, 3).map { "/v8/transactions/$it/" },
+                listOf(1, 2, 3, 4).map { "/v8/transactions/$it/" },
             shop.requests.map { it.path },
         )
     }
@@ -41,7 +41,7 @@ class BiedronkaReceiptDownloaderTest {
     fun downloadNewest_tooFewFreshOnes_fillsUpFromTheArchiveWithoutRepeats() = runTest {
         answers["/v8/transactions/?page=1"] = page(pageCount = 1, 1, 2)
         answers["/v7/transactions/archived/?page=1"] = page(pageCount = 2, 1, 2)
-        answers["/v7/transactions/archived/?page=2"] = page(pageCount = 2, 3, 4)
+        answers["/v7/transactions/archived/?page=2"] = page(pageCount = 2, 2, 3, 4)
         receipts(1, 2)
         archivedReceipts(3, 4)
 
