@@ -75,7 +75,7 @@ private fun OpenFoodFactsProductNetwork.toModel(): OpenFoodFactsProduct {
     val fullSize = imageUrl ?: imageFrontUrl
 
     val servingQuantity = findQuantity(servingSize)
-    val packageQuantity = findQuantity(quantity)
+    val packageQuantity = findPackageQuantity(quantity)
 
     return OpenFoodFactsProduct(
         id = OpenFoodFactsProductId(code),
@@ -140,6 +140,14 @@ private fun Nutriments.toNutritionFacts() =
 private fun findQuantity(value: String?): AbsoluteQuantity? {
     if (value == null) return null
     return AbsoluteQuantity.parseOrNull(value)
+}
+
+private val MULTIPACK_REGEX = Regex("""([1-9]\d*)\s*[x×*]\s*(.+)""", RegexOption.IGNORE_CASE)
+
+private fun findPackageQuantity(value: String?): AbsoluteQuantity? {
+    val multipack = value?.let { MULTIPACK_REGEX.matchEntire(it.trim()) }
+    val (count, size) = multipack?.destructured ?: return findQuantity(value)
+    return findQuantity(size)?.times(count.toDouble())
 }
 
 private fun String.sanitizeHtml() =

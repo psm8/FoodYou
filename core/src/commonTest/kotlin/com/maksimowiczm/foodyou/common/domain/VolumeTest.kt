@@ -132,6 +132,26 @@ class VolumeTest {
     }
 
     @Test
+    fun parse_metric_units_as_milliliters() {
+        assertEquals("1000.0 ml", Volume.parseOrNull("1 l").toString())
+        assertEquals(1500.0.milliliters, Volume.parseOrNull("1.5L"))
+        assertEquals(2000.0.milliliters, Volume.parseOrNull("2 litres"))
+        assertEquals(330.0.milliliters, Volume.parseOrNull("33 cl"))
+        assertEquals(200.0.milliliters, Volume.parseOrNull("2 dl"))
+    }
+
+    @Test
+    fun parse_decimal_comma() {
+        assertEquals(1500.0.milliliters, Volume.parseOrNull("1,5 l"))
+        assertEquals(330.0.milliliters, Volume.parseOrNull("0,330 l"))
+    }
+
+    @Test
+    fun parse_or_null_returns_null_when_comma_may_separate_thousands() {
+        assertEquals(null, Volume.parseOrNull("1,000 ml"))
+    }
+
+    @Test
     fun parse_or_null_returns_null_for_invalid_input() {
         assertEquals(null, Volume.parseOrNull("100"))
         assertEquals(null, Volume.parseOrNull("ml"))
