@@ -64,6 +64,10 @@ G = {
   ('privacyOnFirstStart', S + 'values/strings.xml', ' go to that server and to an AI provider.', ' go to that server.'),
   ('thrownAway', L, 'val isEaten = !isThrownAway && gone', 'val isEaten = (!isThrownAway || batches.isNotEmpty()) && gone'),
  ],
+ '7': [
+  ('photoOfNewFood', 'app/src/commonMain/kotlin/io/github/psm8/kcalibi/features/photologging/ScalePhotoViewModel.kt', '            PhotoPurpose.Eaten ->\n                ConfirmedPhoto.Eaten(', '            PhotoPurpose.Eaten, PhotoPurpose.New ->\n                ConfirmedPhoto.Eaten('),
+  ('privacyInSettings', F + 'features/privacy/PrivacyScreen.kt', 'privacyPolicyUri: String = LocalAppConfig.current.privacyPolicyUri', 'privacyPolicyUri: String = LocalAppConfig.current.sourceCodeUri'),
+ ],
 }
 scenes = []
 for names, path, old, new in G[sys.argv[1]]:
