@@ -54,6 +54,9 @@ export const nothingEatenForLunch = {
     await say('You skipped lunch? One tap says that you ate none of it.')
     await phone.tap('Mark all assumed food as not eaten')
     await phone.see('Not eaten. Moved to later meals.')
+    // Only the card of the stashes still lists them.
+    await phone.seeBelow('Soup', 'Stashes')
+    await phone.seeBelow('Bread', 'Stashes')
     await say('At dinner both are back.')
     await phone.comeBackAt('2027-03-01T17:00')
     await seeInCurrentMeal(phone, 'Dinner', 'Soup', 'Bread')

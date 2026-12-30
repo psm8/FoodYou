@@ -78,13 +78,21 @@ async function perform(name, scene) {
     return true
   } catch (error) {
     console.log(`FAIL ${name}: "${sentence}"\n     ${error.message.split('\n')[0]}`)
-    if (!phone) return false
+    if (phone) await describeFailure(name, phone, film)
+    return false
+  } finally {
+    await phone?.close()
+  }
+}
+
+/** What does not work here must not hide the other scenes. */
+async function describeFailure(name, phone, film) {
+  try {
     writeFileSync(join(out, `${name}.png`), phone.screenshot())
     writeFileSync(join(out, `${name}.log`), phone.log())
     await film?.stop()
     console.log(`     on the screen: ${phone.describeScreen()}`)
-    return false
-  } finally {
-    await phone?.close()
+  } catch (error) {
+    console.log(`     the failure could not be described: ${error.message}`)
   }
 }

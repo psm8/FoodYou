@@ -15,6 +15,9 @@ import {
 
 const CHECK = "Update what's left"
 
+/** Logged food has a time, assumed food does not. */
+const LOGGED_AT = /\d\d:\d\d AM/
+
 export const leftoversMoveOn = {
   title: 'Say what is left',
   at: '2027-03-01T07:00',
@@ -39,12 +42,13 @@ export const leftoversMoveOn = {
     await phone.scrollTo(/^2\n/)
     await phone.tap(/^2\n/)
     await phone.scrollTo('300 g')
+    await phone.see(LOGGED_AT)
     // The day before has no pancakes, so the next ones are not those of Tuesday.
     await phone.tap(/^28\n/)
-    await phone.lookAgain()
     await phone.gone('300 g')
     await phone.tap(/^1\n/)
     await phone.see('300 g')
+    await phone.see(LOGGED_AT)
   },
 }
 

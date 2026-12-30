@@ -70,7 +70,8 @@ phone shell "set -e
   chcon u:object_r:system_file:s0 \$certs/*"
 
 # Chrome opens the links of the app, without its welcome screen.
-phone shell "echo '_ --disable-fre --no-first-run --no-default-browser-check' >/data/local/tmp/chrome-command-line
+phone shell "set -e
+  echo '_ --disable-fre --no-first-run --no-default-browser-check' >/data/local/tmp/chrome-command-line
   chmod 644 /data/local/tmp/chrome-command-line
   am set-debug-app --persistent com.android.chrome"
 
