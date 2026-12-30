@@ -173,8 +173,8 @@ export class Phone {
 
   async scrollTo(what) {
     for (let swipes = 0; !(await this.isVisible(what)); swipes++) {
-      if (swipes === 8) throw new Error(`not found after scrolling: ${name(what)}`)
-      if (swipes === 2) {
+      if (swipes === 12) throw new Error(`not found after scrolling: ${name(what)}`)
+      if (swipes % 3 === 2) {
         await this.lookAgain()
         continue
       }
