@@ -215,7 +215,8 @@ export class Phone {
    * phone reaches the server on this address.
    */
   async readyForPhotos(address) {
-    shell('pkill -f camera.provider; pkill cameraserver; true')
+    // The brackets keep the command from finding itself.
+    shell('pkill -f [c]amera.provider; pkill cameraserver; true')
     const { hostname, port } = new URL(address)
     const isReady = `service check media.camera | grep -vq 'not found' && echo | nc -w 2 ${hostname} ${port} >/dev/null && echo ready`
     for (let tries = 0; !shell(`${isReady}; true`).includes('ready'); tries++) {
