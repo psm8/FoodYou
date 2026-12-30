@@ -57,7 +57,8 @@ internal fun AssumedMeals.mealsOf(plan: UsePlan): MealOrder {
         return MealOrder(order, count.coerceAtLeast(1))
     }
 
-    val chosen = today.currentAt(time, current)
+    // After a check the food goes to the next meal, not to an all-day one that also lasts now.
+    val chosen = if (current.id in plan.loggedMeals) null else today.currentAt(time, current)
     val chosenFirst = listOfNotNull(chosen) + today.filterNot { it == chosen }
     return MealOrder(chosenFirst.on(firstDay) + nextDays, count = 1)
 }
