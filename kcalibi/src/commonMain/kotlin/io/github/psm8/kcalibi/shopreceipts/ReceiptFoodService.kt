@@ -2,6 +2,7 @@ package io.github.psm8.kcalibi.shopreceipts
 
 import co.touchlab.kermit.Logger
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.forceWeight
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.event.EventNotifier
 import com.maksimowiczm.foodyou.common.event.EventStore
@@ -18,8 +19,10 @@ import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.stash.application.StashService
 import io.github.psm8.kcalibi.stash.domain.BatchId
 import io.github.psm8.kcalibi.stash.domain.StashCorrectionReason
+import io.github.psm8.kcalibi.stash.domain.isShortage
 import io.github.psm8.kcalibi.stash.domain.withWeight
 import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -31,18 +34,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 
 private const val FOOD_STREAM = "ShopReceiptFood"
 
-/** Why lines wait that have a barcode to look up. */
-enum class WaitingReason {
-    BeingLookedUp,
-    OpenFoodFactsOff,
-    TriedAgainLater,
-}
+/** @property food null when no database has the barcode. */
+private class FoundLine(val line: ReceiptLine, val barcode: Barcode, val food: FoundFood?)
 
 /**
  * Adds the food of new receipts to the first stash in the background. Only one instance may exist,
@@ -73,7 +71,7 @@ internal constructor(
         val _ = scope.launch {
             for (request in requests) {
                 isLookingUp.value = true
-                logFailure { addWaiting() }
+                logFailure { lookUpAll() }
                 isLookingUp.value = false
             }
         }
@@ -82,16 +80,17 @@ internal constructor(
     fun observe(): Flow<ReceiptFood> =
         eventStore.observe<ReceiptFoodEvent>(FOOD_STREAM).map { it.toReceiptFood() }
 
-    val waitingReason: Flow<WaitingReason> =
+    /** The outcome of all lines that still have to be looked up. */
+    val notLookedUp: Flow<LineOutcome.NotLookedUp> =
         combine(isLookingUp, openFoodFactsSettings.observe()) { isLookingUp, settings ->
             when {
-                !settings.remoteEnabled -> WaitingReason.OpenFoodFactsOff
-                isLookingUp -> WaitingReason.BeingLookedUp
-                else -> WaitingReason.TriedAgainLater
+                !settings.remoteEnabled -> LineOutcome.NotLookedUp.OpenFoodFactsOff
+                isLookingUp -> LineOutcome.NotLookedUp.BeingLookedUp
+                else -> LineOutcome.NotLookedUp.TriedAgainLater
             }
         }
 
-    /** Looks up all waiting lines and adds what is found. Can be repeated. */
+    /** Looks up all lines that are not looked up and adds what is found. Can be repeated. */
     fun addFood() {
         val _ = requests.trySend(Unit)
     }
@@ -113,31 +112,37 @@ internal constructor(
     fun takeBack(line: ReceiptLineId) = change { food ->
         val known = food.lines[line] ?: return@change
         val notMine = known.outcome as? LineOutcome.NotMine ?: return@change
-        val boughtAt =
-            loadReceipts().find { it.id == line.receiptId }?.receipt?.date ?: return@change
+        val receipt = loadReceipts().find { it.id == line.receiptId }?.receipt ?: return@change
 
-        val batchId = line.batchId(known.timesTakenBack + 1)
+        // The days since the receipt can be logged already with what is gone.
+        val isPartGone = known.left?.let { isShortage(notMine.food.grams - it.grams) } == true
+        val batchId = BatchId()
         store(
-            foods = listOfNotNull(notMine.left?.let { batchId to it }),
-            boughtAt = boughtAt,
+            foods = listOfNotNull(known.left?.let { LineOutcome.Added(batchId, it.asItIsNow()) }),
+            addedAt = if (isPartGone) clock.now() else receipt.boughtAt(),
             command = ReceiptFoodCommand.TakeBack(line, batchId),
         )
     }
+
+    private val MeasuredFoodSnapshot.grams: Double
+        get() = quantity.absoluteQuantity.forceWeight().grams
+
+    /** With the corrections that the user made to an own product. */
+    private suspend fun MeasuredFoodSnapshot.asItIsNow() =
+        copy(snapshot = finder.reloadOwn(snapshot.id) ?: snapshot)
 
     /** In the scope of the app, because it must not end when the user leaves the screen. */
     private fun change(block: suspend (ReceiptFood) -> Unit) {
         val _ = scope.launch { logFailure { withFood(block) } }
     }
 
-    private suspend fun addWaiting() {
-        // Also when no line waits, for the food of the last write.
-        withFood {}
+    private suspend fun lookUpAll() {
+        val food = changing.withLock { loadFoodAndRepairStash() }
         val lookups = mutableMapOf<Barcode, BarcodeLookup>()
         loadReceipts()
-            .filter { it.receipt != null }
             .sortedBy { it.receipt?.date }
             // One that cannot be added must not hold up the others.
-            .forEach { logFailure { addWaiting(it, lookups) } }
+            .forEach { logFailure { lookUp(it, food, lookups) } }
     }
 
     /**
@@ -145,51 +150,53 @@ internal constructor(
      *
      * @param lookups the ones of this run.
      */
-    private suspend fun addWaiting(
+    private suspend fun lookUp(
         stored: StoredReceipt,
+        food: ReceiptFood,
         lookups: MutableMap<Barcode, BarcodeLookup>,
     ) {
         val receipt = stored.receipt ?: return
-        val food = observe().first()
-        val waiting =
+        val notLookedUp =
             receipt.lines.filter {
-                food.outcomeOf(stored, it) == LineOutcome.Waiting
+                val outcome = food.outcomeOf(stored, it, LineOutcome.NotLookedUp.BeingLookedUp)
+                outcome is LineOutcome.NotLookedUp
             }
-        val answered = waiting.mapNotNull { line ->
+        val found = notLookedUp.mapNotNull { line ->
             val barcode = line.barcode ?: return@mapNotNull null
             val lookup =
                 lookups.getOrPut(barcode) {
-                    lookUp(barcode, isOnline = BarcodeLookup.NoConnection !in lookups.values)
+                    find(barcode, isOnline = BarcodeLookup.NoConnection !in lookups.values)
                 }
-            (lookup as? BarcodeLookup.Answered)?.let { Triple(line, barcode, it.food) }
+            (lookup as? BarcodeLookup.Answered)?.let { FoundLine(line, barcode, it.food) }
         }
-        if (answered.isEmpty()) return
+        if (found.isEmpty()) return
 
         withFood { current ->
-            val lines = answered.map { (line, barcode, found) ->
-                val batchId = ReceiptLineId(stored.id, line.number).batchId(timesTakenBack = 0)
-                val outcome = line.decide(found, barcode in current.notMine, batchId)
-                DecidedLine(line.number, barcode, outcome)
+            // Not from the history above, because the user can say what is not theirs meanwhile.
+            val lines = found.map {
+                val batchId = ReceiptLineId(stored.id, it.line.number).firstBatchId()
+                val outcome = it.line.decide(it.food, it.barcode in current.notMine, batchId)
+                DecidedLine(it.line.number, it.barcode, outcome)
             }
             store(
-                foods =
-                    lines.mapNotNull {
-                        (it.outcome as? LineOutcome.Added)?.run { batchId to this.food }
-                    },
-                boughtAt = receipt.date,
+                foods = lines.mapNotNull { it.outcome as? LineOutcome.Added },
+                addedAt = receipt.boughtAt(),
                 command = ReceiptFoodCommand.Decide(stored.id, lines, clock.now()),
             )
         }
     }
 
-    private suspend fun lookUp(barcode: Barcode, isOnline: Boolean): BarcodeLookup =
+    private suspend fun find(barcode: Barcode, isOnline: Boolean): BarcodeLookup =
         finder.findOwn(barcode)?.let(BarcodeLookup::Answered)
             ?: if (isOnline) finder.findPublic(barcode) else BarcodeLookup.NoConnection
 
-    /** Stores the [command] and the batches in one write, as bought at this time on the clock. */
+    /** The day on the receipt, wherever the phone is. */
+    private fun Receipt.boughtAt(): Instant = date.toInstant(TimeZone.currentSystemDefault())
+
+    /** Stores the [command] and the batches in one write. */
     private suspend fun store(
-        foods: List<Pair<BatchId, MeasuredFoodSnapshot>>,
-        boughtAt: LocalDateTime,
+        foods: List<LineOutcome.Added>,
+        addedAt: Instant,
         command: ReceiptFoodCommand,
     ) {
         if (foods.isEmpty()) {
@@ -206,8 +213,7 @@ internal constructor(
             foods.map { (id, food) ->
                 NewFood(id, Purchase(food, lastChoice = habits.choiceFor(food.id)), stashId = null)
             },
-            // The day on the receipt, wherever the phone is.
-            addedAt = boughtAt.toInstant(TimeZone.currentSystemDefault()),
+            addedAt,
             alongside = listOf(command.forStream()),
         )
         // A receipt can arrive when its day is settled already.
@@ -215,12 +221,19 @@ internal constructor(
     }
 
     private suspend fun withFood(block: suspend (ReceiptFood) -> Unit) = changing.withLock {
-        val events = eventStore.load<ReceiptFoodEvent>(FOOD_STREAM)
-        if (!isStashChecked) stashService.restoreBatches(events.lastAddedBatches())
+        val food = loadFoodAndRepairStash()
         // Again after a write that failed, because its food may be stored but missing in the stash.
         isStashChecked = false
-        block(events.toReceiptFood())
+        block(food)
         isStashChecked = true
+    }
+
+    /** Only the food of the last write can be missing in the stash. */
+    private suspend fun loadFoodAndRepairStash(): ReceiptFood {
+        val events = eventStore.load<ReceiptFoodEvent>(FOOD_STREAM)
+        if (!isStashChecked) stashService.restoreBatches(events.lastAddedBatches())
+        isStashChecked = true
+        return events.toReceiptFood()
     }
 
     private suspend fun loadReceipts(): List<StoredReceipt> =
@@ -229,7 +242,7 @@ internal constructor(
     private fun ReceiptFoodCommand.forStream(): StreamCommand =
         receiptFoodDecider.forStream(FOOD_STREAM, this)
 
-    /** The rest of the app has to keep working. What failed is still waiting or unchanged. */
+    /** The rest of the app has to keep working. What failed is tried again later or unchanged. */
     private suspend fun logFailure(block: suspend () -> Unit) {
         try {
             block()

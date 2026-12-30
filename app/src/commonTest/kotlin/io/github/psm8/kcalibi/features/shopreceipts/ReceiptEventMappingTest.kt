@@ -28,7 +28,7 @@ class ReceiptEventMappingTest {
             """,
             ReceiptDownloadedEvent(id, content, Instant.parse("2026-01-10T18:00:00Z")),
         )
-        // As stored before the app added food.
+        // A stored receipt can be without it.
         assertStored(
             """
             {

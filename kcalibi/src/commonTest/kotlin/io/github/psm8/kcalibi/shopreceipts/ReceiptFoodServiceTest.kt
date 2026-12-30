@@ -10,16 +10,20 @@ import com.maksimowiczm.foodyou.common.infrastructure.network.SuspendingRateLimi
 import com.maksimowiczm.foodyou.common.infrastructure.network.WindowedRequestLog
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsApiError
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsProduct
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.EatingFixture
+import io.github.psm8.kcalibi.assumedeating.UsePeriod
 import io.github.psm8.kcalibi.assumedeating.day
 import io.github.psm8.kcalibi.assumedeating.food
 import io.github.psm8.kcalibi.assumedeating.grams
 import io.github.psm8.kcalibi.assumedeating.instant
+import io.github.psm8.kcalibi.assumedeating.kilocalories
 import io.github.psm8.kcalibi.assumedeating.meal
 import io.github.psm8.kcalibi.assumedeating.testClock
 import io.github.psm8.kcalibi.stash.domain.Batch
 import io.github.psm8.kcalibi.stash.domain.BatchAddedEvent
 import io.github.psm8.kcalibi.stash.domain.StashCorrectionReason
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -32,6 +36,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -166,15 +171,14 @@ class ReceiptFoodServiceTest {
     }
 
     @Test
-    fun noConnection_waitsWithoutAskingForTheOthersAndIsRepeatedLater() = runFoodTest {
+    fun noConnection_asksForNoOthersAndIsRepeatedLater() = runFoodTest {
         publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
         publicProduct(MILK, "Milk", pack = "900 g")
         answer = { NO_CONNECTION }
 
         download("1", line(YOGHURT), line(MILK))
 
-        assertEquals(List(2) { LineOutcome.Waiting }, outcomes("1"))
-        assertEquals(WaitingReason.TriedAgainLater, service.waitingReason.first())
+        assertEquals(List(2) { LineOutcome.NotLookedUp.TriedAgainLater }, outcomes("1"))
         assertEquals(1, databases.requests.size)
 
         answer = ::productOf
@@ -190,7 +194,7 @@ class ReceiptFoodServiceTest {
 
         download("1", line(YOGHURT), line(MILK))
         assertEquals(mapOf("Milk" to 900.0), stash())
-        assertEquals(LineOutcome.Waiting, outcomes("1").first())
+        assertEquals(LineOutcome.NotLookedUp.TriedAgainLater, outcomes("1").first())
 
         answer = ::productOf
         addFood()
@@ -203,8 +207,7 @@ class ReceiptFoodServiceTest {
         databases.settings.allowRequests(false)
 
         download("1", line(YOGHURT))
-        assertEquals(LineOutcome.Waiting, outcomes("1").single())
-        assertEquals(WaitingReason.OpenFoodFactsOff, service.waitingReason.first())
+        assertEquals(LineOutcome.NotLookedUp.OpenFoodFactsOff, outcomes("1").single())
 
         databases.settings.allowRequests(true)
         addFood()
@@ -212,16 +215,16 @@ class ReceiptFoodServiceTest {
     }
 
     @Test
-    fun whileLookingUp_theReasonSaysSo() = runFoodTest {
-        var reason: WaitingReason? = null
+    fun whileLookingUp_theLineSaysSo() = runFoodTest {
+        var outcome: LineOutcome? = null
         answer = {
-            reason = service.waitingReason.first()
+            outcome = outcomes("1").single()
             NO_CONNECTION
         }
 
         download("1", line(YOGHURT))
 
-        assertEquals(WaitingReason.BeingLookedUp, reason)
+        assertEquals(LineOutcome.NotLookedUp.BeingLookedUp, outcome)
     }
 
     @Test
@@ -324,10 +327,12 @@ class ReceiptFoodServiceTest {
         assertNotEquals(batch.id, added.id)
         assertIs<LineOutcome.Added>(outcomes("1").first())
 
-        // Each time needs a new batch.
+        // Each time needs a new batch, but a double tap adds only one.
         service.markNotMine(lineId("1", 0))
         service.takeBack(lineId("1", 0))
+        service.takeBack(lineId("1", 0))
         advanceUntilIdle()
+        assertEquals(2, batches().size)
         assertEquals(mapOf("Milk" to 900.0, "Yoghurt" to 400.0), stash())
     }
 
@@ -345,9 +350,46 @@ class ReceiptFoodServiceTest {
         service.takeBack(lineId("2", 0))
         advanceUntilIdle()
         assertEquals(mapOf("Yoghurt" to 800.0), stash())
+        assertEquals(instant("2026-01-10T17:00"), batches().single().addedAt)
 
         download("3", line(YOGHURT))
         assertEquals(1200.0, batches().sumOf { it.weightLeft.grams })
+    }
+
+    @Test
+    fun notMine_saidWhileALaterReceiptIsLookedUp_countsForItToo() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        download("1", line(YOGHURT))
+        answer = {
+            service.markNotMine(lineId("1", 0))
+            delay(1.seconds)
+            productOf(it)
+        }
+
+        download("2", line(YOGHURT))
+
+        assertIs<LineOutcome.NotMine>(outcomes("2").single())
+        assertEquals(emptyMap(), stash())
+    }
+
+    @Test
+    fun takingBackAnOwnProduct_addsItWithTheCorrectionsMadeMeanwhile() = runFoodTest {
+        databases.addOwn(MILK, "Own milk", pack = "900 g")
+        databases.addOwn(YOGHURT, "Own yoghurt", pack = "400 g")
+        download("1", line(MILK), line(YOGHURT))
+        service.markNotMine(lineId("1", 0))
+        service.markNotMine(lineId("1", 1))
+        advanceUntilIdle()
+
+        databases.correctOwn(MILK, kcal = 64.0)
+        databases.deleteOwn(YOGHURT)
+        service.takeBack(lineId("1", 0))
+        service.takeBack(lineId("1", 1))
+        advanceUntilIdle()
+
+        assertEquals(mapOf("Own milk" to 900.0, "Own yoghurt" to 400.0), stash())
+        val kcal = batches().associate { it.name to it.snapshot.kilocalories.roundToInt() }
+        assertEquals(mapOf("Own milk" to 576, "Own yoghurt" to 200), kcal)
     }
 
     @Test
@@ -363,6 +405,30 @@ class ReceiptFoodServiceTest {
 
         assertEquals(mapOf("Yoghurt" to 150.0), stash())
     }
+
+    @Test
+    fun takingBackFoodThatWasPartlyLogged_countsFromThenOnAndLeavesTheLoggedDaysAlone() =
+        runFoodTest {
+            publicProduct(YOGHURT, "Yoghurt", pack = "1000 g")
+            now = instant("2026-01-01T13:00")
+            download("1", line(YOGHURT), date = "2026-01-01T12:00:00")
+            val tenDays = ChosenPlan(UsePeriod.Days(10))
+            eating.service.changeUsePlan(batches().single().id, tenDays, at = now)
+            now = instant("2026-01-10T12:00")
+            eating.service.logSettledDays(now)
+            fun logged() = eating.logged().map { it.day to it.snapshot.grams.roundToInt() }
+            assertEquals(listOf(1 to 100, 2 to 100), logged())
+
+            service.markNotMine(lineId("1", 0))
+            service.takeBack(lineId("1", 0))
+            advanceUntilIdle()
+
+            assertEquals(listOf(1 to 100, 2 to 100), logged())
+            assertEquals(
+                (10..19).map { it to 80 },
+                eating.portions().map { it.date.day to it.food.grams.roundToInt() },
+            )
+        }
 
     @Test
     fun takingBackFoodThatWasUsedUp_addsNothing() = runFoodTest {
@@ -502,8 +568,12 @@ class ReceiptFoodServiceTest {
         service = service()
     }
 
-    private suspend fun TestScope.download(number: String, vararg lines: String) {
-        storeReceipt(number, *lines)
+    private suspend fun TestScope.download(
+        number: String,
+        vararg lines: String,
+        date: String = RECEIPT_DATE,
+    ) {
+        storeReceipt(number, *lines, date = date)
         addFood()
     }
 
@@ -512,14 +582,14 @@ class ReceiptFoodServiceTest {
         advanceUntilIdle()
     }
 
-    /** From 10 January 2026, 17:00 in the shop. */
     private suspend fun storeReceipt(
         number: String,
         vararg lines: String,
+        date: String = RECEIPT_DATE,
         connectedAt: Instant? = this.connectedAt,
     ) {
         val content =
-            """{"date": "2026-01-10T17:00:00", "total_price": 1.0,
+            """{"date": "$date", "total_price": 1.0,
                 "items": [${lines.joinToString()}]}"""
         val id = ReceiptId(Shop.Biedronka, number)
         eventStore.publishAll(
@@ -548,7 +618,8 @@ class ReceiptFoodServiceTest {
                 .map { it.read() }
                 .single { it.id.number == number }
         val food = service.observe().first()
-        return stored.receipt!!.lines.map { food.outcomeOf(stored, it) }
+        val notLookedUp = service.notLookedUp.first()
+        return stored.receipt!!.lines.map { food.outcomeOf(stored, it, notLookedUp) }
     }
 
     private suspend fun batches(): List<Batch> = eating.stashService.observeBatches().first()
@@ -567,6 +638,9 @@ class ReceiptFoodServiceTest {
         products[barcode]?.let { RemoteData.Success(it) } ?: RemoteData.NotFound
 
     private companion object {
+        /** On the clock of the shop. */
+        const val RECEIPT_DATE = "2026-01-10T17:00:00"
+
         const val YOGHURT = "5900000000001"
         const val MILK = "590000000002"
         const val BREAD = "5900000000003"

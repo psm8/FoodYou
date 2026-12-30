@@ -19,7 +19,6 @@ import io.github.psm8.kcalibi.shopreceipts.ReceiptLineId
 import io.github.psm8.kcalibi.shopreceipts.Shop
 import io.github.psm8.kcalibi.shopreceipts.ShopProblem
 import io.github.psm8.kcalibi.shopreceipts.StoredReceipt
-import io.github.psm8.kcalibi.shopreceipts.WaitingReason
 import io.github.psm8.kcalibi.stash.domain.BatchId
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -42,7 +41,7 @@ class ShopReceiptsUiStateTest {
         val stored =
             listOf(
                 receipt("old", date = LocalDateTime(2026, 1, 2, 9, 0)),
-                StoredReceipt(ReceiptId(Shop.Biedronka, "unreadable"), null),
+                StoredReceipt(ReceiptId(Shop.Biedronka, "unreadable"), null, isNew = false),
                 receipt("new", date = LocalDateTime(2026, 1, 10, 9, 0)),
             )
 
@@ -53,7 +52,7 @@ class ShopReceiptsUiStateTest {
     }
 
     @Test
-    fun lines_sayWhatBecameOfThemAndWhyTheyWait() {
+    fun lines_sayWhatBecameOfThem() {
         val added = LineOutcome.Added(BatchId(), food)
         val id = ReceiptId(Shop.Biedronka, "1")
         val known = KnownLine(Barcode(CODE), added, decidedAt = Instant.DISTANT_PAST)
@@ -64,43 +63,21 @@ class ShopReceiptsUiStateTest {
             receiptsUiState(
                 listOf(StoredReceipt(id, receipt, isNew = true)),
                 ReceiptFood(mapOf(ReceiptLineId(id, 4) to known)),
-                WaitingReason.OpenFoodFactsOff,
+                LineOutcome.NotLookedUp.OpenFoodFactsOff,
             )
 
         assertEquals(
             listOf(
-                LineUiState(ReceiptLineId(id, 4), lines[0], added, null),
+                LineUiState(ReceiptLineId(id, 4), lines[0], added),
                 LineUiState(
                     ReceiptLineId(id, 5),
                     lines[1],
-                    LineOutcome.Waiting,
-                    WaitingReason.OpenFoodFactsOff,
+                    LineOutcome.NotLookedUp.OpenFoodFactsOff,
                 ),
-                LineUiState(ReceiptLineId(id, 6), lines[2], LineOutcome.NoPublicBarcode, null),
+                LineUiState(ReceiptLineId(id, 6), lines[2], LineOutcome.NoPublicBarcode),
             ),
             state.readable.single().lines,
         )
-    }
-
-    private val food =
-        MeasuredFoodSnapshot(
-            ownYoghurt.toSnapshot(),
-            FoodSnapshotQuantity.Weight(400.grams, null, null),
-        )
-
-    private fun line(number: Int, barcode: String?) =
-        ReceiptLine(
-            number = number,
-            name = "Line",
-            barcode = barcode?.let(::Barcode),
-            amount = 1.0,
-            isWeighed = false,
-            price = Money(100),
-            discount = Money(0),
-        )
-
-    private companion object {
-        const val CODE = "5900000000001"
     }
 
     @Test
@@ -119,7 +96,7 @@ class ShopReceiptsUiStateTest {
     @Test
     fun noReceipts_isOnlySaidWhenACheckWorkedAndFoundNone() {
         val checked = connection.copy(checkedAt = Instant.parse("2026-01-10T18:00:00Z"))
-        val unreadable = StoredReceipt(ReceiptId(Shop.Biedronka, "1"), null)
+        val unreadable = StoredReceipt(ReceiptId(Shop.Biedronka, "1"), null, isNew = false)
 
         assertTrue(state(checked).hasNoReceipts)
         assertFalse(state(connection).hasNoReceipts)
@@ -175,12 +152,34 @@ class ShopReceiptsUiStateTest {
             login,
             connection,
             isDownloading,
-            receiptsUiState(stored, ReceiptFood(), WaitingReason.BeingLookedUp),
+            receiptsUiState(stored, ReceiptFood(), LineOutcome.NotLookedUp.BeingLookedUp),
         )
 
     private fun receipt(number: String, date: LocalDateTime) =
         StoredReceipt(
             ReceiptId(Shop.Biedronka, number),
             Receipt(date, emptyList(), Money(0), Money(0)),
+            isNew = false,
         )
+
+    private val food =
+        MeasuredFoodSnapshot(
+            ownYoghurt.toSnapshot(),
+            FoodSnapshotQuantity.Weight(400.grams, null, null),
+        )
+
+    private fun line(number: Int, barcode: String?) =
+        ReceiptLine(
+            number = number,
+            name = "Line",
+            barcode = barcode?.let(::Barcode),
+            amount = 1.0,
+            isWeighed = false,
+            price = Money(100),
+            discount = Money(0),
+        )
+
+    private companion object {
+        const val CODE = "5900000000001"
+    }
 }

@@ -17,7 +17,6 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -253,7 +252,10 @@ class BiedronkaReceiptServiceTest {
             eventStore.writes.flatten(),
         )
         assertEquals(1, shop.requests.count { it.path == "/v8/transactions/1/" })
-        assertEquals(listOf(StoredReceipt(id, null)), service.observeReceipts().first())
+        assertEquals(
+            listOf(StoredReceipt(id, null, isNew = false)),
+            service.observeReceipts().first(),
+        )
 
         receipts["2"] = MILK
         now = opened + 10.minutes
@@ -539,21 +541,6 @@ class BiedronkaReceiptServiceTest {
         service.openApp()
 
         assertEquals(mapOf("2" to false, "1" to false, "3" to true), service.isNew())
-    }
-
-    @Test
-    fun connectedByAnEarlierVersion_receiptsSinceTheLastCheckAreNew() = runTest {
-        connected()
-        // It did not store when the shop was connected.
-        repository.update { it?.copy(checkedAt = opened - 1.days) }
-        val service = service()
-
-        service.openApp()
-        receipts["2"] = BREAD
-        now = opened + 5.minutes
-        service.openApp()
-
-        assertEquals(mapOf("1" to false, "2" to true), service.isNew())
     }
 
     @Test

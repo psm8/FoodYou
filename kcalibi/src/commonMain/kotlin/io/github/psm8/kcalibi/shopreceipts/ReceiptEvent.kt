@@ -22,8 +22,8 @@ enum class Shop {
 
 /**
  * @property content exactly what the shop sent, so that a corrected reader can read it again.
- * @property connectedAt since when the shop was connected. Null for receipts from before the app
- *   added food, which is never added by itself.
+ * @property connectedAt since when the shop was connected. When it is null, the food is never added
+ *   by itself.
  */
 @Serializable
 @SerialName("kcalibi.receipt-downloaded")
@@ -41,7 +41,7 @@ data class ReceiptDownloadedEvent(
  * @property isNew whether it was bought after the shop was connected, so that its food is added by
  *   itself.
  */
-data class StoredReceipt(val id: ReceiptId, val receipt: Receipt?, val isNew: Boolean = false)
+data class StoredReceipt(val id: ReceiptId, val receipt: Receipt?, val isNew: Boolean)
 
 internal class StoreReceipt(val id: ReceiptId, val content: String, val connectedAt: Instant?)
 

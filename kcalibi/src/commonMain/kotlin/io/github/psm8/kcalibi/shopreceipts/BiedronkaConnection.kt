@@ -23,12 +23,6 @@ data class BiedronkaConnection(
     val problem: ShopProblem? = null,
     val missing: Set<String> = emptySet(),
 ) {
-    /**
-     * A login saved before there was [connectedAt] was connected at the latest when it was used.
-     */
-    internal val connectedOrCheckedAt: Instant?
-        get() = connectedAt ?: checkedAt
-
     data class EncryptedTokens(val access: SoftwareEncrypted, val refresh: SoftwareEncrypted) {
         internal fun decrypt(crypto: SoftwareCrypto) =
             BiedronkaTokens(access.decryptString(crypto), refresh.decryptString(crypto))

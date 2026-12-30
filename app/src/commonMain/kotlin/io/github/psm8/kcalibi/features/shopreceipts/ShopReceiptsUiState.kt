@@ -12,7 +12,6 @@ import io.github.psm8.kcalibi.shopreceipts.ReceiptLine
 import io.github.psm8.kcalibi.shopreceipts.ReceiptLineId
 import io.github.psm8.kcalibi.shopreceipts.ShopProblem
 import io.github.psm8.kcalibi.shopreceipts.StoredReceipt
-import io.github.psm8.kcalibi.shopreceipts.WaitingReason
 import io.github.psm8.kcalibi.shopreceipts.toShopProblem
 import kotlin.time.Instant
 
@@ -62,42 +61,34 @@ internal data class ReadableReceipt(
     val lines: List<LineUiState>,
 )
 
-/** @property waitingReason only when the [outcome] is that the line waits. */
 @Immutable
 internal data class LineUiState(
     val id: ReceiptLineId,
     val line: ReceiptLine,
     val outcome: LineOutcome,
-    val waitingReason: WaitingReason?,
 )
 
 internal fun receiptsUiState(
     stored: List<StoredReceipt>,
     food: ReceiptFood,
-    waitingReason: WaitingReason,
+    notLookedUp: LineOutcome.NotLookedUp,
 ): ReceiptsUiState =
     ReceiptsUiState(
         readable =
             stored
-                .mapNotNull { it.toReadable(food, waitingReason) }
+                .mapNotNull { it.toReadable(food, notLookedUp) }
                 .sortedByDescending { it.receipt.date },
         unreadable = stored.count { it.receipt == null },
     )
 
 private fun StoredReceipt.toReadable(
     food: ReceiptFood,
-    waitingReason: WaitingReason,
+    notLookedUp: LineOutcome.NotLookedUp,
 ): ReadableReceipt? {
     val receipt = receipt ?: return null
     val lines =
-        receipt.lines.map { line ->
-            val outcome = food.outcomeOf(this, line)
-            LineUiState(
-                ReceiptLineId(id, line.number),
-                line,
-                outcome,
-                waitingReason.takeIf { outcome == LineOutcome.Waiting },
-            )
+        receipt.lines.map {
+            LineUiState(ReceiptLineId(id, it.number), it, food.outcomeOf(this, it, notLookedUp))
         }
     return ReadableReceipt(id, receipt, lines)
 }

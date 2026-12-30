@@ -33,7 +33,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -81,7 +80,11 @@ class ShopReceiptsViewModelTest {
             }
             .koin
     private lateinit var service: BiedronkaReceiptService
-    private lateinit var viewModel: ShopReceiptsViewModel
+
+    /** The screen opens when a test first uses it. */
+    private val viewModel by lazy {
+        ShopReceiptsViewModel(service, koin.get<BiedronkaConnectionRepository>(), koin.get())
+    }
 
     @BeforeTest
     fun setUp() {
@@ -90,8 +93,6 @@ class ShopReceiptsViewModelTest {
         assertEquals(2, koin.getAll<HttpClient>().size)
         Dispatchers.setMain(UnconfinedTestDispatcher())
         service = koin.get()
-        viewModel =
-            ShopReceiptsViewModel(service, koin.get<BiedronkaConnectionRepository>(), koin.get())
     }
 
     @AfterTest
@@ -137,34 +138,40 @@ class ShopReceiptsViewModelTest {
     }
 
     @Test
-    fun receiptLine_opensAsAddedAndCanBeMarkedAsNotMineAndTakenBack() = runTest {
-        storeYoghurt()
-        // Nothing but opening the screen asks for the food.
-        viewModel.viewModelScope.cancel()
-        viewModel =
-            ShopReceiptsViewModel(service, koin.get<BiedronkaConnectionRepository>(), koin.get())
-        val line = line { it is LineOutcome.Added }
+    fun openingTheScreen_looksUpTheLines() = runTest {
+        storeYoghurt("1")
 
-        viewModel.markNotMine(line.id)
-        val _ = line { it is LineOutcome.NotMine }
-
-        viewModel.takeBack(line.id)
-        val _ = line { it is LineOutcome.Added }
+        val _ = line("1") { it is LineOutcome.Added }
     }
 
     @Test
-    fun checkForReceipts_alsoLooksUpWhatWaits() = runTest {
-        storeYoghurt()
+    fun notMineAndMine_changeTheLine() = runTest {
+        storeYoghurt("1")
+        val line = line("1") { it is LineOutcome.Added }
+
+        viewModel.markNotMine(line.id)
+        val _ = line("1") { it is LineOutcome.NotMine }
+
+        viewModel.takeBack(line.id)
+        val _ = line("1") { it is LineOutcome.Added }
+    }
+
+    @Test
+    fun checkForReceipts_alsoLooksUpTheLines() = runTest {
+        // The lookup from opening the screen has read all receipts before it adds the first.
+        storeYoghurt("1")
+        val _ = line("1") { it is LineOutcome.Added }
+        storeYoghurt("2")
 
         viewModel.checkForReceipts()
 
-        val _ = line { it is LineOutcome.Added }
+        val _ = line("2") { it is LineOutcome.Added }
     }
 
-    private suspend fun storeYoghurt() {
+    private suspend fun storeYoghurt(receiptNumber: String) {
         val receipt =
             ReceiptDownloadedEvent(
-                ReceiptId(Shop.Biedronka, "1"),
+                ReceiptId(Shop.Biedronka, receiptNumber),
                 """{"date": "2026-01-10T17:00:00", "total_price": 5.0, "items":
                     [{"name": "Yoghurt", "ean": "${ownYoghurt.barcode?.value}", "quantity": 1,
                     "total_price_without_discount": 5.0}]}""",
@@ -173,9 +180,13 @@ class ShopReceiptsViewModelTest {
         eventStore.publishAll(mapOf("ShopReceipts" to listOf(receipt)))
     }
 
-    /** The only line, when it has become this. In real time, like the work it waits for. */
-    private suspend fun line(condition: (LineOutcome) -> Boolean): LineUiState {
-        fun ShopReceiptsUiState.line() = receipts.readable.singleOrNull()?.lines?.single()
+    /** The line of the receipt, when it has become this. In real time, like the work before. */
+    private suspend fun line(
+        receiptNumber: String,
+        condition: (LineOutcome) -> Boolean,
+    ): LineUiState {
+        fun ShopReceiptsUiState.line() =
+            receipts.readable.find { it.id.number == receiptNumber }?.lines?.single()
         val state =
             withContext(Dispatchers.Default) {
                 withTimeoutOrNull(5.seconds) {

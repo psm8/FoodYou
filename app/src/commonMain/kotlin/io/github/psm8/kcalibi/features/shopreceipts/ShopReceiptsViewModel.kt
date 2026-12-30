@@ -26,7 +26,7 @@ internal class ShopReceiptsViewModel(
     private val login = MutableStateFlow(LoginUiState())
 
     init {
-        // What waits may be found now, such as after the user allowed Open Food Facts.
+        // The user can have allowed Open Food Facts since the last lookup.
         receiptFoodService.addFood()
     }
 
@@ -35,7 +35,7 @@ internal class ShopReceiptsViewModel(
         combine(
                 receiptService.observeReceipts(),
                 receiptFoodService.observe(),
-                receiptFoodService.waitingReason,
+                receiptFoodService.notLookedUp,
                 ::receiptsUiState,
             )
             .flowOn(Dispatchers.Default)

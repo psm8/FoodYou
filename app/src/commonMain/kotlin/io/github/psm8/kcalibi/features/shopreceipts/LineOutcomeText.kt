@@ -12,14 +12,13 @@ import com.maksimowiczm.foodyou.shared.ui.utility.QuantityFormatter.stringResour
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.shopreceipts.LineOutcome
-import io.github.psm8.kcalibi.shopreceipts.WaitingReason
 import org.jetbrains.compose.resources.stringResource
 
 /** Says which food was added, or why none was. */
 @Composable
-internal fun LineOutcomeText(outcome: LineOutcome, waitingReason: WaitingReason?) {
+internal fun LineOutcomeText(outcome: LineOutcome) {
     Text(
-        text = outcome.text(waitingReason),
+        text = outcome.text(),
         color =
             if (outcome is LineOutcome.Added) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -28,7 +27,7 @@ internal fun LineOutcomeText(outcome: LineOutcome, waitingReason: WaitingReason?
 }
 
 @Composable
-private fun LineOutcome.text(waitingReason: WaitingReason?): String =
+private fun LineOutcome.text(): String =
     when (this) {
         is LineOutcome.Added -> stringResource(Res.string.neutral_line_added, food.text())
         is LineOutcome.NotMine -> stringResource(Res.string.neutral_line_not_mine, food.text())
@@ -42,15 +41,12 @@ private fun LineOutcome.text(waitingReason: WaitingReason?): String =
         LineOutcome.Returned -> stringResource(Res.string.neutral_line_returned)
         LineOutcome.BoughtBeforeConnecting ->
             stringResource(Res.string.neutral_line_before_connecting)
-        LineOutcome.Waiting ->
-            stringResource(
-                when (waitingReason) {
-                    WaitingReason.OpenFoodFactsOff -> Res.string.neutral_line_open_food_facts_off
-                    WaitingReason.TriedAgainLater -> Res.string.neutral_line_tried_again_later
-                    WaitingReason.BeingLookedUp,
-                    null -> Res.string.neutral_line_being_looked_up
-                }
-            )
+        LineOutcome.NotLookedUp.BeingLookedUp ->
+            stringResource(Res.string.neutral_line_being_looked_up)
+        LineOutcome.NotLookedUp.OpenFoodFactsOff ->
+            stringResource(Res.string.neutral_line_open_food_facts_off)
+        LineOutcome.NotLookedUp.TriedAgainLater ->
+            stringResource(Res.string.neutral_line_tried_again_later)
     }
 
 /** Such as "Skyr (Piatnica), 2 x package (800 g), 520 kcal". */

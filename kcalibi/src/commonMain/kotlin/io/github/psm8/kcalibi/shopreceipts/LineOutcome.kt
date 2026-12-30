@@ -8,12 +8,15 @@ import io.github.psm8.kcalibi.stash.domain.BatchId
 import io.github.psm8.kcalibi.stash.domain.isAddable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 
 /** What became of a receipt line. */
 sealed interface LineOutcome {
-    /** Not looked up yet, or not successfully. */
-    data object Waiting : LineOutcome
+    /** The barcode is not looked up yet, or not successfully, for this reason. */
+    enum class NotLookedUp : LineOutcome {
+        BeingLookedUp,
+        OpenFoodFactsOff,
+        TriedAgainLater,
+    }
 
     data object BoughtBeforeConnecting : LineOutcome
 
@@ -36,16 +39,10 @@ sealed interface LineOutcome {
     @SerialName("added")
     data class Added(val batchId: BatchId, val food: MeasuredFoodSnapshot) : Decided
 
-    /**
-     * @property left what taking it back adds. Not all of [food] when some was eaten and logged
-     *   before, and null when all was.
-     */
+    /** @property food as it was bought. */
     @Serializable
     @SerialName("not-mine")
-    data class NotMine(
-        val food: MeasuredFoodSnapshot,
-        @Transient val left: MeasuredFoodSnapshot? = food,
-    ) : Decided
+    data class NotMine(val food: MeasuredFoodSnapshot) : Decided
 
     @Serializable @SerialName("no-food") data object NoFood : Decided
 

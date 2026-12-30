@@ -374,7 +374,7 @@ private fun Line(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
         )
-        LineOutcomeText(state.outcome, state.waitingReason)
+        LineOutcomeText(state.outcome)
         val end = Modifier.align(Alignment.End)
         when (state.outcome) {
             is LineOutcome.Added ->

@@ -12,12 +12,15 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import okio.ByteString.Companion.encodeUtf8
 
-/** @property timesTakenBack how often the user said that it is theirs after all. */
+/**
+ * @property left what taking back that it is not mine adds. Not all of the food when some was eaten
+ *   and logged before, and null when all was. Also null for other outcomes.
+ */
 data class KnownLine(
     val barcode: Barcode,
     val outcome: LineOutcome.Decided,
     val decidedAt: Instant,
-    val timesTakenBack: Int = 0,
+    val left: MeasuredFoodSnapshot? = null,
 )
 
 /**
@@ -29,14 +32,19 @@ data class ReceiptFood(
     val lines: Map<ReceiptLineId, KnownLine> = emptyMap(),
     val notMine: Set<Barcode> = emptySet(),
 ) {
-    fun outcomeOf(receipt: StoredReceipt, line: ReceiptLine): LineOutcome =
+    /** @param notLookedUp the outcome of a line that still has to be looked up. */
+    fun outcomeOf(
+        receipt: StoredReceipt,
+        line: ReceiptLine,
+        notLookedUp: LineOutcome.NotLookedUp,
+    ): LineOutcome =
         lines[ReceiptLineId(receipt.id, line.number)]?.outcome
             ?: when {
                 !receipt.isNew -> LineOutcome.BoughtBeforeConnecting
                 line.amount <= 0 -> LineOutcome.Returned
                 line.isBag -> LineOutcome.NotFood
                 line.barcode == null || line.barcode.isOfShop -> LineOutcome.NoPublicBarcode
-                else -> LineOutcome.Waiting
+                else -> notLookedUp
             }
 
     /** The food of receipts that was added on this [date] and is not said to be someone else's. */
@@ -85,25 +93,26 @@ private fun ReceiptFood.apply(event: ReceiptFoodEvent): ReceiptFood =
                     lines +
                         event.lines.associate {
                             ReceiptLineId(event.receiptId, it.number) to
-                                KnownLine(it.barcode, it.outcome, event.decidedAt)
+                                KnownLine(
+                                    it.barcode,
+                                    it.outcome,
+                                    event.decidedAt,
+                                    left = (it.outcome as? LineOutcome.NotMine)?.food,
+                                )
                         }
             )
 
         is ReceiptLineNotMineEvent -> {
             val line = lines.getValue(event.line)
             val food = (line.outcome as LineOutcome.Added).food
-            val notMineLine = line.copy(outcome = LineOutcome.NotMine(food, event.left))
+            val notMineLine = line.copy(outcome = LineOutcome.NotMine(food), left = event.left)
             ReceiptFood(lines + (event.line to notMineLine), notMine + line.barcode)
         }
 
         is ReceiptLineMineEvent -> {
             val line = lines.getValue(event.line)
             val food = (line.outcome as LineOutcome.NotMine).food
-            val mineLine =
-                line.copy(
-                    outcome = LineOutcome.Added(event.batchId, food),
-                    timesTakenBack = line.timesTakenBack + 1,
-                )
+            val mineLine = line.copy(outcome = LineOutcome.Added(event.batchId, food), left = null)
             ReceiptFood(lines + (event.line to mineLine), notMine - line.barcode)
         }
     }
@@ -130,13 +139,9 @@ internal fun Iterable<ReceiptFoodEvent>.lastAddedBatches(): List<BatchId> = map 
     .lastOrNull { it.isNotEmpty() }
     .orEmpty()
 
-/**
- * The same each time for the same line, so that adding it again changes nothing. Another one after
- * each time the user took back that it is not theirs, because the batch before is closed.
- */
-internal fun ReceiptLineId.batchId(timesTakenBack: Int): BatchId {
-    val shop = receiptId.shop.name
-    val name = "$shop/${receiptId.number}/$number/$timesTakenBack"
+/** The same each time for the same line, so that adding it again changes nothing. */
+internal fun ReceiptLineId.firstBatchId(): BatchId {
+    val name = "${receiptId.shop.name}/${receiptId.number}/$number"
     val hash = name.encodeUtf8().sha256().toByteArray()
     return BatchId(Uuid.fromByteArray(hash.copyOf(Uuid.SIZE_BYTES)))
 }

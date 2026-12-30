@@ -2,6 +2,7 @@ package io.github.psm8.kcalibi.shopreceipts
 
 import co.touchlab.kermit.Logger
 import com.maksimowiczm.foodyou.common.RemoteData
+import com.maksimowiczm.foodyou.common.domain.DeleteStrategy
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.NutrientValue.Companion.toNutrientValue
@@ -89,6 +90,18 @@ internal class FakeFoodDatabases(
         userProductService.handle(id, UserProductCommand.Create(product))
         ownIds[barcode] = id
     }
+
+    suspend fun correctOwn(barcode: String, kcal: Double) =
+        userProductService.handle(
+            ownIds.getValue(barcode),
+            UserProductCommand.Update { it.copy(nutritionFacts = energy(kcal)) },
+        )
+
+    suspend fun deleteOwn(barcode: String) =
+        userProductService.handle(
+            ownIds.getValue(barcode),
+            UserProductCommand.Remove(DeleteStrategy.Unlink),
+        )
 }
 
 internal class FakeOpenFoodFactsSettings : OpenFoodFactsSettingsRepository {

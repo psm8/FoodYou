@@ -3,6 +3,7 @@ package io.github.psm8.kcalibi.shopreceipts
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.barcodeForms
 import com.maksimowiczm.foodyou.openfoodfacts.application.OpenFoodFactsService
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsApiError
@@ -12,6 +13,7 @@ import com.maksimowiczm.foodyou.openfoodfacts.domain.toSnapshot
 import com.maksimowiczm.foodyou.userproduct.application.UserProductService
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import com.maksimowiczm.foodyou.userproduct.domain.toSnapshot
+import com.maksimowiczm.foodyou.userproduct.domain.toUserProductId
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -56,11 +58,19 @@ internal class BarcodeFoodFinder(
         }
     }
 
+    /** Null when it is not an own product, or deleted. */
+    suspend fun reloadOwn(id: FoodSnapshotId): FoodSnapshot? =
+        (id as? FoodSnapshotId.UserProduct)?.let {
+            userProductService.observe(it.toUserProductId()).first()?.toSnapshot()
+        }
+
     suspend fun findPublic(barcode: Barcode): BarcodeLookup {
         val id = OpenFoodFactsProductId(barcode.code)
         // The limiter gives up after a second, but a slot can take a minute to become free.
         repeat(MAX_ATTEMPTS) {
-            when (val answer = openFoodFactsService.observe(id).first { !it.isLoading }) {
+            when (
+                val answer = openFoodFactsService.observe(id).first { it !is RemoteData.Loading }
+            ) {
                 is RemoteData.Success ->
                     return BarcodeLookup.Answered(
                         FoundFood(
@@ -89,9 +99,6 @@ internal class BarcodeFoodFinder(
         }
         return BarcodeLookup.Failed
     }
-
-    private val RemoteData<*>.isLoading: Boolean
-        get() = this is RemoteData.Loading
 
     private companion object {
         val RETRY_DELAY = 5.seconds

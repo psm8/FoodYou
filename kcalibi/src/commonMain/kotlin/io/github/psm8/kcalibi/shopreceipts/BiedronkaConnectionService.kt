@@ -37,7 +37,7 @@ internal class BiedronkaConnectionService(
                         else
                             BiedronkaConnection(
                                 answer.data.encrypt(crypto),
-                                connectedAt = current?.connectedOrCheckedAt,
+                                connectedAt = current?.connectedAt,
                                 missing = current?.missing.orEmpty(),
                             )
                     }

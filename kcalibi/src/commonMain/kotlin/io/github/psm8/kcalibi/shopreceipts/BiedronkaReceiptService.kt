@@ -114,7 +114,7 @@ internal constructor(
         // Before the first request, so that it counts even if the app is killed on the way.
         val now = clock.now()
         connectionRepository.update {
-            it?.copy(connectedAt = it.connectedOrCheckedAt ?: now, checkedAt = now)
+            it?.copy(connectedAt = it.connectedAt ?: now, checkedAt = now)
         }
         val connectedAt = connectionRepository.observe().first()?.connectedAt
         val error = downloadAndStore(missing, connectedAt)
