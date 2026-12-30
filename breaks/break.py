@@ -85,6 +85,9 @@ G = {
   ('about', S + 'values/strings.xml', 'It comes without warranty and is not connected', 'It is not connected'),
   ('bigPurchaseAsks', E, '        } + remember(planned.map { it.purchase.food.id to it.purchase.choice })', '        } + remember(planned.drop(1).map { it.purchase.food.id to it.purchase.choice })'),
  ],
+ '11': [
+  ('correctOnePack', L, 'loggedMealId = current?.id,', 'loggedMealId = null,'),
+ ],
 }
 scenes = []
 for names, path, old, new in G[sys.argv[1]]:
