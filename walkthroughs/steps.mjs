@@ -47,6 +47,8 @@ export async function createFood(phone, { name, kcal }) {
   await phone.scrollTo('Energy')
   await phone.type('Energy', kcal)
   await phone.tap(icon('Create'))
+  // The scenes only need the calories, not the proteins, fats and carbohydrates.
+  await phone.tap('Skip for now')
   await phone.see(/^Lasts: |^How long will it last/)
 }
 
