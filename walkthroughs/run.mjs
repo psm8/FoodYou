@@ -1,5 +1,5 @@
 // Performs the scenes on the emulator in DEVICE and checks each result.
-// Usage: node run.mjs [--film] [--shard 1/4] [scene ...]     (no scene: all of them, films are in out/clips)
+// Usage: node walkthroughs/run.mjs [--film] [--shard 1/4] [scene ...]     (no scene: all of them, films are in out/clips)
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -17,6 +17,8 @@ const clips = join(out, 'clips')
 mkdirSync(out, { recursive: true })
 rmSync(clips, { recursive: true, force: true })
 if (values.film) mkdirSync(clips)
+// Also when the script itself breaks: no video of a run that failed.
+process.on('exit', (code) => code && rmSync(clips, { recursive: true, force: true }))
 
 const scenes = await chooseScenes()
 const server = await startPhotoServer(out)
@@ -29,10 +31,7 @@ for (const [name, scene] of scenes) {
 server.close()
 
 console.log(`\n${scenes.length - failed.length} of ${scenes.length} scenes passed`)
-if (failed.length) {
-  console.log(`failed: ${failed.join(', ')}`)
-  rmSync(clips, { recursive: true, force: true })
-}
+if (failed.length) console.log(`failed: ${failed.join(', ')}`)
 process.exit(failed.length ? 1 : 0)
 
 async function chooseScenes() {
@@ -51,12 +50,12 @@ async function perform(name, scene) {
   const startedAt = Date.now()
   let sentence = 'before the first sentence'
   const cues = []
-  const phone = await openApp(scene.at, scene.language)
-  let stopFilm
+  let phone, film
   try {
+    phone = await openApp(scene.at, scene.language)
     await scene.prepare?.(phone, server)
-    if (values.film) stopFilm = await phone.film()
-    const seconds = () => (Date.now() - phone.filmedSince) / 1000
+    if (values.film) film = await phone.film()
+    const seconds = () => (Date.now() - film.since) / 1000
     await scene.perform({
       phone,
       server,
@@ -72,19 +71,20 @@ async function perform(name, scene) {
     if (values.film) {
       await cues.at(-1).held
       const story = { title: scene.title, cues: cues.map(({ at, text }) => ({ at, text })), end: seconds() }
-      await stopFilm(join(clips, `${name}.mp4`))
+      await film.stop(join(clips, `${name}.mp4`))
       writeFileSync(join(clips, `${name}.json`), JSON.stringify(story, null, 2))
     }
     console.log(`PASS ${name} (${Math.round((Date.now() - startedAt) / 1000)} s)`)
     return true
   } catch (error) {
     console.log(`FAIL ${name}: "${sentence}"\n     ${error.message.split('\n')[0]}`)
+    if (!phone) return false
     writeFileSync(join(out, `${name}.png`), phone.screenshot())
     writeFileSync(join(out, `${name}.log`), phone.log())
-    await stopFilm?.()
+    await film?.stop()
     console.log(`     on the screen: ${phone.describeScreen()}`)
     return false
   } finally {
-    await phone.close()
+    await phone?.close()
   }
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The checks CI runs. Workflows may only call this script (scripts/check-workflows-call-ci-local.mjs
 # enforces it), so local runs and CI cannot drift apart.
-# Usage: scripts/ci-local.sh [build] [docs] [secrets] [workflows] [shell] [links] [audit] [walkthroughs]
+# Usage: scripts/ci-local.sh [build] [docs] [secrets] [workflows] [shell] [links] [audit] [walkthrough-app] [walkthroughs]
 #   (no args: build docs secrets; walkthroughs needs Linux with KVM; docs = workflows shell links audit actionlint, hook tests, OpenSpec)
 # Tools run at the pinned version: a matching local binary, else the pinned docker image (always the image in CI).
 # A tool with neither fails with an install hint; nothing is skipped.
@@ -142,12 +142,16 @@ secrets() {
   run_tool gitleaks "$GITLEAKS_IMAGE" git --redact --no-banner .
 }
 
+walkthrough-app() {
+  step "walkthrough-app: the packaged app"
+  ./gradlew --console=plain :androidApp:assembleMiniDevRelease
+}
+
 # WALKTHROUGH_APK: an app that is built already. WALKTHROUGH_ARGS: options of walkthroughs/run.mjs.
 walkthroughs() {
   local apk=${WALKTHROUGH_APK:-} args
   if [ -z "$apk" ]; then
-    step "walkthroughs: the packaged app"
-    ./gradlew --console=plain :androidApp:assembleMiniDevRelease
+    walkthrough-app
     apk=$(ls androidApp/build/outputs/apk/miniDevRelease/*.apk)
   fi
   node_tools
@@ -156,14 +160,14 @@ walkthroughs() {
   walkthroughs/emulator.sh "$apk"
   step "walkthroughs: scenes"
   read -ra args <<<"${WALKTHROUGH_ARGS:-}"
-  PATH=$ANDROID_HOME/platform-tools:$PATH DEVICE=emulator-5554 node walkthroughs/run.mjs "${args[@]}"
+  PATH=$ANDROID_HOME/platform-tools:$PATH DEVICE=emulator-5580 node walkthroughs/run.mjs "${args[@]}"
 }
 
 [ $# -gt 0 ] || set -- build docs secrets
 for job in "$@"; do
   case "$job" in
-    build | docs | secrets | workflows | shell | links | audit | walkthroughs) "$job" ;;
-    *) echo "usage: $0 [build] [docs] [secrets] [workflows] [shell] [links] [audit] [walkthroughs]" >&2; exit 2 ;;
+    build | docs | secrets | workflows | shell | links | audit | walkthrough-app | walkthroughs) "$job" ;;
+    *) echo "usage: $0 [build] [docs] [secrets] [workflows] [shell] [links] [audit] [walkthrough-app] [walkthroughs]" >&2; exit 2 ;;
   esac
 done
 step "ci-local: green ($*)"

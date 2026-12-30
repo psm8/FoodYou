@@ -14,13 +14,14 @@ export const about = {
     await openSettings(phone)
     await phone.tap('About')
     await phone.see('Kcalibi')
-    await phone.see('GPL-3.0 license')
-    await say('Kcalibi is a personal project, mostly written with AI, and not connected to the author of Food You.')
-    await phone.see(/^Kcalibi is a personal project, mostly written with AI\. .*not connected to or endorsed by/)
+    await phone.see('Special thanks to')
+    await say('Kcalibi is a personal project, mostly written with AI, without warranty and not connected to the author of Food You.')
+    await phone.see(/^Kcalibi is a personal project, mostly written with AI\. .*without warranty.*not connected to or endorsed by/)
     await say('It is based on Food You by Mateusz Maksimowicz. The credit leads there.')
-    phone.clearLog()
-    await phone.tap(ORIGINAL)
-    await phone.opened('https://github.com/maksimowiczm/FoodYou')
+    await phone.tapOpens(ORIGINAL, 'https://github.com/maksimowiczm/FoodYou')
+    await phone.back()
+    await say('The license is one tap away too.')
+    await phone.tapOpens('GPL-3.0 license', 'https://www.gnu.org/licenses/gpl-3.0.html')
   },
 }
 
@@ -33,9 +34,7 @@ export const donations = {
     await openSettings(phone)
     await phone.see('Support the author of Food You')
     await phone.tap('Sponsor')
-    phone.clearLog()
-    await phone.tap('ko-fi.com/maksimowiczm')
-    await phone.opened('https://ko-fi.com/maksimowiczm/5')
+    await phone.tapOpens('ko-fi.com/maksimowiczm', 'https://ko-fi.com/maksimowiczm/5')
   },
 }
 
@@ -49,10 +48,9 @@ export const crashReport = {
   perform: async ({ phone, say }) => {
     await say('If the app ever crashes, it shows what went wrong.')
     await phone.see('Oops! Something went wrong')
+    await phone.see(/Invented error for this video/)
     await say('Copy and report opens the issues of this project.')
-    phone.clearLog()
-    await phone.tap('Copy & report')
-    await phone.opened('https://github.com/psm8/FoodYou/issues')
+    await phone.tapOpens('Copy & report', 'https://github.com/psm8/FoodYou/issues')
   },
 }
 
@@ -65,9 +63,7 @@ export const privacyOnFirstStart = {
     await say('Only when you set up a photo server, photos and food names go to that server and an AI provider.')
     await phone.see(/photo server.*AI provider/)
     await say('The privacy policy has the details.')
-    phone.clearLog()
-    await phone.tap('Privacy policy')
-    await phone.opened(PRIVACY_POLICY)
+    await phone.tapOpens('Privacy policy', PRIVACY_POLICY)
   },
 }
 
@@ -76,14 +72,12 @@ export const privacyInSettings = {
   at: '2027-03-01T17:00',
   prepare: firstStart,
   perform: async ({ phone, say }) => {
-    await say('The privacy settings say where your data goes, in the same words as the first start.')
+    await say('The privacy settings say where your data goes, like the first start.')
     await openSettings(phone)
     await phone.tap('Privacy')
     await phone.see(/food databases.*photo server.*AI provider/)
     await say('The privacy policy is here too.')
-    phone.clearLog()
-    await phone.tap('Privacy policy')
-    await phone.opened(PRIVACY_POLICY)
+    await phone.tapOpens('Privacy policy', PRIVACY_POLICY)
   },
 }
 

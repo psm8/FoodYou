@@ -1,4 +1,5 @@
 // The daily goal and the cards on Home.
+import { icon } from '../phone.mjs'
 import { backToHome, fillStash, firstStart, openSettings, seeInCurrentMeal, setGoal } from '../steps.mjs'
 
 export const dailyGoal = {
@@ -29,7 +30,7 @@ export const earlierDaysKeepTheirGoal = {
   },
   perform: async ({ phone, say }) => {
     await say('Yesterday your goal was two thousand two hundred. Lower it today.')
-    await phone.tap({ desc: 'Change the daily goal' })
+    await phone.tap(icon('Change the daily goal'))
     await phone.setAmount(2000)
     await phone.tap('Save')
     await phone.see('0 of 2000 kcal')
@@ -69,8 +70,8 @@ export const orderOfCards = {
     await say('Do you want the meal first? Move the goal down in the personalization.')
     await openSettings(phone)
     await phone.tap('Personalization')
-    await phone.scrollTo({ desc: 'Move down Daily goal' })
-    await phone.tap({ desc: 'Move down Daily goal' })
+    await phone.scrollTo(icon('Move down Daily goal'))
+    await phone.tap(icon('Move down Daily goal'))
     await backToHome(phone)
     await say('Now the current meal is on top.')
     await phone.seeBelow('Daily goal', 'Current meal')

@@ -1,6 +1,6 @@
 // A cooked dish takes its ingredients out of the stash.
 import { icon } from '../phone.mjs'
-import { addAgain, fillStash, firstStart, openStashes } from '../steps.mjs'
+import { addAgain, backToHome, fillStash, firstStart, openStashes, save } from '../steps.mjs'
 
 /** Creates a recipe of one food from the stash, from Home. */
 async function createRecipe(phone, name, ingredient, grams) {
@@ -11,7 +11,7 @@ async function createRecipe(phone, name, ingredient, grams) {
   await phone.scrollTo('Add ingredient')
   await phone.tap('Add ingredient')
   await phone.type('Search ingredients', ingredient)
-  await phone.device.input.press('Enter')
+  await phone.press('Enter')
   await phone.tap({ clazz: 'android.widget.TextView', text: ingredient })
   await phone.setAmount(grams)
   await phone.tap('Add')
@@ -37,10 +37,13 @@ export const dishFromTheStash = {
     await phone.see('Take out the ingredients used (Home)')
     await phone.see('Pasta: 500 g')
     await phone.tap('Add')
-    await phone.tap('Save')
-    await phone.see(icon('Add food'))
+    await save(phone)
     await say('The stash has the dish, and seven hundred of the twelve hundred grams of pasta.')
     await phone.see('Pasta bake')
     await phone.see('700 g')
+    await backToHome(phone)
+    await say('Nothing was logged. The dish and the pasta of today are only assumed.')
+    await phone.see('2100 kcal')
+    await phone.see('including 2100 kcal assumed eaten')
   },
 }

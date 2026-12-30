@@ -9,6 +9,9 @@ const FILM = '/sdcard/scene.mp4'
 // adb also reaches real phones, and a scene clears the data of the app.
 const SERIAL = process.env.DEVICE ?? ''
 if (!/^emulator-\d+$/.test(SERIAL)) throw new Error(`DEVICE must name an emulator, not "${SERIAL}"`)
+// The driver sends commands to every connected device to list them.
+const others = execFileSync('adb', ['devices']).toString().match(/^\S+(?=\t)/gm)?.filter((it) => it !== SERIAL) ?? []
+if (others.length) throw new Error(`disconnect ${others.join(', ')}: only the emulator may be connected`)
 
 export const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -20,6 +23,7 @@ const within = (ms, what, promise) =>
     }),
   ])
 
+// Screenshots and logs are bigger than the default limit. A hanging adb ignores a normal end.
 const adb = (...args) =>
   execFileSync('adb', ['-s', SERIAL, ...args], { maxBuffer: 1 << 26, timeout: 60_000, killSignal: 'SIGKILL' })
 
@@ -100,7 +104,11 @@ export class Phone {
     }
   }
 
-  back = () => this.device.input.press('Back')
+  press = (key) => this.device.input.press(key)
+
+  back = () => this.press('Back')
+
+  tapAt = (x, y) => this.device.input.tap({ x, y })
 
   /** Types into the field with this label. */
   async type(label, text) {
@@ -124,8 +132,8 @@ export class Phone {
     return this.see(what, 4_000).then(
       () => true,
       (error) => {
-        if (!/Timeout|Timed out/.test(error.message)) console.log(`     looking for ${name(what)}: ${error.message}`)
-        return false
+        if (/Timeout|Timed out/.test(error.message)) return false
+        throw error
       },
     )
   }
@@ -167,7 +175,7 @@ export class Phone {
   async tapInRow(button, row, firstRow) {
     const { x, y, width, height } = await this.#bounds(button)
     const down = (await this.#top(row)) - (await this.#top(firstRow))
-    await this.device.input.tap({ x: Math.round(x + width / 2), y: Math.round(y + height / 2 + down) })
+    await this.tapAt(Math.round(x + width / 2), Math.round(y + height / 2 + down))
   }
 
   /** Swipes the calendar back until it shows this day. */
@@ -191,16 +199,14 @@ export class Phone {
   openCrashReport = (report) =>
     shell(`am start -W -n ${APP}/com.maksimowiczm.foodyou.CrashReportActivity --es report '${report}'`)
 
-  clearLog = () => shell('logcat -c')
-
-  /** Checks that the last tap opened this address. The log has only its host, the list of open pages all of it. */
-  async opened(address) {
-    const { origin } = new URL(address)
+  /** Taps a link and checks that it opens this address. Without its data, the browser has no pages from before. */
+  async tapOpens(what, address) {
+    shell('pm clear com.android.chrome')
+    await this.tap(what)
     let pages = []
     for (let tries = 0; tries < 20; tries++) {
-      const isNew = shell('logcat -d -s ActivityTaskManager:I').includes(`act=android.intent.action.VIEW dat=${origin}/`)
-      pages = shell('dumpsys activity activities; dumpsys activity recents; dumpsys activity starter').match(/dat=https:\S+/g) ?? []
-      if (isNew && pages.includes(`dat=${address}`)) return
+      pages = shell('dumpsys activity activities; dumpsys activity recents').match(/dat=https:\S+/g) ?? []
+      if (pages.includes(`dat=${address}`)) return
       await pause(500)
     }
     throw new Error(`${address} was not opened, but ${[...new Set(pages)].join(', ') || 'nothing'}`)
@@ -242,20 +248,21 @@ export class Phone {
       .join(' | ')
   }
 
-  /** Films until the returned function is called, which saves the clip. */
+  /** Films until `stop` is called, which saves the clip. `since` is the time of its first picture. */
   async film() {
+    // Enough for sharp text.
     const recorder = spawn('adb', ['-s', SERIAL, 'shell', 'screenrecord', '--bit-rate', '6000000', FILM])
     const ended = new Promise((resolve) => recorder.on('close', resolve))
     await pause(500)
-    this.filmedSince = Date.now()
+    const since = Date.now()
     await pause(1_000)
-    return async (file) => {
+    const stop = async (file) => {
       shell('pkill -INT screenrecord')
       await ended
       if (file) adb('pull', FILM, file)
     }
+    return { since, stop }
   }
 
   close = () => within(10_000, 'closing the driver', this.device.close()).catch((error) => console.log(error.message))
 }
-

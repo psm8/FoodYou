@@ -15,7 +15,7 @@ export async function firstStart(phone) {
 
 /** The button has no description, so it is tapped where it is. */
 export async function openSettings(phone) {
-  await phone.device.input.tap({ x: 1000, y: 212 })
+  await phone.tapAt(1000, 212)
   await phone.see('Personalization')
 }
 
@@ -84,12 +84,11 @@ export async function buy(phone, { grams, lasts, meals = [] }) {
     }
   }
   await phone.tap('Add')
-  await phone.tap('Save')
-  await phone.see(icon('Add food'))
+  await save(phone)
 }
 
-/** Saves the answers of a check. The app takes no other step until they are saved. */
-export async function saveCheck(phone) {
+/** Saves a check or a purchase and waits for the stashes. The app takes no other step until it is saved. */
+export async function save(phone) {
   await phone.tap('Save')
   await phone.see(icon('Add food'))
 }

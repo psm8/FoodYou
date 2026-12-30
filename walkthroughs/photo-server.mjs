@@ -61,10 +61,8 @@ async function readForm(request, body) {
   const form = await new Response(body, { headers: { 'Content-Type': request.headers['content-type'] } }).formData()
   return {
     photo: Buffer.from(await form.get('photo').arrayBuffer()),
-    foods: JSON.parse(await text(form.get('foods'))),
+    foods: JSON.parse(form.get('foods')),
   }
 }
 
 const isJpeg = (photo) => photo[0] === 0xff && photo[1] === 0xd8
-
-const text = (part) => (typeof part === 'string' ? part : part.text())
