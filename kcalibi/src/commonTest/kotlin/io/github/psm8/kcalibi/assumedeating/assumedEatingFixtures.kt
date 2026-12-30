@@ -19,15 +19,12 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCreatedEntryEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlan
-import com.maksimowiczm.foodyou.stash.domain.Batch
-import com.maksimowiczm.foodyou.stash.domain.BatchAmount
-import com.maksimowiczm.foodyou.stash.domain.BatchCommand
-import com.maksimowiczm.foodyou.stash.domain.BatchId
-import com.maksimowiczm.foodyou.stash.domain.BatchRepository
-import com.maksimowiczm.foodyou.stash.domain.StashId
-import com.maksimowiczm.foodyou.stash.domain.TakenFood
-import com.maksimowiczm.foodyou.stash.domain.apply
-import com.maksimowiczm.foodyou.stash.domain.batchDecider
+import io.github.psm8.kcalibi.stash.domain.Batch
+import io.github.psm8.kcalibi.stash.domain.BatchAmount
+import io.github.psm8.kcalibi.stash.domain.BatchCommand
+import io.github.psm8.kcalibi.stash.domain.TakenFood
+import io.github.psm8.kcalibi.stash.domain.apply
+import io.github.psm8.kcalibi.stash.domain.batchDecider
 import kotlin.random.Random
 import kotlin.random.nextInt
 import kotlin.time.Clock
@@ -140,23 +137,6 @@ internal fun Random.quantity(): FoodSnapshotQuantity {
             FoodSnapshotQuantity.Serving(count, size.grams.toAbsoluteQuantity(), null),
         )
         .random(this)
-}
-
-internal class FakeBatchRepository : BatchRepository {
-    private val batches = MutableStateFlow(emptyMap<BatchId, Batch>())
-
-    override fun observeOpen(): Flow<List<Batch>> = batches.map { all ->
-        all.values.filterNot { it.isClosed }.sortedBy { it.addedAt }
-    }
-
-    override suspend fun findUsedBy(diaryEntryId: FoodDiaryEntryId): List<Batch> =
-        batches.value.values.filter { diaryEntryId in it.taken }
-
-    override suspend fun findIn(stashId: StashId) = error("Not used")
-
-    override suspend fun findOf(foodId: FoodSnapshotId.Tracked) = error("Not used")
-
-    override suspend fun save(batch: Batch) = batches.update { it + (batch.id to batch) }
 }
 
 internal class FakeEventStore : EventStore {

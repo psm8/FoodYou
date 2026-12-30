@@ -4,7 +4,6 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.event.DomainEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
-import com.maksimowiczm.foodyou.stash.domain.BatchId
 import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.ChosenPlanForgottenEvent
 import io.github.psm8.kcalibi.assumedeating.ChosenPlanRememberedEvent
@@ -22,6 +21,7 @@ import io.github.psm8.kcalibi.dailygoal.DailyGoalRemovedEvent
 import io.github.psm8.kcalibi.dailygoal.DailyGoalSetEvent
 import io.github.psm8.kcalibi.packaging.PackagingWeightRemovedEvent
 import io.github.psm8.kcalibi.packaging.PackagingWeightSetEvent
+import io.github.psm8.kcalibi.stash.domain.BatchId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Clock

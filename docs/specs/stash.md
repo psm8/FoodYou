@@ -150,7 +150,7 @@ The system SHALL show a card with the stashes and the most recent batches, and l
 
 ## Testing Decisions
 
-- Batch and stash rules, including every scenario about archiving and size changes, are tested as commands and resulting events in the fast core tests.
+- Batch and stash rules, including every scenario about archiving and size changes, are tested as commands and resulting events in the fast JVM tests.
 - Size-change tests run both orders of the diary and food events.
 - Flows across features (product change, product deletion) have an integration test each. These need a device or emulator and are run before merging.
 

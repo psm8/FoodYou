@@ -5,10 +5,10 @@ package io.github.psm8.kcalibi.assumedeating
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
-import com.maksimowiczm.foodyou.stash.domain.Batch
-import com.maksimowiczm.foodyou.stash.domain.BatchId
-import com.maksimowiczm.foodyou.stash.domain.negligibleWeight
-import com.maksimowiczm.foodyou.stash.domain.withWeight
+import io.github.psm8.kcalibi.stash.domain.Batch
+import io.github.psm8.kcalibi.stash.domain.BatchId
+import io.github.psm8.kcalibi.stash.domain.negligibleWeight
+import io.github.psm8.kcalibi.stash.domain.withWeight
 import kotlinx.datetime.LocalDate
 
 data class AssumedPortion(

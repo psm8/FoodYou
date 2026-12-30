@@ -19,18 +19,17 @@ import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
-import com.maksimowiczm.foodyou.stash.application.BatchChecksToStore
-import com.maksimowiczm.foodyou.stash.application.NewBatch
-import com.maksimowiczm.foodyou.stash.application.NewDiaryEntry
-import com.maksimowiczm.foodyou.stash.application.StashService
-import com.maksimowiczm.foodyou.stash.domain.Batch
-import com.maksimowiczm.foodyou.stash.domain.BatchId
-import com.maksimowiczm.foodyou.stash.domain.StashId
-import com.maksimowiczm.foodyou.stash.domain.negligibleWeight
 import io.github.psm8.kcalibi.packaging.PackagingWeight
 import io.github.psm8.kcalibi.packaging.storePackagingWeights
+import io.github.psm8.kcalibi.stash.application.BatchChecksToStore
+import io.github.psm8.kcalibi.stash.application.NewBatch
+import io.github.psm8.kcalibi.stash.application.NewDiaryEntry
+import io.github.psm8.kcalibi.stash.application.StashService
+import io.github.psm8.kcalibi.stash.domain.Batch
+import io.github.psm8.kcalibi.stash.domain.BatchId
+import io.github.psm8.kcalibi.stash.domain.StashId
+import io.github.psm8.kcalibi.stash.domain.negligibleWeight
 import kotlin.time.Instant
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -348,7 +347,6 @@ class AssumedEatingService(
         }
 
     /** The batches with food left that have a use plan. */
-    @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeAssumedBatches(): Flow<List<AssumedBatch>> =
         stashService.observeBatches().flatMapLatest { batches ->
             eventStore

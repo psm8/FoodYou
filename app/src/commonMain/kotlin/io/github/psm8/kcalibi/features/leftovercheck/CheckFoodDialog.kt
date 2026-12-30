@@ -7,7 +7,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.unit.dp
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.toQuantity
-import com.maksimowiczm.foodyou.features.stash.FoodAmountDialog
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import foodyou.app.generated.resources.*
@@ -17,6 +16,7 @@ import io.github.psm8.kcalibi.assumedeating.FoodLeft
 import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.features.assumedeating.Choice
 import io.github.psm8.kcalibi.features.assumedeating.rememberPurchaseUsePlan
+import io.github.psm8.kcalibi.features.stash.FoodAmountDialog
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 

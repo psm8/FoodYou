@@ -4,9 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.maksimowiczm.foodyou.fooddatacentral.domain.FoodDataCentralSettingsRepository
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsSettingsRepository
-import com.maksimowiczm.foodyou.photologging.application.PhotoUpdateService
-import com.maksimowiczm.foodyou.photologging.domain.PhotoServerCredentialsRepository
-import com.maksimowiczm.foodyou.photologging.domain.PhotoUpdate
+import io.github.psm8.kcalibi.photologging.application.PhotoUpdateService
+import io.github.psm8.kcalibi.photologging.domain.PhotoServerCredentialsRepository
+import io.github.psm8.kcalibi.photologging.domain.PhotoUpdate
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.SharingStarted

@@ -1,7 +1,7 @@
 package io.github.psm8.kcalibi.assumedeating
 
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
-import com.maksimowiczm.foodyou.stash.domain.BatchId
+import io.github.psm8.kcalibi.stash.domain.BatchId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant

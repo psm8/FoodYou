@@ -19,12 +19,12 @@ import com.maksimowiczm.foodyou.fooddiary.infrastructure.room.FoodDiaryDatabase
 import com.maksimowiczm.foodyou.fooddiary.infrastructure.room.FoodDiaryEntryMealEntity
 import com.maksimowiczm.foodyou.fooddiary.infrastructure.room.FoodDiaryEntryReferenceEntity
 import com.maksimowiczm.foodyou.fooddiary.infrastructure.room.QuickFoodDiaryEntryMealEntity
-import com.maksimowiczm.foodyou.stash.infrastructure.room.BatchEntity
-import com.maksimowiczm.foodyou.stash.infrastructure.room.BatchTakenEntity
-import com.maksimowiczm.foodyou.stash.infrastructure.room.StashDatabase
 import com.maksimowiczm.foodyou.userrecipe.infrastructure.room.UserRecipeCompositionReferenceEntity
 import com.maksimowiczm.foodyou.userrecipe.infrastructure.room.UserRecipeDatabase
 import com.maksimowiczm.foodyou.userrecipe.infrastructure.room.UserRecipeFlattenedCompositionView
+import io.github.psm8.kcalibi.stash.infrastructure.room.BatchEntity
+import io.github.psm8.kcalibi.stash.infrastructure.room.BatchTakenEntity
+import io.github.psm8.kcalibi.stash.infrastructure.room.StashDatabase
 
 @Database(
     entities =

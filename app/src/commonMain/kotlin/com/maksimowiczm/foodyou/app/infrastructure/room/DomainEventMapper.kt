@@ -7,9 +7,6 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryEvent
 import com.maksimowiczm.foodyou.fooddiary.domain.QuickFoodDiaryEntryEvent
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlanEvent
 import com.maksimowiczm.foodyou.search.domain.SearchHistoryEvent
-import com.maksimowiczm.foodyou.stash.domain.BatchEvent
-import com.maksimowiczm.foodyou.stash.domain.StashListEvent
-import com.maksimowiczm.foodyou.stash.domain.StashSourceEvent
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductEvent
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeEvent
 import io.github.psm8.kcalibi.assumedeating.EatingHabitsEvent
@@ -18,6 +15,9 @@ import io.github.psm8.kcalibi.assumedeating.SkipEvent
 import io.github.psm8.kcalibi.assumedeating.UsePlanEvent
 import io.github.psm8.kcalibi.dailygoal.DailyGoalEvent
 import io.github.psm8.kcalibi.packaging.PackagingWeightEvent
+import io.github.psm8.kcalibi.stash.domain.BatchEvent
+import io.github.psm8.kcalibi.stash.domain.StashListEvent
+import io.github.psm8.kcalibi.stash.domain.StashSourceEvent
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.serialization.ExperimentalSerializationApi

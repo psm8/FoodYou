@@ -5,7 +5,7 @@ package io.github.psm8.kcalibi.assumedeating
 import com.maksimowiczm.foodyou.common.Decider
 import com.maksimowiczm.foodyou.common.domain.Weight
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
-import com.maksimowiczm.foodyou.stash.domain.BatchId
+import io.github.psm8.kcalibi.stash.domain.BatchId
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime

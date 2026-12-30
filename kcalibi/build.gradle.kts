@@ -10,6 +10,7 @@ kotlin {
     compilerOptions {
         allWarningsAsErrors = true
         optIn.add("kotlin.time.ExperimentalTime")
+        optIn.add("kotlinx.coroutines.ExperimentalCoroutinesApi")
         freeCompilerArgs.add("-Xreturn-value-checker=check")
     }
 
@@ -30,16 +31,25 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(projects.core)
+            implementation(libs.androidx.datastore.preferencesCore)
+            implementation(libs.androidx.room.runtime)
             implementation(libs.insert.koin.core)
             implementation(libs.kotlinx.coroutinesCore)
             implementation(libs.kotlinx.datetime)
             implementation(libs.kotlinx.serializationJson)
+            implementation(libs.ktor.clientCore)
             implementation(libs.touchlab.kermit)
+            implementation(libs.vinceglb.filekitCore)
         }
 
         commonTest.dependencies {
+            implementation(libs.androidx.paging.common)
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutinesTest)
         }
+
+        androidMain.dependencies { implementation(libs.ktor.clientOkhttp) }
+
+        jvmMain.dependencies { implementation(libs.ktor.clientOkhttp) }
     }
 }

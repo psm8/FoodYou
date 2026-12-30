@@ -3,10 +3,10 @@
 package io.github.psm8.kcalibi.assumedeating
 
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
-import com.maksimowiczm.foodyou.photologging.domain.PhotoPurpose
-import com.maksimowiczm.foodyou.stash.domain.Batch
-import com.maksimowiczm.foodyou.stash.domain.Stash
-import com.maksimowiczm.foodyou.stash.domain.StashId
+import io.github.psm8.kcalibi.photologging.domain.PhotoPurpose
+import io.github.psm8.kcalibi.stash.domain.Batch
+import io.github.psm8.kcalibi.stash.domain.Stash
+import io.github.psm8.kcalibi.stash.domain.StashId
 
 /**
  * The purpose of a scale photo and the stash it is about.

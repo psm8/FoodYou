@@ -4,11 +4,11 @@ package io.github.psm8.kcalibi.assumedeating
 
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.sum
-import com.maksimowiczm.foodyou.stash.domain.EntryStashes
-import com.maksimowiczm.foodyou.stash.domain.Stash
-import com.maksimowiczm.foodyou.stash.domain.cook
-import com.maksimowiczm.foodyou.stash.domain.food
-import com.maksimowiczm.foodyou.stash.domain.withWeight
+import io.github.psm8.kcalibi.stash.domain.EntryStashes
+import io.github.psm8.kcalibi.stash.domain.Stash
+import io.github.psm8.kcalibi.stash.domain.cook
+import io.github.psm8.kcalibi.stash.domain.food
+import io.github.psm8.kcalibi.stash.domain.withWeight
 
 /**
  * The [ingredients] a new dish can take out of the [stashes], with what is really there of each.

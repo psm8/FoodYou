@@ -18,10 +18,6 @@ import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlanCommand
 import com.maksimowiczm.foodyou.mealplan.mealPlan
-import com.maksimowiczm.foodyou.stash.FakeEventStore
-import com.maksimowiczm.foodyou.stash.cheese
-import com.maksimowiczm.foodyou.stash.monday
-import com.maksimowiczm.foodyou.stash.profile
 import kotlin.test.Test
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.minutes
