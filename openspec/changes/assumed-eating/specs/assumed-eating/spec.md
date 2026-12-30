@@ -45,11 +45,15 @@ The system SHALL assign a food only to its suited meals. On the day of purchase 
 
 ### Requirement: Choose where other food goes
 As a person who snacks all day, I want food without suited meals in one place, so that I do not sort it.
-The system SHALL let the user choose where food without suited meals goes: the meals by time of day, which is the default, or one all-day meal such as Snacks.
+The system SHALL let the user choose where food without suited meals goes: the meals by time of day, which is the default, or one all-day meal such as Snacks. When that meal is deleted or no longer lasts all day, the system SHALL use the meals by time of day again.
 
 #### Scenario: snacks chosen
 - **WHEN** Snacks is chosen and the user adds crisps without suited meals
 - **THEN** the crisps count in today's Snacks
+
+#### Scenario: chosen meal is deleted
+- **WHEN** Snacks is chosen and the user deletes that meal
+- **THEN** food without suited meals counts in the meals by time of day
 
 ### Requirement: Say that food was not eaten
 As a person who skipped the meat today, I want to say so in one tap, so that today is right without a photo.
@@ -79,7 +83,7 @@ The system SHALL lower the assumed portions of a food by what diary entries take
 - **WHEN** the user logs a recipe with 200 g of pasta, and 1000 g of pasta is assumed
 - **THEN** the recipe counts in full and 800 g of pasta stays assumed
 
-### Requirement: Leave old days alone
+### Requirement: Leave settled days alone
 As a person looking at last month, I want it to stay as it was, so that I can trust my history.
 The system SHALL turn assumed portions older than 7 days into ordinary diary entries. It SHALL NOT change or remove diary entries by itself. The user SHALL be able to edit and delete entries of any day.
 
@@ -87,7 +91,7 @@ The system SHALL turn assumed portions older than 7 days into ordinary diary ent
 - **WHEN** a salad has been assumed for a lunch 8 days ago
 - **THEN** that lunch has an ordinary diary entry for it, and the salad is no longer in the stash
 
-#### Scenario: old day is edited
+#### Scenario: settled day is edited
 - **WHEN** the user changes an entry from 5 years ago
 - **THEN** the change is saved
 

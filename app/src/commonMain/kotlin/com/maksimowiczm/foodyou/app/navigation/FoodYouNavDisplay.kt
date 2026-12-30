@@ -28,6 +28,7 @@ import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.FoodDataCentr
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.FoodDataCentralProductDetails
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.Home
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.Language
+import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.LeftoverCheck
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.MealSchedule
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.NutritionFactsPersonalization
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.OpenFoodFactsAddDiaryEntry
@@ -96,6 +97,7 @@ import com.maksimowiczm.foodyou.shared.ui.saveable.jsonSaver
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.SwissFoodCompositionProductId
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
+import io.github.psm8.kcalibi.features.leftovercheck.LeftoverCheckScreen
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -339,7 +341,11 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                     StashListScreen(
                         onBack = { backStack.removeLastIf<StashList>() },
                         onAddFood = { backStack.add(StashFoodSearch) },
+                        onCheckLeftovers = { backStack.add(LeftoverCheck) },
                     )
+                }
+                entry<LeftoverCheck> {
+                    LeftoverCheckScreen(onBack = { backStack.removeLastIf<LeftoverCheck>() })
                 }
                 entry<StashFoodSearch> {
                     AddFoodsScreen(
@@ -352,6 +358,10 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                 entry<ScalePhoto> {
                     ScalePhotoScreen(
                         onBack = { backStack.removeLastIf<ScalePhoto>() },
+                        onCheckByHand = {
+                            backStack.removeLastIf<ScalePhoto>()
+                            backStack.add(LeftoverCheck)
+                        },
                         onCreateRecipe = { backStack.add(CreateRecipe()) },
                         createdRecipeId = createdPhotoRecipeId,
                         onCreatedRecipePicked = { createdPhotoRecipeId = null },
@@ -713,6 +723,8 @@ sealed interface FoodYouNavHostRoute : NavKey {
     @Serializable data object StashList : FoodYouNavHostRoute
 
     @Serializable data object StashFoodSearch : FoodYouNavHostRoute
+
+    @Serializable data object LeftoverCheck : FoodYouNavHostRoute
 
     @Serializable data object ScalePhoto : FoodYouNavHostRoute
 

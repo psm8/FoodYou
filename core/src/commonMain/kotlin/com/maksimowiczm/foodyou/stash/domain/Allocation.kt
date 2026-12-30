@@ -215,7 +215,7 @@ private fun Batch.isAddedInTimeFor(entry: FoodDiaryEntry, timeZone: TimeZone): B
 }
 
 /** An untracked copy counts as the food it was copied from. */
-internal val FoodSnapshotId.food: FoodSnapshotId
+val FoodSnapshotId.food: FoodSnapshotId
     get() = (this as? FoodSnapshotId.Anonymous)?.trackedId ?: this
 
 internal fun Instant.dateIn(timeZone: TimeZone): LocalDate = toLocalDateTime(timeZone).date

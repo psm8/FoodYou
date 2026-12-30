@@ -43,15 +43,18 @@ private fun AbsoluteQuantity.inOfferedUnit(): AbsoluteQuantity =
     if (type == QuantityType.Gram) forceWeight().inUnit(WeightUnit.Grams).toAbsoluteQuantity()
     else this
 
+/** The [typed] food, or exactly what is left when that is shown as the same amount. */
+internal fun Batch.eatenFood(typed: MeasuredFoodSnapshot): MeasuredFoodSnapshot =
+    typed.copy(quantity = typed.quantity.asAllOfOrNull(amountLeft) ?: typed.quantity)
+
 /**
- * The [typed] food, or exactly what is left when that is shown as the same amount. Shown amounts
- * are rounded, so the batch would otherwise keep a crumb or seem to have too little.
+ * Exactly [everything] in the unit of this amount, or null when that is shown as another amount.
+ * Shown amounts are rounded, so an untouched one would otherwise leave a crumb or take too much.
  */
-internal fun Batch.eatenFood(typed: MeasuredFoodSnapshot): MeasuredFoodSnapshot {
-    val everything = typed.quantity.withWeight(amountLeft.absoluteQuantity.forceWeight())
-    val isEverything = everything.shownAmount == typed.quantity.shownAmount
-    return if (isEverything) typed.copy(quantity = everything) else typed
-}
+internal fun FoodSnapshotQuantity.asAllOfOrNull(
+    everything: FoodSnapshotQuantity
+): FoodSnapshotQuantity? =
+    withWeight(everything.absoluteQuantity.forceWeight()).takeIf { it.shownAmount == shownAmount }
 
 private val FoodSnapshotQuantity.shownAmount: String
     get() = toQuantity().amount.formatCompact()

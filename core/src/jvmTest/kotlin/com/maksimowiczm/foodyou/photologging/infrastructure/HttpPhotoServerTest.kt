@@ -8,6 +8,7 @@ import com.maksimowiczm.foodyou.common.infrastructure.network.TestNetworkConfig
 import com.maksimowiczm.foodyou.common.infrastructure.network.failingHttpClient
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.photologging.domain.ListedFood
+import com.maksimowiczm.foodyou.photologging.domain.PhotoPurpose
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerCredentials
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerError
 import com.maksimowiczm.foodyou.photologging.domain.PhotoUpdate
@@ -97,6 +98,7 @@ class HttpPhotoServerTest {
                     RecognisedFood.Listed(ham.id, isUnsure = true),
                     30.grams,
                     isWithoutScale = false,
+                    hasPackaging = false,
                 )
             ),
             result,
@@ -117,6 +119,9 @@ class HttpPhotoServerTest {
 
     @Test
     fun recognise_foodNotListed_saysWhatKindItIs() = runTest {
+        fun inItsPack(food: RecognisedFood) =
+            Recognition(photoId, food, null, isWithoutScale = false, hasPackaging = true)
+
         suspend fun recognised(food: String): Any {
             answer =
                 """{"photoId": "$photoId", "food": $food, "scale": {"type": "unreadable"}, "packaging": true}"""
@@ -124,15 +129,15 @@ class HttpPhotoServerTest {
         }
 
         assertEquals(
-            Ok(Recognition(photoId, RecognisedFood.Loose("apple"), null, isWithoutScale = false)),
+            Ok(inItsPack(RecognisedFood.Loose("apple"))),
             recognised("""{"type": "loose", "name": "apple"}"""),
         )
         assertEquals(
-            Ok(Recognition(photoId, RecognisedFood.UnknownPackage, null, isWithoutScale = false)),
+            Ok(inItsPack(RecognisedFood.UnknownPackage)),
             recognised("""{"type": "packaged_product"}"""),
         )
         assertEquals(
-            Ok(Recognition(photoId, RecognisedFood.UnknownMeal, null, isWithoutScale = false)),
+            Ok(inItsPack(RecognisedFood.UnknownMeal)),
             recognised("""{"type": "unknown_meal"}"""),
         )
     }
@@ -143,7 +148,15 @@ class HttpPhotoServerTest {
             """{"photoId": "$photoId", "food": {"type": "unknown_meal"}, "scale": {"type": "missing"}, "packaging": false}"""
 
         assertEquals(
-            Ok(Recognition(photoId, RecognisedFood.UnknownMeal, null, isWithoutScale = true)),
+            Ok(
+                Recognition(
+                    photoId,
+                    RecognisedFood.UnknownMeal,
+                    null,
+                    isWithoutScale = true,
+                    hasPackaging = false,
+                )
+            ),
             recognise(),
         )
     }
@@ -154,7 +167,15 @@ class HttpPhotoServerTest {
             """{"photoId": "$photoId", "food": {"type": "unknown_meal"}, "scale": {"type": "weight", "grams": -12}, "packaging": false}"""
 
         assertEquals(
-            Ok(Recognition(photoId, RecognisedFood.UnknownMeal, null, isWithoutScale = false)),
+            Ok(
+                Recognition(
+                    photoId,
+                    RecognisedFood.UnknownMeal,
+                    null,
+                    isWithoutScale = false,
+                    hasPackaging = false,
+                )
+            ),
             recognise(),
         )
     }
@@ -196,7 +217,9 @@ class HttpPhotoServerTest {
         status = 204
         val entryId = FoodDiaryEntryId()
 
-        assertEquals(Ok(Unit), send(PhotoUpdate.Confirm(photoId, ham.id, 30.5.grams, entryId)))
+        val confirmation =
+            PhotoUpdate.Confirm(photoId, ham.id, 30.5.grams, entryId, PhotoPurpose.Eaten)
+        assertEquals(Ok(Unit), send(confirmation))
 
         val request = requests.single()
         assertEquals("PUT /photos/$photoId", "${request.method} ${request.path}")
@@ -205,6 +228,23 @@ class HttpPhotoServerTest {
         assertEquals(
             """{"foodId":"OPEN_FOOD_FACTS:590","diaryEntryId":"${entryId.id}","grams":30.5,"meaning":"eaten"}""",
             request.body,
+        )
+    }
+
+    @Test
+    fun send_confirmationWithoutADiaryEntry_saysWhatHappenedToTheFood() = runTest {
+        status = 204
+
+        listOf(PhotoPurpose.Left, PhotoPurpose.ThrownAway, PhotoPurpose.New).forEach {
+            assertEquals(Ok(Unit), send(PhotoUpdate.Confirm(photoId, ham.id, 120.grams, null, it)))
+        }
+
+        // The server knows no new food. It was not eaten, so it is left.
+        assertEquals(
+            listOf("left", "thrown_away", "left").map {
+                """{"foodId":"OPEN_FOOD_FACTS:590","diaryEntryId":null,"grams":120.0,"meaning":"$it"}"""
+            },
+            requests.map { it.body },
         )
     }
 

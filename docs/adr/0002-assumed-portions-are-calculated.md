@@ -1,6 +1,6 @@
 # Assumed portions are calculated and kept out of the diary
 
-Food in a stash counts as eaten until the user says otherwise, so one bag of rice appears in hundreds of meals, and every check or skip changes the coming ones. Assumed portions are therefore not stored. They are calculated from what is left in the batch, its use plan, the last check and the skips: each meal gets the amount remaining divided by the meals remaining. A check, or 7 days without one, turns the past ones into ordinary diary entries, and from then on only the user changes them.
+Food in a stash counts as eaten until the user says otherwise, so one bag of rice appears in hundreds of meals, and every check or skip changes the coming ones. Assumed portions are therefore not stored. They are calculated from what is left in the batch, its use plans, the last check and the skips: each meal gets the amount remaining divided by the meals remaining. A check, or 7 days without one, turns the past ones into ordinary diary entries, and from then on only the user changes them.
 
 What is left in a batch thus means "not logged yet", and its assumed portions always add up to it. Logged food can never be counted twice.
 

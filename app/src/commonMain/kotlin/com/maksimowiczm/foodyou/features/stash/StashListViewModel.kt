@@ -10,6 +10,7 @@ import com.maksimowiczm.foodyou.stash.domain.Stash
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.assumedeating.UsePlan
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.WhileSubscribed
@@ -21,7 +22,8 @@ import kotlinx.coroutines.launch
 data class StashUiState(
     val stash: Stash,
     val batches: List<Batch>,
-    val assumedBatches: Set<BatchId>,
+    /** Batches without one are not assumed eaten. */
+    val usePlans: Map<BatchId, UsePlan>,
 )
 
 class StashListViewModel(
@@ -32,16 +34,16 @@ class StashListViewModel(
         combine(
                 stashService.observeStashes(),
                 stashService.observeBatches(),
-                assumedEatingService.observeAssumedBatches(),
-            ) { stashes, batches, assumedBatches ->
+                assumedEatingService.observeUsePlans(),
+            ) { stashes, batches, usePlans ->
                 val batchesByStash = batches.groupBy { it.stashId }
                 stashes.map { stash ->
                     val stashBatches = batchesByStash[stash.id].orEmpty()
+                    val batchIds = stashBatches.map { it.id }.toSet()
                     StashUiState(
                         stash = stash,
                         batches = stashBatches,
-                        assumedBatches =
-                            assumedBatches intersect stashBatches.map { it.id }.toSet(),
+                        usePlans = usePlans.filterKeys { it in batchIds },
                     )
                 }
             }

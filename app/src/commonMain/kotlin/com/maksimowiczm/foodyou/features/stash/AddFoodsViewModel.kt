@@ -5,13 +5,20 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
 import com.maksimowiczm.foodyou.capabilities.foodtoadd.scannedFoodId
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.takingIngredients
+import com.maksimowiczm.foodyou.capabilities.foodtoadd.toNewFood
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.getOrNull
+import com.maksimowiczm.foodyou.shared.ui.saveable.savedState
 import com.maksimowiczm.foodyou.stash.application.StashService
+import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
+import io.github.psm8.kcalibi.assumedeating.EatingHabits
+import io.github.psm8.kcalibi.assumedeating.Purchase
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
@@ -20,14 +27,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /** The food whose amount is being set. [index] is its place in the foods to add, null when new. */
 @Serializable internal data class OpenFood(val index: Int?, val food: FoodToAdd)
@@ -43,7 +47,7 @@ internal class AddFoodsViewModel(
     private val assumedEatingService: AssumedEatingService,
     private val loadFood: suspend (FoodSnapshotId.Tracked) -> RemoteData<FoodToAdd>,
     private val findUserProduct: suspend (barcode: String) -> FoodSnapshotId.UserProduct?,
-    private val savedStateHandle: SavedStateHandle,
+    savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     val stashes =
         stashService
@@ -55,10 +59,14 @@ internal class AddFoodsViewModel(
             )
 
     val foods: StateFlow<List<FoodToAdd>>
-        field = savedState(FOODS_KEY, emptyList<FoodToAdd>())
+        field =
+            savedState(savedStateHandle, FOODS_KEY, emptyList<FoodToAdd>()).apply {
+                // A list stored by an older version of the app has none.
+                update { foods -> foods.map { it.copy(batchId = it.batchId ?: BatchId()) } }
+            }
 
     val openFood: StateFlow<OpenFood?>
-        field = savedState<OpenFood?>(OPEN_FOOD_KEY, null)
+        field = savedState<OpenFood?>(savedStateHandle, OPEN_FOOD_KEY, null)
 
     val isSaving: StateFlow<Boolean>
         field = MutableStateFlow(false)
@@ -105,16 +113,44 @@ internal class AddFoodsViewModel(
         openFood.value = null
     }
 
-    /** Puts the open food into the foods to add with the amount in [snapshot]. */
-    fun confirm(snapshot: MeasuredFoodSnapshot) {
+    /**
+     * Puts the open food into the foods to add as in [purchase]. What its choice leaves open stays
+     * as it was chosen before.
+     */
+    fun confirm(purchase: Purchase) {
         val (index, food) = openFood.value ?: return
-        val confirmed = food.copy(snapshot = snapshot)
+        val confirmed =
+            food.copy(
+                snapshot = purchase.food,
+                chosenPlan = purchase.choice.or(food.chosenPlan),
+                lastChoice = purchase.lastChoice,
+                takesIngredients = purchase.takesIngredients,
+                batchId = food.batchId ?: BatchId(),
+            )
         foods.update {
             if (index == null) it + confirmed
             else it.toMutableList().apply { this[index] = confirmed }
         }
         close()
     }
+
+    /**
+     * What applies to the [open] food so far. A new food follows the foods already added, and an
+     * added one keeps what it showed, whatever happens to the others.
+     */
+    fun lastChoice(open: OpenFood, habits: EatingHabits): ChosenPlan {
+        val (index, food) = open
+        if (index != null) return food.chosenPlan.or(food.lastChoice)
+        return foods.value
+            .fold(habits) { earlier, added ->
+                earlier.choosing(added.snapshot.id, added.chosenPlan)
+            }
+            .choiceFor(food.snapshot.id)
+    }
+
+    /** The dishes that take their ingredients out before the [open] food does. */
+    fun cookedBefore(open: OpenFood): List<MeasuredFoodSnapshot> =
+        foods.value.take(open.index ?: foods.value.size).takingIngredients()
 
     fun remove(index: Int) = foods.update { it.filterIndexed { i, _ -> i != index } }
 
@@ -124,11 +160,9 @@ internal class AddFoodsViewModel(
 
         viewModelScope.launch {
             assumedEatingService.addFoods(
-                snapshots = foods.value.map { it.snapshot },
-                stashId = stashId,
+                foods = foods.value.map { it.toNewFood(stashId) },
                 addedAt = Clock.System.now(),
             )
-            // Foods restored after saving would be added a second time.
             foods.value = emptyList()
             eventChannel.send(AddFoodsUiEvent.Saved)
         }
@@ -137,14 +171,6 @@ internal class AddFoodsViewModel(
     private fun load(block: suspend () -> Unit) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch { block() }
-    }
-
-    /** State that survives the system closing the app in the background. */
-    private inline fun <reified T> savedState(key: String, initial: T): MutableStateFlow<T> {
-        val saved = savedStateHandle.get<String>(key)?.let { Json.decodeFromString<T>(it) }
-        val state = MutableStateFlow(saved ?: initial)
-        state.onEach { savedStateHandle[key] = Json.encodeToString(it) }.launchIn(viewModelScope)
-        return state
     }
 
     private companion object {

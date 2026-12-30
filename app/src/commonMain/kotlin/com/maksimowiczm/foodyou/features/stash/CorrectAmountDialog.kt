@@ -98,7 +98,14 @@ internal fun CorrectAmountDialog(
                 )
                 if (gone != null) {
                     ReasonPicker(selected = reason, onSelect = onSelectReason)
-                    if (reason == CorrectionReason.Eaten)
+                    if (reason == CorrectionReason.Eaten && state.isAssumed)
+                        Text(
+                            stringResource(
+                                Res.string.description_added_to_past_meals,
+                                gone.quantity.stringResource(),
+                            )
+                        )
+                    else if (reason == CorrectionReason.Eaten)
                         EatenFood(gone, state, onSelectMeal, onSelectDateTime)
                 }
             }

@@ -13,7 +13,9 @@ internal fun Module.stash() {
         AddFoodsViewModel(get(), get(), loader::load, loader::findUserProduct, get())
     }
     viewModelOf(::AddToStashViewModel)
-    viewModel { BatchDialogViewModel(get(), get(), get(), get(), now = { LocalDateTime.now() }) }
+    viewModel {
+        BatchDialogViewModel(get(), get(), get(), get(), get(), now = { LocalDateTime.now() })
+    }
     viewModelOf(::StashListViewModel)
     viewModelOf(::StashSourceViewModel)
 }

@@ -27,6 +27,7 @@ import com.maksimowiczm.foodyou.features.photologging.PhotoReading
 import com.maksimowiczm.foodyou.features.photologging.ScalePhotoUiEvent
 import com.maksimowiczm.foodyou.features.photologging.ScalePhotoViewModel
 import com.maksimowiczm.foodyou.features.photologging.credentials
+import com.maksimowiczm.foodyou.features.stash.addFoods
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
@@ -35,6 +36,7 @@ import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlanCommand
 import com.maksimowiczm.foodyou.photologging.application.PhotoUpdateService
+import com.maksimowiczm.foodyou.photologging.domain.PhotoPurpose
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServer
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerCredentialsRepository
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerError
@@ -61,6 +63,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.TimeZone
@@ -85,6 +88,7 @@ class ScalePhotoIntegrationTest {
                     RecognisedFood.Listed(food.snapshotId, isUnsure = false),
                     grams.grams,
                     isWithoutScale = false,
+                    hasPackaging = false,
                 )
             }
         val server = FakePhotoServer(Err(PhotoServerError.ServerFailed))
@@ -111,6 +115,7 @@ class ScalePhotoIntegrationTest {
                         it?.photos?.getOrNull(index)?.reading is PhotoReading.Done
                     }
             }
+            viewModel.sayAllWasEaten()
 
             val list = viewModel.uiState.first { it?.canSave == true }!!
             val photos = list.photos
@@ -150,6 +155,7 @@ class ScalePhotoIntegrationTest {
                         foodId = foods[it].snapshotId,
                         weight = weights[it].grams,
                         diaryEntryId = photos[it].id,
+                        purpose = PhotoPurpose.Eaten,
                     )
                 },
                 server.updates,
@@ -179,6 +185,7 @@ class ScalePhotoIntegrationTest {
                         RecognisedFood.Listed(recipeId, isUnsure = false),
                         300.grams,
                         isWithoutScale = false,
+                        hasPackaging = false,
                     )
                 )
             )
@@ -205,8 +212,9 @@ class ScalePhotoIntegrationTest {
             val viewModel = get<ScalePhotoViewModel> { parametersOf(SavedStateHandle()) }
             viewModel.addPhoto(byteArrayOf(1, 2, 3))
 
-            val state =
-                viewModel.uiState.first { it?.photos?.single()?.reading is PhotoReading.Done }!!
+            viewModel.sayAllWasEaten()
+
+            val state = viewModel.uiState.first { it?.canSave == true }!!
             assertEquals(
                 ServingQuantity(1.0),
                 state.photos.single().measuredFood?.quantity?.toQuantity(),
@@ -231,6 +239,7 @@ class ScalePhotoIntegrationTest {
                         RecognisedFood.Loose("tomato"),
                         120.grams,
                         isWithoutScale = false,
+                        hasPackaging = false,
                     )
                 )
             )
@@ -244,6 +253,7 @@ class ScalePhotoIntegrationTest {
 
             val viewModel = get<ScalePhotoViewModel> { parametersOf(SavedStateHandle()) }
             viewModel.addPhoto(byteArrayOf(1, 2, 3))
+            viewModel.sayAllWasEaten()
 
             val list = viewModel.uiState.first { it?.canSave == true }!!
             val state = list.photos.single()
@@ -268,6 +278,14 @@ class ScalePhotoIntegrationTest {
 
             assertEquals("Tomato, raw", server.listed.last().find { it.id == rawTomato.id }?.name)
         }
+    }
+
+    /** Waits until the list shows it, because saving stores what is shown. */
+    private suspend fun ScalePhotoViewModel.sayAllWasEaten() {
+        uiState.filterNotNull().first().photos.forEach {
+            choosePurpose(it.id, PhotoPurpose.Eaten)
+        }
+        val _ = uiState.filterNotNull().first { list -> list.photos.all { it.isEaten } }
     }
 
     /**

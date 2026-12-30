@@ -14,6 +14,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -44,13 +45,19 @@ import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.features.assumedeating.AssumedLabel
+import io.github.psm8.kcalibi.features.assumedeating.ChangeUsePlanDialog
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-fun StashListScreen(onBack: () -> Unit, onAddFood: () -> Unit, modifier: Modifier = Modifier) {
+fun StashListScreen(
+    onBack: () -> Unit,
+    onAddFood: () -> Unit,
+    onCheckLeftovers: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val viewModel: StashListViewModel = koinViewModel()
     val stashes = viewModel.stashes.collectAsStateWithLifecycle().value
     val batchDialogViewModel: BatchDialogViewModel = koinViewModel()
@@ -86,6 +93,7 @@ fun StashListScreen(onBack: () -> Unit, onAddFood: () -> Unit, modifier: Modifie
             stashes = stashes,
             onBack = onBack,
             onAddFood = onAddFood,
+            onCheckLeftovers = onCheckLeftovers,
             onCreate = viewModel::create,
             onRename = viewModel::rename,
             onChangePriority = viewModel::changePriority,
@@ -102,6 +110,7 @@ private fun StashListScreen(
     stashes: List<StashUiState>,
     onBack: () -> Unit,
     onAddFood: () -> Unit,
+    onCheckLeftovers: () -> Unit,
     onCreate: (String) -> Unit,
     onRename: (StashId, String) -> Unit,
     onChangePriority: (StashId, Int) -> Unit,
@@ -168,6 +177,16 @@ private fun StashListScreen(
             },
         )
 
+    var batchIdToPlan by
+        rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf<BatchId?>(null) }
+    val batchToPlan = stashes.flatMap { it.batches }.find { it.id == batchIdToPlan }
+    if (batchToPlan != null)
+        ChangeUsePlanDialog(
+            batch = batchToPlan,
+            usePlan = stashes.firstNotNullOfOrNull { it.usePlans[batchToPlan.id] },
+            onDismissRequest = { batchIdToPlan = null },
+        )
+
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -208,6 +227,16 @@ private fun StashListScreen(
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
+            if (stashes.any { it.batches.isNotEmpty() })
+                item {
+                    FilledTonalButton(
+                        onClick = onCheckLeftovers,
+                        shapes = ButtonDefaults.shapes(),
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    ) {
+                        Text(stringResource(Res.string.headline_leftover_check))
+                    }
+                }
             if (stashes.size > 1)
                 item {
                     Text(
@@ -215,7 +244,7 @@ private fun StashListScreen(
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
-            stashes.forEachIndexed { index, (stash, batches, assumedBatches) ->
+            stashes.forEachIndexed { index, (stash, batches, usePlans) ->
                 item(key = stash.id.value.toString()) {
                     StashHeader(
                         stash = stash,
@@ -237,9 +266,10 @@ private fun StashListScreen(
                 items(items = batches, key = { it.id.value.toString() }) {
                     BatchListItem(
                         batch = it,
-                        isAssumed = it.id in assumedBatches,
+                        isAssumed = it.id in usePlans,
                         onEat = { onEat(it.id) },
                         onCorrectAmount = { onCorrectAmount(it.id) },
+                        onChangeUsePlan = { batchIdToPlan = it.id },
                         onMove = if (stashes.size > 1) ({ batchIdToMove = it.id }) else null,
                     )
                 }
@@ -255,6 +285,7 @@ private fun BatchListItem(
     isAssumed: Boolean,
     onEat: () -> Unit,
     onCorrectAmount: () -> Unit,
+    onChangeUsePlan: () -> Unit,
     onMove: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
@@ -279,6 +310,14 @@ private fun BatchListItem(
                     )
                 )
                 if (isAssumed) AssumedLabel()
+                TextButton(onClick = onChangeUsePlan, shapes = ButtonDefaults.shapes()) {
+                    Text(
+                        stringResource(
+                            if (isAssumed) Res.string.action_change_use_plan
+                            else Res.string.action_set_use_plan
+                        )
+                    )
+                }
             }
         },
         trailingContent = {

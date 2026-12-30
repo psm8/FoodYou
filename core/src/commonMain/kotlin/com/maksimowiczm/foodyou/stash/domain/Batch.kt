@@ -18,7 +18,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class BatchId(val value: Uuid = Uuid.random())
 
 /** Thirds of a package do not add up exactly. Less than this counts as nothing. */
-internal val negligibleWeight = 1.milligrams
+val negligibleWeight = 1.milligrams
 
 /** Whether this many grams more than there are is a real shortage. */
 internal fun isShortage(grams: Double): Boolean = grams > negligibleWeight.grams

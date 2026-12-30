@@ -43,6 +43,7 @@ internal fun FoodAmountDialog(
     onDismissRequest: () -> Unit,
     onConfirm: (MeasuredFoodSnapshot) -> Unit,
     initialQuantity: Quantity = food.quantity.toQuantity(),
+    canConfirm: (MeasuredFoodSnapshot) -> Boolean = { true },
     moreInput: @Composable (MeasuredFoodSnapshot?) -> Unit = {},
 ) {
     val servingQuantity = food.quantity.servingQuantity
@@ -69,6 +70,7 @@ internal fun FoodAmountDialog(
         initialQuantity = initialQuantity,
         onDismissRequest = onDismissRequest,
         onConfirm = onConfirm,
+        canConfirm = canConfirm,
         moreInput = moreInput,
     )
 }
@@ -76,6 +78,7 @@ internal fun FoodAmountDialog(
 /**
  * Asks for the amount of [food]. [onConfirm] gets the food only with an amount that can be used.
  *
+ * @param canConfirm whether [moreInput] is complete for the food with that amount.
  * @param moreInput shown below the amount. Gets the food as [onConfirm] would, or null.
  */
 @Composable
@@ -90,6 +93,7 @@ internal fun FoodAmountDialog(
     initialQuantity: Quantity,
     onDismissRequest: () -> Unit,
     onConfirm: (MeasuredFoodSnapshot) -> Unit,
+    canConfirm: (MeasuredFoodSnapshot) -> Boolean = { true },
     moreInput: @Composable (MeasuredFoodSnapshot?) -> Unit = {},
 ) {
     val startQuantity = remember {
@@ -108,7 +112,8 @@ internal fun FoodAmountDialog(
             servingQuantity = servingQuantity,
             packageQuantity = packageQuantity,
         )
-    val confirm = { if (snapshot != null) onConfirm(snapshot) }
+    val isComplete = snapshot != null && canConfirm(snapshot)
+    val confirm = { if (snapshot != null && isComplete) onConfirm(snapshot) }
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
@@ -116,7 +121,7 @@ internal fun FoodAmountDialog(
             FilledTonalButton(
                 onClick = confirm,
                 shapes = ButtonDefaults.shapes(),
-                enabled = snapshot != null,
+                enabled = isComplete,
             ) {
                 Text(confirmLabel)
             }

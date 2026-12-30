@@ -459,5 +459,81 @@
     <string name="description_delete_all_photos">The photo server will delete every photo you have sent and will no longer use them to recognise your food. Your diary stays the same.</string>
     <string name="neutral_photos_not_deleted_yet">Your photos are still waiting to be deleted on the photo server. Removing the server cancels this.</string>
     <string name="neutral_assumed_eaten" description="Marks food that counts as eaten although the user has not logged it">Assumed eaten</string>
+    <string name="neutral_use_period" description="%1$s is how long food lasts, such as 3 months or one meal">Lasts: %1$s</string>
+    <string name="neutral_suited_meals" description="%1$s is a list of meals, or all of them">Meals: %1$s</string>
+    <string name="neutral_all_meals" description="Every meal of the day">all</string>
+    <string name="headline_how_long_will_it_last" description="Asks how long bought food will last">How long will it last?</string>
+    <string name="headline_suited_meals" description="Asks which meals a food is eaten for">Which meals is it for?</string>
+    <string name="neutral_one_meal" description="The food is eaten in one meal">One meal</string>
+    <string name="neutral_a_week" description="How long food lasts">A week</string>
+    <plurals name="neutral_days" description="How long food lasts">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="neutral_months" description="How long food lasts">
+        <item quantity="one">%1$d month</item>
+        <item quantity="other">%1$d months</item>
+    </plurals>
+    <string name="action_other_number_of_days" description="Lets the user type how many days food lasts">Other</string>
+    <string name="headline_number_of_days">Number of days</string>
+    <string name="action_set_use_plan">Set how long it lasts</string>
+    <string name="action_change_use_plan">Change how long it lasts</string>
+    <string name="description_change_use_plan">Past days stay as they are. Only what has not been counted yet is spread over the coming meals.</string>
+    <string name="neutral_lasts_until" description="%1$s is a date">Lasts until %1$s</string>
+    <string name="headline_other_food_meal" description="Setting for food that is not tied to certain meals">Food for any meal</string>
+    <string name="neutral_meals_by_time_of_day" description="Food counts in the meals that fit the time of day">Meals by time of day</string>
+    <string name="description_other_food_meal">Where food counts when you have not chosen meals for it. If you delete the chosen meal or it no longer lasts all day, the time of day decides again.</string>
+    <string name="action_mark_as_not_eaten" description="For food that counts as eaten although it was not">Mark as not eaten</string>
+    <string name="action_mark_all_assumed_as_not_eaten" description="For all food of a meal marked as assumed eaten. Logged food stays">Mark all assumed food as not eaten</string>
+    <string name="neutral_moved_to_later_meals" description="Shown after food was marked as not eaten">Not eaten. Moved to later meals.</string>
+
+    <string name="headline_leftover_check" description="Title of the list where the user says what food is left, and the button that opens it">Update what's left</string>
+    <string name="description_leftover_check">Say what is really left. What is gone is added to your diary, to the meals since the last check. Foods you leave out stay as they are.</string>
+    <string name="neutral_no_food_to_check">There is no food here to check</string>
+    <string name="action_nothing_eaten" description="All of the food is still there">Nothing eaten</string>
+    <string name="action_all_gone" description="All of the food was eaten">All gone</string>
+    <string name="action_all_thrown_away">All thrown away</string>
+    <string name="action_enter_amount" description="Lets the user type how much food is left">Enter amount</string>
+    <string name="neutral_amount_left" description="%1$s is an amount of food, such as 50 g">%1$s left</string>
+    <string name="neutral_amount_left_rest_thrown_away" description="%1$s is an amount of food, such as 50 g">%1$s left, the rest thrown away</string>
+    <string name="neutral_new_amount" description="%1$s is an amount of food that was bought again, such as 50 g">New: %1$s</string>
+    <string name="neutral_rest_was_eaten" description="The typed amount is left">Left, the rest was eaten</string>
+    <string name="neutral_rest_was_thrown_away" description="The typed amount is left">Left, the rest was thrown away</string>
+    <string name="action_add_as_new" description="The typed amount was bought again and is not a leftover">Add as new</string>
+    <plurals name="neutral_foods_checked" description="Number of foods for which the user said how much is left">
+        <item quantity="one">%1$d food checked</item>
+        <item quantity="other">%1$d foods checked</item>
+    </plurals>
+    <string name="question_discard_check">Leave without saving? What you entered will be lost.</string>
+    <string name="neutral_this_was_eaten" description="What the weight on a photo of food means">This much was eaten</string>
+    <string name="neutral_this_was_thrown_away" description="What the weight on a photo of food means">This much was thrown away</string>
+    <string name="neutral_stash_should_have" description="%1$s is the name of a stash, %2$s the amount of a food expected there, such as 500 g">%1$s should have %2$s</string>
+    <string name="error_food_in_no_stash">No stash has this food. Say something else about the weight, or add the food as new.</string>
+    <string name="warning_more_left_than_expected">This is more than there should be.</string>
+    <string name="action_check_without_photo" description="Opens the list where the user types what food is left">Update without a photo</string>
+    <string name="neutral_photo_saved">This photo is saved already</string>
+    <string name="headline_packaging_weight" description="What the empty pack of a food weighs">Packaging weight</string>
+    <string name="description_packaging_weight">What the empty pack weighs. It is subtracted when a photo shows the food in its pack. Leave this empty if you do not know it.</string>
+    <string name="action_enter_packaging_weight">Enter the packaging weight</string>
+    <string name="neutral_packaging_weight" description="%1$s is a weight, such as 12 g. Tapping it changes the weight">Packaging weight: %1$s</string>
+    <string name="neutral_packaging_subtracted" description="%1$s is the amount of food and %2$s the weight of its empty pack, such as 70 g and 12 g">%1$s. %2$s of packaging was subtracted.</string>
+    <string name="action_subtract_packaging" description="A switch, on or off. %1$s is the weight of the empty pack, such as 12 g">Subtract %1$s of packaging</string>
+    <string name="warning_packaging_included" description="Shown when a photo shows food in its pack">The weight may include packaging.</string>
+    <string name="error_packaging_too_heavy">The packaging weighs as much as the scale shows, or more. Correct one of the weights or do not subtract it.</string>
+    <string name="action_take_ingredients_out" description="Shown when a cooked dish is added. The food in the dish is no longer in the stash. %1$s are the names of the stashes">Take out the ingredients used (%1$s)</string>
+    <string name="neutral_food_and_amount" description="%1$s is a food, %2$s its amount, such as 500 g">%1$s: %2$s</string>
+    <string name="neutral_ingredients_taken_out" description="%1$s is a list such as Pasta: 500 g, Rice: 200 g">Takes out ingredients: %1$s</string>
+    <string name="description_less_than_the_recipe_needs">There is less than the recipe needs. Only this much will be taken out.</string>
+    <string name="description_added_to_past_meals" description="%1$s is an amount of food, such as 50 g">%1$s will be added to your diary, to the meals since the last check</string>
+
+    <string name="headline_current_meal" description="Card with the food of the meal that fits the time of day">Current meal</string>
+    <string name="headline_daily_goal" description="How many calories the user wants to stay under each day">Daily goal</string>
+    <string name="action_set_daily_goal">Set a daily goal</string>
+    <string name="action_change_daily_goal">Change the daily goal</string>
+    <string name="action_remove_daily_goal" description="Button next to Cancel and Save">Remove</string>
+    <string name="description_daily_goal">Counts from today on. Earlier days keep the goal they had.</string>
+    <string name="neutral_calories_of_goal" description="%1$s is a number and %2$s the goal, such as 2500 of 2000 kcal">%1$s of %2$s</string>
+    <string name="neutral_including_assumed" description="%1$s is the part of the calories the user has not logged, such as 1300 kcal">including %1$s assumed eaten</string>
+    <string name="error_value_at_most" description="%1$s is the largest value, such as 10000 kcal">At most %1$s</string>
 
 </resources>

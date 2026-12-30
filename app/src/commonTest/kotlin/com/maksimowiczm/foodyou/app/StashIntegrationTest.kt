@@ -25,6 +25,7 @@ import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.toQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.getOrNull
+import com.maksimowiczm.foodyou.features.stash.addFoods
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
@@ -51,6 +52,9 @@ import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipe
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeCommand
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
+import io.github.psm8.kcalibi.assumedeating.ChosenPlan
+import io.github.psm8.kcalibi.assumedeating.Purchase
+import io.github.psm8.kcalibi.assumedeating.UsePeriod
 import io.github.psm8.kcalibi.features.assumedeating.DayFoodQuery
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.databasesDir
@@ -536,11 +540,47 @@ class StashIntegrationTest {
                     listOf(PackageQuantity(packages))
             }
 
-            get<AssumedEatingService>().addFoods(listOf(bread), stashId = null, addedAt = addedAt)
+            get<AssumedEatingService>()
+                .addFoods(
+                    listOf(Purchase(bread, lastChoice = ChosenPlan())),
+                    stashId = null,
+                    addedAt = addedAt,
+                )
             assertEquals(meal.id, waitForAssumed(2.0).assumed.single().mealId)
 
             val _ = logBread(250.0)
             val _ = waitForAssumed(1.5)
+
+            val batch = get<StashService>().observeBatches().first().single()
+            get<AssumedEatingService>()
+                .changeUsePlan(batch.id, ChosenPlan(UsePeriod.Days(2)), addedAt)
+            val _ = waitForAssumed(0.75)
+        }
+    }
+
+    @Test
+    fun food_assumed_8_days_ago_becomes_a_diary_entry_of_that_day() = runTest {
+        runKoin {
+            val profile =
+                Profile(name = "Me", avatar = Profile.Avatar.Predefined.Variant.Person.toAvatar())
+            val meal = Meal(name = "Snacks", timeWindow = Meal.TimeWindow.AllDay)
+            get<AccountService>().handle(AccountCommand.AddProfile(profile))
+            get<MealPlanService>()
+                .handle(MealPlanCommand.Initialize(Language.English, listOf(meal)))
+            get<AssumedEatingService>()
+                .addFoods(
+                    listOf(Purchase(bread, lastChoice = ChosenPlan())),
+                    stashId = null,
+                    addedAt = addedAt,
+                )
+
+            get<AssumedEatingService>().logSettledDays(addedAt + 8.days)
+
+            val date = addedAt.toLocalDateTime(TimeZone.currentSystemDefault()).date
+            val day = get<DayFoodQuery>().observe(profile.id, date).first { it.logged.isNotEmpty() }
+            assertEquals(meal.id.value, day.logged.single().mealId)
+            assertEquals(emptyList(), day.assumed)
+            assertEquals(emptyList(), get<StashService>().observeBatches().first())
         }
     }
 

@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 internal data class ConfirmationNetwork(
     val foodId: String,
-    val diaryEntryId: String,
+    val diaryEntryId: String?,
     val grams: Double,
     val meaning: String,
 )

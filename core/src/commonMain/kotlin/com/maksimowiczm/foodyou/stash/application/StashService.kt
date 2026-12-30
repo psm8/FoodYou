@@ -3,8 +3,8 @@ package com.maksimowiczm.foodyou.stash.application
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
-import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.TrackedFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.event.EventNotifier
 import com.maksimowiczm.foodyou.common.event.EventStore
 import com.maksimowiczm.foodyou.common.event.StreamCommand
@@ -21,6 +21,7 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.stash.domain.Batch
 import com.maksimowiczm.foodyou.stash.domain.BatchAmount
 import com.maksimowiczm.foodyou.stash.domain.BatchCommand
+import com.maksimowiczm.foodyou.stash.domain.BatchEvent
 import com.maksimowiczm.foodyou.stash.domain.BatchId
 import com.maksimowiczm.foodyou.stash.domain.BatchRepository
 import com.maksimowiczm.foodyou.stash.domain.BatchScope
@@ -38,13 +39,17 @@ import com.maksimowiczm.foodyou.stash.domain.TakenFood
 import com.maksimowiczm.foodyou.stash.domain.afterSaving
 import com.maksimowiczm.foodyou.stash.domain.allocate
 import com.maksimowiczm.foodyou.stash.domain.batchDecider
+import com.maksimowiczm.foodyou.stash.domain.cook
 import com.maksimowiczm.foodyou.stash.domain.dateIn
 import com.maksimowiczm.foodyou.stash.domain.food
+import com.maksimowiczm.foodyou.stash.domain.leftBefore
+import com.maksimowiczm.foodyou.stash.domain.leftByDishes
 import com.maksimowiczm.foodyou.stash.domain.needsOf
 import com.maksimowiczm.foodyou.stash.domain.preview
 import com.maksimowiczm.foodyou.stash.domain.stashListDecider
 import com.maksimowiczm.foodyou.stash.domain.stashSourceDecider
 import com.maksimowiczm.foodyou.stash.domain.toChosenSource
+import com.maksimowiczm.foodyou.stash.domain.toCommands
 import com.maksimowiczm.foodyou.stash.domain.toStashList
 import kotlin.time.Instant
 import kotlinx.coroutines.NonCancellable
@@ -152,40 +157,75 @@ class StashService(
     }
 
     /**
-     * Adds each food as a new batch to the stash with [stashId], or to the first stash when it is
-     * null or deleted. Creates a stash named "Home" when there is none. Adds nothing when one is
-     * rejected.
+     * Adds the [batches] to their stashes, or to the first stash when that is null or deleted.
+     * Creates a stash named "Home" when there is none. Adds nothing when one is rejected.
      *
-     * [alongside] can give a command for each new batch. Its events are stored in the same write.
+     * A batch added before is left out, so that adding a list can be repeated.
+     *
+     * The ingredients of those that take them are taken out of the stashes as [cook] does.
+     * [alongside] can give more commands for the added batches. All of it is stored in one write.
      */
     suspend fun addFoods(
-        snapshots: List<MeasuredFoodSnapshot>,
-        stashId: StashId?,
+        batches: List<NewBatch>,
         addedAt: Instant,
-        alongside: (BatchCommand.Add) -> StreamCommand? = { null },
+        alongside: (AddedFoods) -> List<StreamCommand> = { emptyList() },
     ) {
         runCommand {
-            val stashes = loadStashes()
-            val existingStashId = (stashes.find { it.id == stashId } ?: stashes.firstOrNull())?.id
-            val targetStashId = existingStashId ?: StashId()
+            val added = withoutKnown(batches)
+            if (added.isEmpty()) return@runCommand
 
-            val createHome =
-                stashListDecider.forStream(
-                    STASH_LIST_STREAM,
-                    StashListCommand.Create(targetStashId, "Home"),
-                )
-            val addBatches = snapshots.flatMap {
-                val command = BatchCommand.Add(BatchId(), targetStashId, it, addedAt)
-                listOfNotNull(
-                    batchDecider.forStream(batchStream(command.id), command),
-                    alongside(command),
-                )
-            }
-
+            val (used, after) = openStashes().cook(added.takingIngredients())
+            val corrections =
+                after.batches
+                    .filter { it.id in used }
+                    .map { batchDecider.forStream(batchStream(it.id), it.leftByDishes()) }
             handleTogether(
-                if (existingStashId == null) listOf(createHome) + addBatches else addBatches
+                addToStashes(added, after.stashes, addedAt) +
+                    corrections +
+                    alongside(AddedFoods(added.map { it.id }.toSet(), used))
             )
         }
+    }
+
+    /**
+     * Brings the batches with these [ids] into the read model, for when the app was killed before
+     * they reached it. Ids of no batch are ignored.
+     */
+    suspend fun restoreBatches(ids: List<BatchId>) = runCommand {
+        ids.forEach { projection.refresh(batchStream(it)) }
+    }
+
+    /** The app can have been killed before a known batch reached the read model. */
+    private suspend fun withoutKnown(batches: List<NewBatch>): List<NewBatch> {
+        val (known, new) =
+            batches.partition { eventStore.load<BatchEvent>(batchStream(it.id)).any() }
+        known.forEach { projection.refresh(batchStream(it.id)) }
+        return new
+    }
+
+    private fun List<NewBatch>.takingIngredients() = filter { it.takesIngredients }.map { it.food }
+
+    private fun addToStashes(
+        batches: List<NewBatch>,
+        stashes: List<Stash>,
+        addedAt: Instant,
+    ): List<StreamCommand> {
+        if (batches.isEmpty()) return emptyList()
+
+        val otherwise = stashes.firstOrNull()?.id ?: StashId()
+        val createHome =
+            stashListDecider.forStream(
+                STASH_LIST_STREAM,
+                StashListCommand.Create(otherwise, "Home"),
+            )
+        val addBatches = batches.map { batch ->
+            val stashId = stashes.find { it.id == batch.stashId }?.id ?: otherwise
+            batchDecider.forStream(
+                batchStream(batch.id),
+                BatchCommand.Add(batch.id, stashId, batch.food, addedAt),
+            )
+        }
+        return if (stashes.isEmpty()) listOf(createHome) + addBatches else addBatches
     }
 
     /**
@@ -203,44 +243,110 @@ class StashService(
     }
 
     /**
-     * Creates diary entries with the command from [creationOf], and remembers in the same write
-     * where they take their food from. Each entry finds what the ones before it leave. Without a
-     * chosen source, the first stash that has the food is used.
+     * Logs what a leftover check found to be eaten, with the command from [creationOf], and makes
+     * the rest of each batch what is really left. All of it is stored in one write: a check that
+     * was interrupted either never happened or finds nothing gone when it is repeated.
+     *
+     * The [newBatches] are added in the same write. Those not added before take their ingredients
+     * out first, then the entries [eatenBefore] take their food. [check] gets the batches that had
+     * food left, oldest first, with what these leave. The new ones are not among them.
      */
-    suspend fun createDiaryEntries(
-        entries: List<NewDiaryEntry>,
+    suspend fun checkBatches(
+        creationOf: (FoodDiaryEntryCommand.Create) -> StreamCommand,
+        eatenBefore: List<NewDiaryEntry> = emptyList(),
+        newBatches: List<NewBatch> = emptyList(),
+        addedAt: Instant,
+        check: suspend (List<Batch>, AddedFoods) -> BatchChecksToStore,
+    ) {
+        runCommand {
+            val added = withoutKnown(newBatches)
+            val withFood = observeBatches().first().map { it.id }.toSet()
+            val (used, afterCooking) = openStashes().cook(added.takingIngredients())
+            val (sources, stashes) = takeInOrder(eatenBefore, afterCooking)
+            val batches = stashes.batches.filter { it.id in withFood }
+            val (checks, alongside) = check(batches, AddedFoods(added.map { it.id }.toSet(), used))
+
+            val eatenIds = eatenBefore.map { it.command.id }
+            val checksById = checks.associateBy { it.batch.id }
+            val changes = batches.mapNotNull { batch ->
+                val taken = batch.taken.filterKeys { it in eatenIds }
+                val check = checksById[batch.id]
+                val cooked =
+                    afterCooking.batches
+                        .find { it.id == batch.id && it.id in used }
+                        ?.leftByDishes(found = check?.leftBefore(taken) ?: 0.grams)
+                val commands =
+                    listOfNotNull(cooked) +
+                        (check?.toCommands(taken)
+                            ?: taken.map { (id, food) -> BatchCommand.SetTaken(id, food) })
+                if (commands.isEmpty()) null
+                else batchDecider.forStream(batchStream(batch.id), commands)
+            }
+            val takenIds = batches.flatMap { it.taken.keys }.toSet()
+            val choices = eatenIds.mapNotNull { id ->
+                // The stash hears of the entry later, when it can have new food of this kind.
+                val source = sources[id] ?: StashSource.NotFromStash.takeIf { id !in takenIds }
+                source?.let { chooseSource(id, it) }
+            }
+            val entries =
+                (eatenBefore.map { it.command } + checks.flatMap { it.eaten }).map(creationOf)
+            handleTogether(
+                addToStashes(added, stashes.stashes, addedAt) +
+                    changes +
+                    choices +
+                    entries +
+                    alongside
+            )
+        }
+    }
+
+    /**
+     * Creates a diary entry with the command from [creationOf], and remembers in the same write
+     * where it takes its food from. Without a chosen source, the first stash that has the food is
+     * used.
+     */
+    suspend fun createDiaryEntry(
+        entry: NewDiaryEntry,
         creationOf: (FoodDiaryEntryCommand.Create) -> StreamCommand,
     ) {
         runCommand {
-            val timeZone = TimeZone.currentSystemDefault()
-            var left =
-                EntryStashes(
-                    stashes = loadStashes(),
-                    batches = batchRepository.observeOpen().first(),
-                    released = emptySet(),
-                )
-            val commands = entries.flatMap { (command, chosen) ->
-                val entry =
-                    FoodDiaryEntry(
-                        id = command.id,
-                        profileIds = command.profileIds,
-                        snapshot = command.snapshot,
-                        timestamp = command.entryTimestamp,
-                        mealId = command.mealId,
-                    )
-                val source = left.preview(entry, saved = null, chosen, timeZone).toStore
-                left = left.afterSaving(entry, chosen, timeZone)
-                val choice = source?.let {
-                    stashSourceDecider.forStream(
-                        stashSourceStream(entry.id),
-                        StashSourceCommand.Choose(entry.id, it, released = emptySet()),
-                    )
-                }
-                listOfNotNull(choice, creationOf(command))
-            }
-            handleTogether(commands)
+            val (sources) = takeInOrder(listOf(entry), openStashes())
+            val choices = sources.map { (id, source) -> chooseSource(id, source) }
+            handleTogether(choices + creationOf(entry.command))
         }
     }
+
+    private suspend fun openStashes() =
+        EntryStashes(
+            stashes = loadStashes(),
+            batches = batchRepository.observeOpen().first(),
+            released = emptySet(),
+        )
+
+    /** The sources to store with new [entries], and the [stashes] after all of them took food. */
+    private fun takeInOrder(
+        entries: List<NewDiaryEntry>,
+        stashes: EntryStashes,
+    ): Pair<Map<FoodDiaryEntryId, StashSource>, EntryStashes> {
+        val timeZone = TimeZone.currentSystemDefault()
+        var left = stashes
+        val sources = buildMap {
+            entries.forEach { new ->
+                val entry = new.toEntry()
+                left.preview(entry, saved = null, new.source, timeZone).toStore?.let {
+                    put(entry.id, it)
+                }
+                left = left.afterSaving(entry, new.source, timeZone)
+            }
+        }
+        return sources to left
+    }
+
+    private fun chooseSource(id: FoodDiaryEntryId, source: StashSource) =
+        stashSourceDecider.forStream(
+            stashSourceStream(id),
+            StashSourceCommand.Choose(id, source, released = emptySet()),
+        )
 
     /**
      * Makes a [saved] diary entry take its food from the [chosen] source and gives back what it
@@ -276,14 +382,10 @@ class StashService(
     suspend fun takeFood(entry: FoodDiaryEntry) {
         runCommand {
             val used = batchRepository.findUsedBy(entry.id)
-            // The same entry can be announced twice, and has its batches the second time.
-            val scope =
-                if (used.isEmpty())
-                    BatchScope.FromSource(
-                        loadChosenSource(entry.id)?.source ?: StashSource.Automatic
-                    )
-                else BatchScope.OnlyUsed(loadReleased(entry.id))
-            followEntry(entry, used, scope)
+            // Announced twice, or it took its food when it was logged.
+            if (used.isNotEmpty()) return@runCommand
+            val source = loadChosenSource(entry.id)?.source ?: StashSource.Automatic
+            followEntry(entry, used, BatchScope.FromSource(source))
         }
     }
 

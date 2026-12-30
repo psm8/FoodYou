@@ -15,16 +15,30 @@ class HomeCardsOrderPreferenceProviderTest {
     private val storedKey = stringPreferencesKey("device:homeCardsOrder")
 
     @Test
-    fun observe_storedByVersionWithOtherCards_keepsOrderAndAddsMissingCardLast() = runTest {
-        val stored = preferencesOf(storedKey to "MealCards,Goals,Calendar,MealCards")
-
-        assertEquals(
-            listOf(HomeCard.MealCards, HomeCard.Calendar, HomeCard.Stash),
-            HomeCardsOrderPreferenceProvider(FakeDataStore(stored))
-                .observe()
-                .first()
-                .homeCardsOrder,
-        )
+    fun observe_storedByVersionWithOtherCards_keepsOrderAndAddsMissingCardsLast() = runTest {
+        mapOf(
+                // The default order before there was a goal card: still an order the user chose.
+                "Calendar,Stash,MealCards" to
+                    listOf(
+                        HomeCard.Calendar,
+                        HomeCard.Stash,
+                        HomeCard.MealCards,
+                        HomeCard.Goal,
+                        HomeCard.CurrentMeal,
+                    ),
+                // An unknown card, one stored twice and three missing ones.
+                "MealCards,Goals,Calendar,MealCards" to
+                    listOf(
+                        HomeCard.MealCards,
+                        HomeCard.Calendar,
+                        HomeCard.Goal,
+                        HomeCard.CurrentMeal,
+                        HomeCard.Stash,
+                    ),
+            )
+            .forEach { (stored, expected) ->
+                assertEquals(expected, observeOrder(preferencesOf(storedKey to stored)), stored)
+            }
     }
 
     @Test
@@ -34,7 +48,13 @@ class HomeCardsOrderPreferenceProviderTest {
         provider.update { it.move(HomeCard.MealCards, -2) }
 
         assertEquals(
-            listOf(HomeCard.MealCards, HomeCard.Calendar, HomeCard.Stash),
+            listOf(
+                HomeCard.Goal,
+                HomeCard.CurrentMeal,
+                HomeCard.MealCards,
+                HomeCard.Stash,
+                HomeCard.Calendar,
+            ),
             provider.observe().first().homeCardsOrder,
         )
     }
@@ -43,10 +63,13 @@ class HomeCardsOrderPreferenceProviderTest {
     fun update_firstCardMovedUp_staysFirst() = runTest {
         val provider = HomeCardsOrderPreferenceProvider(FakeDataStore(preferencesOf()))
 
-        provider.update { it.move(HomeCard.Calendar, -1) }
+        provider.update { it.move(HomeCard.Goal, -1) }
 
         assertEquals(HomeCard.defaultOrder, provider.observe().first().homeCardsOrder)
     }
+
+    private suspend fun observeOrder(stored: Preferences) =
+        HomeCardsOrderPreferenceProvider(FakeDataStore(stored)).observe().first().homeCardsOrder
 
     private class FakeDataStore(initial: Preferences) : DataStore<Preferences> {
         override val data = MutableStateFlow(initial)
