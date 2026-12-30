@@ -1,6 +1,17 @@
 // Saying what is really left, by hand and with a photo.
 import { icon } from '../phone.mjs'
-import { addAgain, backToHome, fillStash, firstStart, openStashes, photographHam, saveCheck, setUpPhotoServer } from '../steps.mjs'
+import {
+  addAgain,
+  backToHome,
+  buy,
+  fillStash,
+  firstStart,
+  openStashes,
+  photographHam,
+  save,
+  seeInCurrentMeal,
+  setUpPhotoServer,
+} from '../steps.mjs'
 
 const CHECK = "Update what's left"
 
@@ -20,14 +31,17 @@ export const leftoversMoveOn = {
     await phone.setAmount(400)
     await phone.tap('Confirm')
     await phone.see('400 g left')
-    await saveCheck(phone)
+    await save(phone)
     await backToHome(phone)
     await say('The rest moves to the breakfast of today.')
-    await phone.see('400 g')
+    await seeInCurrentMeal(phone, 'Breakfast', 'Pancakes', '400 g')
     await say('What is gone is logged evenly for Monday and Tuesday: three hundred grams each.')
     await phone.scrollTo(/^2\n/)
     await phone.tap(/^2\n/)
     await phone.scrollTo('300 g')
+    // The day before has no pancakes, so the next ones are not those of Tuesday.
+    await phone.tap(/^28\n/)
+    await phone.gone('300 g')
     await phone.tap(/^1\n/)
     await phone.see('300 g')
   },
@@ -47,18 +61,22 @@ export const severalFoods = {
     await openStashes(phone)
   },
   perform: async ({ phone, say }) => {
-    await say('Three foods count as eaten. Go through them without a photo, and without a connection.')
+    await say('Three foods count as eaten. Go through them without a photo.')
     await phone.tap(CHECK)
     await say('The yoghurt is unopened, and the soup is all gone.')
     await phone.see('Nothing eaten')
     await phone.tapInRow('All gone', 'Soup', 'Yoghurt')
     await phone.tap('Nothing eaten')
     await phone.see('2 foods checked')
-    await saveCheck(phone)
+    await save(phone)
     await say('The soup has left the stash. The yoghurt is still there, and so is the bread you did not check.')
     await phone.gone('Soup')
     await phone.see('150 g')
     await phone.see('350 g')
+    await backToHome(phone)
+    await say('The soup is logged as eaten. The yoghurt and the bread are still only assumed.')
+    await phone.see('1100 kcal')
+    await phone.see('including 850 kcal assumed eaten')
   },
 }
 
@@ -75,7 +93,7 @@ export const thrownAway = {
     await say('The salad went bad and you threw it away.')
     await phone.tap(CHECK)
     await phone.tap('All thrown away')
-    await saveCheck(phone)
+    await save(phone)
     await phone.see('No food in this stash')
     await backToHome(phone)
     await say('Lunch no longer counts it, and nothing is logged.')
@@ -91,9 +109,7 @@ export const twoPacks = {
     await fillStash(phone, { name: 'Cheese', kcal: 300, grams: 200 })
     await openStashes(phone)
     await addAgain(phone, 'Cheese')
-    await phone.setAmount(300)
-    await phone.tap('Add')
-    await phone.tap('Save')
+    await buy(phone, { grams: 300 })
     await phone.see('300 g')
   },
   perform: async ({ phone, say }) => {
@@ -104,7 +120,7 @@ export const twoPacks = {
     await phone.tap('Enter amount')
     await phone.setAmount(250)
     await phone.tap('Confirm')
-    await saveCheck(phone)
+    await save(phone)
     await say('The older pack counts as eaten first. The newer one has two hundred and fifty grams.')
     await phone.see('250 g')
     await phone.gone('200 g')
@@ -128,8 +144,11 @@ export const correctOnePack = {
     await phone.tap('Save')
     await phone.see('150 g')
     await backToHome(phone)
-    await say('Fifty grams are logged for lunch, and the rest counts from dinner on.')
-    await phone.seeBelow('50 g', 'Lunch')
+    await say('Fifty grams are logged for lunch.')
+    await seeInCurrentMeal(phone, 'Lunch', '50 g')
+    await say('The rest counts for dinner.')
+    await phone.comeBackAt('2027-03-01T17:00')
+    await seeInCurrentMeal(phone, 'Dinner', 'Cheese', '150 g')
   },
 }
 
@@ -213,11 +232,16 @@ export const packagingWeight = {
     await say('This time the ham is still in its pack. The app warns that the weight may include it.')
     await photographHam(phone)
     await phone.see('The weight may include packaging.')
-    await say('Enter what the empty pack weighs. The app remembers it for this food.')
+    await say('Enter what the empty pack weighs.')
     await phone.tap('Enter the packaging weight')
     await phone.setAmount(12)
     await phone.tap('Save')
     await say('One hundred and eight grams are ham, and twelve grams of packaging were subtracted.')
+    await phone.see('108 g. 12 g of packaging was subtracted.')
+    await phone.tap('Save')
+    await phone.see(icon('Scan barcode'))
+    await say('The app remembers it. The next photo needs no answer.')
+    await photographHam(phone)
     await phone.see('108 g. 12 g of packaging was subtracted.')
   },
 }

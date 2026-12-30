@@ -30,7 +30,7 @@ jobs:
           distribution: temurin
           java-version-file: .java-version
           cache: gradle
-      - run: scripts/gradleq :androidApp:assembleMiniDevRelease
+      - run: scripts/ci-local.sh walkthrough-app
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app
@@ -40,11 +40,13 @@ jobs:
   scenes:
     needs: app
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 100
     strategy:
+      # Every failed scene is worth seeing.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        # Films are made in one part, so that a failed scene leaves no video at all.
+        shard: ${{ fromJSON(inputs.film && '["1/1"]' || '["1/4", "2/4", "3/4", "4/4"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,11 +62,11 @@ jobs:
       - run: scripts/ci-local.sh walkthroughs
         env:
           WALKTHROUGH_APK: app-to-test/androidApp-miniDevRelease.apk
-          WALKTHROUGH_ARGS: --shard ${{ matrix.shard }}/4 ${{ inputs.film && '--film' || '' }}
+          WALKTHROUGH_ARGS: --shard ${{ matrix.shard }} ${{ inputs.film && '--film' || '' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: scenes-${{ matrix.shard }}
+          name: scenes-${{ strategy.job-index }}
           path: |
             walkthroughs/out/
             !walkthroughs/out/*.pem

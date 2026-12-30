@@ -20,14 +20,14 @@ for (const name of readdirSync(clips).filter((file) => file.endsWith('.json')).m
   rmSync(work, { recursive: true, force: true })
   mkdirSync(work)
   copyFileSync('C:/Windows/Fonts/segoeui.ttf', join(work, 'font.ttf'))
-  const { cues, end } = JSON.parse(readFileSync(join(clips, `${name}.json`)))
+  const { title, cues, end } = JSON.parse(readFileSync(join(clips, `${name}.json`)))
   speak(cues)
   // The recording has a frame only when the screen changed. A steady one can be cut anywhere.
   ffmpeg('-i', join(clips, `${name}.mp4`), '-vf', `fps=30,tpad=stop_mode=clone:stop_duration=${end}`, '-t', end, 'steady.mp4')
   cues.forEach((cue, index) => captioned(index, cue, cues[index + 1]?.at ?? end))
   writeFileSync(join(work, 'parts.txt'), cues.map((_, index) => `file ${index}.mp4`).join('\n'))
   const file = join(voiced, `${name}.mp4`)
-  ffmpeg('-f', 'concat', '-i', 'parts.txt', '-c', 'copy', '-movflags', '+faststart', file)
+  ffmpeg('-f', 'concat', '-i', 'parts.txt', '-c', 'copy', '-metadata', `title=${title}`, '-movflags', '+faststart', file)
   console.log(`${name}: ${Math.round(secondsOf(file))} s`)
 }
 rmSync(work, { recursive: true, force: true })

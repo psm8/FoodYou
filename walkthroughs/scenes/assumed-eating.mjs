@@ -65,6 +65,7 @@ export const bigPurchaseAsks = {
     await phone.tap('Save')
     await say('Buy rice again, and the app remembers your answer.')
     await addAgain(phone, 'Rice')
+    await phone.setAmount(5000)
     await phone.see('Lasts: 3 months')
   },
 }
