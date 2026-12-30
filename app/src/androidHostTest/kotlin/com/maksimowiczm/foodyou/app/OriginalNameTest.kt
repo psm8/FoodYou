@@ -8,10 +8,10 @@ class OriginalNameTest {
 
     private val roots = checkNotNull(System.getProperty("checkedTexts")).split(",")
 
-    // Package names of the original stay (ADR-0003), and so does the address of this repository.
+    // Package names of the original stay (ADR-0003).
     private val original =
         Regex(
-            """\bFood.You\b|(?<!psm8/|Theme\.)\bFoodYou\b|(?i:food-you|maksimowicz(?!m\.foodyou))|[/=]com\.maksimowiczm"""
+            """\bFood.You\b|(?<!Theme\.)\bFoodYou\b|(?i:food-you|maksimowicz(?!m\.foodyou))|[/=]com\.maksimowiczm"""
         )
 
     // Not across an empty line: a heading can end in "Food" and the next text start with "You".

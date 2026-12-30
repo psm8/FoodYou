@@ -1,7 +1,7 @@
 *Effective date: 30.12.2026*
 
 This Privacy Policy applies to the Kcalibi app (the "Application"). The
-[Kcalibi project](https://github.com/psm8/FoodYou) (the "Project") is responsible for it. The
+[Kcalibi project](https://github.com/psm8/kcalibi) (the "Project") is responsible for it. The
 Application is provided on an "AS IS" basis.
 
 ## Information Collection and Use
@@ -105,7 +105,7 @@ on this page. You are advised to review this Privacy Policy periodically for any
 If you have any questions about this Privacy Policy or the Application's practices, please open an
 issue of the Project. Issues are public, so leave out personal data:
 
-- [github.com/psm8/FoodYou/issues](https://github.com/psm8/FoodYou/issues)
+- [github.com/psm8/kcalibi/issues](https://github.com/psm8/kcalibi/issues)
 
 ## Privacy Policy Changelog
 

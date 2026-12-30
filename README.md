@@ -41,7 +41,7 @@ starts empty.
 
 ## Bugs and ideas
 
-Open an [issue](https://github.com/psm8/FoodYou/issues) in this repository. Please do not report
+Open an [issue](https://github.com/psm8/kcalibi/issues) in this repository. Please do not report
 problems with Kcalibi to the author of Food You.
 
 ## Support the author of Food You
