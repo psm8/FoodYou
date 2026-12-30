@@ -95,6 +95,9 @@ G = {
   ('about', F + 'features/about/ContributorsScreen.kt', 'items = contributors,', 'items = contributors.take(0),'),
   ('leftoversMoveOn', 'androidApp/src/main/kotlin/com/maksimowiczm/foodyou/FoodYouAbstractActivity.kt', 'foodDiaryEntryTimestamps = timestampsPref.enabled,', 'foodDiaryEntryTimestamps = timestampsPref.enabled && !timestampsPref.enabled,'),
  ],
+ '13': [
+  ('foodLastsAWeek', K + 'assumedeating/AssumedPortion.kt', 'if (remaining <= 0) break', 'if (remaining <= 0 || mealIndex == 6) break'),
+ ],
 }
 scenes = []
 for names, path, old, new in G[sys.argv[1]]:

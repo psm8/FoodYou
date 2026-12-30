@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [film 2/4]
+        group: [13, films]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,6 +30,7 @@ jobs:
       - run: sudo chmod 666 /dev/kvm
       - run: |
           case "$GROUP" in
+            films) WALKTHROUGH_ARGS="--film privacyOnFirstStart crashReport donations about severalFoods privacyInPolish" ;;
             film*) WALKTHROUGH_ARGS="--film --shard ${GROUP#film }" ;;
             *) WALKTHROUGH_ARGS=$(python3 breaks/break.py "$GROUP") ;;
           esac
