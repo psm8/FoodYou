@@ -69,7 +69,7 @@ G = {
   ('privacyInSettings', F + 'features/privacy/PrivacyScreen.kt', 'privacyPolicyUri: String = LocalAppConfig.current.privacyPolicyUri', 'privacyPolicyUri: String = LocalAppConfig.current.sourceCodeUri'),
  ],
  '8': [
-  ('leftoversMoveOn severalFoods', L, 'loggedMealId = current?.id,', 'loggedMealId = current?.id ?: meals.suitedMealAt(batch.usePlans, now.time)?.id,'),
+  ('leftoversMoveOn severalFoods', L, 'loggedMealId = current?.id,', 'loggedMealId = current?.id ?: meals.suitedMealAt(batch.usePlans, now.time).id,'),
   ('packagingWeight', E, 'storePackagingWeights(packagingWeights),', 'storePackagingWeights(packagingWeights.take(0)),'),
   ('about', S + 'values/strings.xml', '>Special thanks to<', '>Thanks<'),
   ('crashReport', 'androidApp/src/main/kotlin/com/maksimowiczm/foodyou/CrashReportActivity.kt', 'message = errorMessage,', 'message = "",'),
