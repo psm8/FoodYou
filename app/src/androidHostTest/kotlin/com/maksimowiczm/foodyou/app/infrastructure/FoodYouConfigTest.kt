@@ -1,8 +1,10 @@
 package com.maksimowiczm.foodyou.app.infrastructure
 
+import java.io.File
 import java.net.URI
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class FoodYouConfigTest {
 
@@ -39,5 +41,13 @@ class FoodYouConfigTest {
         }
 
         assertEquals(emptyMap(), invalid)
+    }
+
+    @Test
+    fun `the privacy policy the app opens is a file of this repository`() {
+        val config = FoodYouConfig("1.2.3")
+        val path = config.privacyPolicyUri.removePrefix("${config.sourceCodeUri}/blob/main/")
+
+        assertTrue(File("..", path).isFile, "no file $path")
     }
 }
