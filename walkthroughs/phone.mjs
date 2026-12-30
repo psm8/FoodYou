@@ -130,19 +130,19 @@ export class Phone {
 
   tapAt = (x, y) => this.device.input.tap({ x, y })
 
-  /** A tap while the screen still opens or scrolls is lost, so it is done once more when nothing came of it. */
-  async tapUntil(tap, isDone) {
-    await tap()
+  /** A tap while the screen still opens, scrolls or saves is lost, so it is done once more when nothing came of it. */
+  async doUntil(act, isDone) {
+    await act()
     if (await isDone()) return
     await this.lookAgain()
     if (await isDone()) return
-    console.log('     tapping again')
-    await tap()
+    console.log('     doing it again')
+    await act()
   }
 
   /** Types into the field with this label. */
   async type(label, text) {
-    await this.tapUntil(
+    await this.doUntil(
       () => this.tap(label),
       () => this.isVisible(EDITED),
     )
