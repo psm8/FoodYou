@@ -24,7 +24,7 @@ import kotlinx.io.IOException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-private const val API_ADDRESS = "https://api.prod.biedronka.cloud/api/v8"
+private const val API_ADDRESS = "https://api.prod.biedronka.cloud/api"
 
 /** The shop names a newer one when it no longer accepts this one. */
 private const val FIRST_APP_VERSION = "2.27.0"
@@ -33,6 +33,7 @@ private const val FIRST_APP_VERSION = "2.27.0"
 private const val BROWSER_USER_AGENT =
     "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
 
+/** Enough for a slow connection. A refresh cannot be cancelled, so it also has to end soon. */
 private val TIMEOUT = 30.seconds
 
 sealed interface BiedronkaError {
@@ -74,24 +75,28 @@ internal class BiedronkaApi(
 
     suspend fun exchange(
         code: String,
-        verifier: String,
+        login: BiedronkaLogin,
     ): Result<BiedronkaTokens, BiedronkaError> =
         requestTokens(
             mapOf(
                 "grant_type" to "authorization_code",
                 "code" to code,
-                "code_verifier" to verifier,
+                "code_verifier" to login.verifier,
             ),
             oldRefreshToken = null,
         )
 
-    /** The shop no longer accepts [refreshToken] after this. */
+    /**
+     * The shop no longer accepts [refreshToken] once it has sent a new one. OAuth lets it send
+     * none, and then the old one stays valid (RFC 6749, section 6).
+     */
     suspend fun refresh(refreshToken: String): Result<BiedronkaTokens, BiedronkaError> =
         requestTokens(
             mapOf("grant_type" to "refresh_token", "refresh_token" to refreshToken),
             oldRefreshToken = refreshToken,
         )
 
+    /** @param path starts with the version of the interface. */
     suspend fun get(path: String, accessToken: String): Result<String, BiedronkaError> = call {
         suspend fun request() =
             client.get("$apiAddress/$path") {

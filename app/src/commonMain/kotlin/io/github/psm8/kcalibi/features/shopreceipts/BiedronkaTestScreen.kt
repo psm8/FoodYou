@@ -24,8 +24,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maksimowiczm.foodyou.shared.ui.component.ArrowBackIconButton
 import com.maksimowiczm.foodyou.shared.ui.extension.add
+import com.maksimowiczm.foodyou.shared.ui.utility.LocalDateFormatter
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.shopreceipts.BarcodeResult
+import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnection
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaError
 import io.github.psm8.kcalibi.shopreceipts.Money
 import io.github.psm8.kcalibi.shopreceipts.Receipt
@@ -42,7 +44,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun BiedronkaTestScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val viewModel: BiedronkaTestViewModel = koinViewModel()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val connection by viewModel.connectionTimes.collectAsStateWithLifecycle()
+    val connection by viewModel.savedConnection.collectAsStateWithLifecycle()
     val login = state.login
 
     Scaffold(
@@ -93,10 +95,9 @@ fun BiedronkaTestScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 private fun Connection(
     state: BiedronkaTestUiState,
-    connection: ConnectionTimes?,
+    connection: BiedronkaConnection?,
     viewModel: BiedronkaTestViewModel,
 ) {
-    val isIdle = !state.isBusy && state.lookupsLeft == null
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.isBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
         state.error?.let { Text(it.text(), color = MaterialTheme.colorScheme.error) }
@@ -108,14 +109,14 @@ private fun Connection(
                 } ?: stringResource(Res.string.neutral_login_not_refreshed)
             )
         }
-        Button(onClick = viewModel::openLogin, enabled = isIdle) {
+        Button(onClick = viewModel::openLogin, enabled = state.isIdle) {
             Text(stringResource(Res.string.action_log_in_to_biedronka))
         }
         if (connection != null) {
-            Button(onClick = viewModel::refreshLogin, enabled = isIdle) {
+            Button(onClick = viewModel::refreshLogin, enabled = state.isIdle) {
                 Text(stringResource(Res.string.action_refresh_login))
             }
-            Button(onClick = viewModel::download, enabled = isIdle) {
+            Button(onClick = viewModel::download, enabled = state.isIdle) {
                 Text(stringResource(Res.string.action_download_receipts))
             }
         }
@@ -134,6 +135,15 @@ private fun Count(state: BiedronkaTestUiState, onLookUp: () -> Unit) {
                 state.receipts.count { it.addsUp },
             )
         )
+        if (state.isIncomplete)
+            Text(
+                stringResource(
+                    Res.string.error_download_incomplete,
+                    state.receipts.size + state.unreadable,
+                    RECEIPTS_TO_TEST,
+                ),
+                color = MaterialTheme.colorScheme.error,
+            )
         if (state.unreadable > 0)
             Text(
                 stringResource(Res.string.error_receipts_unreadable, state.unreadable),
@@ -170,7 +180,7 @@ private fun Count(state: BiedronkaTestUiState, onLookUp: () -> Unit) {
         )
         Button(
             onClick = onLookUp,
-            enabled = count.open > 0 && lookupsLeft == null && !state.isBusy,
+            enabled = count.open > 0 && state.isIdle,
         ) {
             Text(stringResource(Res.string.action_look_up_barcodes))
         }
@@ -181,8 +191,8 @@ private fun Count(state: BiedronkaTestUiState, onLookUp: () -> Unit) {
 private fun ReceiptHeader(receipt: Receipt) {
     Column(Modifier.padding(top = 16.dp)) {
         Text(
-            // The shop writes a time with seconds and an offset.
-            receipt.date.orEmpty().take("2026-01-01T10:00".length).replace('T', ' '),
+            // Without the seconds and the offset.
+            receipt.date.orEmpty().take(16).replace('T', ' '),
             style = MaterialTheme.typography.titleMedium,
         )
         val total = receipt.total.text()
@@ -265,8 +275,6 @@ private fun Money.text(): String {
     return "$sign$whole.${rest.toString().padStart(2, '0')} zł"
 }
 
-private fun Instant.text(): String {
-    val time = toLocalDateTime(TimeZone.currentSystemDefault())
-    val minutes = time.minute.toString().padStart(2, '0')
-    return "${time.date} ${time.hour}:$minutes"
-}
+@Composable
+private fun Instant.text(): String =
+    LocalDateFormatter.current.formatDateTime(toLocalDateTime(TimeZone.currentSystemDefault()))

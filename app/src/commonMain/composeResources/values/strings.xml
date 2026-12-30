@@ -569,6 +569,7 @@
     <string name="neutral_barcode_failed">lookup failed</string>
     <string name="neutral_barcode_of_shop">no public barcode, counts as not found</string>
     <string name="neutral_barcode_not_looked_up">not looked up yet</string>
+    <string name="error_download_incomplete">Only %1$d of %2$d receipts came, because the download stopped with an error. Download again to get the rest.</string>
     <string name="error_receipts_unreadable">Receipts in an unknown form: %1$d</string>
     <string name="error_biedronka_not_connected">Log in to Biedronka first</string>
     <string name="error_biedronka_login_rejected">Biedronka rejected the login. Log in again.</string>

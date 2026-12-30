@@ -3,9 +3,9 @@ package io.github.psm8.kcalibi.shopreceipts
 import co.touchlab.kermit.Logger
 import com.maksimowiczm.foodyou.common.Err
 import com.maksimowiczm.foodyou.common.Ok
-import io.github.psm8.kcalibi.photologging.InMemoryPreferences
-import io.github.psm8.kcalibi.photologging.ReversingCrypto
-import io.github.psm8.kcalibi.photologging.infrastructure.failingHttpClient
+import io.github.psm8.kcalibi.fakes.InMemoryPreferences
+import io.github.psm8.kcalibi.fakes.ReversingCrypto
+import io.github.psm8.kcalibi.fakes.failingHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.http.parseQueryString
 import java.io.IOException
@@ -88,6 +88,17 @@ class BiedronkaConnectionServiceTest {
         val saved = repository.observe().first()!!
         assertEquals("new-refresh", savedRefreshToken())
         assertEquals(loggedInAt to nextDay, saved.connectedAt to saved.refreshedAt)
+    }
+
+    @Test
+    fun refresh_noNewRefreshToken_keepsTheOldOne() = runTest {
+        connected()
+        answer = { Answer(200, """{"access_token": "new"}""") }
+
+        assertEquals(Ok(Unit), service().refresh())
+
+        val saved = repository.observe().first()!!.decrypt(ReversingCrypto)
+        assertEquals("new" to "old-refresh", saved.access to saved.refresh)
     }
 
     @Test

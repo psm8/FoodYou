@@ -33,7 +33,7 @@ internal constructor(
     suspend fun connect(login: BiedronkaLogin, redirect: String): Result<Unit, BiedronkaError> {
         val code = loginCodeOrNull(redirect) ?: return Err(BiedronkaError.LoginRejected)
         return changeTokens {
-            api.exchange(code, login.verifier).map {
+            api.exchange(code, login).map {
                 repository.save(it.encrypt(crypto, clock.now(), refreshedAt = null))
             }
         }

@@ -2,10 +2,12 @@ package io.github.psm8.kcalibi.features.shopreceipts
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.maksimowiczm.foodyou.common.Err
+import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.Result
 import com.maksimowiczm.foodyou.common.onError
-import com.maksimowiczm.foodyou.common.onSuccess
 import io.github.psm8.kcalibi.shopreceipts.BarcodeFinder
+import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnection
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnectionService
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaError
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaLogin
@@ -14,12 +16,11 @@ import io.github.psm8.kcalibi.shopreceipts.barcodesToLookUp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-private const val RECEIPTS_TO_TEST = 10
+internal const val RECEIPTS_TO_TEST = 10
 
 internal class BiedronkaTestViewModel(
     private val connection: BiedronkaConnectionService,
@@ -30,11 +31,8 @@ internal class BiedronkaTestViewModel(
         field = MutableStateFlow(BiedronkaTestUiState())
 
     /** Null when the user has not logged in. */
-    val connectionTimes: StateFlow<ConnectionTimes?> =
-        connection
-            .observe()
-            .map { saved -> saved?.let { ConnectionTimes(it.connectedAt, it.refreshedAt) } }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val savedConnection: StateFlow<BiedronkaConnection?> =
+        connection.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun openLogin() = uiState.update { it.copy(login = BiedronkaLogin(), error = null) }
 
@@ -50,16 +48,9 @@ internal class BiedronkaTestViewModel(
     fun refreshLogin() = askShop { connection.refresh() }
 
     fun download() = askShop {
-        downloader.downloadNewest(RECEIPTS_TO_TEST).onSuccess { downloaded ->
-            uiState.update {
-                it.copy(
-                    isDownloaded = true,
-                    receipts = downloaded.receipts,
-                    unreadable = downloaded.unreadable,
-                    notFood = emptySet(),
-                )
-            }
-        }
+        val downloaded = downloader.downloadNewest(RECEIPTS_TO_TEST)
+        uiState.update { it.withDownloaded(downloaded) }
+        downloaded.error?.let { Err(it) } ?: Ok()
     }
 
     fun setFood(line: LinePosition, isFood: Boolean) = uiState.update {
@@ -69,7 +60,7 @@ internal class BiedronkaTestViewModel(
     /** Looks up what has no answer yet, so it also repeats failed lookups. */
     fun lookUpBarcodes() {
         val state = uiState.value
-        if (state.lookupsLeft != null) return
+        if (!state.isIdle) return
         val barcodes = barcodesToLookUp(state.foodLines, state.results)
         uiState.update { it.copy(lookupsLeft = barcodes.size) }
         viewModelScope.launch {
@@ -87,7 +78,7 @@ internal class BiedronkaTestViewModel(
     }
 
     private fun askShop(request: suspend () -> Result<*, BiedronkaError>) {
-        if (uiState.value.isBusy) return
+        if (!uiState.value.isIdle) return
         uiState.update { it.copy(isBusy = true, error = null) }
         viewModelScope.launch {
             val _ = request().onError { error -> uiState.update { it.copy(error = error) } }

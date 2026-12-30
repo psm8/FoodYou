@@ -12,10 +12,10 @@ import com.maksimowiczm.foodyou.userproduct.domain.UserProductDeletedEvent
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeDeletedEvent
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
+import io.github.psm8.kcalibi.fakes.InMemoryPreferences
+import io.github.psm8.kcalibi.fakes.ReversingCrypto
 import io.github.psm8.kcalibi.photologging.FakeCredentials
 import io.github.psm8.kcalibi.photologging.FakePhotoServer
-import io.github.psm8.kcalibi.photologging.InMemoryPreferences
-import io.github.psm8.kcalibi.photologging.ReversingCrypto
 import io.github.psm8.kcalibi.photologging.domain.PhotoPurpose
 import io.github.psm8.kcalibi.photologging.domain.PhotoServerCredentials
 import io.github.psm8.kcalibi.photologging.domain.PhotoServerError

@@ -86,11 +86,19 @@ class BiedronkaReceiptReaderTest {
         assertEquals(null, readBiedronkaReceipt("<html>Welcome</html>"))
         assertEquals(null, readBiedronkaReceipt("""{"total_price": 3.0}"""))
         assertEquals(null, read(total = "3.0", line(price = "\"free\"")))
-        assertEquals(null, read(total = "3.0", """{"name": "Bread"}"""))
+        assertEquals(null, read(total = "3.0", """{"name": "Bread", "quantity": 1}"""))
+    }
+
+    @Test
+    fun read_lineWithoutQuantity_isNoReceiptInsteadOfOnePiece() {
+        assertEquals(
+            null,
+            read(total = "3.0", """{"name": "Bread", "total_price_without_discount": 3.0}"""),
+        )
     }
 
     private fun line(price: String, discount: String = "0") =
-        """{"name": "Bread", "total_price_without_discount": $price, "total_discount": $discount}"""
+        """{"name": "Bread", "quantity": 1, "total_price_without_discount": $price, "total_discount": $discount}"""
 
     private fun read(total: String, vararg lines: String) =
         readBiedronkaReceipt("""{"total_price": $total, "items": [${lines.joinToString()}]}""")

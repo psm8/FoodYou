@@ -64,7 +64,7 @@ private class LineNetwork(
         ReceiptLine(
             name = name.trim(),
             barcode = ean?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }?.let(::Barcode),
-            amount = quantity?.contentOrNull?.let { quantity.toNumber() } ?: 1.0,
+            amount = requireNotNull(quantity) { "No quantity" }.toNumber(),
             isWeighed = unit.equals("KG", ignoreCase = true),
             price = Money(requireNotNull(price) { "No price" }.toNumber().toGrosze()),
             discount = Money(discount.toGrosze().absoluteValue),

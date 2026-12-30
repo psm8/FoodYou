@@ -1,74 +1,91 @@
 package io.github.psm8.kcalibi.shopreceipts
 
-import com.maksimowiczm.foodyou.common.Err
-import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.Result
 import io.ktor.http.encodeURLPathPart
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 
-/** Ends the search when the shop keeps repeating the same receipts. */
-private const val MAX_PAGES = 20
+private const val FRESH_RECEIPTS = "v8/transactions/"
 
-/** @property unreadable how many receipts came in a form the app does not know. */
-data class DownloadedReceipts(val receipts: List<Receipt>, val unreadable: Int)
+/** Only version 7 is known to have this list. */
+private const val ARCHIVED_RECEIPTS = "v7/transactions/archived/"
+
+/**
+ * @property unreadable how many receipts came in a form the app does not know.
+ * @property error why receipts are missing, or null when all of them came.
+ */
+data class DownloadedReceipts(
+    val receipts: List<Receipt>,
+    val unreadable: Int,
+    val error: BiedronkaError?,
+)
 
 class BiedronkaReceiptDownloader(private val connection: BiedronkaConnectionService) {
-    suspend fun downloadNewest(count: Int): Result<DownloadedReceipts, BiedronkaError> {
-        val ids =
-            when (val ids = newestIds(count)) {
-                is Result.Error -> return ids
-                is Result.Success -> ids.data
-            }
-        val receipts = ids.map { id ->
-            when (val answer = connection.get("transactions/${id.encodeURLPathPart()}/")) {
-                is Result.Error -> return answer
-                is Result.Success -> readBiedronkaReceipt(answer.data)
-            }
-        }
-        return Ok(DownloadedReceipts(receipts.filterNotNull(), receipts.count { it == null }))
-    }
-
-    private suspend fun newestIds(count: Int): Result<List<String>, BiedronkaError> {
+    /** Stops at the first receipt that cannot be downloaded and returns those before it. */
+    suspend fun downloadNewest(count: Int): DownloadedReceipts {
         val ids = linkedSetOf<String>()
-        // The first list holds only fresh purchases, and the second one only older ones.
-        for (list in listOf("transactions/", "transactions/archived/")) {
-            for (page in 1..MAX_PAGES) {
-                if (ids.size >= count) break
-                val answer =
-                    when (val answer = connection.get("$list?page=$page")) {
-                        is Result.Error -> return answer
-                        is Result.Success -> readPage(answer.data)
-                    }
-                if (answer == null) return Err(BiedronkaError.UnknownAnswer)
-                ids += answer.ids
-                if (page >= answer.pageCount) break
+        var error = addIds(ids, FRESH_RECEIPTS, count) ?: addIds(ids, ARCHIVED_RECEIPTS, count)
+
+        val receipts = mutableListOf<Receipt>()
+        var unreadable = 0
+        for (id in ids.take(count)) {
+            val answer = connection.get("$FRESH_RECEIPTS${id.encodeURLPathPart()}/")
+            when (answer) {
+                is Result.Error -> {
+                    error = error ?: answer.error
+                    break
+                }
+                is Result.Success -> {
+                    val receipt = readBiedronkaReceipt(answer.data)
+                    if (receipt == null) unreadable++ else receipts += receipt
+                }
             }
         }
-        return Ok(ids.take(count))
+        return DownloadedReceipts(receipts, unreadable, error)
     }
 
-    private fun readPage(answer: String): Page? =
+    /** Adds the ids in [list] until there are [count]. Returns the error that ended it early. */
+    private suspend fun addIds(
+        ids: MutableSet<String>,
+        list: String,
+        count: Int,
+    ): BiedronkaError? {
+        var page = 0
+        while (ids.size < count) {
+            page++
+            val answer =
+                when (val answer = connection.get("$list?page=$page")) {
+                    is Result.Error -> return answer.error
+                    is Result.Success ->
+                        readPage(answer.data) ?: return BiedronkaError.UnknownAnswer
+                }
+            ids += answer.receipts.map { it.id.content }
+            // The shop can count pages that are empty.
+            if (page >= answer.pageCount || answer.receipts.isEmpty()) break
+        }
+        return null
+    }
+
+    private fun readPage(answer: String): PageNetwork? =
         try {
-            val page = biedronkaJson.decodeFromString<PageNetwork>(answer)
-            Page(
-                ids = page.receipts.map { requireNotNull(it.id.contentOrNull) { "No id" } },
-                pageCount = page.pageCount ?: 1,
-            )
+            biedronkaJson.decodeFromString<PageNetwork>(answer)
         } catch (_: IllegalArgumentException) {
             // Not logged, because the message quotes the answer.
             null
         }
-
-    private class Page(val ids: List<String>, val pageCount: Int)
 }
 
 @Serializable
 private class PageNetwork(
     @SerialName("transactions") val receipts: List<ReceiptIdNetwork>,
-    @SerialName("page_count") val pageCount: Int? = null,
+    @SerialName("page_count") val pageCount: Int,
 )
 
-@Serializable private class ReceiptIdNetwork(val id: JsonPrimitive)
+@Serializable
+private class ReceiptIdNetwork(val id: JsonPrimitive) {
+    init {
+        require(id !is JsonNull) { "No id" }
+    }
+}
