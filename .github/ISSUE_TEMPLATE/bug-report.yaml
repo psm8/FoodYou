@@ -4,7 +4,7 @@ description: Report an issue with the application.
 
 title: "[Bug]: "
 
-labels: ["bug", "triage"]
+labels: ["bug", "needs-triage"]
 
 body:
   - type: markdown
