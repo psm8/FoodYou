@@ -10,7 +10,7 @@ const FILM = '/sdcard/scene.mp4'
 const SERIAL = process.env.DEVICE ?? ''
 if (!/^emulator-\d+$/.test(SERIAL)) throw new Error(`DEVICE must name an emulator, not "${SERIAL}"`)
 
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+export const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const within = (ms, what, promise) =>
   Promise.race([
@@ -59,7 +59,11 @@ const stopDriver = () => shell(`am force-stop ${DRIVER}; am force-stop ${DRIVER}
 /** Finds a button that shows only an icon by its description. */
 export const icon = (description) => ({ desc: description })
 
-const find = (what) => (typeof what === 'string' || what instanceof RegExp ? { text: what } : what)
+/** The driver matches a pattern with the whole text, so the rest of the text is added to it. */
+const find = (what) => {
+  if (what instanceof RegExp) return { text: new RegExp(`[\\s\\S]*(?:${what.source})[\\s\\S]*`) }
+  return typeof what === 'string' ? { text: what } : what
+}
 
 const EDITED = { clazz: 'android.widget.EditText', focused: true }
 
@@ -70,7 +74,13 @@ export class Phone {
 
   see = (what, timeout = 20_000) => this.device.wait(find(what), { timeout })
 
-  gone = (what) => this.device.wait(find(what), { state: 'gone' })
+  /** The driver cannot wait for something to go away. */
+  async gone(what) {
+    for (let tries = 0; await this.isVisible(what); tries++) {
+      if (tries === 10) throw new Error(`still on the screen: ${what}`)
+      await pause(500)
+    }
+  }
 
   tap = (what) => this.device.tap(find(what))
 
@@ -145,8 +155,6 @@ export class Phone {
     await this.see('Kcalibi')
   }
 
-  setLanguage = (language) => shell(`cmd locale set-app-locales ${APP} --locales ${language}`)
-
   /** The crash screen, without a crash: only the root user of the emulator can open it. */
   openCrashReport = (report) =>
     shell(`am start -W -n ${APP}/com.maksimowiczm.foodyou.CrashReportActivity --es report '${report}'`)
@@ -189,4 +197,3 @@ export class Phone {
   close = () => within(10_000, 'closing the driver', this.device.close()).catch((error) => console.log(error.message))
 }
 
-export { pause }

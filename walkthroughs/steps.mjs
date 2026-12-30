@@ -28,9 +28,9 @@ export async function openStashes(phone) {
 /** From a screen opened in the settings. */
 export async function backToHome(phone) {
   await phone.back()
-  await phone.see('Personalization')
+  await phone.see('About')
   await phone.back()
-  await phone.see('Daily goal')
+  await phone.see(icon('Scan barcode'))
 }
 
 export async function setGoal(phone, goal) {
