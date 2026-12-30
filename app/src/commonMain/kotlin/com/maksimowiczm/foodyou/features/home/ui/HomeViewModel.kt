@@ -19,7 +19,6 @@ import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.mealplan.domain.activeMeal
-import com.maksimowiczm.foodyou.photologging.domain.PhotoServerCredentialsRepository
 import com.maksimowiczm.foodyou.preferences.domain.HomeCardsOrderPreference
 import com.maksimowiczm.foodyou.preferences.domain.UserPreferencesRepository
 import com.maksimowiczm.foodyou.preferences.domain.observe
@@ -28,6 +27,7 @@ import io.github.psm8.kcalibi.assumedeating.observeCurrentMeal
 import io.github.psm8.kcalibi.dailygoal.DailyGoalService
 import io.github.psm8.kcalibi.features.assumedeating.DayFood
 import io.github.psm8.kcalibi.features.assumedeating.DayFoodQuery
+import io.github.psm8.kcalibi.photologging.domain.PhotoServerCredentialsRepository
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds

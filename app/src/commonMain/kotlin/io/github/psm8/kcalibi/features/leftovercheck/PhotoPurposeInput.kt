@@ -12,9 +12,7 @@ import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.toQuantityOrNull
-import com.maksimowiczm.foodyou.features.photologging.ScalePhotoUiState
 import com.maksimowiczm.foodyou.features.stash.StashPicker
-import com.maksimowiczm.foodyou.photologging.domain.PhotoPurpose
 import com.maksimowiczm.foodyou.shared.ui.utility.QuantityFormatter.stringResource
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import foodyou.app.generated.resources.*
@@ -22,6 +20,8 @@ import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.PurposeAndStash
 import io.github.psm8.kcalibi.features.assumedeating.Choice
 import io.github.psm8.kcalibi.features.assumedeating.rememberPurchaseUsePlan
+import io.github.psm8.kcalibi.features.photologging.ScalePhotoUiState
+import io.github.psm8.kcalibi.photologging.domain.PhotoPurpose
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 

@@ -8,7 +8,6 @@ import com.maksimowiczm.foodyou.fooddatacentral.foodDataCentral
 import com.maksimowiczm.foodyou.fooddiary.foodDiary
 import com.maksimowiczm.foodyou.mealplan.mealPlan
 import com.maksimowiczm.foodyou.openfoodfacts.openFoodFacts
-import com.maksimowiczm.foodyou.photologging.photoLogging
 import com.maksimowiczm.foodyou.preferences.preferences
 import com.maksimowiczm.foodyou.search.search
 import com.maksimowiczm.foodyou.stash.stash
@@ -25,7 +24,6 @@ val coreModule = module {
     foodDiary()
     mealPlan()
     openFoodFacts()
-    photoLogging()
     preferences()
     search()
     stash()

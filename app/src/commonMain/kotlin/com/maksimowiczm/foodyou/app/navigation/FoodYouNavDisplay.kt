@@ -76,8 +76,6 @@ import com.maksimowiczm.foodyou.features.openfoodfacts.OpenFoodFactsLoginDialog
 import com.maksimowiczm.foodyou.features.personalization.ColorsScreen
 import com.maksimowiczm.foodyou.features.personalization.PersonalizationScreen
 import com.maksimowiczm.foodyou.features.personalization.PersonalizeNutritionFactsScreen
-import com.maksimowiczm.foodyou.features.photologging.PhotoServerDialog
-import com.maksimowiczm.foodyou.features.photologging.ScalePhotoScreen
 import com.maksimowiczm.foodyou.features.privacy.PrivacyScreen
 import com.maksimowiczm.foodyou.features.profile.add.AddProfileScreen
 import com.maksimowiczm.foodyou.features.profile.edit.EditProfileScreen
@@ -98,6 +96,8 @@ import com.maksimowiczm.foodyou.swissfoodcomposition.domain.SwissFoodComposition
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import io.github.psm8.kcalibi.features.leftovercheck.LeftoverCheckScreen
+import io.github.psm8.kcalibi.features.photologging.PhotoServerDialog
+import io.github.psm8.kcalibi.features.photologging.ScalePhotoScreen
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable

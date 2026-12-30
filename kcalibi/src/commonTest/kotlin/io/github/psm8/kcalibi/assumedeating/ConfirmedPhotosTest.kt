@@ -6,14 +6,14 @@ import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
-import com.maksimowiczm.foodyou.photologging.domain.PhotoPurpose
-import com.maksimowiczm.foodyou.photologging.domain.listedFoodIds
 import com.maksimowiczm.foodyou.stash.application.NewDiaryEntry
 import com.maksimowiczm.foodyou.stash.domain.EntryStashes
 import com.maksimowiczm.foodyou.stash.domain.StashId
 import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import com.maksimowiczm.foodyou.stash.domain.StashSource
 import io.github.psm8.kcalibi.packaging.PackagingWeight
+import io.github.psm8.kcalibi.photologging.domain.PhotoPurpose
+import io.github.psm8.kcalibi.photologging.domain.listedFoodIds
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
