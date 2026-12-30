@@ -212,15 +212,14 @@ export class Phone {
 
   /**
    * After the clock moved, the camera of the emulator can lose photos, so it is started again. Then waits until the
-   * phone reaches the server on this address.
+   * phone reaches this address.
    */
   async readyForPhotos(address) {
     // The brackets keep the command from finding itself.
     shell('pkill -f [c]amera.provider; pkill cameraserver; true')
-    const { hostname, port } = new URL(address)
-    const isReady = `service check media.camera | grep -vq 'not found' && echo | nc -w 2 ${hostname} ${port} >/dev/null && echo ready`
+    const isReady = `service check media.camera | grep -vq 'not found' && ping -c 1 -W 1 ${new URL(address).hostname} >/dev/null && echo ready`
     for (let tries = 0; !shell(`${isReady}; true`).includes('ready'); tries++) {
-      if (tries === 30) throw new Error('the camera or the photo server is not ready')
+      if (tries === 30) throw new Error('the camera or the network is not ready')
       await pause(1_000)
     }
   }
@@ -247,7 +246,9 @@ export class Phone {
   async film() {
     const recorder = spawn('adb', ['-s', SERIAL, 'shell', 'screenrecord', '--bit-rate', '6000000', FILM])
     const ended = new Promise((resolve) => recorder.on('close', resolve))
-    await pause(1_500)
+    await pause(500)
+    this.filmedSince = Date.now()
+    await pause(1_000)
     return async (file) => {
       shell('pkill -INT screenrecord')
       await ended
