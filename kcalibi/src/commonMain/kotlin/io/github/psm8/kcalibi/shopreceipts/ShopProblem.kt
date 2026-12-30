@@ -17,5 +17,6 @@ fun BiedronkaError.toShopProblem(): ShopProblem =
         BiedronkaError.ConnectionLost -> ShopProblem.NoConnection
         BiedronkaError.BlockedByBotProtection,
         BiedronkaError.UnknownAnswer,
+        BiedronkaError.NoReceipt,
         is BiedronkaError.HttpStatus -> ShopProblem.ShopNotWorking
     }

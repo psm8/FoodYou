@@ -29,7 +29,8 @@ internal data class LoginUiState(
  * @property receipts newest first.
  * @property missing how many more receipts the shop listed but did not send yet.
  * @property unreadable how many more receipts are stored, but in a form the app does not know.
- * @property hasNoReceipts only true when a check worked and found none.
+ * @property hasNoReceipts whether the last check found none. Also true for up to 5 minutes when the
+ *   app was killed during the very first check.
  */
 @Immutable
 internal data class ShopReceiptsUiState(

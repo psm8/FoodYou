@@ -56,6 +56,9 @@ sealed interface BiedronkaError {
     data class HttpStatus(val code: Int) : BiedronkaError
 
     data object UnknownAnswer : BiedronkaError
+
+    /** Something else came in place of one receipt, such as a page about maintenance. */
+    data object NoReceipt : BiedronkaError
 }
 
 internal fun biedronkaHttpClient() = HttpClient {

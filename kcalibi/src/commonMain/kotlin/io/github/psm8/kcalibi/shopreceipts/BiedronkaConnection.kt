@@ -12,7 +12,7 @@ import kotlin.time.Instant
  * @property checkedAt when the shop was last asked for new receipts. Null when it has not been
  *   asked, or could not be reached.
  * @property problem why receipts were missing then.
- * @property missing the ids of older receipts that the shop listed but did not send.
+ * @property missing the ids of receipts that the shop listed but did not send.
  */
 data class BiedronkaConnection(
     val tokens: EncryptedTokens,

@@ -12,6 +12,8 @@ class BiedronkaReceiptDownloaderTest {
     private val client = biedronkaHttpClient()
     private val failures = mutableMapOf<String, Int>()
     private val shop = FakeBiedronka { request ->
+        // The server closes the connection then.
+        check(failures[request.path] != CONNECTION_LOST)
         answers[request.path]?.let { Answer(200, it) } ?: Answer(failures[request.path] ?: 404)
     }
 
@@ -138,7 +140,7 @@ class BiedronkaReceiptDownloaderTest {
     }
 
     @Test
-    fun downloadNew_olderReceiptsNotSent_areSkippedAndTriedAgainNextTime() = runTest {
+    fun downloadNew_olderReceiptsNotSent_holdUpNoNewerOneAndAreAskedForAgain() = runTest {
         answers["/v8/transactions/?page=1"] = page(pageCount = 1, 6, 5, 4, 3, 2, 1)
         receipts(6)
         listOf(400, 404, 410, 500).forEachIndexed { i, status ->
@@ -182,16 +184,67 @@ class BiedronkaReceiptDownloaderTest {
     }
 
     @Test
-    fun downloadNew_tooManyRequestsForAMissingOne_stopsAfterTheNewOnes() = runTest {
-        missing += "1"
+    fun downloadNew_olderAnswerIsNoReceipt_holdsUpNoNewerOneAndIsAskedForAgain() = runTest {
+        answers["/v8/transactions/?page=1"] = page(pageCount = 1, 3, 2, 1)
+        answers["/v8/transactions/2/"] = "<html>We will be back</html>"
+        receipts(3)
+
+        assertEquals(null, downloadNew("1"))
+        assertEquals(listOf("3"), downloaded.keys.toList())
+
+        receipts(2)
+        assertEquals(null, downloadNew("1", "3"))
+        assertEquals(listOf("3", "2"), downloaded.keys.toList())
+    }
+
+    @Test
+    fun downloadNew_loginCannotBeRefreshed_stops() = runTest {
+        answers["/v8/transactions/?page=1"] = page(pageCount = 1, 3, 2, 1)
+        failures["/v8/transactions/2/"] = 401
+        answers[TOKEN_PATH] = "<html>Are you human?</html>"
+        receipts(3)
+
+        assertEquals(BiedronkaError.UnknownAnswer, downloadNew("1"))
+
+        assertEquals(emptyMap(), downloaded)
+    }
+
+    @Test
+    fun downloadNew_shopFailsAtAMissingOne_stopsButIsNoProblemOfTheNewOnes() = runTest {
         answers["/v8/transactions/?page=1"] = page(pageCount = 1, 3, 2)
         receipts(3)
-        failures["/v8/transactions/1/"] = 429
+        for (status in listOf(403, 429, 503)) {
+            missing += listOf("0", "1")
+            failures["/v8/transactions/0/"] = status
 
-        assertEquals(BiedronkaError.HttpStatus(429), downloadNew("2"))
+            assertEquals(null, downloadNew("2"))
 
+            assertEquals("/v8/transactions/0/", shop.requests.last().path)
+        }
         assertEquals(listOf("3"), downloaded.keys.toList())
-        assertEquals("/v8/transactions/1/", shop.requests.last().path)
+    }
+
+    @Test
+    fun downloadNew_shopFailsAtAMissingOneThatIsTheNewest_saysWhy() = runTest {
+        answers["/v8/transactions/?page=1"] = page(pageCount = 1, 3, 2)
+        missing += "3"
+        failures["/v8/transactions/3/"] = 503
+
+        assertEquals(BiedronkaError.HttpStatus(503), downloadNew("2"))
+    }
+
+    @Test
+    fun downloadNew_loginOrConnectionLostAtAMissingOne_saysSo() = runTest {
+        answers["/v8/transactions/?page=1"] = page(pageCount = 1, 3, 2)
+        receipts(3)
+        missing += "1"
+
+        failures["/v8/transactions/1/"] = 401
+        failures[TOKEN_PATH] = 400
+        assertEquals(BiedronkaError.LoginRejected, downloadNew("2"))
+
+        failures["/v8/transactions/1/"] = CONNECTION_LOST
+        assertEquals(BiedronkaError.ConnectionLost, downloadNew("2"))
     }
 
     @Test
@@ -275,5 +328,9 @@ class BiedronkaReceiptDownloaderTest {
         val repository = BiedronkaConnectionRepository(InMemoryPreferences())
         repository.connect()
         return BiedronkaReceiptDownloader(shop.connectionService(client, repository))
+    }
+
+    private companion object {
+        const val CONNECTION_LOST = -1
     }
 }

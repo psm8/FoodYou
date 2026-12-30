@@ -18,10 +18,11 @@ private enum class ReceiptList(val address: String, val details: String) {
 }
 
 /**
- * The statuses that can belong to one receipt, which may never come. Any other one, such as 429,
+ * The errors that can belong to one receipt, which may never come. Any other one, such as 429,
  * concerns the shop or the app, so asking for the next receipt would only make it worse.
  */
-private val ERRORS_OF_ONE_RECEIPT = listOf(400, 404, 410, 500).map(BiedronkaError::HttpStatus)
+private val ERRORS_OF_ONE_RECEIPT =
+    listOf(400, 404, 410, 500).map(BiedronkaError::HttpStatus) + BiedronkaError.NoReceipt
 
 /** How many receipts to start with when none is stored yet. */
 private const val FIRST_RECEIPTS = 10
@@ -62,9 +63,13 @@ internal class BiedronkaReceiptDownloader(private val connection: BiedronkaConne
             when (val answer = download(id, listed[id])) {
                 is Result.Success -> onReceipt(id, answer.data)
                 is Result.Error -> {
-                    if (answer.error !in ERRORS_OF_ONE_RECEIPT) return answer
+                    val isOfOneReceipt = answer.error in ERRORS_OF_ONE_RECEIPT
+                    // The new receipts have all been asked for before a missing one.
+                    val isOfShop = answer.error.toShopProblem() == ShopProblem.ShopNotWorking
+                    if (!isOfOneReceipt && !(id in missing && isOfShop)) return answer
                     onMissing(id, answer.error)
                     if (id == ids.firstOrNull()) error = answer.error
+                    if (!isOfOneReceipt) break
                 }
             }
         }
@@ -84,9 +89,9 @@ internal class BiedronkaReceiptDownloader(private val connection: BiedronkaConne
         id: String,
     ): Result<String, BiedronkaError> {
         val answer = connection.get("${list.details}${id.encodeURLPathPart()}/")
-        // Such as a page about maintenance. Stored, it would take the place of the receipt.
+        // Stored, it would take the place of the receipt.
         if (answer is Result.Success && biedronkaJson.decodeOrNull<JsonObject>(answer.data) == null)
-            return Err(BiedronkaError.UnknownAnswer)
+            return Err(BiedronkaError.NoReceipt)
         return answer
     }
 
