@@ -43,7 +43,13 @@ async function start(time, language) {
 async function connect() {
   const device = (await within(20_000, 'finding the phone', android.devices())).find((it) => it.serial() === SERIAL)
   device.setDefaultTimeout(20_000)
-  await within(75_000, 'starting the driver', device.wait({ pkg: APP }, { timeout: 70_000 }))
+  try {
+    await within(75_000, 'starting the driver', device.wait({ pkg: APP }, { timeout: 70_000 }))
+  } catch (error) {
+    // Playwright keeps the phone with its broken driver until it is closed, and no later try could work.
+    await within(10_000, 'closing the phone', device.close()).catch(() => {})
+    throw error
+  }
   return device
 }
 
