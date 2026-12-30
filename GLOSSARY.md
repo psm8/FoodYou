@@ -167,3 +167,33 @@ _Avoid_: Active meal, next meal
 
 **Home card**:
 A block on the Home screen, such as the calendar, the stashes or the meals. The user chooses the order.
+
+### Shop receipts
+
+**Shop connection**:
+The user's login to a shop's loyalty account, from which the app downloads **Receipts**. It is kept on the phone.
+_Avoid_: Integration, linked account
+
+**Receipt**:
+One purchase in a connected shop, as the shop's loyalty account shows it.
+_Avoid_: Bill, transaction, order
+
+**Receipt line**:
+One product on a **Receipt**, with its printed name, amount and price. Discounts and bottle deposits are not lines.
+_Avoid_: Item, position
+
+**Product match**:
+What the user or a barcode said a shop's product is: a food with its pack size, or not food. The next purchase of the product uses it again.
+_Avoid_: Mapping, link
+
+**Unmatched line**:
+A **Receipt line** without a **Product match**. It counts no calories until the user matches it.
+_Avoid_: Unknown item, pending line
+
+**Not mine**:
+Said of a **Receipt line** that was bought for someone else. Its food is not in a **Stash**, and the next purchase of the product starts the same way.
+_Avoid_: Excluded, skipped
+
+**Name suggestion**:
+What the server thinks an **Unmatched line** is. Nothing is added before the user confirms it.
+_Avoid_: Recognition, guess
