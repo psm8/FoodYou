@@ -16,8 +16,8 @@ import kotlinx.datetime.plus
 /** The meals food can be assumed for. [otherFoodMeal] gets the food without suited meals. */
 data class AssumedMeals(val mealPlan: MealPlan, val otherFoodMeal: Meal? = null)
 
-internal data class MealOnDay(val date: LocalDate, val meal: Meal) {
-    fun isOverAt(time: LocalDateTime): Boolean =
+data class MealOnDay(val date: LocalDate, val meal: Meal) {
+    internal fun isOverAt(time: LocalDateTime): Boolean =
         date < time.date || date == time.date && meal.isOverAt(time.time)
 }
 
@@ -81,7 +81,7 @@ internal fun AssumedMeals.endedMeals(
 }
 
 /** The suited meal at [time], or the one the diary offers when none suits. */
-internal fun AssumedMeals.currentMeal(usePlans: UsePlans, time: LocalTime): Meal {
+internal fun AssumedMeals.suitedMealAt(usePlans: UsePlans, time: LocalTime): Meal {
     val current = mealPlan.mealAt(time)
     val plan = usePlans.lastOrNull() ?: return current
     return suiting(plan.suitedMeals).currentAt(time, current) ?: current

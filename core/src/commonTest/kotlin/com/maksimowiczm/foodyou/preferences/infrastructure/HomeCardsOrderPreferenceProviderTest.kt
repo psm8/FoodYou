@@ -24,13 +24,15 @@ class HomeCardsOrderPreferenceProviderTest {
                         HomeCard.Stash,
                         HomeCard.MealCards,
                         HomeCard.Goal,
+                        HomeCard.CurrentMeal,
                     ),
-                // An unknown card, one stored twice and two missing ones.
+                // An unknown card, one stored twice and three missing ones.
                 "MealCards,Goals,Calendar,MealCards" to
                     listOf(
                         HomeCard.MealCards,
                         HomeCard.Calendar,
                         HomeCard.Goal,
+                        HomeCard.CurrentMeal,
                         HomeCard.Stash,
                     ),
             )
@@ -46,7 +48,13 @@ class HomeCardsOrderPreferenceProviderTest {
         provider.update { it.move(HomeCard.MealCards, -2) }
 
         assertEquals(
-            listOf(HomeCard.Goal, HomeCard.MealCards, HomeCard.Stash, HomeCard.Calendar),
+            listOf(
+                HomeCard.Goal,
+                HomeCard.CurrentMeal,
+                HomeCard.MealCards,
+                HomeCard.Stash,
+                HomeCard.Calendar,
+            ),
             provider.observe().first().homeCardsOrder,
         )
     }

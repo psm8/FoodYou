@@ -115,6 +115,7 @@ import com.valentinilk.shimmer.ShimmerBounds
 import com.valentinilk.shimmer.rememberShimmer
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.assumedeating.AssumedPortion
+import io.github.psm8.kcalibi.features.assumedeating.CurrentMealCard
 import io.github.psm8.kcalibi.features.assumedeating.rememberSkipWithUndo
 import io.github.psm8.kcalibi.features.dailygoal.GoalCard
 import kotlin.time.Duration.Companion.milliseconds
@@ -622,6 +623,21 @@ fun HomeScreenContent(
                                                 home = uiState,
                                                 contentPadding = PaddingValues(horizontal = 16.dp),
                                             )
+                                        }
+
+                                    HomeCard.CurrentMeal ->
+                                        uiState.currentMeal?.let { currentMeal ->
+                                            item(key = it.name) {
+                                                CurrentMealCard(
+                                                    state = currentMeal,
+                                                    shimmer = shimmer,
+                                                    contentPadding =
+                                                        PaddingValues(horizontal = 16.dp),
+                                                    onEntry = onEntry,
+                                                    onDeleteFood = onDeleteFood,
+                                                    onSkip = onSkip,
+                                                )
+                                            }
                                         }
                                 }
                             }

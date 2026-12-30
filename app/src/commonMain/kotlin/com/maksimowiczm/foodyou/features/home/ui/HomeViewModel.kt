@@ -16,6 +16,7 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.fooddiary.domain.QuickFoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.QuickFoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
+import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.mealplan.domain.activeMeal
 import com.maksimowiczm.foodyou.photologging.domain.PhotoServerCredentialsRepository
@@ -23,7 +24,9 @@ import com.maksimowiczm.foodyou.preferences.domain.HomeCardsOrderPreference
 import com.maksimowiczm.foodyou.preferences.domain.UserPreferencesRepository
 import com.maksimowiczm.foodyou.preferences.domain.observe
 import com.maksimowiczm.foodyou.stash.application.StashService
+import io.github.psm8.kcalibi.assumedeating.observeCurrentMeal
 import io.github.psm8.kcalibi.dailygoal.DailyGoalService
+import io.github.psm8.kcalibi.features.assumedeating.DayFood
 import io.github.psm8.kcalibi.features.assumedeating.DayFoodQuery
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -54,6 +57,7 @@ class HomeViewModel(
     stashService: StashService,
     preferencesRepository: UserPreferencesRepository,
     photoServerCredentialsRepository: PhotoServerCredentialsRepository,
+    clock: Clock,
 ) : ViewModel() {
     private val profiles =
         accountService.observe().filterNotNull().map { account -> account.profiles }
@@ -69,7 +73,7 @@ class HomeViewModel(
 
     private val dateTime =
         combine(
-            Clock.System.observe(1.minutes),
+            clock.observe(1.minutes),
             userDate,
         ) { realTime, userDate ->
             val realDateTime = realTime.toLocalDateTime(TimeZone.currentSystemDefault())
@@ -106,6 +110,10 @@ class HomeViewModel(
             // The clock ticks every minute, and the day's food must not be read again each time.
             .distinctUntilChanged()
 
+    private val planAndCurrentMeal = observedMealPlan.flatMapLatest { mealPlan ->
+        mealPlan.observeCurrentMeal(clock).map { mealPlan to it }
+    }
+
     fun selectDate(date: LocalDate) {
         userDate.value = date
     }
@@ -127,29 +135,17 @@ class HomeViewModel(
                 appProfileManager.observeAppProfileId().filterNotNull(),
                 date,
                 activeMeal,
-                observedMealPlan,
-            ) { profiles, selectedProfileId, date, activeMeal, mealPlan ->
+                planAndCurrentMeal,
+            ) { profiles, selectedProfileId, date, activeMeal, (mealPlan, currentMeal) ->
                 combine(
-                    dayFoodQuery.observe(selectedProfileId, date),
+                    dayFoodQuery.observe(selectedProfileId, setOf(date, currentMeal.date)),
                     dailyGoalService.observeGoals(selectedProfileId),
-                ) { dayFood, dailyGoals ->
+                ) { foodByDate, dailyGoals ->
+                    val dayFood = foodByDate.getValue(date)
                     val homeEntries = dayFood.logged
                     val mealIds = mealPlan.meals.map { it.id.value }.toSet()
 
-                    val linkedMeals =
-                        mealPlan.meals.map { meal ->
-                            HomeMealState.Linked(
-                                id = meal.id,
-                                name = meal.name,
-                                foods =
-                                    homeEntries
-                                        .filter { it.mealId == meal.id.value }
-                                        .toFoodStates() +
-                                        dayFood.assumed
-                                            .filter { it.mealId == meal.id }
-                                            .map(HomeFoodState::Assumed),
-                            )
-                        }
+                    val linkedMeals = mealPlan.meals.map { dayFood.inMeal(it) }
 
                     val unlinkedFoods =
                         homeEntries
@@ -167,6 +163,8 @@ class HomeViewModel(
                         date = date,
                         meals = meals,
                         activeMealId = activeMeal?.id,
+                        currentMeal =
+                            foodByDate.getValue(currentMeal.date).inMeal(currentMeal.meal),
                         dailyGoals = dailyGoals,
                     )
                 }
@@ -184,10 +182,18 @@ class HomeViewModel(
                 started = SharingStarted.WhileSubscribed(5.seconds),
                 initialValue =
                     HomeUiState(
-                        date =
-                            Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+                        date = clock.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
                     ),
             )
+
+    private fun DayFood.inMeal(meal: Meal) =
+        HomeMealState.Linked(
+            id = meal.id,
+            name = meal.name,
+            foods =
+                logged.filter { it.mealId == meal.id.value }.toFoodStates() +
+                    assumed.filter { it.mealId == meal.id }.map(HomeFoodState::Assumed),
+        )
 
     private fun List<HomeEntryEntity>.toFoodStates() = map { entry ->
         when (val payload = entry.payload) {

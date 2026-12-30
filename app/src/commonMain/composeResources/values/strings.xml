@@ -487,8 +487,9 @@
     <string name="action_mark_all_assumed_as_not_eaten" description="For all food of a meal marked as assumed eaten. Logged food stays">Mark all assumed food as not eaten</string>
     <string name="neutral_moved_to_later_meals" description="Shown after food was marked as not eaten">Not eaten. Moved to later meals.</string>
 
-    <string name="headline_leftover_check" description="Title of the list where the user says what food is left, and the button that opens it">Check what is left</string>
+    <string name="headline_leftover_check" description="Title of the list where the user says what food is left, and the button that opens it">Update what's left</string>
     <string name="description_leftover_check">Say what is really left. What is gone is added to your diary, to the meals since the last check. Foods you leave out stay as they are.</string>
+    <string name="neutral_no_food_to_check">There is no food here to check</string>
     <string name="action_nothing_eaten" description="All of the food is still there">Nothing eaten</string>
     <string name="action_all_gone" description="All of the food was eaten">All gone</string>
     <string name="action_all_thrown_away">All thrown away</string>
@@ -506,6 +507,7 @@
     <string name="question_discard_check">Leave without saving? What you entered will be lost.</string>
     <string name="description_added_to_past_meals" description="%1$s is an amount of food, such as 50 g">%1$s will be added to your diary, to the meals since the last check</string>
 
+    <string name="headline_current_meal" description="Card with the food of the meal that fits the time of day">Current meal</string>
     <string name="headline_daily_goal" description="How many calories the user wants to stay under each day">Daily goal</string>
     <string name="action_set_daily_goal">Set a daily goal</string>
     <string name="action_change_daily_goal">Change the daily goal</string>

@@ -292,8 +292,9 @@
     <string name="action_mark_all_assumed_as_not_eaten">Oznacz wszystko uznane za zjedzone jako niezjedzone</string>
     <string name="neutral_moved_to_later_meals">Niezjedzone. Przeniesiono na kolejne posiłki.</string>
     <string name="action_undo">Cofnij</string>
-    <string name="headline_leftover_check">Sprawdź, co zostało</string>
+    <string name="headline_leftover_check">Zaktualizuj, co zostało</string>
     <string name="description_leftover_check">Zaznacz, ile naprawdę zostało. To, czego brakuje, trafi do dziennika, do posiłków od ostatniego sprawdzenia. Pominięte produkty pozostaną bez zmian.</string>
+    <string name="neutral_no_food_to_check">Nie ma tu jedzenia do sprawdzenia</string>
     <string name="action_nothing_eaten">Nic nie zjedzono</string>
     <string name="action_all_gone">Wszystko zjedzone</string>
     <string name="action_all_thrown_away">Wszystko wyrzucone</string>
@@ -312,6 +313,7 @@
     </plurals>
     <string name="question_discard_check">Wyjść bez zapisywania? Wpisane dane zostaną utracone.</string>
     <string name="description_added_to_past_meals">%1$s trafi do dziennika, do posiłków od ostatniego sprawdzenia</string>
+    <string name="headline_current_meal">Bieżący posiłek</string>
     <string name="headline_daily_goal">Dzienny cel</string>
     <string name="action_set_daily_goal">Ustaw dzienny cel</string>
     <string name="action_change_daily_goal">Zmień dzienny cel</string>

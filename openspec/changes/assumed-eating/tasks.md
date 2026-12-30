@@ -6,7 +6,7 @@
 - [ ] #100 feat(assumed-eating): check what is left by hand
 - [ ] #101 feat(assumed-eating): turn assumed food into diary entries after 7 days
 - [ ] #102 feat(assumed-eating): set a daily calorie goal and see it on Home
-- [ ] #103 feat(assumed-eating): put the check button and the current meal on Home
+- [ ] #103 feat(assumed-eating): put the current meal on Home
 - [ ] #104 feat(assumed-eating): check what is left with a photo
 - [ ] #87 feat(assumed-eating): subtract an optional packaging weight
 - [ ] #105 feat(assumed-eating): take a dish's ingredients out of the stash

@@ -30,6 +30,7 @@ import com.maksimowiczm.foodyou.stash.domain.apply
 import com.maksimowiczm.foodyou.stash.domain.batchDecider
 import kotlin.random.Random
 import kotlin.random.nextInt
+import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow
@@ -97,6 +98,12 @@ internal val FoodDiaryEntryCreatedEntryEvent.day: Int
 /** This time on the clock, where the device is. */
 internal fun instant(time: String): Instant =
     LocalDateTime.parse(time).toInstant(TimeZone.currentSystemDefault())
+
+/** A clock that shows what [time] returns. */
+internal fun testClock(time: () -> Instant): Clock =
+    object : Clock {
+        override fun now() = time()
+    }
 
 /** In seconds of the day. A meal that lasts all day or runs past midnight ends at midnight. */
 internal val Meal.end: Int

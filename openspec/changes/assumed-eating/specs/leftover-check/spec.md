@@ -45,7 +45,7 @@ The system SHALL treat a scale photo of a food in the stash as a leftover check 
 
 #### Scenario: no photo server
 - **WHEN** no photo server is set up
-- **THEN** the check button opens the check by hand
+- **THEN** the user can still open the check by hand from the stash
 
 ### Requirement: Packaging weight is optional
 As a person who weighs food in its pack, I want the pack's weight subtracted when it is known, so that the amount is right.

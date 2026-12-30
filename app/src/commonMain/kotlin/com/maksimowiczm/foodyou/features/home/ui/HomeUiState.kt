@@ -16,6 +16,11 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.serialization.Serializable
 
+/**
+ * @property date the selected day, which [meals] and [activeMealId] belong to.
+ * @property currentMeal the meal of today that fits the time of day, whatever day is selected. Null
+ *   until it is loaded.
+ */
 @Immutable
 data class HomeUiState(
     val profiles: List<Profile> = emptyList(),
@@ -23,6 +28,7 @@ data class HomeUiState(
     val date: LocalDate,
     val meals: List<HomeMealState> = emptyList(),
     val activeMealId: MealId? = null,
+    val currentMeal: HomeMealState.Linked? = null,
     val homeCardsOrder: List<HomeCard> = HomeCard.defaultOrder,
     val stashCard: StashCardUiState? = null,
     val dailyGoals: DailyGoals = DailyGoals(),

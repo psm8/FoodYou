@@ -161,5 +161,9 @@ _Avoid_: Diary entries, daily log
 The calories a profile wants to stay under each day. A change counts from the day it is made, so earlier days keep the goal they had.
 _Avoid_: Limit, target
 
+**Current meal**:
+The meal of today whose time window contains the time of day, or else the nearest one.
+_Avoid_: Active meal, next meal
+
 **Home card**:
 A block on the Home screen, such as the calendar, the stashes or the meals. The user chooses the order.
