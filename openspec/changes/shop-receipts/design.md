@@ -31,6 +31,7 @@ Adding food already takes the day of purchase and a fixed batch ID, so a receipt
 ## Testing Decisions
 
 - The test with real accounts comes first. On the owner's phone, login, a token refresh the next day and the download of 10 Biedronka receipts have to work. At least 70% of their food lines have to lead by barcode to a food with calories. If not, the owner decides whether matching by hand is still worth it.
+  - Result on 2026-12-30: 59 of 71 food lines (83%) found a food with calories.
 - Readers are tested against receipts of each shop with names, card and shop details replaced. The sum of the lines and discounts has to equal the total of the receipt.
 - Each shop adapter is tested against a fake server, including an expired login, a rejected app version and an unknown answer.
 - Rules for matching and adding are tested with plain data, each also run twice.
