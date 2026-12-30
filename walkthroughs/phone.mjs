@@ -250,7 +250,10 @@ export class Phone {
 
   /** Taps a link and checks that it opens this address. Without its data, the browser has no pages from before. */
   async tapOpens(what, address) {
-    shell('pm clear com.android.chrome')
+    // Without the permission Chrome covers the page with a question about notifications.
+    shell('pm clear com.android.chrome && pm grant com.android.chrome android.permission.POST_NOTIFICATIONS')
+    // For the film: the certificates of real pages are not valid yet or no longer at the time of the scene.
+    if (this.isFilming) setClock(new Date().toISOString().slice(0, 16))
     await this.tap(what)
     let pages = []
     for (let tries = 0; tries < 20; tries++) {
