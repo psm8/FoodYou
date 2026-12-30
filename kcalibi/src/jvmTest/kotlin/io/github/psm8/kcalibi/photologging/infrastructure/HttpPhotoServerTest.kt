@@ -47,8 +47,11 @@ class HttpPhotoServerTest {
     private var location: String? = null
 
     /** Stands in for the photo server on this computer. */
-    private val fakeServer =
-        HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
+    private var fakeServer = startServer(port = 0)
+    private val address = "http://localhost:${fakeServer.address.port}"
+
+    private fun startServer(port: Int) =
+        HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0).apply {
             createContext("/") { exchange ->
                 requests +=
                     Request(
@@ -69,7 +72,6 @@ class HttpPhotoServerTest {
             }
             start()
         }
-    private val address = "http://localhost:${fakeServer.address.port}"
 
     private val client = photoServerHttpClient()
 
@@ -287,6 +289,18 @@ class HttpPhotoServerTest {
             Err(PhotoServerError.ServerFailed),
             recognise(failingHttpClient(HttpRequestTimeoutException(address, 60_000))),
         )
+    }
+
+    @Test
+    fun recognise_serverClosedTheConnectionOfTheLastRequest_sendsThePhotoOverANewOne() = runTest {
+        status = 204
+        assertEquals(Ok(), checkKey("secret"))
+        fakeServer.stop(0)
+        fakeServer = startServer(fakeServer.address.port)
+        status = 429
+
+        assertEquals(Err(PhotoServerError.DailyLimitReached), recognise())
+        assertContains(requests.last().body, "a photo")
     }
 
     @Test
