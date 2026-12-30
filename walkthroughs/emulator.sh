@@ -2,6 +2,7 @@
 # Creates and starts the emulator of the walkthroughs and installs the app on it. Linux with KVM.
 # Usage: walkthroughs/emulator.sh <apk>
 set -euo pipefail
+n=0
 cd "$(dirname "$0")"
 apk=$(realpath "../$1")
 serial=emulator-5554
@@ -17,10 +18,16 @@ echo no | avdmanager create avd --force -n walkthrough -d pixel_6 -k "$image"
 sed -i '/^hw.keyboard=/d' "$ANDROID_AVD_HOME/walkthrough.avd/config.ini"
 echo 'hw.keyboard=yes' >>"$ANDROID_AVD_HOME/walkthrough.avd/config.ini"
 
-cat "$ANDROID_HOME/emulator/resources/Toren1BD.posters" || true
+# The camera shows a virtual room. The picture hangs around the camera, so that it is seen in every direction.
+scene=$ANDROID_HOME/emulator/resources
+cp scale.png "$scene/scale.png"
+{
+  for wall in '0 0 -1.2:0 0 0' '0 0 1.2:0 180 0' '1.2 0 0:0 -90 0' '-1.2 0 0:0 90 0'; do
+    printf 'poster scale%s\nsize 1.2 1.2\nposition %s\nrotation %s\ndefault scale.png\n\n' "$((n += 1))" "${wall%%:*}" "${wall##*:}"
+  done
+} >"$scene/Toren1BD.posters"
 nohup emulator -avd walkthrough -port "${serial#emulator-}" -no-window -no-audio -no-snapshot -no-boot-anim \
-  -gpu swiftshader_indirect -camera-back virtualscene -virtualscene-poster "wall=$PWD/scale.png" \
-  -virtualscene-poster "table=$PWD/scale.png" >out/emulator.log 2>&1 &
+  -gpu swiftshader_indirect -camera-back virtualscene >out/emulator.log 2>&1 &
 timeout 400 bash -c "until [ \"\$(adb -s $serial shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')\" = 1 ]; do sleep 2; done"
 
 # The app only accepts a photo server with https and a certificate the phone trusts.

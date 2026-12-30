@@ -43,5 +43,7 @@ jobs:
         if: always()
         with:
           name: probe
-          path: walkthroughs/out/
+          path: |
+            walkthroughs/out/
+            !walkthroughs/out/*.pem
           retention-days: 3
