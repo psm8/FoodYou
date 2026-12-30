@@ -21,10 +21,10 @@ import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.QuantityFormatter.stringResource
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
-import com.maksimowiczm.foodyou.stash.application.StashService
-import com.maksimowiczm.foodyou.stash.domain.EntryStashes
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.assumedeating.offerIngredients
+import io.github.psm8.kcalibi.stash.application.StashService
+import io.github.psm8.kcalibi.stash.domain.EntryStashes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.WhileSubscribed

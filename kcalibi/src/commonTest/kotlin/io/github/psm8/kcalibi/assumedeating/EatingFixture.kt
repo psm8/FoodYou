@@ -17,8 +17,9 @@ import com.maksimowiczm.foodyou.mealplan.application.MealPlanService
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlanCommand
-import com.maksimowiczm.foodyou.stash.application.StashFoodDiarySynchronizer
-import com.maksimowiczm.foodyou.stash.application.StashService
+import io.github.psm8.kcalibi.stash.FakeBatchRepository
+import io.github.psm8.kcalibi.stash.application.StashFoodDiarySynchronizer
+import io.github.psm8.kcalibi.stash.application.StashService
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope

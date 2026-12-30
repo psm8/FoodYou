@@ -6,7 +6,7 @@ import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlan
 import com.maksimowiczm.foodyou.mealplan.domain.isInside
 import com.maksimowiczm.foodyou.mealplan.domain.mealAt
-import com.maksimowiczm.foodyou.stash.domain.Batch
+import io.github.psm8.kcalibi.stash.domain.Batch
 import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlin.random.nextInt

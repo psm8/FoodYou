@@ -2,8 +2,8 @@ package io.github.psm8.kcalibi.assumedeating
 
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
-import com.maksimowiczm.foodyou.stash.domain.StashId
-import com.maksimowiczm.foodyou.stash.domain.StashListCommand
+import io.github.psm8.kcalibi.stash.domain.StashId
+import io.github.psm8.kcalibi.stash.domain.StashListCommand
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -13,11 +13,11 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
-import com.maksimowiczm.foodyou.stash.domain.Batch
-import com.maksimowiczm.foodyou.stash.domain.BatchCheck
-import com.maksimowiczm.foodyou.stash.domain.StashId
-import com.maksimowiczm.foodyou.stash.domain.negligibleWeight
-import com.maksimowiczm.foodyou.stash.domain.withWeight
+import io.github.psm8.kcalibi.stash.domain.Batch
+import io.github.psm8.kcalibi.stash.domain.BatchCheck
+import io.github.psm8.kcalibi.stash.domain.StashId
+import io.github.psm8.kcalibi.stash.domain.negligibleWeight
+import io.github.psm8.kcalibi.stash.domain.withWeight
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime

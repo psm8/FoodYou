@@ -61,6 +61,7 @@ import com.maksimowiczm.foodyou.swissfoodcomposition.domain.SwissFoodComposition
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.swissFoodCompositionDatabaseUrl
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.toSnapshot
 import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.features.stash.AddDiaryEntryStashSource
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime

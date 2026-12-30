@@ -11,21 +11,21 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlanCommand
-import com.maksimowiczm.foodyou.stash.domain.BatchAddedEvent
-import com.maksimowiczm.foodyou.stash.domain.StashCreatedEvent
-import com.maksimowiczm.foodyou.stash.domain.StashId
-import com.maksimowiczm.foodyou.stash.domain.StashListCommand
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductDeletedEvent
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeDeletedEvent
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import io.github.psm8.kcalibi.packaging.PackagingWeightService
+import io.github.psm8.kcalibi.stash.addFoods
+import io.github.psm8.kcalibi.stash.domain.BatchAddedEvent
+import io.github.psm8.kcalibi.stash.domain.StashCreatedEvent
+import io.github.psm8.kcalibi.stash.domain.StashId
+import io.github.psm8.kcalibi.stash.domain.StashListCommand
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -331,7 +331,6 @@ class AssumedEatingServiceTest {
         )
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun portions_followAPlanChangeWhileObserved() = runEatingTest {
         fixture.add(rice, addedAt = mondayAt17)

@@ -66,7 +66,7 @@ The stash already stores purchases as batches, and diary entries take food from 
 
 ## Testing Decisions
 
-- The portion function is tested with plain data in the fast core tests, including every scenario with numbers. One test checks over many random plans, skips and checks that portions plus logged food equal what was bought.
+- The portion function is tested with plain data in the fast JVM tests, including every scenario with numbers. One test checks over many random plans, skips and checks that portions plus logged food equal what was bought.
 - Checks, skips and the change to diary entries after 7 days are tested as commands and resulting events, each also run twice.
 - Tests set the clock and the time zone. Cases cover midnight, the change to summer time and a meal that runs past midnight.
 - One device test covers the whole flow: add food, skip a meal, check what is left, and see the diary, stash and goal agree.

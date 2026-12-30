@@ -1,8 +1,6 @@
 package io.github.psm8.kcalibi.features.photologging
 
 import androidx.compose.runtime.*
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.FoodToAdd
-import com.maksimowiczm.foodyou.capabilities.foodtoadd.withQuantityOrNull
 import com.maksimowiczm.foodyou.common.domain.FileUri
 import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.domain.Weight
@@ -17,14 +15,15 @@ import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.toQuantityOrNull
 import com.maksimowiczm.foodyou.common.domain.food.totalWeight
 import com.maksimowiczm.foodyou.common.domain.grams
-import com.maksimowiczm.foodyou.features.stash.FoodFromStash
-import com.maksimowiczm.foodyou.features.stash.SavedBefore
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
-import com.maksimowiczm.foodyou.stash.domain.StashSource
 import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.PurposeAndStash
 import io.github.psm8.kcalibi.assumedeating.StashComparison
+import io.github.psm8.kcalibi.capabilities.foodtoadd.FoodToAdd
+import io.github.psm8.kcalibi.capabilities.foodtoadd.withQuantityOrNull
+import io.github.psm8.kcalibi.features.stash.FoodFromStash
+import io.github.psm8.kcalibi.features.stash.SavedBefore
 import io.github.psm8.kcalibi.packaging.PackagingOnScale
 import io.github.psm8.kcalibi.photologging.domain.LooseFoodMatch
 import io.github.psm8.kcalibi.photologging.domain.PhotoPurpose
@@ -33,6 +32,7 @@ import io.github.psm8.kcalibi.photologging.domain.RecipePortion
 import io.github.psm8.kcalibi.photologging.domain.Recognition
 import io.github.psm8.kcalibi.photologging.domain.ingredientWeight
 import io.github.psm8.kcalibi.photologging.domain.recipePortion
+import io.github.psm8.kcalibi.stash.domain.StashSource
 import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.Serializable
 
