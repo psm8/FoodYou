@@ -1,6 +1,6 @@
 // Which app this is, whom it credits and what it says about privacy.
 import { icon } from '../phone.mjs'
-import { firstStart, openSettings } from '../steps.mjs'
+import { firstStart, openSetting, openSettings } from '../steps.mjs'
 
 const ORIGINAL = 'Based on Food You by Mateusz Maksimowicz'
 const PRIVACY_POLICY = 'https://github.com/psm8/FoodYou/blob/main/docs/docs/privacy-policy.md'
@@ -11,8 +11,7 @@ export const about = {
   prepare: firstStart,
   perform: async ({ phone, say }) => {
     await say('Open About to see which app this is and who made what.')
-    await openSettings(phone)
-    await phone.tap('About')
+    await openSetting(phone, 'About')
     await phone.see('Kcalibi')
     await phone.see('Special thanks to')
     await say('Kcalibi is a personal project, mostly written with AI, without warranty and not connected to the author of Food You.')
@@ -73,8 +72,7 @@ export const privacyInSettings = {
   prepare: firstStart,
   perform: async ({ phone, say }) => {
     await say('The privacy settings say where your data goes, like the first start.')
-    await openSettings(phone)
-    await phone.tap('Privacy')
+    await openSetting(phone, 'Privacy')
     await phone.see(/food databases.*photo server.*AI provider/)
     await say('The privacy policy is here too.')
     await phone.tapOpens('Privacy policy', PRIVACY_POLICY)

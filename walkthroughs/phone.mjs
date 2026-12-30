@@ -127,9 +127,9 @@ export class Phone {
 
   #typeText = (text) => shell(`input text '${String(text).replaceAll(' ', '%s')}'`)
 
-  async isVisible(what) {
-    // Home has so much on it that the driver can need seconds to read it.
-    return this.see(what, 4_000).then(
+  /** Home has so much on it that the driver can need seconds to read it. */
+  async isVisible(what, timeout = 4_000) {
+    return this.see(what, timeout).then(
       () => true,
       (error) => {
         if (/Timeout|Timed out/.test(error.message)) return false
@@ -216,16 +216,25 @@ export class Phone {
 
   screenshot = () => adb('exec-out', 'screencap', '-p')
 
+  /** Waits until the phone reaches the host of this address. */
+  async reaches(address) {
+    const ping = `ping -c 1 -W 1 ${new URL(address).hostname} >/dev/null && echo reached; true`
+    for (let tries = 0; !shell(ping).includes('reached'); tries++) {
+      if (tries === 30) throw new Error(`the phone does not reach ${address}`)
+      await pause(1_000)
+    }
+  }
+
   /**
-   * After the clock moved, the camera of the emulator can lose photos, so it is started again. Then waits until the
-   * phone reaches this address.
+   * The clock of the emulator's camera starts below zero, and Android drops every photo from before zero, so the app
+   * waits for it forever. The preview has to be open: its messages have that time.
    */
-  async readyForPhotos(address) {
-    // The brackets keep the command from finding itself.
-    shell('pkill -f [c]amera.provider; pkill cameraserver; true')
-    const isReady = `service check media.camera | grep -vq 'not found' && ping -c 1 -W 1 ${new URL(address).hostname} >/dev/null && echo ready`
-    for (let tries = 0; !shell(`${isReady}; true`).includes('ready'); tries++) {
-      if (tries === 30) throw new Error('the camera or the network is not ready')
+  async cameraClockStarted() {
+    shell('logcat -c')
+    for (let tries = 0; ; tries++) {
+      const times = shell('logcat -d -s Camera3-Stream:E').match(/timestamp -?\d+/g) ?? []
+      if (times.length && !times.at(-1).includes('-')) return
+      if (tries === 600) throw new Error(`the clock of the camera is at ${times.at(-1) ?? 'no time'}`)
       await pause(1_000)
     }
   }
