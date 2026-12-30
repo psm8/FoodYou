@@ -1,7 +1,6 @@
 package com.maksimowiczm.foodyou.openfoodfacts.infrastructure
 
 import com.maksimowiczm.foodyou.common.domain.FileUri
-import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.NutrientValue.Companion.toNormalizedNutrientValue
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
@@ -74,8 +73,8 @@ private fun OpenFoodFactsProductNetwork.toModel(): OpenFoodFactsProduct {
     val thumbnail = imageThumbUrl ?: imageFrontThumbUrl
     val fullSize = imageUrl ?: imageFrontUrl
 
-    val servingQuantity = findQuantity(servingSize)
-    val packageQuantity = findPackageQuantity(quantity)
+    val servingQuantity = servingSize?.let(::parseSizeOrNull)
+    val packageQuantity = quantity?.let(::parsePackageSizeOrNull)
 
     return OpenFoodFactsProduct(
         id = OpenFoodFactsProductId(code),
@@ -136,19 +135,6 @@ private fun Nutriments.toNutritionFacts() =
         iodine = iodine100g.toNormalizedNutrientValue { it.grams },
         chromium = chromium100g.toNormalizedNutrientValue { it.grams },
     )
-
-private fun findQuantity(value: String?): AbsoluteQuantity? {
-    if (value == null) return null
-    return AbsoluteQuantity.parseOrNull(value)
-}
-
-private val MULTIPACK_REGEX = Regex("""([1-9]\d*)\s*[x×*]\s*(.+)""", RegexOption.IGNORE_CASE)
-
-private fun findPackageQuantity(value: String?): AbsoluteQuantity? {
-    val multipack = value?.let { MULTIPACK_REGEX.matchEntire(it.trim()) }
-    val (count, size) = multipack?.destructured ?: return findQuantity(value)
-    return findQuantity(size)?.times(count.toDouble())
-}
 
 private fun String.sanitizeHtml() =
     replace("&amp;", "&")

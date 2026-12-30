@@ -43,17 +43,15 @@ class Volume(val milliliters: Double, val unit: VolumeUnit) : Comparable<Volume>
     override fun hashCode(): Int = milliliters.hashCode()
 
     companion object {
-        private val PARSE_REGEX = Regex("""^([\d.,]+)\s*(.+)$""")
+        private val PARSE_REGEX = Regex("""^([\d.]+)\s*(.+)$""")
 
-        /** Liters and their parts become milliliters, because the app shows no larger unit. */
         fun parseOrNull(value: String): Volume? {
             val match = PARSE_REGEX.matchEntire(value.trim()) ?: return null
             val (amountStr, unitStr) = match.destructured
-            val amount = amountStr.toDecimalAmountOrNull() ?: return null
-            val metric = millilitersInMetricUnitOrNull(unitStr.lowercase().removeSuffix("."))
+            val amount = amountStr.toDoubleOrNull() ?: return null
+            val unit = VolumeUnit.fromSymbolOrNull(unitStr) ?: return null
             return try {
-                if (metric != null) milliliters(amount * metric)
-                else VolumeUnit.fromSymbolOrNull(unitStr)?.let { from(amount, it) }
+                from(amount, unit)
             } catch (_: IllegalArgumentException) {
                 null
             }
@@ -68,30 +66,6 @@ class Volume(val milliliters: Double, val unit: VolumeUnit) : Comparable<Volume>
         fun milliliters(value: Double): Volume = from(value, VolumeUnit.Milliliters)
 
         fun fluidOunces(value: Double): Volume = from(value, VolumeUnit.FluidOunces)
-
-        private fun millilitersInMetricUnitOrNull(symbol: String): Int? =
-            when (symbol) {
-                "l",
-                "lt",
-                "ltr",
-                "liter",
-                "liters",
-                "litre",
-                "litres",
-                "litr",
-                "litry" -> 1_000
-                "dl",
-                "deciliter",
-                "deciliters",
-                "decilitre",
-                "decilitres" -> 100
-                "cl",
-                "centiliter",
-                "centiliters",
-                "centilitre",
-                "centilitres" -> 10
-                else -> null
-            }
 
         private fun ofMilliliters(value: Double, unit: VolumeUnit): Volume {
             require(value.isFinite()) { "Volume must be finite" }

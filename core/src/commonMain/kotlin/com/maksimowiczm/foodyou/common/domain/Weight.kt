@@ -49,19 +49,16 @@ class Weight(val grams: Double, val unit: WeightUnit) :
     override fun hashCode(): Int = grams.hashCode()
 
     companion object {
-        private val PARSE_REGEX = Regex("""^([\d.,]+)\s*(.+)$""")
-        private val KILOGRAM_REGEX = Regex("""kgs?|kilos?|kilogram(me)?s?""")
+        private val PARSE_REGEX = Regex("""^([\d.]+)\s*(.+)$""")
 
-        /** Kilograms become grams, because the app shows no larger unit. */
         fun parseOrNull(value: String): Weight? {
             val match = PARSE_REGEX.matchEntire(value.trim()) ?: return null
             val (amountStr, unitStr) = match.destructured
-            val amount = amountStr.toDecimalAmountOrNull() ?: return null
+            val amount = amountStr.toDoubleOrNull() ?: return null
+            val unit = WeightUnit.fromSymbolOrNull(unitStr) ?: return null
 
             return try {
-                if (KILOGRAM_REGEX.matches(unitStr.lowercase().removeSuffix(".")))
-                    grams(amount * GRAMS_IN_KILOGRAM)
-                else WeightUnit.fromSymbolOrNull(unitStr)?.let { from(amount, it) }
+                from(amount, unit)
             } catch (_: IllegalArgumentException) {
                 null
             }
@@ -79,8 +76,6 @@ class Weight(val grams: Double, val unit: WeightUnit) :
         fun micrograms(value: Double): Weight = from(value, WeightUnit.Micrograms)
 
         fun ounces(value: Double): Weight = from(value, WeightUnit.Ounces)
-
-        private const val GRAMS_IN_KILOGRAM = 1_000
 
         private fun ofGrams(value: Double, unit: WeightUnit): Weight {
             require(value.isFinite()) { "Weight must be finite" }

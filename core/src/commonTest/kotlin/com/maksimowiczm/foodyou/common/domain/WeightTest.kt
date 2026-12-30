@@ -188,28 +188,6 @@ class WeightTest {
     }
 
     @Test
-    fun parse_kilograms_as_grams() {
-        assertEquals("1000.0 g", Weight.parseOrNull("1 kg").toString())
-        assertEquals(500.0.grams, Weight.parseOrNull("0.5KG"))
-        assertEquals(2000.0.grams, Weight.parseOrNull("2 kilograms"))
-    }
-
-    @Test
-    fun parse_decimal_comma() {
-        assertEquals(500.0.grams, Weight.parseOrNull("0,5 kg"))
-        assertEquals(125.0.grams, Weight.parseOrNull("0,125 kg"))
-        assertEquals(12.25.grams, Weight.parseOrNull("12,25 g"))
-    }
-
-    @Test
-    fun parse_or_null_returns_null_when_comma_may_separate_thousands() {
-        assertEquals(null, Weight.parseOrNull("1,000 g"))
-        assertEquals(null, Weight.parseOrNull("1,500 kg"))
-        assertEquals(null, Weight.parseOrNull("1,000.5 g"))
-        assertEquals(null, Weight.parseOrNull("1,5,5 g"))
-    }
-
-    @Test
     fun parse_or_null_returns_null_for_invalid_input() {
         assertEquals(null, Weight.parseOrNull("100"))
         assertEquals(null, Weight.parseOrNull("g"))
