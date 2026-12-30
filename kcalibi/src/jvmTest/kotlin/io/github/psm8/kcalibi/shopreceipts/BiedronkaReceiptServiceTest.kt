@@ -26,7 +26,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 
 /** All receipts here are made up. */
@@ -147,6 +149,55 @@ class BiedronkaReceiptServiceTest {
         now = opened + 5.minutes
         service.openApp()
         assertEquals(listOf("Milk"), service.products())
+    }
+
+    @Test
+    fun openedAgain_afterTheAppWasKilledDuringACheck_waits5Minutes() = runTest {
+        connected()
+        val asked = CountDownLatch(1)
+        val killed = CountDownLatch(1)
+        answer = {
+            asked.countDown()
+            killed.await(10, TimeUnit.SECONDS)
+            receiptsOfTheShop(it)
+        }
+        val app = CoroutineScope(Dispatchers.Default)
+        service(scope = app).downloadIfDue()
+        asked.await(10, TimeUnit.SECONDS)
+        app.coroutineContext[Job]!!.cancelAndJoin()
+        killed.countDown()
+
+        service().openApp()
+
+        assertEquals(1, shop.requests.size)
+    }
+
+    @Test
+    fun problem_isSaidUntilTheNextCheckHasWorked() = runTest {
+        connected()
+        val service = service()
+        answer = { Answer(503) }
+        service.checkNow()
+        var problemDuringTheCheck: ShopProblem? = null
+        answer = {
+            problemDuringTheCheck = runBlocking { problem() }
+            receiptsOfTheShop(it)
+        }
+
+        service.checkNow()
+
+        assertEquals(ShopProblem.ShopNotWorking, problemDuringTheCheck)
+        assertEquals(null, problem())
+    }
+
+    @Test
+    fun accountWithoutReceipts_isNoProblem() = runTest {
+        connected()
+        receipts.clear()
+
+        service().openApp()
+
+        assertEquals(null, problem())
     }
 
     @Test
@@ -379,6 +430,34 @@ class BiedronkaReceiptServiceTest {
     }
 
     @Test
+    fun connectAgain_duringADownload_stopsItAndDownloadsWithTheNewLogin() = runTest {
+        connected()
+        val asked = CountDownLatch(1)
+        val connected = CountDownLatch(1)
+        answer = {
+            when {
+                it.path == TOKEN_PATH -> Answer(200, TOKENS)
+                it.authorization == "Bearer new" -> receiptsOfTheShop(it)
+                else -> {
+                    asked.countDown()
+                    connected.await(10, TimeUnit.SECONDS)
+                    Answer(503)
+                }
+            }
+        }
+        val service = service()
+
+        service.download()
+        asked.await(10, TimeUnit.SECONDS)
+        assertEquals(Ok(Unit), service.connect(BiedronkaLogin(), REDIRECT))
+        connected.countDown()
+        service.finishDownload()
+
+        assertEquals(null, problem())
+        assertEquals(listOf("Milk"), service.products())
+    }
+
+    @Test
     fun disconnect_duringADownload_stopsItAndKeepsTheReceipts() = runTest {
         connected()
         receipts["2"] = BREAD
@@ -413,14 +492,17 @@ class BiedronkaReceiptServiceTest {
     }
 
     @Test
-    fun phoneFull_isAProblemAndDoesNotCrashTheApp() = runTest {
+    fun phoneFull_isAProblemAndDoesNotCrashTheAppOrLogTheMessage() = runTest {
         connected()
         eventStore.isWriteFailing = true
-        val service = service()
+        val log = RecordingLogWriter()
 
-        service.openApp()
+        service(logger = log.logger).openApp()
 
         assertEquals(ShopProblem.ShopNotWorking, problem())
+        // Its message could hold a receipt.
+        assertEquals(1, log.logged.size)
+        assertEquals(emptyList(), log.logged.filter { "The disk is full" in it })
         assertEquals(emptyList(), crashes)
     }
 
@@ -471,7 +553,11 @@ class BiedronkaReceiptServiceTest {
 
     private suspend fun connected() = repository.connect()
 
-    private fun service(client: HttpClient = this.client): BiedronkaReceiptService {
+    private fun service(
+        client: HttpClient = this.client,
+        scope: CoroutineScope = this.scope,
+        logger: Logger = Logger,
+    ): BiedronkaReceiptService {
         val connection = shop.connectionService(client, repository)
         return BiedronkaReceiptService(
             connection,
@@ -483,7 +569,7 @@ class BiedronkaReceiptServiceTest {
             object : Clock {
                 override fun now() = now
             },
-            Logger,
+            logger,
         )
     }
 

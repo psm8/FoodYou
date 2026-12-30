@@ -2,10 +2,7 @@ package io.github.psm8.kcalibi.shopreceipts
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import co.touchlab.kermit.LogWriter
 import co.touchlab.kermit.Logger
-import co.touchlab.kermit.Severity
-import co.touchlab.kermit.StaticConfig
 import com.maksimowiczm.foodyou.common.Err
 import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.Result
@@ -33,10 +30,13 @@ import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 
 class BiedronkaConnectionServiceTest {
     private val preferences = InMemoryPreferences()
@@ -84,6 +84,15 @@ class BiedronkaConnectionServiceTest {
             service().connect(BiedronkaLogin(), "app://cma20.biedronka.pl?code=late"),
         )
         assertEquals("old-refresh", savedRefreshToken())
+    }
+
+    @Test
+    fun connect_userNotLetIn_isRejectedWithoutAskingTheShop() = runTest {
+        assertEquals(
+            Err(BiedronkaError.LoginRejected),
+            service().connect(BiedronkaLogin(), "app://cma20.biedronka.pl?error=access_denied"),
+        )
+        assertEquals(0, shop.requests.size)
     }
 
     @Test
@@ -137,26 +146,14 @@ class BiedronkaConnectionServiceTest {
                 override fun encrypt(data: ByteArray) =
                     throw KeyStoreException("Cannot encrypt ${data.decodeToString()}")
             }
-        val logged = mutableListOf<String>()
-        val writer =
-            object : LogWriter() {
-                override fun log(
-                    severity: Severity,
-                    message: String,
-                    tag: String,
-                    throwable: Throwable?,
-                ) {
-                    logged += "$message $throwable"
-                }
-            }
+        val log = RecordingLogWriter()
 
         assertEquals(
             Err(BiedronkaError.LoginNotSaved),
-            service(crypto = crypto, logger = Logger(StaticConfig(logWriterList = listOf(writer))))
-                .refresh(),
+            service(crypto = crypto, logger = log.logger).refresh(),
         )
-        assertEquals(1, logged.size)
-        assertEquals(emptyList(), logged.filter { "Cannot encrypt" in it })
+        assertEquals(1, log.logged.size)
+        assertEquals(emptyList(), log.logged.filter { "Cannot encrypt" in it })
     }
 
     @Test
@@ -185,6 +182,29 @@ class BiedronkaConnectionServiceTest {
             old.copy(tokens = new.tokens),
             repository.observe().first(),
         )
+    }
+
+    @Test
+    fun disconnect_screenLeftBeforeItIsSaved_stillDeletesTheLogin() = runTest {
+        connected()
+        val suspending =
+            object : DataStore<Preferences> by preferences {
+                override suspend fun updateData(
+                    transform: suspend (t: Preferences) -> Preferences
+                ): Preferences {
+                    yield()
+                    return preferences.updateData(transform)
+                }
+            }
+        val service = service(repository = BiedronkaConnectionRepository(suspending))
+
+        launch {
+            currentCoroutineContext().cancel()
+            val _ = service.disconnect()
+        }
+            .join()
+
+        assertEquals(null, repository.observe().first())
     }
 
     @Test

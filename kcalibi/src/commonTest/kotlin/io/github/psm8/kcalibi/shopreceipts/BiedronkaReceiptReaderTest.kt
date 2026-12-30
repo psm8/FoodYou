@@ -13,7 +13,7 @@ class BiedronkaReceiptReaderTest {
                 total = "9.0",
                 """{"name": " Milk ", "ean": "5900000000001", "quantity": 2, "measure_unit": "SZT",
                     "total_price_without_discount": 6.0, "total_discount": 1.0, "total_price": 5.0}""",
-                """{"name": "Apples", "ean": "", "quantity": 0.5, "measure_unit": "KG",
+                """{"name": "Apples", "ean": "", "quantity": 0.5, "measure_unit": "kg",
                     "total_price_without_discount": 4.0, "total_discount": 0.0, "total_price": 4.0}""",
             )
 
@@ -58,15 +58,17 @@ class BiedronkaReceiptReaderTest {
 
     @Test
     fun read_depositsOnlyInTheSummary_count() {
-        val receipt =
-            readBiedronkaReceipt(
-                """{"date": "$DATE", "total_price": 3.6, "items": [${line(price = "3.0")}],
+        for (returned in listOf("0.4", "-0.4")) {
+            val receipt =
+                readBiedronkaReceipt(
+                    """{"date": "$DATE", "total_price": 3.6, "items": [${line(price = "3.0")}],
                     "sold_returnable_packagings_value": 1.0,
-                    "collected_returnable_packagings_value": 0.4}"""
-            )
+                    "collected_returnable_packagings_value": $returned}"""
+                )
 
-        assertEquals(Money(60), receipt?.deposits)
-        assertEquals(true, receipt.addsUp)
+            assertEquals(Money(60), receipt?.deposits)
+            assertEquals(true, receipt.addsUp)
+        }
     }
 
     @Test

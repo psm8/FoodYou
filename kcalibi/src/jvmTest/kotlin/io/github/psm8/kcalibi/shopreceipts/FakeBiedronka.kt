@@ -1,6 +1,9 @@
 package io.github.psm8.kcalibi.shopreceipts
 
+import co.touchlab.kermit.LogWriter
 import co.touchlab.kermit.Logger
+import co.touchlab.kermit.Severity
+import co.touchlab.kermit.StaticConfig
 import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareCrypto
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
@@ -21,6 +24,16 @@ internal suspend fun BiedronkaConnectionRepository.connect(
 
 internal fun connection(access: String, refresh: String) =
     BiedronkaConnection(BiedronkaTokens(access, refresh).encrypt(ReversingCrypto))
+
+/** Keeps what is written to the [logger]. */
+internal class RecordingLogWriter : LogWriter() {
+    val logged = CopyOnWriteArrayList<String>()
+    val logger = Logger(StaticConfig(logWriterList = listOf(this)))
+
+    override fun log(severity: Severity, message: String, tag: String, throwable: Throwable?) {
+        logged += "$message $throwable"
+    }
+}
 
 internal class Answer(
     val status: Int,

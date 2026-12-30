@@ -41,6 +41,19 @@ class ShopReceiptsUiStateTest {
     }
 
     @Test
+    fun check_isShownWhileItRunsWithWhatIsKnownFromTheLastOne() {
+        val checkedAt = Instant.parse("2026-01-10T18:00:00Z")
+        val checked = connection.copy(checkedAt = checkedAt, missing = setOf("1", "2"))
+
+        val state = state(checked, isDownloading = true)
+
+        assertTrue(state.isBusy)
+        assertEquals(checkedAt, state.checkedAt)
+        assertEquals(2, state.missing)
+        assertFalse(state(checked).isBusy)
+    }
+
+    @Test
     fun noReceipts_isOnlySaidWhenACheckWorkedAndFoundNone() {
         val checked = connection.copy(checkedAt = Instant.parse("2026-01-10T18:00:00Z"))
         val unreadable = StoredReceipt(ReceiptId(Shop.Biedronka, "1"), null)

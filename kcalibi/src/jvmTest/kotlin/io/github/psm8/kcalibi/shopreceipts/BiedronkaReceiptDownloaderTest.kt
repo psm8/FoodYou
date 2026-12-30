@@ -2,6 +2,8 @@ package io.github.psm8.kcalibi.shopreceipts
 
 import com.maksimowiczm.foodyou.common.Result
 import io.github.psm8.kcalibi.fakes.InMemoryPreferences
+import io.ktor.client.request.HttpRequestPipeline
+import java.net.UnknownHostException
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -11,7 +13,10 @@ class BiedronkaReceiptDownloaderTest {
     private val answers = mutableMapOf<String, String>()
     private val client = biedronkaHttpClient()
     private val failures = mutableMapOf<String, Int>()
+    private val preferences = InMemoryPreferences()
+    private var whenAsked: (Request) -> Unit = {}
     private val shop = FakeBiedronka { request ->
+        whenAsked(request)
         // The server closes the connection then.
         check(failures[request.path] != CONNECTION_LOST)
         answers[request.path]?.let { Answer(200, it) } ?: Answer(failures[request.path] ?: 404)
@@ -223,6 +228,24 @@ class BiedronkaReceiptDownloaderTest {
     }
 
     @Test
+    fun downloadNew_phoneFullOrOfflineAtAMissingOne_saysSo() = runTest {
+        answers["/v8/transactions/?page=1"] = page(pageCount = 1, 3, 2)
+        receipts(3)
+        missing += "1"
+
+        failures["/v8/transactions/1/"] = 401
+        answers[TOKEN_PATH] = """{"access_token": "new", "refresh_token": "new-refresh"}"""
+        whenAsked = { if (it.path == TOKEN_PATH) preferences.isWriteFailing = true }
+        assertEquals(BiedronkaError.LoginNotSaved, downloadNew("2"))
+
+        preferences.isWriteFailing = false
+        client.requestPipeline.intercept(HttpRequestPipeline.Before) {
+            if (context.url.buildString().endsWith("/1/")) throw UnknownHostException()
+        }
+        assertEquals(BiedronkaError.NoConnection, downloadNew("2"))
+    }
+
+    @Test
     fun downloadNew_receiptListedLateBetweenStoredOnes_isDownloaded() = runTest {
         answers["/v8/transactions/?page=1"] = page(pageCount = 1, 3, 2, 1)
         receipts(2)
@@ -300,7 +323,7 @@ class BiedronkaReceiptDownloaderTest {
     private fun receipt(id: Int) = """{"id": "$id", "total_price": 0, "items": []}"""
 
     private suspend fun downloader(): BiedronkaReceiptDownloader {
-        val repository = BiedronkaConnectionRepository(InMemoryPreferences())
+        val repository = BiedronkaConnectionRepository(preferences)
         repository.connect()
         return BiedronkaReceiptDownloader(shop.connectionService(client, repository))
     }
