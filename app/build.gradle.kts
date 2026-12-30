@@ -129,6 +129,7 @@ compose.resources {
 val checkedTexts =
     listOf(
         "README.md",
+        "docs/docs/privacy-policy.md",
         "metadata",
         "app/src/commonMain",
         "app/src/androidMain",
