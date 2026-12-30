@@ -102,6 +102,9 @@ G = {
   ('privacyOnFirstStart privacyInSettings', 'app/src/commonMain/composeResources/values/strings.xml', 'your photos and the names of your foods and recipes go to', 'your photos go to'),
   ('privacyInPolish', 'app/src/commonMain/composeResources/values-pl-rPL/strings.xml', 'Twoje dane pozostają na urządzeniu, z wyjątkiem', 'Wszystkie Twoje dane pozostają na urządzeniu. Bez'),
  ],
+ '15': [
+  ('privacyInPolish', 'app/src/commonMain/composeResources/values-pl-rPL/strings.xml', 'Twoje dane pozostają na urządzeniu, z wyjątkiem', 'Wszystkie Twoje dane pozostają na urządzeniu. Bez'),
+ ],
 }
 scenes = []
 for names, path, old, new in G[sys.argv[1]]:
