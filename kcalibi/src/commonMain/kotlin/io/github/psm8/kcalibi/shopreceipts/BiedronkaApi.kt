@@ -47,11 +47,18 @@ sealed interface BiedronkaError {
 
     data object BlockedByBotProtection : BiedronkaError
 
+    /** The shop was not asked. */
     data object NoConnection : BiedronkaError
+
+    /** The shop may have been asked, but no answer arrived. */
+    data object ConnectionLost : BiedronkaError
 
     data class HttpStatus(val code: Int) : BiedronkaError
 
     data object UnknownAnswer : BiedronkaError
+
+    /** Something else came in place of one receipt, such as a page about maintenance. */
+    data object NoReceipt : BiedronkaError
 }
 
 internal fun biedronkaHttpClient() = HttpClient {
@@ -148,11 +155,8 @@ internal class BiedronkaApi(
         oldRefreshToken: String?,
     ): Result<BiedronkaTokens, BiedronkaError> {
         val tokens =
-            try {
-                biedronkaJson.decodeFromString<TokensNetwork>(answer)
-            } catch (_: IllegalArgumentException) {
-                return Err(BiedronkaError.UnknownAnswer)
-            }
+            biedronkaJson.decodeOrNull<TokensNetwork>(answer)
+                ?: return Err(BiedronkaError.UnknownAnswer)
         val refresh =
             tokens.refresh.orEmpty().ifEmpty { oldRefreshToken }
                 ?: return Err(BiedronkaError.UnknownAnswer)
@@ -167,8 +171,13 @@ internal class BiedronkaApi(
     ): Result<T, BiedronkaError> =
         try {
             block()
-        } catch (_: IOException) {
-            Err(BiedronkaError.NoConnection)
+        } catch (e: IOException) {
+            // By name, because common code does not know the class that a phone without a network
+            // throws.
+            Err(
+                if (e::class.simpleName == "UnknownHostException") BiedronkaError.NoConnection
+                else BiedronkaError.ConnectionLost
+            )
         }
 
     private fun HttpResponse.toError(): BiedronkaError =

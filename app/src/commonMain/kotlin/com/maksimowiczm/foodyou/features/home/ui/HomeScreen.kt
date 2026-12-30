@@ -117,6 +117,7 @@ import io.github.psm8.kcalibi.assumedeating.AssumedPortion
 import io.github.psm8.kcalibi.features.assumedeating.CurrentMealCard
 import io.github.psm8.kcalibi.features.assumedeating.rememberSkipWithUndo
 import io.github.psm8.kcalibi.features.dailygoal.GoalCard
+import io.github.psm8.kcalibi.features.shopreceipts.ShopProblemCard
 import io.github.psm8.kcalibi.features.stash.StashCard
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
@@ -144,6 +145,7 @@ fun HomeScreen(
     onStashes: () -> Unit,
     onAddToStash: () -> Unit,
     onScalePhoto: () -> Unit,
+    onShopReceipts: () -> Unit,
     initialQuery: String?,
     modifier: Modifier = Modifier,
 ) {
@@ -232,6 +234,7 @@ fun HomeScreen(
         onStashes = onStashes,
         onAddToStash = onAddToStash,
         onScalePhoto = onScalePhoto,
+        onShopReceipts = onShopReceipts,
         snackbarHostState = snackbarHostState,
         modifier = modifier,
     )
@@ -290,6 +293,7 @@ fun HomeScreenContent(
     onStashes: () -> Unit,
     onAddToStash: () -> Unit,
     onScalePhoto: () -> Unit,
+    onShopReceipts: () -> Unit,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
 ) {
@@ -547,7 +551,11 @@ fun HomeScreenContent(
                         val homeListState = rememberLazyListState()
                         // With keys the list stays at its first card, hiding a card placed above
                         // it. Not a LaunchedEffect: this must run before the list is measured.
-                        DisposableEffect(uiState.homeCardsOrder, uiState.stashCard == null) {
+                        DisposableEffect(
+                            uiState.homeCardsOrder,
+                            uiState.stashCard == null,
+                            uiState.shopProblem == null,
+                        ) {
                             if (
                                 homeListState.firstVisibleItemIndex == 0 &&
                                     homeListState.firstVisibleItemScrollOffset == 0
@@ -576,6 +584,15 @@ fun HomeScreenContent(
                                 ),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
+                            uiState.shopProblem?.let {
+                                item(key = "ShopProblem") {
+                                    ShopProblemCard(
+                                        problem = it,
+                                        contentPadding = PaddingValues(horizontal = 16.dp),
+                                        onOpen = onShopReceipts,
+                                    )
+                                }
+                            }
                             uiState.homeCardsOrder.forEach {
                                 when (it) {
                                     HomeCard.Calendar ->
@@ -781,6 +798,7 @@ private fun HomeScreenPreview() {
             onStashes = {},
             onAddToStash = {},
             onScalePhoto = {},
+            onShopReceipts = {},
             snackbarHostState = remember { SnackbarHostState() },
         )
     }

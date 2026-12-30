@@ -1,6 +1,9 @@
 package io.github.psm8.kcalibi.features.assumedeating
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.datastore.preferences.core.byteArrayPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.lifecycle.viewModelScope
 import com.maksimowiczm.foodyou.account.application.AccountService
 import com.maksimowiczm.foodyou.account.domain.AccountCommand
@@ -45,6 +48,7 @@ import io.github.psm8.kcalibi.dailygoal.DailyGoalService
 import io.github.psm8.kcalibi.features.dailygoal.GoalCardUiState
 import io.github.psm8.kcalibi.features.dailygoal.goalCard
 import io.github.psm8.kcalibi.features.photologging.FakeCredentialsRepository
+import io.github.psm8.kcalibi.features.photologging.InMemoryPreferences
 import io.github.psm8.kcalibi.features.stash.ActiveProfile
 import io.github.psm8.kcalibi.features.stash.AddToStashViewModel
 import io.github.psm8.kcalibi.features.stash.FakeBatchRepository
@@ -52,6 +56,8 @@ import io.github.psm8.kcalibi.features.stash.FakeEventStore
 import io.github.psm8.kcalibi.features.stash.NoReferences
 import io.github.psm8.kcalibi.features.stash.StashListViewModel
 import io.github.psm8.kcalibi.features.stash.addFoods
+import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnectionRepository
+import io.github.psm8.kcalibi.shopreceipts.ShopProblem
 import io.github.psm8.kcalibi.stash.application.StashService
 import io.github.psm8.kcalibi.stash.domain.BatchId
 import io.github.psm8.kcalibi.stash.domain.StashId
@@ -113,6 +119,7 @@ class AssumedFoodOnScreensTest {
         )
 
     private val dailyGoalService = DailyGoalService(eventStore, notifier)
+    private val preferences = InMemoryPreferences()
 
     @BeforeTest fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
@@ -313,6 +320,21 @@ class AssumedFoodOnScreensTest {
         viewModel.viewModelScope.cancel()
     }
 
+    @Test
+    fun home_shopLoginExpired_saysSoAndStillShowsTheMeals() = runScreenTest {
+        assertEquals(null, home(first).shopProblem)
+        val _ = preferences.edit {
+            it[byteArrayPreferencesKey("biedronka:accessToken")] = byteArrayOf(1)
+            it[byteArrayPreferencesKey("biedronka:refreshToken")] = byteArrayOf(2)
+            it[stringPreferencesKey("biedronka:problem")] = "LoginExpired"
+        }
+
+        val home = home(first)
+
+        assertEquals(ShopProblem.LoginExpired, home.shopProblem)
+        assertEquals(listOf(snacks.name), home.meals.map { (it as HomeMealState.Linked).name })
+    }
+
     private suspend fun addAssumed(food: MeasuredFoodSnapshot, stashId: StashId? = null) =
         assumedEatingService.addFoods(
             listOf(Purchase(food, lastChoice = ChosenPlan())),
@@ -339,6 +361,7 @@ class AssumedFoodOnScreensTest {
             stashService = stashService,
             preferencesRepository = DefaultCardsOrder,
             photoServerCredentialsRepository = FakeCredentialsRepository(),
+            biedronkaConnectionRepository = BiedronkaConnectionRepository(preferences),
             clock = clock,
         )
 

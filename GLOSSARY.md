@@ -174,9 +174,21 @@ A block on the Home screen, such as the calendar, the stashes or the meals. The 
 The user's login to a shop's loyalty account, from which the app downloads **Receipts**. It is kept on the phone.
 _Avoid_: Integration, linked account
 
+**Shop problem**:
+Why **Receipts** of a connected shop are missing: the login expired, there is no connection, or the shop does not work, also when its newest **Receipt** is an **Unreadable receipt**. Home says it until a download works again.
+_Avoid_: Sync error
+
 **Receipt**:
 One purchase in a connected shop, as the shop's loyalty account shows it.
 _Avoid_: Bill, transaction, order
+
+**Missing receipt**:
+A **Receipt** that the shop listed but did not send. The app asks for it again at each check.
+_Avoid_: Skipped receipt, lost receipt
+
+**Unreadable receipt**:
+A **Receipt** in a form the app does not know, also when only its date is. It is kept as the shop sent it and read again after an update of the app.
+_Avoid_: Broken receipt, failed receipt
 
 **Receipt line**:
 One product on a **Receipt**, with its printed name, amount and price. Discounts and bottle deposits are not lines.

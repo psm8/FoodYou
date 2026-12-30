@@ -27,6 +27,7 @@ import io.github.psm8.kcalibi.features.assumedeating.DayFood
 import io.github.psm8.kcalibi.features.assumedeating.DayFoodQuery
 import io.github.psm8.kcalibi.features.stash.stashCardUiState
 import io.github.psm8.kcalibi.photologging.domain.PhotoServerCredentialsRepository
+import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnectionRepository
 import io.github.psm8.kcalibi.stash.application.StashService
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -57,6 +58,7 @@ class HomeViewModel(
     stashService: StashService,
     preferencesRepository: UserPreferencesRepository,
     photoServerCredentialsRepository: PhotoServerCredentialsRepository,
+    biedronkaConnectionRepository: BiedronkaConnectionRepository,
     clock: Clock,
 ) : ViewModel() {
     private val profiles =
@@ -176,6 +178,9 @@ class HomeViewModel(
             .combine(stashCard) { state, stashCard -> state.copy(stashCard = stashCard) }
             .combine(photoServerCredentialsRepository.observe()) { state, credentials ->
                 state.copy(hasPhotoServer = credentials != null)
+            }
+            .combine(biedronkaConnectionRepository.observe()) { state, connection ->
+                state.copy(shopProblem = connection?.problem)
             }
             .stateIn(
                 scope = viewModelScope,

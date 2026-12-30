@@ -9,8 +9,13 @@ import kotlinx.coroutines.flow.updateAndGet
 internal class InMemoryPreferences : DataStore<Preferences> {
     override val data = MutableStateFlow(emptyPreferences())
 
-    override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences) =
-        data.updateAndGet {
-            transform(it)
-        }
+    /** Makes writes fail before anything is stored. */
+    var isWriteFailing = false
+
+    override suspend fun updateData(
+        transform: suspend (t: Preferences) -> Preferences
+    ): Preferences {
+        check(!isWriteFailing) { "The disk is full" }
+        return data.updateAndGet { transform(it) }
+    }
 }

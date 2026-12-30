@@ -15,7 +15,6 @@ import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.About
-import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.BiedronkaTest
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.Colors
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.Contributors
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.CreateProduct
@@ -39,6 +38,7 @@ import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.Personalizati
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.PhotoServerDialog
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.Privacy
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.ScalePhoto
+import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.ShopReceipts
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.StashFoodSearch
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.StashList
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.SwissFoodCompositionAddDiaryEntry
@@ -97,7 +97,7 @@ import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import io.github.psm8.kcalibi.features.leftovercheck.LeftoverCheckScreen
 import io.github.psm8.kcalibi.features.photologging.PhotoServerDialog
 import io.github.psm8.kcalibi.features.photologging.ScalePhotoScreen
-import io.github.psm8.kcalibi.features.shopreceipts.BiedronkaTestScreen
+import io.github.psm8.kcalibi.features.shopreceipts.ShopReceiptsScreen
 import io.github.psm8.kcalibi.features.stash.AddFoodsScreen
 import io.github.psm8.kcalibi.features.stash.StashListScreen
 import kotlinx.datetime.LocalDate
@@ -324,6 +324,7 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         onStashes = { backStack.add(StashList) },
                         onAddToStash = { backStack.add(StashFoodSearch) },
                         onScalePhoto = { backStack.add(ScalePhoto) },
+                        onShopReceipts = { backStack.add(ShopReceipts) },
                         initialQuery = it.initialQuery,
                     )
                 }
@@ -333,15 +334,15 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         onPersonalization = { backStack.add(Personalization) },
                         onLanguage = { backStack.add(Language) },
                         onStashes = { backStack.add(StashList) },
-                        onBiedronkaTest = { backStack.add(BiedronkaTest) },
+                        onShopReceipts = { backStack.add(ShopReceipts) },
                         onPrivacy = { backStack.add(Privacy) },
                         onAbout = { backStack.add(About) },
                         onAddProfile = { backStack.add(CreateProfile) },
                         onEditProfile = { backStack.add(EditProfile(it)) },
                     )
                 }
-                entry<BiedronkaTest> {
-                    BiedronkaTestScreen(onBack = { backStack.removeLastIf<BiedronkaTest>() })
+                entry<ShopReceipts> {
+                    ShopReceiptsScreen(onBack = { backStack.removeLastIf<ShopReceipts>() })
                 }
                 entry<StashList> {
                     StashListScreen(
@@ -726,7 +727,7 @@ sealed interface FoodYouNavHostRoute : NavKey {
 
     @Serializable data object SwitchProfile : FoodYouNavHostRoute
 
-    @Serializable data object BiedronkaTest : FoodYouNavHostRoute
+    @Serializable data object ShopReceipts : FoodYouNavHostRoute
 
     @Serializable data object StashList : FoodYouNavHostRoute
 
