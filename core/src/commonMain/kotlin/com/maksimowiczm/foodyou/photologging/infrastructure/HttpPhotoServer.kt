@@ -225,6 +225,7 @@ internal class HttpPhotoServer(
                 food = food,
                 weight = grams?.grams,
                 isWithoutScale = recognition.scale == ScaleNetwork.Missing,
+                hasPackaging = recognition.packaging,
             )
         )
     }

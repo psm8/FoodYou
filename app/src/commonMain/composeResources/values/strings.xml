@@ -509,9 +509,17 @@
     <string name="neutral_this_was_thrown_away" description="What the weight on a photo of food means">This much was thrown away</string>
     <string name="neutral_stash_should_have" description="%1$s is the name of a stash, %2$s the amount of a food expected there, such as 500 g">%1$s should have %2$s</string>
     <string name="error_food_in_no_stash">No stash has this food. Say something else about the weight, or add the food as new.</string>
-    <string name="warning_more_left_than_expected">This is more than there should be. The weight may include packaging.</string>
+    <string name="warning_more_left_than_expected">This is more than there should be.</string>
     <string name="action_check_without_photo" description="Opens the list where the user types what food is left">Update without a photo</string>
     <string name="neutral_photo_saved">This photo is saved already</string>
+    <string name="headline_packaging_weight" description="What the empty pack of a food weighs">Packaging weight</string>
+    <string name="description_packaging_weight">What the empty pack weighs. It is subtracted when a photo shows the food in its pack. Leave this empty if you do not know it.</string>
+    <string name="action_enter_packaging_weight">Enter the packaging weight</string>
+    <string name="neutral_packaging_weight" description="%1$s is a weight, such as 12 g. Tapping it changes the weight">Packaging weight: %1$s</string>
+    <string name="neutral_packaging_subtracted" description="%1$s is the amount of food and %2$s the weight of its empty pack, such as 70 g and 12 g">%1$s. %2$s of packaging was subtracted.</string>
+    <string name="action_subtract_packaging" description="A switch, on or off. %1$s is the weight of the empty pack, such as 12 g">Subtract %1$s of packaging</string>
+    <string name="warning_packaging_included" description="Shown when a photo shows food in its pack">The weight may include packaging.</string>
+    <string name="error_packaging_too_heavy">The packaging weighs as much as the scale shows, or more. Correct one of the weights or do not subtract it.</string>
     <string name="action_take_ingredients_out" description="Shown when a cooked dish is added. The food in the dish is no longer in the stash. %1$s are the names of the stashes">Take out the ingredients used (%1$s)</string>
     <string name="neutral_food_and_amount" description="%1$s is a food, %2$s its amount, such as 500 g">%1$s: %2$s</string>
     <string name="neutral_ingredients_taken_out" description="%1$s is a list such as Pasta: 500 g, Rice: 200 g">Takes out ingredients: %1$s</string>

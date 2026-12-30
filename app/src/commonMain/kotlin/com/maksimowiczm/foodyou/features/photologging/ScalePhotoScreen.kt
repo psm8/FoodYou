@@ -51,6 +51,7 @@ import com.maksimowiczm.foodyou.capabilities.foodbrowsing.SearchViewModel
 import com.maksimowiczm.foodyou.capabilities.foodbrowsing.fooddatacentral.messageOrNull
 import com.maksimowiczm.foodyou.capabilities.fooddetails.QuantityInput
 import com.maksimowiczm.foodyou.capabilities.fooddetails.rememberQuantityFormField
+import com.maksimowiczm.foodyou.common.domain.Weight
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.ServingQuantity
 import com.maksimowiczm.foodyou.features.diary.DiaryDateTimePicker
@@ -74,6 +75,7 @@ import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.features.leftovercheck.PhotoPurposeInput
+import io.github.psm8.kcalibi.features.packaging.PackagingInput
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateTime
 import org.jetbrains.compose.resources.getString
@@ -290,6 +292,8 @@ fun ScalePhotoScreen(
                             },
                             onBarcodeScan = { viewModel.pickScanned(photo.id, it) },
                             onAmount = { viewModel.changeAmount(photo.id, it) },
+                            onChooseSubtraction = { viewModel.chooseSubtraction(photo.id, it) },
+                            onPackagingWeight = { viewModel.enterPackagingWeight(photo.id, it) },
                             onChooseServing = { viewModel.chooseServing(photo.id, it) },
                         )
                         PhotoPurposeInput(
@@ -356,6 +360,8 @@ private fun FoodForm(
     onCreateRecipe: () -> Unit,
     onBarcodeScan: (String) -> Unit,
     onAmount: (String) -> Unit,
+    onChooseSubtraction: (Boolean) -> Unit,
+    onPackagingWeight: (Weight?) -> Unit,
     onChooseServing: (Boolean) -> Unit,
 ) {
     if (state.reading is PhotoReading.Failed) {
@@ -383,6 +389,8 @@ private fun FoodForm(
         onSelectType = {},
         onKeyboardAction = {},
     )
+    if (state.packaging != null)
+        PackagingInput(state.packaging, state.amountType, onChooseSubtraction, onPackagingWeight)
     PortionChoice(state, onChooseServing)
     if (state.isWeightUnread)
         Text(

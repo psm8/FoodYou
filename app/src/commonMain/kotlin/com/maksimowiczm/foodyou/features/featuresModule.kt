@@ -18,6 +18,7 @@ import com.maksimowiczm.foodyou.features.userrecipe.userRecipe
 import io.github.psm8.kcalibi.features.assumedeating.assumedEating
 import io.github.psm8.kcalibi.features.dailygoal.dailyGoal
 import io.github.psm8.kcalibi.features.leftovercheck.leftoverCheck
+import io.github.psm8.kcalibi.features.packaging.packaging
 import org.koin.dsl.module
 
 val featuresModule = module {
@@ -39,4 +40,5 @@ val featuresModule = module {
     assumedEating()
     dailyGoal()
     leftoverCheck()
+    packaging()
 }

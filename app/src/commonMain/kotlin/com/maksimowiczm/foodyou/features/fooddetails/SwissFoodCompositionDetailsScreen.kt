@@ -22,6 +22,7 @@ import com.maksimowiczm.foodyou.capabilities.fooddetails.FoodSourceLink
 import com.maksimowiczm.foodyou.capabilities.fooddetails.rememberNutrientsExpanded
 import com.maksimowiczm.foodyou.capabilities.fooddetails.swissfoodcomposition.SwissFoodCompositionDetailsUiState
 import com.maksimowiczm.foodyou.capabilities.fooddetails.swissfoodcomposition.SwissFoodCompositionDetailsViewModel
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.Nutrient
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.Quantity
@@ -34,6 +35,7 @@ import com.maksimowiczm.foodyou.swissfoodcomposition.domain.SwissFoodComposition
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.swissFoodCompositionDatabaseUrl
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.toSnapshot
 import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.features.packaging.PackagingWeightButton
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -56,6 +58,7 @@ fun SwissFoodCompositionDetailsScreen(
         when (details) {
             is SwissFoodCompositionDetailsUiState.Details ->
                 SwissFoodCompositionDetailsScreenContent(
+                    foodId = FoodSnapshotId.SwissFoodComposition(id.value),
                     headline = LocalFoodNameSelector.current.select(details.food.name),
                     isFavorite = details.isFavorite,
                     suggestions = details.suggestions,
@@ -85,6 +88,7 @@ fun SwissFoodCompositionDetailsScreen(
 
 @Composable
 private fun SwissFoodCompositionDetailsScreenContent(
+    foodId: FoodSnapshotId.Tracked,
     headline: String?,
     isFavorite: Boolean,
     suggestions: List<Quantity>,
@@ -138,6 +142,7 @@ private fun SwissFoodCompositionDetailsScreenContent(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                     )
                 }
+            item { PackagingWeightButton(foodId, Modifier.padding(horizontal = 8.dp)) }
             item {
                 FoodSourceLink(
                     sourceUrl = swissFoodCompositionDatabaseUrl,

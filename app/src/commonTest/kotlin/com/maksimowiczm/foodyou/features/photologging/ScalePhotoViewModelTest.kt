@@ -11,6 +11,7 @@ import com.maksimowiczm.foodyou.common.Err
 import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.Result
+import com.maksimowiczm.foodyou.common.domain.Weight
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
@@ -59,6 +60,8 @@ import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.StashComparison
 import io.github.psm8.kcalibi.assumedeating.UsePeriod
+import io.github.psm8.kcalibi.packaging.PackagingWeight
+import io.github.psm8.kcalibi.packaging.PackagingWeightService
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -138,6 +141,8 @@ class ScalePhotoViewModelTest {
     private val mealPlanService = MealPlanService(eventStore, notifier)
     private val accountService = AccountService(eventStore, notifier)
     private val diaryService = FoodDiaryService(eventStore, notifier, NoReferences, NoReferences)
+
+    private val packagingWeights = PackagingWeightService(eventStore, notifier)
 
     private var assumedEatingService = assumedEatingService()
 
@@ -281,7 +286,15 @@ class ScalePhotoViewModelTest {
         viewModel.changeAmount(viewModel.photo().id, "200")
 
         server.answer =
-            Ok(Recognition(photoId, RecognisedFood.UnknownMeal, null, isWithoutScale = false))
+            Ok(
+                Recognition(
+                    photoId,
+                    RecognisedFood.UnknownMeal,
+                    null,
+                    isWithoutScale = false,
+                    hasPackaging = false,
+                )
+            )
         viewModel.readPhoto(viewModel.photo().id)
 
         assertEquals(stew, viewModel.photo().food)
@@ -321,7 +334,15 @@ class ScalePhotoViewModelTest {
     @Test
     fun openPhoto_unknownMealAt350g_keepsTheWeightForThePickedRecipe() = runTest {
         server.answer =
-            Ok(Recognition(photoId, RecognisedFood.UnknownMeal, 350.grams, isWithoutScale = false))
+            Ok(
+                Recognition(
+                    photoId,
+                    RecognisedFood.UnknownMeal,
+                    350.grams,
+                    isWithoutScale = false,
+                    hasPackaging = false,
+                )
+            )
         val viewModel = takePhoto()
 
         assertNull(viewModel.photo().food)
@@ -365,6 +386,7 @@ class ScalePhotoViewModelTest {
                     RecognisedFood.UnknownPackage,
                     80.grams,
                     isWithoutScale = false,
+                    hasPackaging = false,
                 )
             )
         val viewModel = takePhoto()
@@ -390,7 +412,15 @@ class ScalePhotoViewModelTest {
         val viewModel = takePhoto()
         viewModel.addNext(recognised(milk, 200.0))
         viewModel.addNext(
-            Ok(Recognition(photoId, RecognisedFood.UnknownMeal, 350.grams, isWithoutScale = false))
+            Ok(
+                Recognition(
+                    photoId,
+                    RecognisedFood.UnknownMeal,
+                    350.grams,
+                    isWithoutScale = false,
+                    hasPackaging = false,
+                )
+            )
         )
         val (first, second, third) = viewModel.state().photos.map { it.id }
         viewModel.pickFood(third, stew.id)
@@ -727,6 +757,7 @@ class ScalePhotoViewModelTest {
                     RecognisedFood.Loose("tomato"),
                     120.grams,
                     isWithoutScale = false,
+                    hasPackaging = false,
                 )
             )
         val viewModel = takePhoto()
@@ -753,6 +784,7 @@ class ScalePhotoViewModelTest {
                     RecognisedFood.Loose("cherry tomato"),
                     12.grams,
                     isWithoutScale = false,
+                    hasPackaging = false,
                 )
             )
         val viewModel = takePhoto()
@@ -777,6 +809,7 @@ class ScalePhotoViewModelTest {
                     RecognisedFood.Loose("tomato"),
                     120.grams,
                     isWithoutScale = false,
+                    hasPackaging = false,
                 )
             )
         viewModel.readPhoto(viewModel.photo().id)
@@ -801,6 +834,7 @@ class ScalePhotoViewModelTest {
                     RecognisedFood.Loose("durian"),
                     120.grams,
                     isWithoutScale = false,
+                    hasPackaging = false,
                 )
             )
         val viewModel = takePhoto()
@@ -825,6 +859,7 @@ class ScalePhotoViewModelTest {
                     RecognisedFood.Loose("durian"),
                     120.grams,
                     isWithoutScale = false,
+                    hasPackaging = false,
                 )
             )
         val viewModel = takePhoto()
@@ -882,6 +917,7 @@ class ScalePhotoViewModelTest {
                         RecognisedFood.Loose("tomato"),
                         120.grams,
                         isWithoutScale = false,
+                        hasPackaging = false,
                     )
                 )
             val viewModel = takePhoto(purpose = null)
@@ -1073,6 +1109,209 @@ class ScalePhotoViewModelTest {
         assertEquals(emptyList(), loggedEntries())
     }
 
+    @Test
+    fun packaging_hamLeftAt82gInA12gPack_logs430gAndLeaves70g() = runTest {
+        fillStash(ham.weighing(500.0))
+        packagingWeights.set(PackagingWeight(ham.id, 12.grams))
+        server.answer = recognised(ham, 82.0, hasPackaging = true)
+        val viewModel = photograph(purpose = null)
+        assertEquals(82.0, viewModel.photo().amount)
+        assertEquals(70.grams, viewModel.photo().packaging?.foodWeight)
+
+        viewModel.save(isTracked = true)
+
+        assertEquals(ScalePhotoUiEvent.Saved, viewModel.uiEvents.first())
+        assertEquals(listOf(grams(430.0)), loggedEntries().map { it.snapshot.quantity })
+        assertEquals(70.0, hamLeft())
+        assertEquals(
+            listOf<PhotoUpdate>(
+                PhotoUpdate.Confirm(photoId, ham.id, 70.grams, null, PhotoPurpose.Left)
+            ),
+            server.updates,
+        )
+    }
+
+    @Test
+    fun packaging_hamEatenAt82gInA12gPack_logs70gAndLeaves30g() = runTest {
+        packagingWeights.set(PackagingWeight(ham.id, 12.grams))
+        server.answer = recognised(ham, 82.0, hasPackaging = true)
+
+        takePhoto().save(isTracked = true)
+
+        assertEquals(grams(70.0), loggedEntries().single().snapshot.quantity)
+        assertEquals(30.0, hamLeft())
+    }
+
+    @Test
+    fun packaging_hamThrownAwayAt82gInA12gPack_leaves30gAndLogsNothing() = runTest {
+        packagingWeights.set(PackagingWeight(ham.id, 12.grams))
+        server.answer = recognised(ham, 82.0, hasPackaging = true)
+
+        takePhoto(PhotoPurpose.ThrownAway).save(isTracked = true)
+
+        assertEquals(30.0, hamLeft())
+        assertEquals(emptyList(), loggedEntries())
+    }
+
+    @Test
+    fun packaging_newHamAt82gInA12gPack_adds70g() = runTest {
+        packagingWeights.set(PackagingWeight(ham.id, 12.grams))
+        server.answer = recognised(ham, 82.0, hasPackaging = true)
+        val viewModel = takePhoto(PhotoPurpose.New)
+        val id = viewModel.photo().id
+
+        viewModel.setPurchase(id, Purchase(ham.weighing(70.0), ChosenPlan(), ChosenPlan()))
+        val _ = viewModel.state()
+        viewModel.save(isTracked = true)
+
+        assertEquals(ScalePhotoUiEvent.Saved, viewModel.uiEvents.first())
+        assertEquals(
+            listOf(100.0, 70.0),
+            stashService.observeBatches().first().map { it.grams },
+        )
+    }
+
+    @Test
+    fun packaging_switchedOff_uses82gUntilAnotherFoodIsPicked() = runTest {
+        packagingWeights.set(PackagingWeight(ham.id, 12.grams))
+        packagingWeights.set(PackagingWeight(stew.id, 20.grams))
+        server.answer = recognised(ham, 82.0, hasPackaging = true)
+        val viewModel = takePhoto()
+        val id = viewModel.photo().id
+
+        viewModel.chooseSubtraction(id, false)
+        assertEquals(grams(82.0), viewModel.photo().foodToSave?.quantity)
+
+        viewModel.pickFood(id, stew.id)
+        assertEquals(grams(62.0), viewModel.photo().foodToSave?.quantity)
+    }
+
+    @Test
+    fun packaging_noneSeen_isSubtractedOnlyOnceTheUserTurnsItOn() = runTest {
+        packagingWeights.set(PackagingWeight(ham.id, 12.grams))
+        server.answer = recognised(ham, 82.0, hasPackaging = false)
+        val viewModel = takePhoto()
+        assertEquals(grams(82.0), viewModel.photo().foodToSave?.quantity)
+
+        viewModel.chooseSubtraction(viewModel.photo().id, true)
+
+        assertEquals(grams(70.0), viewModel.photo().foodToSave?.quantity)
+    }
+
+    @Test
+    fun packaging_turnedOnBeforeARetryThatSeesNone_staysOn() = runTest {
+        packagingWeights.set(PackagingWeight(ham.id, 12.grams))
+        server.answer = Err(PhotoServerError.NoConnection)
+        val viewModel = takePhoto()
+        val id = viewModel.photo().id
+        viewModel.pickFood(id, ham.id)
+        viewModel.changeAmount(id, "82")
+        assertEquals(grams(82.0), viewModel.photo().foodToSave?.quantity)
+        viewModel.chooseSubtraction(id, true)
+        assertEquals(grams(70.0), viewModel.photo().foodToSave?.quantity)
+
+        server.answer = recognised(ham, 82.0, hasPackaging = false)
+        viewModel.readPhoto(id)
+
+        assertEquals(grams(70.0), viewModel.photo().foodToSave?.quantity)
+    }
+
+    @Test
+    fun packaging_misread62gCorrectedTo82g_is70gUnlessSwitchedOff() = runTest {
+        packagingWeights.set(PackagingWeight(ham.id, 12.grams))
+        server.answer = recognised(ham, 62.0, hasPackaging = true)
+        val viewModel = takePhoto()
+        val id = viewModel.photo().id
+
+        viewModel.changeAmount(id, "82")
+        assertEquals(grams(70.0), viewModel.photo().foodToSave?.quantity)
+
+        viewModel.chooseSubtraction(id, false)
+        viewModel.changeAmount(id, "83")
+        assertEquals(grams(83.0), viewModel.photo().foodToSave?.quantity)
+    }
+
+    @Test
+    fun packaging_3gLessThanTheStashHasWithoutThePack_countsAsNothingEaten() = runTest {
+        fillStash(ham.weighing(73.0))
+        packagingWeights.set(PackagingWeight(ham.id, 12.grams))
+        server.answer = recognised(ham, 82.0, hasPackaging = true)
+        val viewModel = photograph(purpose = null)
+        assertEquals(StashComparison(73.grams, isMore = false), viewModel.photo().comparison)
+
+        viewModel.save(isTracked = true)
+
+        assertEquals(emptyList(), loggedEntries())
+        assertEquals(73.0, hamLeft())
+    }
+
+    @Test
+    fun enterPackagingWeight_countsForEveryPhotoOfHamAndIsStoredOnlyOnceConfirmed() = runTest {
+        fillStash(ham.weighing(500.0))
+        server.answer = recognised(ham, 82.0, hasPackaging = true)
+        val viewModel = photograph(purpose = null)
+        viewModel.addNext(recognised(ham, 112.0, hasPackaging = true), purpose = null)
+        viewModel.addNext(recognised(milk, 200.0, hasPackaging = true))
+
+        viewModel.enterPackagingWeight(viewModel.state().photos.first().id, 12.grams)
+
+        assertEquals(
+            listOf<Weight?>(70.grams, 100.grams, 200.grams),
+            viewModel.state().photos.map { it.packaging?.foodWeight },
+        )
+        assertNull(packagingWeights.observe().first().of(ham.id))
+        viewModel.save(isTracked = true)
+        assertEquals(ScalePhotoUiEvent.Saved, viewModel.uiEvents.first())
+        assertEquals(12.grams, packagingWeights.observe().first().of(ham.id))
+        assertNull(packagingWeights.observe().first().of(milk.id))
+        assertEquals(170.0, hamLeft())
+    }
+
+    @Test
+    fun enterPackagingWeight_none_uses82gAndForgetsTheStoredOneOnceConfirmed() = runTest {
+        packagingWeights.set(PackagingWeight(ham.id, 12.grams))
+        server.answer = recognised(ham, 82.0, hasPackaging = true)
+        val viewModel = takePhoto()
+
+        viewModel.enterPackagingWeight(viewModel.photo().id, null)
+
+        assertEquals(grams(82.0), viewModel.photo().foodToSave?.quantity)
+        viewModel.save(isTracked = true)
+        assertEquals(ScalePhotoUiEvent.Saved, viewModel.uiEvents.first())
+        assertNull(packagingWeights.observe().first().of(ham.id))
+    }
+
+    @Test
+    fun enterPackagingWeight_listLeft_isNotStored() = runTest {
+        server.answer = recognised(ham, 82.0, hasPackaging = true)
+        val viewModel = takePhoto()
+        viewModel.enterPackagingWeight(viewModel.photo().id, 12.grams)
+
+        viewModel.leave()
+        testScheduler.runCurrent()
+
+        assertNull(packagingWeights.observe().first().of(ham.id))
+    }
+
+    @Test
+    fun packaging_appRestored_keepsTheEnteredWeightAndTheSwitch() = runTest {
+        server.answer = recognised(ham, 82.0, hasPackaging = true)
+        val viewModel = takePhoto()
+        viewModel.addNext(recognised(ham, 112.0, hasPackaging = true))
+        val (first, second) = viewModel.state().photos.map { it.id }
+        viewModel.enterPackagingWeight(first, 12.grams)
+        viewModel.chooseSubtraction(second, false)
+        val _ = viewModel.state()
+
+        val restored = viewModel(savedState.copy()).state().photos
+
+        assertEquals(
+            listOf<FoodSnapshotQuantity?>(grams(70.0), grams(112.0)),
+            restored.map { it.foodToSave?.quantity },
+        )
+        assertEquals(listOf<Weight?>(12.grams, 12.grams), restored.map { it.packagingWeight })
+    }
+
     /** A photo taken on Friday at 13:00 with 100 g of ham in the stash since Monday. */
     private suspend fun TestScope.takePhoto(
         purpose: PhotoPurpose? = PhotoPurpose.Eaten
@@ -1136,6 +1375,7 @@ class ScalePhotoViewModelTest {
                         ?: Ok(looseFoodMatches[it].orEmpty())
                 },
                 assumedEatingService = assumedEatingService,
+                packagingWeightService = packagingWeights,
                 stashService = stashService,
                 mealPlanService = mealPlanService,
                 appProfileManager = AppProfileManager(accountService, ActiveProfile(profile)),
@@ -1183,6 +1423,7 @@ class ScalePhotoViewModelTest {
         grams: Double?,
         isUnsure: Boolean = false,
         isWithoutScale: Boolean = false,
+        hasPackaging: Boolean = false,
     ) =
         Ok(
             Recognition(
@@ -1190,6 +1431,7 @@ class ScalePhotoViewModelTest {
                 RecognisedFood.Listed(food.id, isUnsure),
                 grams?.grams,
                 isWithoutScale,
+                hasPackaging,
             )
         )
 

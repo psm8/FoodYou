@@ -12,6 +12,7 @@ import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.Result
 import com.maksimowiczm.foodyou.common.domain.ProfileId
+import com.maksimowiczm.foodyou.common.domain.Weight
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.TrackedFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.forceWeight
@@ -47,6 +48,9 @@ import io.github.psm8.kcalibi.assumedeating.ConfirmedPhoto
 import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.assumedeating.compare
 import io.github.psm8.kcalibi.assumedeating.purposeAndStash
+import io.github.psm8.kcalibi.packaging.PackagingWeight
+import io.github.psm8.kcalibi.packaging.PackagingWeightService
+import io.github.psm8.kcalibi.packaging.PackagingWeights
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -97,17 +101,20 @@ internal class ScalePhotoViewModel(
     private val findUserProduct: suspend (barcode: String) -> FoodSnapshotId.UserProduct?,
     private val findLooseFood: suspend (name: String) -> Result<List<LooseFoodMatch>, Exception>,
     private val assumedEatingService: AssumedEatingService,
+    packagingWeightService: PackagingWeightService,
     stashService: StashService,
     mealPlanService: MealPlanService,
     appProfileManager: AppProfileManager,
     private val savedStateHandle: SavedStateHandle,
     private val now: () -> LocalDateTime,
 ) : ViewModel() {
+    /** @property packagingWeights the ones entered in this list, which are stored with it. */
     @Serializable
     private data class PhotoList(
         val dateTime: LocalDateTime,
         val mealId: MealId? = null,
         val photos: List<OpenPhoto> = emptyList(),
+        val packagingWeights: List<PackagingWeight> = emptyList(),
     )
 
     /**
@@ -120,6 +127,8 @@ internal class ScalePhotoViewModel(
      * @property purpose null when the user chose none.
      * @property stashId null when the user chose none.
      * @property purchase the food to add as new with how long it lasts, null while that is open.
+     * @property isSubtractionChosen whether the user chose to subtract the packaging, null when the
+     *   user did not choose.
      */
     @Serializable
     private data class OpenPhoto(
@@ -137,6 +146,7 @@ internal class ScalePhotoViewModel(
         val purpose: PhotoPurpose? = null,
         val stashId: StashId? = null,
         val purchase: Purchase? = null,
+        val isSubtractionChosen: Boolean? = null,
     ) {
         /** Servings or weight chosen for another amount say nothing about this one. */
         fun withAmount(amount: Double?, isInvalid: Boolean) =
@@ -156,10 +166,18 @@ internal class ScalePhotoViewModel(
                 stashSource = stashSource.takeIf { isSameFood },
                 stashId = stashId.takeIf { isSameFood },
                 purchase = purchase.takeIf { isSameFood },
+                isSubtractionChosen = isSubtractionChosen.takeIf { isSameFood },
             )
         }
 
-        fun withoutFood() = copy(food = null, stashSource = null, stashId = null, purchase = null)
+        fun withoutFood() =
+            copy(
+                food = null,
+                stashSource = null,
+                stashId = null,
+                purchase = null,
+                isSubtractionChosen = null,
+            )
     }
 
     private data class PickedFood(val id: FoodSnapshotId.Tracked, val isUnsure: Boolean = false)
@@ -187,11 +205,11 @@ internal class ScalePhotoViewModel(
                 photoList,
                 mealPlanService.observe().filterNotNull(),
                 appProfileManager.observeAppProfileId().filterNotNull(),
-                stashService.observeStashes(),
-                stashService.observeBatches(),
-            ) { list, mealPlan, profileId, stashes, batches ->
+                combine(stashService.observeStashes(), stashService.observeBatches(), ::Pair),
+                packagingWeightService.observe(),
+            ) { list, mealPlan, profileId, (stashes, batches), packagingWeights ->
                 list
-                    ?.toUiState(mealPlan, profileId, stashes, batches)
+                    ?.toUiState(mealPlan, profileId, stashes, batches, packagingWeights)
                     ?.comparedWith(EntryStashes(stashes, batches, released = emptySet()))
             }
             // The list compared with what it changed itself would show other meanings.
@@ -233,6 +251,7 @@ internal class ScalePhotoViewModel(
         profileId: ProfileId,
         stashes: List<Stash>,
         batches: List<Batch>,
+        packagingWeights: PackagingWeights,
     ): PhotoListUiState {
         val saved = assumedEatingService.savedPhotos(photos.map { it.id })
         return PhotoListUiState(
@@ -262,6 +281,11 @@ internal class ScalePhotoViewModel(
                             },
                         purchase = it.purchase,
                         isSaved = it.id in saved,
+                        packagingWeight =
+                            it.food?.let { food ->
+                                packagingWeightOf(food.snapshot.id, packagingWeights)
+                            },
+                        isSubtractionChosen = it.isSubtractionChosen,
                     )
                 },
             profileId = profileId,
@@ -270,6 +294,14 @@ internal class ScalePhotoViewModel(
                 mealPlan.meals.find { it.id == mealId } ?: mealPlan.mealAt(dateTime.time),
             dateTime = dateTime,
         )
+    }
+
+    private fun PhotoList.packagingWeightOf(
+        food: FoodSnapshotId,
+        stored: PackagingWeights,
+    ): Weight? {
+        val entered = packagingWeights.find { it.food == food }
+        return if (entered == null) stored.of(food) else entered.weight
     }
 
     private fun openPhotos(): List<OpenPhoto> = photoList.value?.photos.orEmpty()
@@ -432,6 +464,23 @@ internal class ScalePhotoViewModel(
             it.copy(isServingChosen = isServing)
         }
 
+    /** Subtracts the packaging of this photo, or uses the weight as it is. */
+    fun chooseSubtraction(id: FoodDiaryEntryId, isSubtracted: Boolean) =
+        update(id) {
+            it.copy(isSubtractionChosen = isSubtracted)
+        }
+
+    /**
+     * Enters what the empty pack of the food on this photo weighs, null when it has none. It counts
+     * for every photo of that food and is stored with the list.
+     */
+    fun enterPackagingWeight(id: FoodDiaryEntryId, weight: Weight?) = photoList.update { list ->
+        val photo = list?.photos?.find { it.id == id }
+        val food = photo?.food?.snapshot?.id as? FoodSnapshotId.Tracked ?: return@update list
+        val others = list.packagingWeights.filterNot { it.food == food }
+        list.copy(packagingWeights = others + PackagingWeight(food, weight))
+    }
+
     fun chooseStashSource(id: FoodDiaryEntryId, source: StashSource?) =
         update(id) {
             it.copy(stashSource = source)
@@ -471,11 +520,22 @@ internal class ScalePhotoViewModel(
         isClosed = true
 
         val photos = state.confirmedPhotos(isTracked)
+        val packagingWeights =
+            state.photos
+                .filterNot { it.isSaved }
+                .mapNotNull {
+                    it.toPackagingWeight()
+                }
         val confirmations = state.photos.mapNotNull { it.toConfirmation() }
         viewModelScope.launch {
             // Leaving the screen must not keep the server from learning what was logged.
             withContext(NonCancellable) {
-                assumedEatingService.savePhotos(photos, now().toInstant(), isTracked)
+                assumedEatingService.savePhotos(
+                    photos,
+                    now().toInstant(),
+                    isTracked,
+                    packagingWeights,
+                )
                 photoUpdates.add(confirmations)
                 close()
             }
@@ -538,6 +598,11 @@ internal class ScalePhotoViewModel(
             PhotoPurpose.New -> ConfirmedPhoto.New(id, stash?.id, checkNotNull(purchase))
         }
     }
+
+    private fun ScalePhotoUiState.toPackagingWeight(): PackagingWeight? =
+        (food?.snapshot?.id as? FoodSnapshotId.Tracked)?.let {
+            PackagingWeight(it, packagingWeight)
+        }
 
     private fun LocalDateTime.toInstant() = toInstant(TimeZone.currentSystemDefault())
 

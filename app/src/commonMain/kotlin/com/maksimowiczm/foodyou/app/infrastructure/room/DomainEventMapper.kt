@@ -17,6 +17,7 @@ import io.github.psm8.kcalibi.assumedeating.ScalePhotoEvent
 import io.github.psm8.kcalibi.assumedeating.SkipEvent
 import io.github.psm8.kcalibi.assumedeating.UsePlanEvent
 import io.github.psm8.kcalibi.dailygoal.DailyGoalEvent
+import io.github.psm8.kcalibi.packaging.PackagingWeightEvent
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -67,6 +68,7 @@ private val roomEventJson = Json {
             subclassesOfSealed<ScalePhotoEvent>()
             subclassesOfSealed<EatingHabitsEvent>()
             subclassesOfSealed<DailyGoalEvent>()
+            subclassesOfSealed<PackagingWeightEvent>()
         }
     }
     explicitNulls = false

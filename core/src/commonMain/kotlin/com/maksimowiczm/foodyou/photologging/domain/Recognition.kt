@@ -9,7 +9,9 @@ import kotlinx.serialization.Serializable
  * What a scale photo shows.
  *
  * @property photoId what the photo server calls the photo. It is needed to confirm it.
- * @property weight null when it cannot be read or there is no scale.
+ * @property weight null when it cannot be read or there is no scale. With the packaging, if the
+ *   food was weighed in it.
+ * @property hasPackaging whether the food was weighed in its packaging.
  */
 @Serializable
 data class Recognition(
@@ -17,6 +19,7 @@ data class Recognition(
     val food: RecognisedFood,
     val weight: Weight?,
     val isWithoutScale: Boolean,
+    val hasPackaging: Boolean,
 )
 
 @Serializable

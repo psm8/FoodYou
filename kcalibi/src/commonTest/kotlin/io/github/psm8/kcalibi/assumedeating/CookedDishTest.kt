@@ -281,7 +281,14 @@ class CookedDishTest {
                     )
                 val ordered = photos.drop(rotation) + photos.take(rotation)
 
-                repeat(2) { fixture.service.savePhotos(ordered, wednesdayAt17, isTracked = true) }
+                repeat(2) {
+                    fixture.service.savePhotos(
+                        ordered,
+                        wednesdayAt17,
+                        isTracked = true,
+                        packagingWeights = emptyList(),
+                    )
+                }
                 testScheduler.runCurrent()
 
                 // 500 g for the stew in the pot and 250 g for the one on the plate.
@@ -299,7 +306,12 @@ class CookedDishTest {
                 ConfirmedPhoto.New(FoodDiaryEntryId(), null, purchase(stew, oneDinner, true))
             fixture.eventStore.isKilledAfterWrite = true
             assertFailsWith<IllegalStateException> {
-                fixture.service.savePhotos(listOf(photo), wednesdayAt17, isTracked = true)
+                fixture.service.savePhotos(
+                    listOf(photo),
+                    wednesdayAt17,
+                    isTracked = true,
+                    packagingWeights = emptyList(),
+                )
             }
 
             val reopened = fixture.reopened()
@@ -323,6 +335,7 @@ class CookedDishTest {
             ),
             wednesdayAt17,
             isTracked = true,
+            packagingWeights = emptyList(),
         )
 
         assertEquals(

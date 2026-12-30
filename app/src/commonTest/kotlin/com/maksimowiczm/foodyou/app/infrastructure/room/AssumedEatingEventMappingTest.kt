@@ -20,6 +20,8 @@ import io.github.psm8.kcalibi.assumedeating.UsePlanSetEvent
 import io.github.psm8.kcalibi.assumedeating.UsedInDishEvent
 import io.github.psm8.kcalibi.dailygoal.DailyGoalRemovedEvent
 import io.github.psm8.kcalibi.dailygoal.DailyGoalSetEvent
+import io.github.psm8.kcalibi.packaging.PackagingWeightRemovedEvent
+import io.github.psm8.kcalibi.packaging.PackagingWeightSetEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Clock
@@ -219,6 +221,18 @@ class AssumedEatingEventMappingTest {
         assertStored(
             """{"type": "kcalibi.daily-goal-removed", "from": "2026-01-10"}""",
             DailyGoalRemovedEvent(LocalDate(2026, 1, 10)),
+        )
+    }
+
+    @Test
+    fun packagingWeightSetAndRemoved_keepStoredFormat() {
+        assertStored(
+            """{"type": "kcalibi.packaging-weight-set", "food": $STORED_RICE, "grams": 12.5}""",
+            PackagingWeightSetEvent(rice, grams = 12.5),
+        )
+        assertStored(
+            """{"type": "kcalibi.packaging-weight-removed", "food": $STORED_RICE}""",
+            PackagingWeightRemovedEvent(rice),
         )
     }
 

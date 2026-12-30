@@ -98,6 +98,7 @@ class HttpPhotoServerTest {
                     RecognisedFood.Listed(ham.id, isUnsure = true),
                     30.grams,
                     isWithoutScale = false,
+                    hasPackaging = false,
                 )
             ),
             result,
@@ -118,6 +119,9 @@ class HttpPhotoServerTest {
 
     @Test
     fun recognise_foodNotListed_saysWhatKindItIs() = runTest {
+        fun inItsPack(food: RecognisedFood) =
+            Recognition(photoId, food, null, isWithoutScale = false, hasPackaging = true)
+
         suspend fun recognised(food: String): Any {
             answer =
                 """{"photoId": "$photoId", "food": $food, "scale": {"type": "unreadable"}, "packaging": true}"""
@@ -125,15 +129,15 @@ class HttpPhotoServerTest {
         }
 
         assertEquals(
-            Ok(Recognition(photoId, RecognisedFood.Loose("apple"), null, isWithoutScale = false)),
+            Ok(inItsPack(RecognisedFood.Loose("apple"))),
             recognised("""{"type": "loose", "name": "apple"}"""),
         )
         assertEquals(
-            Ok(Recognition(photoId, RecognisedFood.UnknownPackage, null, isWithoutScale = false)),
+            Ok(inItsPack(RecognisedFood.UnknownPackage)),
             recognised("""{"type": "packaged_product"}"""),
         )
         assertEquals(
-            Ok(Recognition(photoId, RecognisedFood.UnknownMeal, null, isWithoutScale = false)),
+            Ok(inItsPack(RecognisedFood.UnknownMeal)),
             recognised("""{"type": "unknown_meal"}"""),
         )
     }
@@ -144,7 +148,15 @@ class HttpPhotoServerTest {
             """{"photoId": "$photoId", "food": {"type": "unknown_meal"}, "scale": {"type": "missing"}, "packaging": false}"""
 
         assertEquals(
-            Ok(Recognition(photoId, RecognisedFood.UnknownMeal, null, isWithoutScale = true)),
+            Ok(
+                Recognition(
+                    photoId,
+                    RecognisedFood.UnknownMeal,
+                    null,
+                    isWithoutScale = true,
+                    hasPackaging = false,
+                )
+            ),
             recognise(),
         )
     }
@@ -155,7 +167,15 @@ class HttpPhotoServerTest {
             """{"photoId": "$photoId", "food": {"type": "unknown_meal"}, "scale": {"type": "weight", "grams": -12}, "packaging": false}"""
 
         assertEquals(
-            Ok(Recognition(photoId, RecognisedFood.UnknownMeal, null, isWithoutScale = false)),
+            Ok(
+                Recognition(
+                    photoId,
+                    RecognisedFood.UnknownMeal,
+                    null,
+                    isWithoutScale = false,
+                    hasPackaging = false,
+                )
+            ),
             recognise(),
         )
     }

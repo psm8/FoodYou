@@ -88,6 +88,7 @@ class ScalePhotoIntegrationTest {
                     RecognisedFood.Listed(food.snapshotId, isUnsure = false),
                     grams.grams,
                     isWithoutScale = false,
+                    hasPackaging = false,
                 )
             }
         val server = FakePhotoServer(Err(PhotoServerError.ServerFailed))
@@ -184,6 +185,7 @@ class ScalePhotoIntegrationTest {
                         RecognisedFood.Listed(recipeId, isUnsure = false),
                         300.grams,
                         isWithoutScale = false,
+                        hasPackaging = false,
                     )
                 )
             )
@@ -237,6 +239,7 @@ class ScalePhotoIntegrationTest {
                         RecognisedFood.Loose("tomato"),
                         120.grams,
                         isWithoutScale = false,
+                        hasPackaging = false,
                     )
                 )
             )
