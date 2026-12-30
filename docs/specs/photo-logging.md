@@ -102,7 +102,7 @@ The system SHALL hide photo logging until the user enters a server address and k
 
 ## Implementation Decisions
 
-- The photo server lives in the private repository `foodyou-server`, which owns the interface and everything about the AI model.
+- The photo server lives in the private repository `kcalibi-server`, which owns the interface and everything about the AI model.
 - The app sends each photo with a list of foods to choose from: foods in the stash with those assumed eaten first, then favourites, then recently logged foods and recipes, up to 50. The server answers with one of them, an unknown loose food by its English name, an unknown package or an unknown meal.
 - The server reports what is visible and does no food arithmetic. The app converts ready weight and matches portions, so these rules can be tested without a server.
 - Photos are sent as soon as they are taken, so the list is mostly filled in when the last one is done. They are shrunk to 1280 px on the long side first.

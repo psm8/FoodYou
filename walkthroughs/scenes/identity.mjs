@@ -7,7 +7,7 @@ const ORIGINAL = 'Based on Food You by Mateusz Maksimowicz'
 const DATABASES = /stays on your device, except for requests to food databases/
 const PHOTO_SERVER = /If you set up a photo server, your photos and the names of your foods and recipes go to that server and to an AI provider/
 
-const PRIVACY_POLICY = 'https://github.com/psm8/FoodYou/blob/main/docs/docs/privacy-policy.md'
+const PRIVACY_POLICY = 'https://github.com/psm8/kcalibi/blob/main/docs/docs/privacy-policy.md'
 
 export const about = {
   title: 'What Kcalibi is based on',
@@ -55,7 +55,7 @@ export const crashReport = {
     await phone.see('Oops! Something went wrong')
     await phone.see(/Invented error for this video/)
     await say('Copy and report opens the issues of this project.')
-    await phone.tapOpens('Copy & report', 'https://github.com/psm8/FoodYou/issues')
+    await phone.tapOpens('Copy & report', 'https://github.com/psm8/kcalibi/issues')
   },
 }
 
