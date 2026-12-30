@@ -12,24 +12,25 @@ import kotlin.time.Instant
  * @property checkedAt when the shop was last asked for new receipts. Null when it has not been
  *   asked, or could not be reached.
  * @property problem why receipts were missing then.
- * @property missing the numbers of older receipts that the shop listed but did not send.
+ * @property missing the ids of older receipts that the shop listed but did not send.
  */
 data class BiedronkaConnection(
-    val accessToken: SoftwareEncrypted,
-    val refreshToken: SoftwareEncrypted,
+    val tokens: EncryptedTokens,
     val checkedAt: Instant? = null,
     val problem: ShopProblem? = null,
     val missing: Set<String> = emptySet(),
 ) {
-    internal fun decrypt(crypto: SoftwareCrypto) =
-        BiedronkaTokens(accessToken.decryptString(crypto), refreshToken.decryptString(crypto))
+    data class EncryptedTokens(val access: SoftwareEncrypted, val refresh: SoftwareEncrypted) {
+        internal fun decrypt(crypto: SoftwareCrypto) =
+            BiedronkaTokens(access.decryptString(crypto), refresh.decryptString(crypto))
+    }
 }
 
 /** Not a data class, because its text would show the tokens in logs. */
 internal class BiedronkaTokens(val access: String, val refresh: String) {
     fun encrypt(crypto: SoftwareCrypto) =
-        BiedronkaConnection(
-            accessToken = SoftwareEncrypted.encryptString(access, crypto),
-            refreshToken = SoftwareEncrypted.encryptString(refresh, crypto),
+        BiedronkaConnection.EncryptedTokens(
+            access = SoftwareEncrypted.encryptString(access, crypto),
+            refresh = SoftwareEncrypted.encryptString(refresh, crypto),
         )
 }

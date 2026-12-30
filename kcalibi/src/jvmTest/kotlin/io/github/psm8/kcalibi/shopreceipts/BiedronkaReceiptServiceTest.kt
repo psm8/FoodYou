@@ -156,8 +156,7 @@ class BiedronkaReceiptServiceTest {
         service.openApp()
 
         receipts["2"] = BREAD
-        service.download()
-        service.finishDownload()
+        service.checkNow()
 
         assertEquals(listOf("Milk", "Bread"), service.products())
     }
@@ -187,8 +186,7 @@ class BiedronkaReceiptServiceTest {
     @Test
     fun receiptInAnUnknownForm_isKeptUnchangedAndNotDownloadedAgain() = runTest {
         connected()
-        val unknown = """{"form":  "new", "śmietana": 1.50}"""
-        receipts["1"] = unknown
+        receipts["1"] = UNKNOWN
         val service = service()
 
         service.openApp()
@@ -198,7 +196,7 @@ class BiedronkaReceiptServiceTest {
 
         val id = ReceiptId(Shop.Biedronka, "1")
         assertEquals(
-            listOf(ReceiptDownloadedEvent(id, unknown)),
+            listOf(ReceiptDownloadedEvent(id, UNKNOWN)),
             eventStore.writes.flatten(),
         )
         assertEquals(1, shop.requests.count { it.path == "/v8/transactions/1/" })
@@ -216,16 +214,14 @@ class BiedronkaReceiptServiceTest {
         val service = service()
         for (page in listOf("<html>We will be back</html>", "[]")) {
             receipts["1"] = page
-            service.download()
-            service.finishDownload()
+            service.checkNow()
 
             assertEquals(ShopProblem.ShopNotWorking, problem())
             assertEquals(emptyList(), eventStore.writes)
         }
 
         receipts["1"] = MILK
-        service.download()
-        service.finishDownload()
+        service.checkNow()
         assertEquals(listOf("Milk"), service.products())
     }
 
@@ -261,6 +257,46 @@ class BiedronkaReceiptServiceTest {
             listOf("/v8/transactions/?page=1"),
             shop.requests.drop(requests).map { it.path },
         )
+    }
+
+    @Test
+    fun receiptNotSent_arrivesLate_doesNotChangeWhatIsSaidAboutTheNewestOne() = runTest {
+        connected()
+        val service = service()
+        var notSent = "1"
+        answer = {
+            if (it.path == "/v8/transactions/$notSent/") Answer(500) else receiptsOfTheShop(it)
+        }
+        receipts["1"] = UNKNOWN
+        receipts["2"] = BREAD
+        service.checkNow()
+        notSent = "none"
+        service.checkNow()
+        assertEquals(listOf("2", "1"), service.observeReceipts().first().map { it.id.number })
+        assertEquals(null, problem())
+
+        notSent = "3"
+        receipts["3"] = MILK
+        receipts["4"] = UNKNOWN
+        service.checkNow()
+        notSent = "none"
+        service.checkNow()
+        assertEquals("3", service.observeReceipts().first().last().id.number)
+        assertEquals(ShopProblem.ShopNotWorking, problem())
+    }
+
+    @Test
+    fun receiptNotSent_isForgottenWhenStoredEvenIfTheAppWasKilledInBetween() = runTest {
+        connected()
+        val service = service()
+        service.checkNow()
+        repository.update { it?.copy(missing = setOf("1")) }
+        val requests = shop.requests.size
+
+        service.checkNow()
+
+        assertEquals(emptySet(), repository.observe().first()?.missing)
+        assertEquals(1, shop.requests.size - requests)
     }
 
     @Test
@@ -326,8 +362,7 @@ class BiedronkaReceiptServiceTest {
         now = opened + 5.minutes
         val requests = shop.requests.size
         service.openApp()
-        service.download()
-        service.finishDownload()
+        service.checkNow()
         assertEquals(requests, shop.requests.size)
     }
 
@@ -374,6 +409,11 @@ class BiedronkaReceiptServiceTest {
         finishDownload()
     }
 
+    private suspend fun BiedronkaReceiptService.checkNow() {
+        download()
+        finishDownload()
+    }
+
     private suspend fun BiedronkaReceiptService.finishDownload() {
         val _ = isDownloading.first { !it }
     }
@@ -403,11 +443,12 @@ class BiedronkaReceiptServiceTest {
 
     private companion object {
         const val TOKENS = """{"access_token": "new", "refresh_token": "new-refresh"}"""
+        const val UNKNOWN = """{"form":  "new", "śmietana": 1.50}"""
         const val MILK =
-            """{"total_price": 3.0, "items":
+            """{"date": "2026-01-09T10:00:00Z", "total_price": 3.0, "items":
                 [{"name": "Milk", "quantity": 1, "total_price_without_discount": 3.0}]}"""
         const val BREAD =
-            """{"total_price": 5.0, "items":
+            """{"date": "2026-01-10T10:00:00Z", "total_price": 5.0, "items":
                 [{"name": "Bread", "quantity": 1, "total_price_without_discount": 5.0}]}"""
     }
 }

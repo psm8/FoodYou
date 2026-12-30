@@ -6,11 +6,11 @@ import kotlinx.datetime.LocalDateTime
 /**
  * One purchase, as the shop's loyalty account shows it.
  *
- * @property date when it was paid by the clock in the shop. Null when the app cannot read it.
+ * @property date when it was paid by the clock in the shop.
  * @property deposits bottle deposits paid, less those returned.
  */
 data class Receipt(
-    val date: LocalDateTime?,
+    val date: LocalDateTime,
     val lines: List<ReceiptLine>,
     val deposits: Money,
     val total: Money,

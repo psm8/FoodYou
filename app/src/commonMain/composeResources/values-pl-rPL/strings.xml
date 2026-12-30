@@ -359,7 +359,6 @@
     <string name="neutral_logging_in">Logowanie…</string>
     <string name="neutral_last_checked">Ostatnio sprawdzono: %1$s</string>
     <string name="neutral_no_receipts">Nie ma jeszcze paragonów. Zeskanuj kartę Moja Biedronka przy zakupach, a paragon pojawi się tutaj.</string>
-    <string name="neutral_date_unknown">Nieznana data</string>
     <plurals name="neutral_products_on_receipt">
         <item quantity="one">%1$d produkt</item>
         <item quantity="few">%1$d produkty</item>

@@ -34,7 +34,11 @@ internal class BiedronkaConnectionService(
                     save { current ->
                         // Null when the user disconnected in the meantime.
                         if (old != null && current == null) null
-                        else answer.data.encrypt(crypto).copy(missing = current?.missing.orEmpty())
+                        else
+                            BiedronkaConnection(
+                                answer.data.encrypt(crypto),
+                                missing = current?.missing.orEmpty(),
+                            )
                     }
             }
         }
@@ -71,12 +75,8 @@ internal class BiedronkaConnectionService(
                 is Result.Success -> answer.data
             }
         save { current ->
-            val encrypted = new.encrypt(crypto)
             // Null after the user disconnected in the meantime.
-            current?.copy(
-                accessToken = encrypted.accessToken,
-                refreshToken = encrypted.refreshToken,
-            )
+            current?.copy(tokens = new.encrypt(crypto))
         }
             .map { new }
     }
@@ -90,7 +90,7 @@ internal class BiedronkaConnectionService(
             throw e
         } catch (e: Exception) {
             // Only its type is logged, because the message could hold a token.
-            logger.e { "Could not save the login of Biedronka: ${e::class.simpleName}" }
+            logger.e { "Could not change the saved login of Biedronka: ${e::class.simpleName}" }
             Err(BiedronkaError.LoginNotSaved)
         }
 
@@ -100,7 +100,7 @@ internal class BiedronkaConnectionService(
 
     private fun BiedronkaConnection.decryptOrNull(): BiedronkaTokens? =
         try {
-            decrypt(crypto)
+            tokens.decrypt(crypto)
         } catch (e: Exception) {
             // A backup restores them on another phone, but not the key they are encrypted with.
             logger.e(e) { "Could not decrypt the login of Biedronka" }

@@ -27,8 +27,10 @@ class BiedronkaConnectionRepository(private val dataStore: DataStore<Preferences
 
     private fun Preferences.connection(): BiedronkaConnection? {
         return BiedronkaConnection(
-            accessToken = SoftwareEncrypted(this[accessToken] ?: return null),
-            refreshToken = SoftwareEncrypted(this[refreshToken] ?: return null),
+            BiedronkaConnection.EncryptedTokens(
+                access = SoftwareEncrypted(this[accessToken] ?: return null),
+                refresh = SoftwareEncrypted(this[refreshToken] ?: return null),
+            ),
             checkedAt = this[checkedAt]?.let(Instant::fromEpochMilliseconds),
             problem = this[problem]?.let { name -> ShopProblem.entries.find { it.name == name } },
             missing = this[missing].orEmpty(),
@@ -36,8 +38,8 @@ class BiedronkaConnectionRepository(private val dataStore: DataStore<Preferences
     }
 
     private fun MutablePreferences.store(connection: BiedronkaConnection?) {
-        this[accessToken] = connection?.accessToken?.data
-        this[refreshToken] = connection?.refreshToken?.data
+        this[accessToken] = connection?.tokens?.access?.data
+        this[refreshToken] = connection?.tokens?.refresh?.data
         this[checkedAt] = connection?.checkedAt?.toEpochMilliseconds()
         this[problem] = connection?.problem?.name
         this[missing] = connection?.missing

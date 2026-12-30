@@ -554,7 +554,6 @@
     <string name="neutral_logging_in">Logging in…</string>
     <string name="neutral_last_checked" description="%1$s is a date and time">Last checked: %1$s</string>
     <string name="neutral_no_receipts">No receipts yet. Scan your Moja Biedronka card when you shop, and the receipt appears here.</string>
-    <string name="neutral_date_unknown" description="Shown in place of the date of a receipt">Unknown date</string>
     <plurals name="neutral_products_on_receipt">
         <item quantity="one">%1$d product</item>
         <item quantity="other">%1$d products</item>

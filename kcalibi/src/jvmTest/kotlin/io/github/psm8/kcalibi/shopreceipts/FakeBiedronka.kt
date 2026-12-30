@@ -17,7 +17,10 @@ internal const val REDIRECT = "app://cma20.biedronka.pl?code=made.up"
 internal suspend fun BiedronkaConnectionRepository.connect(
     access: String = "access",
     refresh: String = "refresh",
-) = update { BiedronkaTokens(access, refresh).encrypt(ReversingCrypto) }
+) = update { connection(access, refresh) }
+
+internal fun connection(access: String, refresh: String) =
+    BiedronkaConnection(BiedronkaTokens(access, refresh).encrypt(ReversingCrypto))
 
 internal class Answer(
     val status: Int,

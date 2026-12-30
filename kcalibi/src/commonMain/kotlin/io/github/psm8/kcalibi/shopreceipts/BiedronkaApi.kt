@@ -152,11 +152,8 @@ internal class BiedronkaApi(
         oldRefreshToken: String?,
     ): Result<BiedronkaTokens, BiedronkaError> {
         val tokens =
-            try {
-                biedronkaJson.decodeFromString<TokensNetwork>(answer)
-            } catch (_: IllegalArgumentException) {
-                return Err(BiedronkaError.UnknownAnswer)
-            }
+            biedronkaJson.decodeOrNull<TokensNetwork>(answer)
+                ?: return Err(BiedronkaError.UnknownAnswer)
         val refresh =
             tokens.refresh.orEmpty().ifEmpty { oldRefreshToken }
                 ?: return Err(BiedronkaError.UnknownAnswer)

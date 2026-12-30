@@ -60,7 +60,7 @@ class BiedronkaReceiptReaderTest {
     fun read_depositsOnlyInTheSummary_count() {
         val receipt =
             readBiedronkaReceipt(
-                """{"total_price": 3.6, "items": [${line(price = "3.0")}],
+                """{"date": "$DATE", "total_price": 3.6, "items": [${line(price = "3.0")}],
                     "sold_returnable_packagings_value": 1.0,
                     "collected_returnable_packagings_value": 0.4}"""
             )
@@ -90,7 +90,7 @@ class BiedronkaReceiptReaderTest {
     @Test
     fun read_unknownForm_isNoReceiptInsteadOfAWrongOne() {
         assertEquals(null, readBiedronkaReceipt("<html>Welcome</html>"))
-        assertEquals(null, readBiedronkaReceipt("""{"total_price": 3.0}"""))
+        assertEquals(null, readBiedronkaReceipt("""{"date": "$DATE", "total_price": 3.0}"""))
         assertEquals(null, read(total = "3.0", line(price = "\"free\"")))
         assertEquals(null, read(total = "3.0", """{"name": "Bread", "quantity": 1}"""))
     }
@@ -114,11 +114,9 @@ class BiedronkaReceiptReaderTest {
     }
 
     @Test
-    fun read_dateInAnUnknownForm_keepsTheRestOfTheReceipt() {
-        val receipt =
-            readBiedronkaReceipt("""{"date": "yesterday", "total_price": 3.0, "items": []}""")
-
-        assertEquals(Receipt(null, emptyList(), Money(0), Money(300)), receipt)
+    fun read_noDateOrInAnUnknownForm_isNoReceipt() {
+        assertEquals(null, dateOf("yesterday"))
+        assertEquals(null, readBiedronkaReceipt("""{"total_price": 3.0, "items": []}"""))
     }
 
     private fun dateOf(text: String) =
@@ -132,5 +130,11 @@ class BiedronkaReceiptReaderTest {
         """{"name": "Bread", "quantity": 1, "total_price_without_discount": $price, "total_discount": $discount}"""
 
     private fun read(total: String, vararg lines: String) =
-        readBiedronkaReceipt("""{"total_price": $total, "items": [${lines.joinToString()}]}""")
+        readBiedronkaReceipt(
+            """{"date": "$DATE", "total_price": $total, "items": [${lines.joinToString()}]}"""
+        )
+
+    private companion object {
+        const val DATE = "2026-01-10T10:00:00Z"
+    }
 }

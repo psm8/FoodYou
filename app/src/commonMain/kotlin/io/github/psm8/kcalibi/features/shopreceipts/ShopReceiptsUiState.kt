@@ -29,6 +29,7 @@ internal data class LoginUiState(
  * @property receipts newest first.
  * @property missing how many more receipts the shop listed but did not send yet.
  * @property unreadable how many more receipts are stored, but in a form the app does not know.
+ * @property hasNoReceipts only true when a check worked and found none.
  */
 @Immutable
 internal data class ShopReceiptsUiState(
@@ -41,6 +42,7 @@ internal data class ShopReceiptsUiState(
     val receipts: List<ReadableReceipt>,
     val missing: Int,
     val unreadable: Int,
+    val hasNoReceipts: Boolean,
 )
 
 @Immutable internal data class ReadableReceipt(val id: ReceiptId, val receipt: Receipt)
@@ -64,4 +66,10 @@ internal fun shopReceiptsUiState(
                 .sortedByDescending { it.receipt.date },
         missing = connection?.missing.orEmpty().size,
         unreadable = stored.count { it.receipt == null },
+        hasNoReceipts =
+            stored.isEmpty() &&
+                !isDownloading &&
+                connection?.checkedAt != null &&
+                connection.problem == null &&
+                connection.missing.isEmpty(),
     )

@@ -187,7 +187,7 @@ A **Receipt** that the shop listed but did not send. The app asks for it again a
 _Avoid_: Skipped receipt, lost receipt
 
 **Unreadable receipt**:
-A **Receipt** in a form the app does not know. It is kept as the shop sent it and read again after an update of the app.
+A **Receipt** in a form the app does not know, also when only its date is. It is kept as the shop sent it and read again after an update of the app.
 _Avoid_: Broken receipt, failed receipt
 
 **Receipt line**:

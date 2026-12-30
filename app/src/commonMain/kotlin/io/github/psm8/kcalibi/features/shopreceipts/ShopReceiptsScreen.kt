@@ -128,11 +128,7 @@ private fun ShopReceiptsScreen(
                 item { ReceiptsNote(Res.plurals.neutral_missing_receipts, state.missing) }
             if (state.unreadable > 0)
                 item { ReceiptsNote(Res.plurals.neutral_unreadable_receipts, state.unreadable) }
-            if (
-                state.isConnected &&
-                    state.receipts.isEmpty() &&
-                    state.missing + state.unreadable == 0
-            )
+            if (state.hasNoReceipts)
                 item {
                     Text(
                         text = stringResource(Res.string.neutral_no_receipts),
@@ -311,9 +307,7 @@ private fun ReceiptHeader(shop: Shop, receipt: Receipt, isOpen: Boolean) {
                 style = MaterialTheme.typography.titleMedium,
             )
             Text(
-                text =
-                    receipt.date?.let { LocalDateFormatter.current.formatDateTime(it) }
-                        ?: stringResource(Res.string.neutral_date_unknown),
+                text = LocalDateFormatter.current.formatDateTime(receipt.date),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text(

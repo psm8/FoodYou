@@ -15,6 +15,14 @@ import kotlinx.serialization.json.contentOrNull
 // The shop sends many more fields, among them the card and the cashier.
 internal val biedronkaJson = Json { ignoreUnknownKeys = true }
 
+/** Null for an unknown form. Not logged, because the message quotes the [answer]. */
+internal inline fun <reified T> Json.decodeOrNull(answer: String): T? =
+    try {
+        decodeFromString<T>(answer)
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
 /**
  * Null when the app does not know the form of the [answer]. Ported from ha-lidl-app, see
  * THIRD_PARTY_NOTICES.md.
@@ -29,7 +37,7 @@ internal fun readBiedronkaReceipt(answer: String): Receipt? =
 
 @Serializable
 private class ReceiptNetwork(
-    val date: String? = null,
+    val date: String,
     @SerialName("total_price") val total: JsonPrimitive,
     val items: List<LineNetwork>,
     @SerialName("sold_returnable_packagings_value") val depositsPaid: JsonPrimitive? = null,
@@ -43,7 +51,7 @@ private class ReceiptNetwork(
                 depositsPaid.toGrosze() - depositsReturned.toGrosze().absoluteValue
             else depositLines.sumOf { it.total.toGrosze() }
         return Receipt(
-            date = date?.toShopTime(),
+            date = date.toShopTime(),
             lines = lines.map { it.toLine() },
             deposits = Money(deposits),
             total = Money(total.toNumber().toGrosze()),
@@ -79,11 +87,10 @@ private val SHOP_TIME_ZONE = TimeZone.of("Europe/Warsaw")
 
 private val OFFSET_WITHOUT_COLON = Regex("""([+-]\d{2})(\d{2})$""")
 
-/** Null when the app does not know the form. The rest of the receipt is still of use then. */
-private fun String.toShopTime(): LocalDateTime? =
+private fun String.toShopTime(): LocalDateTime =
     Instant.parseOrNull(replace(OFFSET_WITHOUT_COLON, "$1:$2"))?.toLocalDateTime(SHOP_TIME_ZONE)
         // Without an offset it is the time in the shop already. Read up to the seconds.
-        ?: LocalDateTime.Formats.ISO.parseOrNull(take(19))
+        ?: LocalDateTime.parse(take(19))
 
 /** Zero when the shop left the field out. */
 private fun JsonPrimitive?.toGrosze(): Long =

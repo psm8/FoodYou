@@ -13,20 +13,22 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDateTime
 
 class ShopReceiptsUiStateTest {
     private val connection =
         BiedronkaConnection(
-            accessToken = SoftwareEncrypted(byteArrayOf(1)),
-            refreshToken = SoftwareEncrypted(byteArrayOf(2)),
+            BiedronkaConnection.EncryptedTokens(
+                access = SoftwareEncrypted(byteArrayOf(1)),
+                refresh = SoftwareEncrypted(byteArrayOf(2)),
+            )
         )
 
     @Test
-    fun receipts_areNewestFirst_withoutADateLast_andUnreadableOnesOnlyCounted() {
+    fun receipts_areNewestFirst_andUnreadableOnesOnlyCounted() {
         val stored =
             listOf(
-                receipt("undated", date = null),
                 receipt("old", date = LocalDateTime(2026, 1, 2, 9, 0)),
                 StoredReceipt(ReceiptId(Shop.Biedronka, "unreadable"), null),
                 receipt("new", date = LocalDateTime(2026, 1, 10, 9, 0)),
@@ -34,8 +36,21 @@ class ShopReceiptsUiStateTest {
 
         val state = state(stored = stored)
 
-        assertEquals(listOf("new", "old", "undated"), state.receipts.map { it.id.number })
+        assertEquals(listOf("new", "old"), state.receipts.map { it.id.number })
         assertEquals(1, state.unreadable)
+    }
+
+    @Test
+    fun noReceipts_isOnlySaidWhenACheckWorkedAndFoundNone() {
+        val checked = connection.copy(checkedAt = Instant.parse("2026-01-10T18:00:00Z"))
+        val unreadable = StoredReceipt(ReceiptId(Shop.Biedronka, "1"), null)
+
+        assertTrue(state(checked).hasNoReceipts)
+        assertFalse(state(connection).hasNoReceipts)
+        assertFalse(state(checked, isDownloading = true).hasNoReceipts)
+        assertFalse(state(checked.copy(problem = ShopProblem.ShopNotWorking)).hasNoReceipts)
+        assertFalse(state(checked.copy(missing = setOf("1"))).hasNoReceipts)
+        assertFalse(state(checked, stored = listOf(unreadable)).hasNoReceipts)
     }
 
     @Test
@@ -77,10 +92,11 @@ class ShopReceiptsUiStateTest {
     private fun state(
         connection: BiedronkaConnection? = this.connection,
         login: LoginUiState = LoginUiState(),
+        isDownloading: Boolean = false,
         stored: List<StoredReceipt> = emptyList(),
-    ) = shopReceiptsUiState(login, connection, isDownloading = false, stored)
+    ) = shopReceiptsUiState(login, connection, isDownloading, stored)
 
-    private fun receipt(number: String, date: LocalDateTime?) =
+    private fun receipt(number: String, date: LocalDateTime) =
         StoredReceipt(
             ReceiptId(Shop.Biedronka, number),
             Receipt(date, emptyList(), Money(0), Money(0)),

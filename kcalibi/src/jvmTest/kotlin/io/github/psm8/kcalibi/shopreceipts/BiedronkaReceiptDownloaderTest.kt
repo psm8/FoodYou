@@ -1,5 +1,6 @@
 package io.github.psm8.kcalibi.shopreceipts
 
+import com.maksimowiczm.foodyou.common.Result
 import io.github.psm8.kcalibi.fakes.InMemoryPreferences
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -137,29 +138,19 @@ class BiedronkaReceiptDownloaderTest {
     }
 
     @Test
-    fun downloadNew_blockedAtAReceipt_stops() = runTest {
-        answers["/v8/transactions/?page=1"] = page(pageCount = 1, 3, 2, 1)
-        receipts(3)
-        failures["/v8/transactions/2/"] = 403
-
-        assertEquals(BiedronkaError.BlockedByBotProtection, downloadNew("1"))
-
-        assertEquals(emptyMap(), downloaded)
-    }
-
-    @Test
     fun downloadNew_olderReceiptsNotSent_areSkippedAndTriedAgainNextTime() = runTest {
-        answers["/v8/transactions/?page=1"] = page(pageCount = 1, 4, 3, 2, 1)
-        receipts(4)
-        failures["/v8/transactions/2/"] = 404
-        failures["/v8/transactions/3/"] = 500
+        answers["/v8/transactions/?page=1"] = page(pageCount = 1, 6, 5, 4, 3, 2, 1)
+        receipts(6)
+        listOf(400, 404, 410, 500).forEachIndexed { i, status ->
+            failures["/v8/transactions/${i + 2}/"] = status
+        }
 
         assertEquals(null, downloadNew("1"))
-        assertEquals(listOf("4"), downloaded.keys.toList())
+        assertEquals(listOf("6"), downloaded.keys.toList())
 
         receipts(3)
-        assertEquals(null, downloadNew("1", "4"))
-        assertEquals(listOf("4", "3"), downloaded.keys.toList())
+        assertEquals(null, downloadNew("1", "6"))
+        assertEquals(listOf("6", "3"), downloaded.keys.toList())
     }
 
     @Test
@@ -187,11 +178,11 @@ class BiedronkaReceiptDownloaderTest {
 
         assertEquals(null, downloadNew())
 
-        assertEquals((1..12).map(Int::toString), downloaded.keys.toList())
+        assertEquals(((2..12) + 1).map(Int::toString), downloaded.keys.toList())
     }
 
     @Test
-    fun downloadNew_tooManyRequestsForAMissingOne_stopsAtOnce() = runTest {
+    fun downloadNew_tooManyRequestsForAMissingOne_stopsAfterTheNewOnes() = runTest {
         missing += "1"
         answers["/v8/transactions/?page=1"] = page(pageCount = 1, 3, 2)
         receipts(3)
@@ -199,6 +190,7 @@ class BiedronkaReceiptDownloaderTest {
 
         assertEquals(BiedronkaError.HttpStatus(429), downloadNew("2"))
 
+        assertEquals(listOf("3"), downloaded.keys.toList())
         assertEquals("/v8/transactions/1/", shop.requests.last().path)
     }
 
@@ -251,6 +243,7 @@ class BiedronkaReceiptDownloaderTest {
     private val downloaded = linkedMapOf<String, String>()
     private val missing = linkedSetOf<String>()
 
+    /** Why the newest receipts did not arrive. */
     private suspend fun downloadNew(vararg stored: String) =
         downloader()
             .downloadNew(
@@ -262,6 +255,7 @@ class BiedronkaReceiptDownloaderTest {
                 },
                 onMissing = { id, _ -> missing += id },
             )
+            .let { (it as? Result.Error)?.error }
 
     private fun page(pageCount: Int, vararg ids: Int) =
         """{"transactions": [${ids.joinToString { """{"id": "$it", "total_price": 1.0}""" }}],

@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/** The receipts of all shops, because commands for one stream are stored in one write. */
+/** One for all shops, because their receipts are shown together. */
 private const val STREAM = "ShopReceipts"
 
 private val CHECK_INTERVAL = 5.minutes
@@ -124,22 +124,32 @@ internal constructor(
 
     private suspend fun downloadAndStore(missing: Set<String>): BiedronkaError? =
         try {
-            downloader.downloadNew(
-                stored = loadReceipts().map { it.receiptId.number }.toSet(),
-                missing = missing,
-                onReceipt = { number, content ->
-                    val _ =
-                        commandHandler(
-                            STREAM,
-                            StoreReceipt(ReceiptId(Shop.Biedronka, number), content),
-                        )
-                    if (number in missing) updateMissing { it - number }
-                },
-                onMissing = { number, error ->
-                    logger.w { "Biedronka did not send a receipt: $error" }
-                    updateMissing { it + number }
-                },
-            ) ?: BiedronkaError.UnknownAnswer.takeIf { isNewestUnreadable() }
+            val newest =
+                downloader.downloadNew(
+                    stored = loadReceipts().keys,
+                    missing = missing,
+                    onReceipt = { id, content ->
+                        val _ =
+                            commandHandler(
+                                STREAM,
+                                StoreReceipt(ReceiptId(Shop.Biedronka, id), content),
+                            )
+                    },
+                    onMissing = { id, error ->
+                        logger.w { "Biedronka did not send a receipt: $error" }
+                        updateMissing { it + id }
+                    },
+                )
+            val stored = loadReceipts()
+            updateMissing { it - stored.keys }
+            when (newest) {
+                is Result.Error -> newest.error
+                // At each check, so that it is said until an update of the app can read it.
+                is Result.Success ->
+                    BiedronkaError.UnknownAnswer.takeIf {
+                        stored[newest.data]?.let { it.read().receipt == null } ?: false
+                    }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -148,15 +158,12 @@ internal constructor(
             BiedronkaError.UnknownAnswer
         }
 
-    /** Asked at each check, so that it stays true until an update of the app can read it. */
-    private suspend fun isNewestUnreadable(): Boolean =
-        loadReceipts().lastOrNull()?.let { it.read().receipt == null } ?: false
-
-    /** In the order in which they were downloaded. */
-    private suspend fun loadReceipts(): List<ReceiptDownloadedEvent> =
-        eventStore.load<ReceiptDownloadedEvent>(STREAM).filter {
-            it.receiptId.shop == Shop.Biedronka
-        }
+    /** By their ids. */
+    private suspend fun loadReceipts(): Map<String, ReceiptDownloadedEvent> =
+        eventStore
+            .load<ReceiptDownloadedEvent>(STREAM)
+            .filter { it.receiptId.shop == Shop.Biedronka }
+            .associateBy { it.receiptId.number }
 
     private suspend fun updateMissing(change: (Set<String>) -> Set<String>) =
         connectionRepository.update {

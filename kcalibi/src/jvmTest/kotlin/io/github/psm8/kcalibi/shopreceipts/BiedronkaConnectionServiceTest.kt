@@ -70,7 +70,7 @@ class BiedronkaConnectionServiceTest {
         assertEquals("app://cma20.biedronka.pl", fields["redirect_uri"])
 
         val saved = repository.observe().first()!!
-        assertEquals("access".reversed(), saved.accessToken.data.decodeToString())
+        assertEquals("access".reversed(), saved.tokens.access.data.decodeToString())
         assertEquals("refresh", savedRefreshToken())
     }
 
@@ -90,8 +90,7 @@ class BiedronkaConnectionServiceTest {
     fun connect_overAnExpiredLogin_replacesTokensAndForgetsTheProblemButNotMissingReceipts() =
         runTest {
             repository.update {
-                BiedronkaTokens("old", "old-refresh")
-                    .encrypt(ReversingCrypto)
+                connection("old", "old-refresh")
                     .copy(
                         checkedAt = Clock.System.now(),
                         problem = ShopProblem.LoginExpired,
@@ -103,9 +102,7 @@ class BiedronkaConnectionServiceTest {
             assertEquals(Ok(Unit), service().connect(BiedronkaLogin(), REDIRECT))
 
             assertEquals(
-                BiedronkaTokens("new", "new-refresh")
-                    .encrypt(ReversingCrypto)
-                    .copy(missing = setOf("1")),
+                connection("new", "new-refresh").copy(missing = setOf("1")),
                 repository.observe().first(),
             )
         }
@@ -175,8 +172,7 @@ class BiedronkaConnectionServiceTest {
     fun refresh_replacesBothTokensAndKeepsWhatIsKnownAboutTheShop() = runTest {
         val checkedAt = Instant.parse("2026-01-01T10:00:00Z")
         val old =
-            BiedronkaTokens("old", "old-refresh")
-                .encrypt(ReversingCrypto)
+            connection("old", "old-refresh")
                 .copy(checkedAt = checkedAt, problem = ShopProblem.ShopNotWorking)
         repository.update { old }
         answer = refreshing { tokens("new", "new-refresh") }
@@ -184,9 +180,9 @@ class BiedronkaConnectionServiceTest {
         assertEquals(Ok(Unit), service().refresh())
 
         assertEquals("old-refresh", sentRefreshToken())
-        val new = BiedronkaTokens("new", "new-refresh").encrypt(ReversingCrypto)
+        val new = connection("new", "new-refresh")
         assertEquals(
-            old.copy(accessToken = new.accessToken, refreshToken = new.refreshToken),
+            old.copy(tokens = new.tokens),
             repository.observe().first(),
         )
     }
@@ -228,7 +224,7 @@ class BiedronkaConnectionServiceTest {
 
         assertEquals(Ok(Unit), service().refresh())
 
-        val saved = repository.observe().first()!!.decrypt(ReversingCrypto)
+        val saved = repository.observe().first()!!.tokens.decrypt(ReversingCrypto)
         assertEquals("new" to "old-refresh", saved.access to saved.refresh)
 
         connected()
@@ -264,8 +260,10 @@ class BiedronkaConnectionServiceTest {
     fun get_loginEncryptedWithAnotherKey_isNotConnected() = runTest {
         repository.update {
             BiedronkaConnection(
-                SoftwareEncrypted(byteArrayOf()),
-                SoftwareEncrypted(byteArrayOf()),
+                BiedronkaConnection.EncryptedTokens(
+                    SoftwareEncrypted(byteArrayOf()),
+                    SoftwareEncrypted(byteArrayOf()),
+                )
             )
         }
 
@@ -467,7 +465,7 @@ class BiedronkaConnectionServiceTest {
         parseQueryString(shop.tokenRequests.single().body)["refresh_token"]
 
     private suspend fun savedRefreshToken() =
-        repository.observe().first()?.decrypt(ReversingCrypto)?.refresh
+        repository.observe().first()?.tokens?.decrypt(ReversingCrypto)?.refresh
 
     private fun tokens(access: String, refresh: String) =
         Answer(200, """{"access_token": "$access", "refresh_token": "$refresh", "scope": "x"}""")
