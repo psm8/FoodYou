@@ -91,10 +91,15 @@ internal class FakeFoodDatabases(
         ownIds[barcode] = id
     }
 
-    suspend fun correctOwn(barcode: String, kcal: Double) =
+    suspend fun correctOwn(barcode: String, pack: String?, kcal: Double = 50.0) =
         userProductService.handle(
             ownIds.getValue(barcode),
-            UserProductCommand.Update { it.copy(nutritionFacts = energy(kcal)) },
+            UserProductCommand.Update {
+                it.copy(
+                    nutritionFacts = energy(kcal),
+                    packageQuantity = pack?.let(AbsoluteQuantity::parseOrNull),
+                )
+            },
         )
 
     suspend fun deleteOwn(barcode: String) =

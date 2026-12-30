@@ -2,7 +2,6 @@ package io.github.psm8.kcalibi.shopreceipts
 
 import co.touchlab.kermit.Logger
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
-import com.maksimowiczm.foodyou.common.domain.food.forceWeight
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.event.EventNotifier
 import com.maksimowiczm.foodyou.common.event.EventStore
@@ -17,9 +16,11 @@ import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import io.github.psm8.kcalibi.assumedeating.NewFood
 import io.github.psm8.kcalibi.assumedeating.Purchase
 import io.github.psm8.kcalibi.stash.application.StashService
+import io.github.psm8.kcalibi.stash.domain.Batch
 import io.github.psm8.kcalibi.stash.domain.BatchId
 import io.github.psm8.kcalibi.stash.domain.StashCorrectionReason
-import io.github.psm8.kcalibi.stash.domain.isShortage
+import io.github.psm8.kcalibi.stash.domain.changedTo
+import io.github.psm8.kcalibi.stash.domain.hasLessThan
 import io.github.psm8.kcalibi.stash.domain.withWeight
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -98,38 +99,44 @@ internal constructor(
     /** Takes what is left of an added line out of the stash without logging it. */
     fun markNotMine(line: ReceiptLineId) = change { food ->
         val added = food.lines[line]?.outcome as? LineOutcome.Added ?: return@change
-        val batch = stashService.observeBatches().first().find { it.id == added.batchId }
-        val left = batch?.let { MeasuredFoodSnapshot(it.snapshot.snapshot, it.amountLeft) }
         stashService.correctAmount(
             added.batchId,
             amountLeft = added.food.quantity.withWeight(0.grams),
             reason = StashCorrectionReason.WrongCount,
-            alongside = listOf(ReceiptFoodCommand.MarkNotMine(line, left).forStream()),
+            alongside = { batch -> listOf(markNotMine(line, batch).forStream()) },
         )
     }
+
+    private fun markNotMine(line: ReceiptLineId, batch: Batch?) =
+        ReceiptFoodCommand.MarkNotMine(
+            line,
+            left =
+                batch
+                    ?.takeUnless { it.hasNothingLeft }
+                    ?.let { it.snapshot.copy(quantity = it.amountLeft) },
+            isPartGone = batch == null || batch.hasLessThan(batch.snapshot.quantity),
+        )
 
     /** Takes back [markNotMine], also when the line only started that way. */
     fun takeBack(line: ReceiptLineId) = change { food ->
         val known = food.lines[line] ?: return@change
-        val notMine = known.outcome as? LineOutcome.NotMine ?: return@change
+        if (known.outcome !is LineOutcome.NotMine) return@change
         val receipt = loadReceipts().find { it.id == line.receiptId }?.receipt ?: return@change
 
-        // The days since the receipt can be logged already with what is gone.
-        val isPartGone = known.left?.let { isShortage(notMine.food.grams - it.grams) } == true
         val batchId = BatchId()
         store(
             foods = listOfNotNull(known.left?.let { LineOutcome.Added(batchId, it.asItIsNow()) }),
-            addedAt = if (isPartGone) clock.now() else receipt.boughtAt(),
+            // The days since the receipt can be logged already with what is gone.
+            addedAt = if (known.isPartGone) clock.now() else receipt.boughtAt(),
             command = ReceiptFoodCommand.TakeBack(line, batchId),
         )
     }
 
-    private val MeasuredFoodSnapshot.grams: Double
-        get() = quantity.absoluteQuantity.forceWeight().grams
-
     /** With the corrections that the user made to an own product. */
     private suspend fun MeasuredFoodSnapshot.asItIsNow() =
-        copy(snapshot = finder.reloadOwn(snapshot.id) ?: snapshot)
+        finder.reloadOwn(id)?.let {
+            changedTo(it.food, it.servingQuantity, it.packageQuantity)
+        } ?: this
 
     /** In the scope of the app, because it must not end when the user leaves the screen. */
     private fun change(block: suspend (ReceiptFood) -> Unit) {
@@ -156,19 +163,17 @@ internal constructor(
         lookups: MutableMap<Barcode, BarcodeLookup>,
     ) {
         val receipt = stored.receipt ?: return
-        val notLookedUp =
-            receipt.lines.filter {
-                val outcome = food.outcomeOf(stored, it, LineOutcome.NotLookedUp.BeingLookedUp)
-                outcome is LineOutcome.NotLookedUp
-            }
-        val found = notLookedUp.mapNotNull { line ->
-            val barcode = line.barcode ?: return@mapNotNull null
-            val lookup =
-                lookups.getOrPut(barcode) {
-                    find(barcode, isOnline = BarcodeLookup.NoConnection !in lookups.values)
+        val found =
+            receipt.lines
+                .filter { food.needsLookup(stored, it) }
+                .mapNotNull { line ->
+                    val barcode = line.barcode ?: return@mapNotNull null
+                    val lookup =
+                        lookups.getOrPut(barcode) {
+                            find(barcode, isOnline = BarcodeLookup.NoConnection !in lookups.values)
+                        }
+                    (lookup as? BarcodeLookup.Answered)?.let { FoundLine(line, barcode, it.food) }
                 }
-            (lookup as? BarcodeLookup.Answered)?.let { FoundLine(line, barcode, it.food) }
-        }
         if (found.isEmpty()) return
 
         withFood { current ->

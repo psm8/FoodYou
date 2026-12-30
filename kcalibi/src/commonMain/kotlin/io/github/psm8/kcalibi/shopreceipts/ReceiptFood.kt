@@ -15,12 +15,15 @@ import okio.ByteString.Companion.encodeUtf8
 /**
  * @property left what taking back that it is not mine adds. Not all of the food when some was eaten
  *   and logged before, and null when all was. Also null for other outcomes.
+ * @property isPartGone whether some of what was bought was gone when it was marked as not mine. It
+ *   stays so for the rest, which can be marked again.
  */
 data class KnownLine(
     val barcode: Barcode,
     val outcome: LineOutcome.Decided,
     val decidedAt: Instant,
     val left: MeasuredFoodSnapshot? = null,
+    val isPartGone: Boolean = false,
 )
 
 /**
@@ -37,14 +40,20 @@ data class ReceiptFood(
         receipt: StoredReceipt,
         line: ReceiptLine,
         notLookedUp: LineOutcome.NotLookedUp,
-    ): LineOutcome =
+    ): LineOutcome = outcomeOrNull(receipt, line) ?: notLookedUp
+
+    /** Whether the barcode still has to be looked up. */
+    internal fun needsLookup(receipt: StoredReceipt, line: ReceiptLine): Boolean =
+        outcomeOrNull(receipt, line) == null
+
+    private fun outcomeOrNull(receipt: StoredReceipt, line: ReceiptLine): LineOutcome? =
         lines[ReceiptLineId(receipt.id, line.number)]?.outcome
             ?: when {
                 !receipt.isNew -> LineOutcome.BoughtBeforeConnecting
                 line.amount <= 0 -> LineOutcome.Returned
                 line.isBag -> LineOutcome.NotFood
                 line.barcode == null || line.barcode.isOfShop -> LineOutcome.NoPublicBarcode
-                else -> notLookedUp
+                else -> null
             }
 
     /** The food of receipts that was added on this [date] and is not said to be someone else's. */
@@ -62,8 +71,11 @@ internal sealed interface ReceiptFoodCommand {
         val at: Instant,
     ) : ReceiptFoodCommand
 
-    data class MarkNotMine(val line: ReceiptLineId, val left: MeasuredFoodSnapshot?) :
-        ReceiptFoodCommand
+    data class MarkNotMine(
+        val line: ReceiptLineId,
+        val left: MeasuredFoodSnapshot?,
+        val isPartGone: Boolean,
+    ) : ReceiptFoodCommand
 
     data class TakeBack(val line: ReceiptLineId, val batchId: BatchId) : ReceiptFoodCommand
 }
@@ -78,7 +90,7 @@ private fun ReceiptFood.decide(command: ReceiptFoodCommand): List<ReceiptFoodEve
 
         is ReceiptFoodCommand.MarkNotMine ->
             if (lines[command.line]?.outcome !is LineOutcome.Added) emptyList()
-            else listOf(ReceiptLineNotMineEvent(command.line, command.left))
+            else listOf(ReceiptLineNotMineEvent(command.line, command.left, command.isPartGone))
 
         is ReceiptFoodCommand.TakeBack ->
             if (lines[command.line]?.outcome !is LineOutcome.NotMine) emptyList()
@@ -105,7 +117,12 @@ private fun ReceiptFood.apply(event: ReceiptFoodEvent): ReceiptFood =
         is ReceiptLineNotMineEvent -> {
             val line = lines.getValue(event.line)
             val food = (line.outcome as LineOutcome.Added).food
-            val notMineLine = line.copy(outcome = LineOutcome.NotMine(food), left = event.left)
+            val notMineLine =
+                line.copy(
+                    outcome = LineOutcome.NotMine(food),
+                    left = event.left,
+                    isPartGone = line.isPartGone || event.isPartGone,
+                )
             ReceiptFood(lines + (event.line to notMineLine), notMine + line.barcode)
         }
 

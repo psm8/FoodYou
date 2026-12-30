@@ -90,12 +90,13 @@ class ReceiptFoodEventMappingTest {
         val lineJson = """{"receiptId": {"shop": "biedronka", "number": "7"}, "number": 3}"""
 
         assertStored(
-            """{"type": "kcalibi.receipt-line-not-mine", "line": $lineJson, "left": $foodJson}""",
-            ReceiptLineNotMineEvent(line, food),
+            """{"type": "kcalibi.receipt-line-not-mine", "line": $lineJson, "left": $foodJson,
+                "isPartGone": false}""",
+            ReceiptLineNotMineEvent(line, food, isPartGone = false),
         )
         assertStored(
-            """{"type": "kcalibi.receipt-line-not-mine", "line": $lineJson}""",
-            ReceiptLineNotMineEvent(line, null),
+            """{"type": "kcalibi.receipt-line-not-mine", "line": $lineJson, "isPartGone": true}""",
+            ReceiptLineNotMineEvent(line, null, isPartGone = true),
         )
         assertStored(
             """{"type": "kcalibi.receipt-line-mine", "line": $lineJson,

@@ -5,11 +5,17 @@ import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
 import co.touchlab.kermit.StaticConfig
 import com.maksimowiczm.foodyou.common.RemoteData
+import com.maksimowiczm.foodyou.common.domain.food.forceWeight
 import com.maksimowiczm.foodyou.common.event.InMemoryEventNotifier
+import com.maksimowiczm.foodyou.common.event.StreamCommand
 import com.maksimowiczm.foodyou.common.infrastructure.network.SuspendingRateLimiter
 import com.maksimowiczm.foodyou.common.infrastructure.network.WindowedRequestLog
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntry
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsApiError
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsProduct
+import com.maksimowiczm.foodyou.userproduct.domain.UserProductEvent
 import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.EatingFixture
 import io.github.psm8.kcalibi.assumedeating.UsePeriod
@@ -20,8 +26,11 @@ import io.github.psm8.kcalibi.assumedeating.instant
 import io.github.psm8.kcalibi.assumedeating.kilocalories
 import io.github.psm8.kcalibi.assumedeating.meal
 import io.github.psm8.kcalibi.assumedeating.testClock
+import io.github.psm8.kcalibi.stash.application.BatchChecksToStore
+import io.github.psm8.kcalibi.stash.application.StashProductSynchronizer
 import io.github.psm8.kcalibi.stash.domain.Batch
 import io.github.psm8.kcalibi.stash.domain.BatchAddedEvent
+import io.github.psm8.kcalibi.stash.domain.BatchCheck
 import io.github.psm8.kcalibi.stash.domain.StashCorrectionReason
 import kotlin.math.roundToInt
 import kotlin.test.Test
@@ -38,6 +47,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -381,7 +391,7 @@ class ReceiptFoodServiceTest {
         service.markNotMine(lineId("1", 1))
         advanceUntilIdle()
 
-        databases.correctOwn(MILK, kcal = 64.0)
+        databases.correctOwn(MILK, pack = "900 g", kcal = 64.0)
         databases.deleteOwn(YOGHURT)
         service.takeBack(lineId("1", 0))
         service.takeBack(lineId("1", 1))
@@ -410,13 +420,7 @@ class ReceiptFoodServiceTest {
     fun takingBackFoodThatWasPartlyLogged_countsFromThenOnAndLeavesTheLoggedDaysAlone() =
         runFoodTest {
             publicProduct(YOGHURT, "Yoghurt", pack = "1000 g")
-            now = instant("2026-01-01T13:00")
-            download("1", line(YOGHURT), date = "2026-01-01T12:00:00")
-            val tenDays = ChosenPlan(UsePeriod.Days(10))
-            eating.service.changeUsePlan(batches().single().id, tenDays, at = now)
-            now = instant("2026-01-10T12:00")
-            eating.service.logSettledDays(now)
-            fun logged() = eating.logged().map { it.day to it.snapshot.grams.roundToInt() }
+            logTwoOfTenDays()
             assertEquals(listOf(1 to 100, 2 to 100), logged())
 
             service.markNotMine(lineId("1", 0))
@@ -428,7 +432,131 @@ class ReceiptFoodServiceTest {
                 (10..19).map { it to 80 },
                 eating.portions().map { it.date.day to it.food.grams.roundToInt() },
             )
+
+            // The new batch is untouched, but the days before it are still logged.
+            now = instant("2026-01-20T12:00")
+            service.markNotMine(lineId("1", 0))
+            service.takeBack(lineId("1", 0))
+            advanceUntilIdle()
+            assertEquals(now, batches().single().addedAt)
         }
+
+    @Test
+    fun takingBackFoodThatWasPartlyLogged_countsFromThenOnAlsoAfterThePackGotLarger() =
+        runFoodTest {
+            databases.addOwn(MILK, "Own milk", pack = "400 g")
+            logTwoOfTenDays(MILK)
+            assertEquals(listOf(1 to 40, 2 to 40), logged())
+            correctPackInStash("1000 g")
+
+            service.markNotMine(lineId("1", 0))
+            service.takeBack(lineId("1", 0))
+            advanceUntilIdle()
+
+            assertEquals(listOf(1 to 40, 2 to 40), logged())
+            assertEquals(now, batches().single().addedAt)
+        }
+
+    @Test
+    fun takingBackUntouchedFoodWhosePackGotSmaller_countsFromTheReceipt() = runFoodTest {
+        databases.addOwn(MILK, "Own milk", pack = "400 g")
+        download("1", line(MILK))
+        correctPackInStash("350 g")
+
+        service.markNotMine(lineId("1", 0))
+        service.takeBack(lineId("1", 0))
+        advanceUntilIdle()
+
+        assertEquals(mapOf("Own milk" to 350.0), stash())
+        assertEquals(instant("2026-01-10T17:00"), batches().single().addedAt)
+    }
+
+    @Test
+    fun takingBackFoodWhosePackGotSmallerThanWhatIsGone_addsNothing() = runFoodTest {
+        databases.addOwn(MILK, "Own milk", pack = "400 g")
+        download("1", line(MILK))
+        logInGrams(100.0)
+        correctPackInStash("50 g")
+
+        service.markNotMine(lineId("1", 0))
+        service.takeBack(lineId("1", 0))
+        advanceUntilIdle()
+
+        assertEquals(emptyMap(), stash())
+        assertIs<LineOutcome.Added>(outcomes("1").single())
+    }
+
+    @Test
+    fun takingBackFoodThatLeftTheStashWithItsDeletedProduct_addsNothing() = runFoodTest {
+        databases.addOwn(MILK, "Own milk", pack = "400 g")
+        download("1", line(MILK))
+        databases.deleteOwn(MILK)
+        followOwnProduct()
+
+        service.markNotMine(lineId("1", 0))
+        service.takeBack(lineId("1", 0))
+        advanceUntilIdle()
+
+        assertEquals(emptyMap(), stash())
+        assertIs<LineOutcome.Added>(outcomes("1").single())
+    }
+
+    @Test
+    fun notMine_whileTheStashIsChanging_takesBackOnlyWhatThatLeft() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        download("1", line(YOGHURT))
+        val check = launch {
+            val noEntries: (FoodDiaryEntryCommand.Create) -> StreamCommand = { error("Not used") }
+            eating.stashService.checkBatches(noEntries, addedAt = now) { batches, _ ->
+                delay(1.seconds)
+                val left = grams(150.0).absoluteQuantity.forceWeight()
+                BatchChecksToStore(
+                    listOf(BatchCheck(batches.single(), emptyList(), left)),
+                    emptyList(),
+                )
+            }
+        }
+        runCurrent()
+
+        service.markNotMine(lineId("1", 0))
+        advanceUntilIdle()
+        check.join()
+        service.takeBack(lineId("1", 0))
+        advanceUntilIdle()
+
+        assertEquals(mapOf("Yoghurt" to 150.0), stash())
+    }
+
+    @Test
+    fun takingBackAnOwnProduct_usesItsCorrectedPackSizeButTheWeightOnTheReceipt() = runFoodTest {
+        databases.addOwn(MILK, "Own milk", pack = "40 g")
+        databases.addOwn(YOGHURT, "Own yoghurt", pack = "400 g")
+        databases.addOwn(BREAD, "Own cheese", pack = "40 g")
+        download("1", line(MILK), line(YOGHURT), line(BREAD, amount = 0.62, unit = "KG"))
+        (0..2).forEach { service.markNotMine(lineId("1", it)) }
+        advanceUntilIdle()
+        // Starts as not mine.
+        download("2", line(MILK, amount = 2.0))
+
+        databases.correctOwn(MILK, pack = "400 g")
+        databases.correctOwn(YOGHURT, pack = null)
+        databases.correctOwn(BREAD, pack = "300 g")
+        (0..2).forEach { service.takeBack(lineId("1", it)) }
+        service.takeBack(lineId("2", 0))
+        advanceUntilIdle()
+
+        val grams =
+            batches().map { it.name to it.weightLeft.grams.roundToInt() }.sortedBy { it.second }
+        assertEquals(
+            listOf(
+                "Own milk" to 400,
+                "Own yoghurt" to 400,
+                "Own cheese" to 620,
+                "Own milk" to 800,
+            ),
+            grams,
+        )
+    }
 
     @Test
     fun takingBackFoodThatWasUsedUp_addsNothing() = runFoodTest {
@@ -510,6 +638,36 @@ class ReceiptFoodServiceTest {
             }
         assertEquals(listOf("Yoghurt"), addedOn(12))
         assertEquals(emptyList(), addedOn(10))
+    }
+
+    /** From 1 January on, until 10 January. */
+    private suspend fun TestScope.logTwoOfTenDays(barcode: String = YOGHURT) {
+        now = instant("2026-01-01T13:00")
+        download("1", line(barcode), date = "2026-01-01T12:00:00")
+        val tenDays = ChosenPlan(UsePeriod.Days(10))
+        eating.service.changeUsePlan(batches().single().id, tenDays, at = now)
+        now = instant("2026-01-10T12:00")
+        eating.service.logSettledDays(now)
+    }
+
+    private suspend fun logInGrams(amount: Double) {
+        val food = batches().single().snapshot.copy(quantity = grams(amount))
+        eating.stashService.takeFood(
+            FoodDiaryEntry(FoodDiaryEntryId(), setOf(eating.first.id), food, now, mealId = null)
+        )
+    }
+
+    private fun logged() = eating.logged().map { it.day to it.snapshot.grams.roundToInt() }
+
+    private suspend fun correctPackInStash(pack: String) {
+        databases.correctOwn(MILK, pack)
+        followOwnProduct()
+    }
+
+    /** The stash follows the last change of an own product, as in the app. */
+    private suspend fun followOwnProduct() {
+        val event = eventStore.writes.last().single() as UserProductEvent
+        StashProductSynchronizer(eating.stashService).handle(event)
     }
 
     private lateinit var service: ReceiptFoodService

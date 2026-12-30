@@ -53,16 +53,17 @@ internal class BarcodeFoodFinder(
         val id =
             barcodeForms(barcode.code).firstNotNullOfOrNull { ownProductBarcodes.find(it) }
                 ?: return null
-        return userProductService.observe(id).first()?.let {
-            FoundFood(it.toSnapshot(), it.servingQuantity, it.packageQuantity)
-        }
+        return loadOwn(id)
     }
 
-    /** Null when it is not an own product, or deleted. */
-    suspend fun reloadOwn(id: FoodSnapshotId): FoodSnapshot? =
-        (id as? FoodSnapshotId.UserProduct)?.let {
-            userProductService.observe(it.toUserProductId()).first()?.toSnapshot()
+    private suspend fun loadOwn(id: UserProductId): FoundFood? =
+        userProductService.observe(id).first()?.let {
+            FoundFood(it.toSnapshot(), it.servingQuantity, it.packageQuantity)
         }
+
+    /** Null when it is not an own product, or deleted. */
+    suspend fun reloadOwn(id: FoodSnapshotId): FoundFood? =
+        (id as? FoodSnapshotId.UserProduct)?.let { loadOwn(it.toUserProductId()) }
 
     suspend fun findPublic(barcode: Barcode): BarcodeLookup {
         val id = OpenFoodFactsProductId(barcode.code)

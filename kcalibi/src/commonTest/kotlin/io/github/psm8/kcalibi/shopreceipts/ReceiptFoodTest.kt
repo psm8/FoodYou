@@ -29,9 +29,13 @@ class ReceiptFoodTest {
     fun markNotMine_worksOnlyOnAnAddedLine() {
         val outcomes = arrayOf(0 to added, 1 to LineOutcome.NoFood, 2 to LineOutcome.NotMine(pack))
         val before = listOf(decided("1", *outcomes))
-        fun mark(number: Int) = before.handle(ReceiptFoodCommand.MarkNotMine(line(number), rest))
+        fun mark(number: Int) =
+            before.handle(ReceiptFoodCommand.MarkNotMine(line(number), rest, isPartGone = true))
 
-        assertEquals(listOf<ReceiptFoodEvent>(ReceiptLineNotMineEvent(line(0), rest)), mark(0))
+        assertEquals(
+            listOf<ReceiptFoodEvent>(ReceiptLineNotMineEvent(line(0), rest, isPartGone = true)),
+            mark(0),
+        )
         assertEquals(emptyList(), mark(1) + mark(2) + mark(3))
     }
 
@@ -51,10 +55,13 @@ class ReceiptFoodTest {
     fun notMineAndMine_changeTheLineAndWhatLaterLinesOfTheProductStartAs() {
         val events = mutableListOf<ReceiptFoodEvent>(decided("1", 0 to added))
 
-        events += ReceiptLineNotMineEvent(line(0), rest)
+        events += ReceiptLineNotMineEvent(line(0), rest, isPartGone = true)
         assertEquals(
             ReceiptFood(
-                mapOf(line(0) to KnownLine(yoghurt, LineOutcome.NotMine(pack), at, left = rest)),
+                mapOf(
+                    line(0) to
+                        KnownLine(yoghurt, LineOutcome.NotMine(pack), at, rest, isPartGone = true)
+                ),
                 notMine = setOf(yoghurt),
             ),
             events.toReceiptFood(),
@@ -64,7 +71,10 @@ class ReceiptFoodTest {
         events += ReceiptLineMineEvent(line(0), batchId)
         assertEquals(
             ReceiptFood(
-                mapOf(line(0) to KnownLine(yoghurt, LineOutcome.Added(batchId, pack), at)),
+                mapOf(
+                    line(0) to
+                        KnownLine(yoghurt, LineOutcome.Added(batchId, pack), at, isPartGone = true)
+                ),
                 notMine = emptySet(),
             ),
             events.toReceiptFood(),
