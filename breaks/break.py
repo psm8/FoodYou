@@ -50,6 +50,20 @@ G = {
   ('thrownAway', L, 'left = (expected[index] - gone[index] + added)', 'left = (expected[index] - (if (isThrownAway) 0.0 else gone[index]) + added)'),
   ('dishFromTheStash', A + 'assumedeating/DishIngredients.kt', 'offer.ingredients.forEach {', 'offer.ingredients.drop(1).forEach {'),
  ],
+ '5': [
+  ('correctOnePack', E, 'checkLeftovers(batch, FoodLeft.Amount(left), isThrownAway, meals, now)', 'checkLeftovers(batch, FoodLeft.Amount(left), isThrownAway || batch.isNotEmpty(), meals, now)'),
+  ('about', F + 'app/infrastructure/FoodYouConfig.kt', 'originalAppUri = "https://github.com/maksimowiczm/FoodYou"', 'originalAppUri = "https://github.com/psm8/FoodYou"'),
+  ('crashReport', F + 'app/infrastructure/FoodYouConfig.kt', 'bugReportUri = "https://github.com/psm8/FoodYou/issues"', 'bugReportUri = "https://github.com/maksimowiczm/FoodYou/issues"'),
+  ('donations', F + 'features/settings/SettingsScreen.kt', 'openUri("https://ko-fi.com/maksimowiczm/5")', 'openUri("https://ko-fi.com/")'),
+  ('privacyOnFirstStart', F + 'features/onboarding/BeforeYouStartScreen.kt', 'uriHandler.openUri(appConfig.privacyPolicyUri)', 'uriHandler.openUri(appConfig.sourceCodeUri)'),
+  ('privacyInSettings', F + 'features/privacy/PrivacyScreen.kt', 'Text(stringResource(Res.string.onboarding_privacy_tip))', 'Text(stringResource(Res.string.app_name))'),
+ ],
+ '6': [
+  ('planChanges', E, 'store(setPlan(id, batch.addedAt, at, planned), remember(listOf(food to choice)))', 'if (planned.period == null) store(setPlan(id, batch.addedAt, at, planned), remember(listOf(food to choice)))'),
+  ('privacyInSettings', F + 'features/privacy/PrivacyScreen.kt', 'privacyPolicyUri: String = LocalAppConfig.current.privacyPolicyUri', 'privacyPolicyUri: String = LocalAppConfig.current.sourceCodeUri'),
+  ('privacyOnFirstStart', S + 'values/strings.xml', ' go to that server and to an AI provider.', ' go to that server.'),
+  ('thrownAway', L, 'val isEaten = !isThrownAway && gone', 'val isEaten = (!isThrownAway || batches.isNotEmpty()) && gone'),
+ ],
 }
 scenes = []
 for names, path, old, new in G[sys.argv[1]]:
