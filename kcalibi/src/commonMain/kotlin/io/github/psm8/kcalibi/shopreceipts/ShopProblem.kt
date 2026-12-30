@@ -13,7 +13,8 @@ fun BiedronkaError.toShopProblem(): ShopProblem =
         BiedronkaError.NotConnected,
         BiedronkaError.LoginRejected,
         BiedronkaError.LoginNotSaved -> ShopProblem.LoginExpired
-        BiedronkaError.NoConnection -> ShopProblem.NoConnection
+        BiedronkaError.NoConnection,
+        BiedronkaError.ConnectionLost -> ShopProblem.NoConnection
         BiedronkaError.BlockedByBotProtection,
         BiedronkaError.UnknownAnswer,
         is BiedronkaError.HttpStatus -> ShopProblem.ShopNotWorking

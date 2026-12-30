@@ -51,9 +51,6 @@ internal constructor(
 
     val isDownloading: Flow<Boolean> = running.map { it != null }
 
-    /** Null when the user has not logged in. */
-    fun observeConnection(): Flow<BiedronkaConnection?> = connectionRepository.observe()
-
     /** Read again each time, so an update of the app can read more of them. */
     fun observeReceipts(): Flow<List<StoredReceipt>> =
         eventStore.observe<ReceiptDownloadedEvent>(STREAM).map { events ->
@@ -71,7 +68,8 @@ internal constructor(
     /** Keeps the receipts. */
     suspend fun disconnect() {
         stopDownload()
-        connectionService.disconnect()
+        // When it fails, the user still sees the shop connected.
+        val _ = connectionService.disconnect()
     }
 
     /** For a user who asks for new receipts. */
@@ -87,8 +85,15 @@ internal constructor(
     private fun start(isDue: (BiedronkaConnection) -> Boolean) {
         val job =
             scope.launch(start = CoroutineStart.LAZY) {
-                val connection = connectionRepository.observe().first() ?: return@launch
-                if (isDue(connection)) downloadNew()
+                try {
+                    val connection = connectionRepository.observe().first() ?: return@launch
+                    if (isDue(connection)) downloadNew(connection.missing)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // The settings cannot be read or saved, so neither can a problem.
+                    logFailure(e)
+                }
             }
         if (!running.compareAndSet(null, job)) {
             job.cancel()
@@ -104,37 +109,62 @@ internal constructor(
         running.getAndUpdate { null }?.cancel()
     }
 
-    private suspend fun downloadNew() {
+    private suspend fun downloadNew(missing: Set<String>) {
         // Before the first request, so that it counts even if the app is killed on the way.
         connectionRepository.update { it?.copy(checkedAt = clock.now()) }
-        val problem = downloadAndStore()?.toShopProblem()
+        val error = downloadAndStore(missing)
         connectionRepository.update { connection ->
             connection?.copy(
-                // The shop was not asked, so the next opening of the app may try again at once.
-                checkedAt = connection.checkedAt.takeIf { problem != ShopProblem.NoConnection },
-                problem = problem,
+                // The next opening of the app may try again at once when the shop was not asked.
+                checkedAt = connection.checkedAt.takeIf { error != BiedronkaError.NoConnection },
+                problem = error?.toShopProblem(),
             )
         }
     }
 
-    private suspend fun downloadAndStore(): BiedronkaError? =
+    private suspend fun downloadAndStore(missing: Set<String>): BiedronkaError? =
         try {
-            val stored = eventStore.load<ReceiptDownloadedEvent>(STREAM).map { it.receiptId }
             downloader.downloadNew(
-                stored.filter { it.shop == Shop.Biedronka }.map { it.number }.toSet()
-            ) { number, content ->
-                val _ =
-                    commandHandler(
-                        STREAM,
-                        StoreReceipt(ReceiptId(Shop.Biedronka, number), content),
-                    )
-            }
+                stored = loadReceipts().map { it.receiptId.number }.toSet(),
+                missing = missing,
+                onReceipt = { number, content ->
+                    val _ =
+                        commandHandler(
+                            STREAM,
+                            StoreReceipt(ReceiptId(Shop.Biedronka, number), content),
+                        )
+                    if (number in missing) updateMissing { it - number }
+                },
+                onMissing = { number, error ->
+                    logger.w { "Biedronka did not send a receipt: $error" }
+                    updateMissing { it + number }
+                },
+            ) ?: BiedronkaError.UnknownAnswer.takeIf { isNewestUnreadable() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // The rest of the app has to keep working. Only the type is logged, because the message
-            // could hold a receipt.
-            logger.e { "Could not get the receipts of Biedronka: ${e::class.simpleName}" }
+            // The rest of the app has to keep working.
+            logFailure(e)
             BiedronkaError.UnknownAnswer
         }
+
+    /** Asked at each check, so that it stays true until an update of the app can read it. */
+    private suspend fun isNewestUnreadable(): Boolean =
+        loadReceipts().lastOrNull()?.let { it.read().receipt == null } ?: false
+
+    /** In the order in which they were downloaded. */
+    private suspend fun loadReceipts(): List<ReceiptDownloadedEvent> =
+        eventStore.load<ReceiptDownloadedEvent>(STREAM).filter {
+            it.receiptId.shop == Shop.Biedronka
+        }
+
+    private suspend fun updateMissing(change: (Set<String>) -> Set<String>) =
+        connectionRepository.update {
+            it?.copy(missing = change(it.missing))
+        }
+
+    /** Only the type, because the message could hold a receipt. */
+    private fun logFailure(e: Exception) = logger.e {
+        "Could not get the receipts of Biedronka: ${e::class.simpleName}"
+    }
 }

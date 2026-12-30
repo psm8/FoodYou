@@ -77,9 +77,11 @@ private class LineNetwork(
 
 private val SHOP_TIME_ZONE = TimeZone.of("Europe/Warsaw")
 
+private val OFFSET_WITHOUT_COLON = Regex("""([+-]\d{2})(\d{2})$""")
+
 /** Null when the app does not know the form. The rest of the receipt is still of use then. */
 private fun String.toShopTime(): LocalDateTime? =
-    Instant.parseOrNull(this)?.toLocalDateTime(SHOP_TIME_ZONE)
+    Instant.parseOrNull(replace(OFFSET_WITHOUT_COLON, "$1:$2"))?.toLocalDateTime(SHOP_TIME_ZONE)
         // Without an offset it is the time in the shop already. Read up to the seconds.
         ?: LocalDateTime.Formats.ISO.parseOrNull(take(19))
 

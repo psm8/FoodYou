@@ -3,6 +3,7 @@ package io.github.psm8.kcalibi.features.shopreceipts
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.maksimowiczm.foodyou.common.onError
+import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnectionRepository
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaLogin
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaReceiptService
 import kotlinx.coroutines.Dispatchers
@@ -15,15 +16,17 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-internal class ShopReceiptsViewModel(private val receiptService: BiedronkaReceiptService) :
-    ViewModel() {
+internal class ShopReceiptsViewModel(
+    private val receiptService: BiedronkaReceiptService,
+    connectionRepository: BiedronkaConnectionRepository,
+) : ViewModel() {
     private val login = MutableStateFlow(LoginUiState())
 
     /** Null until it is loaded. */
     val uiState: StateFlow<ShopReceiptsUiState?> =
         combine(
                 login,
-                receiptService.observeConnection(),
+                connectionRepository.observe(),
                 receiptService.isDownloading,
                 // All receipts are read each time, which would hold up the screen.
                 receiptService.observeReceipts().flowOn(Dispatchers.Default),

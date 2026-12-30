@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.byteArrayPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareEncrypted
 import com.maksimowiczm.foodyou.common.extension.set
 import kotlin.time.Instant
@@ -30,6 +31,7 @@ class BiedronkaConnectionRepository(private val dataStore: DataStore<Preferences
             refreshToken = SoftwareEncrypted(this[refreshToken] ?: return null),
             checkedAt = this[checkedAt]?.let(Instant::fromEpochMilliseconds),
             problem = this[problem]?.let { name -> ShopProblem.entries.find { it.name == name } },
+            missing = this[missing].orEmpty(),
         )
     }
 
@@ -38,6 +40,7 @@ class BiedronkaConnectionRepository(private val dataStore: DataStore<Preferences
         this[refreshToken] = connection?.refreshToken?.data
         this[checkedAt] = connection?.checkedAt?.toEpochMilliseconds()
         this[problem] = connection?.problem?.name
+        this[missing] = connection?.missing
     }
 
     private companion object {
@@ -45,5 +48,6 @@ class BiedronkaConnectionRepository(private val dataStore: DataStore<Preferences
         val refreshToken = byteArrayPreferencesKey("biedronka:refreshToken")
         val checkedAt = longPreferencesKey("biedronka:checkedAt")
         val problem = stringPreferencesKey("biedronka:problem")
+        val missing = stringSetPreferencesKey("biedronka:missing")
     }
 }

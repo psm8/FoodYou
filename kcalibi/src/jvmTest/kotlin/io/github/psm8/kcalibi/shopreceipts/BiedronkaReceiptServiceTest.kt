@@ -1,14 +1,16 @@
 package io.github.psm8.kcalibi.shopreceipts
 
+import androidx.datastore.preferences.core.emptyPreferences
 import co.touchlab.kermit.Logger
 import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.event.InMemoryEventNotifier
 import io.github.psm8.kcalibi.assumedeating.FakeEventStore
 import io.github.psm8.kcalibi.fakes.InMemoryPreferences
-import io.github.psm8.kcalibi.fakes.ReversingCrypto
 import io.github.psm8.kcalibi.fakes.failingHttpClient
 import io.ktor.client.HttpClient
 import java.io.IOException
+import java.net.UnknownHostException
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
@@ -18,6 +20,7 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,10 +35,18 @@ class BiedronkaReceiptServiceTest {
     private var now = opened
 
     private val eventStore = FakeEventStore()
-    private val repository = BiedronkaConnectionRepository(InMemoryPreferences())
+    private val preferences = InMemoryPreferences()
+    private val repository = BiedronkaConnectionRepository(preferences)
     private val client = biedronkaHttpClient()
+    /** What would end the app. */
+    private val crashes = CopyOnWriteArrayList<Throwable>()
     // Like the scope of the app.
-    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    private val scope =
+        CoroutineScope(
+            Dispatchers.Default +
+                SupervisorJob() +
+                CoroutineExceptionHandler { _, crash -> crashes += crash }
+        )
 
     private val receipts = linkedMapOf("1" to MILK)
     private var answer: (Request) -> Answer = ::receiptsOfTheShop
@@ -96,7 +107,7 @@ class BiedronkaReceiptServiceTest {
         val service = service()
         answer = { Answer(503) }
         service.openApp()
-        assertEquals(ShopProblem.ShopNotWorking, service.problem())
+        assertEquals(ShopProblem.ShopNotWorking, problem())
 
         answer = ::receiptsOfTheShop
         service.openApp()
@@ -104,21 +115,37 @@ class BiedronkaReceiptServiceTest {
 
         now = opened + 5.minutes
         service.openApp()
-        assertEquals(null, service.problem())
+        assertEquals(null, problem())
         assertEquals(listOf("Milk"), service.products())
     }
 
     @Test
-    fun openedAgain_afterThereWasNoConnection_asksTheShopAtOnce() = runTest {
+    fun openedAgain_afterThePhoneWasOffline_asksTheShopAtOnce() = runTest {
         connected()
-        val offline = service(failingHttpClient(IOException("offline")))
+        val offline = service(failingHttpClient(UnknownHostException()))
         offline.openApp()
-        assertEquals(ShopProblem.NoConnection, offline.problem())
+        assertEquals(ShopProblem.NoConnection, problem())
 
         val service = service()
         service.openApp()
 
-        assertEquals(null, service.problem())
+        assertEquals(null, problem())
+        assertEquals(listOf("Milk"), service.products())
+    }
+
+    @Test
+    fun openedAgain_afterTheConnectionBroke_waits5Minutes() = runTest {
+        connected()
+        val broken = service(failingHttpClient(IOException("timeout")))
+        broken.openApp()
+        assertEquals(ShopProblem.NoConnection, problem())
+
+        val service = service()
+        service.openApp()
+        assertEquals(0, shop.requests.size)
+
+        now = opened + 5.minutes
+        service.openApp()
         assertEquals(listOf("Milk"), service.products())
     }
 
@@ -158,16 +185,6 @@ class BiedronkaReceiptServiceTest {
     }
 
     @Test
-    fun store_sameReceiptTwice_keepsTheFirst() = runTest {
-        val milk = ReceiptId(Shop.Biedronka, "1")
-        val stored = receiptDecider.decide(StoreReceipt(milk, MILK), emptySet())
-
-        assertEquals(listOf<ReceiptEvent>(ReceiptDownloadedEvent(milk, MILK)), stored)
-        val state = stored.fold(receiptDecider.initialState, receiptDecider.evolve)
-        assertEquals(emptyList(), receiptDecider.decide(StoreReceipt(milk, BREAD), state))
-    }
-
-    @Test
     fun receiptInAnUnknownForm_isKeptUnchangedAndNotDownloadedAgain() = runTest {
         connected()
         val unknown = """{"form":  "new", "śmietana": 1.50}"""
@@ -177,6 +194,7 @@ class BiedronkaReceiptServiceTest {
         service.openApp()
         now = opened + 5.minutes
         service.openApp()
+        assertEquals(ShopProblem.ShopNotWorking, problem())
 
         val id = ReceiptId(Shop.Biedronka, "1")
         assertEquals(
@@ -185,7 +203,79 @@ class BiedronkaReceiptServiceTest {
         )
         assertEquals(1, shop.requests.count { it.path == "/v8/transactions/1/" })
         assertEquals(listOf(StoredReceipt(id, null)), service.observeReceipts().first())
-        assertEquals(null, service.problem())
+
+        receipts["2"] = MILK
+        now = opened + 10.minutes
+        service.openApp()
+        assertEquals(null, problem())
+    }
+
+    @Test
+    fun maintenancePageInsteadOfAReceipt_isNotKeptAndTheReceiptArrivesLater() = runTest {
+        connected()
+        val service = service()
+        for (page in listOf("<html>We will be back</html>", "[]")) {
+            receipts["1"] = page
+            service.download()
+            service.finishDownload()
+
+            assertEquals(ShopProblem.ShopNotWorking, problem())
+            assertEquals(emptyList(), eventStore.writes)
+        }
+
+        receipts["1"] = MILK
+        service.download()
+        service.finishDownload()
+        assertEquals(listOf("Milk"), service.products())
+    }
+
+    @Test
+    fun receiptNotSent_isAskedForAgainAfterItLeftTheListsUntilItArrives() = runTest {
+        connected()
+        receipts["2"] = BREAD
+        val service = service()
+        answer = {
+            if (it.path == "/v8/transactions/1/") Answer(500) else receiptsOfTheShop(it)
+        }
+        service.openApp()
+        assertEquals(listOf("Bread"), service.products())
+        assertEquals(null, problem())
+
+        // By now the shop only has it as an archived one.
+        val milk = receipts.remove("1")!!
+        answer = {
+            when (it.path) {
+                "/v8/transactions/1/" -> Answer(404)
+                "/v7/transactions/1/" -> Answer(200, milk)
+                else -> receiptsOfTheShop(it)
+            }
+        }
+        now = opened + 5.minutes
+        service.openApp()
+        assertEquals(listOf("Bread", "Milk"), service.products())
+
+        val requests = shop.requests.size
+        now = opened + 10.minutes
+        service.openApp()
+        assertEquals(
+            listOf("/v8/transactions/?page=1"),
+            shop.requests.drop(requests).map { it.path },
+        )
+    }
+
+    @Test
+    fun receiptNotSent_isForgottenWhenTheUserDisconnects() = runTest {
+        connected()
+        receipts["2"] = BREAD
+        answer = {
+            if (it.path == "/v8/transactions/1/") Answer(500) else receiptsOfTheShop(it)
+        }
+        val service = service()
+        service.openApp()
+
+        service.disconnect()
+
+        assertEquals(emptyPreferences(), preferences.data.value)
     }
 
     @Test
@@ -194,13 +284,13 @@ class BiedronkaReceiptServiceTest {
         val service = service()
         answer = { if (it.path == TOKEN_PATH) Answer(400) else Answer(401) }
         service.openApp()
-        assertEquals(ShopProblem.LoginExpired, service.problem())
+        assertEquals(ShopProblem.LoginExpired, problem())
 
         answer = {
             if (it.path == TOKEN_PATH) Answer(200, TOKENS) else receiptsOfTheShop(it)
         }
         assertEquals(Ok(Unit), service.connect(BiedronkaLogin(), REDIRECT))
-        assertEquals(null, service.problem())
+        assertEquals(null, problem())
         service.finishDownload()
 
         assertEquals(listOf("Milk"), service.products())
@@ -249,7 +339,23 @@ class BiedronkaReceiptServiceTest {
 
         service.openApp()
 
-        assertEquals(ShopProblem.ShopNotWorking, service.problem())
+        assertEquals(ShopProblem.ShopNotWorking, problem())
+        assertEquals(emptyList(), crashes)
+    }
+
+    @Test
+    fun phoneFull_settingsCannotBeSaved_doesNotCrashTheApp() = runTest {
+        connected()
+        preferences.isWriteFailing = true
+        val service = service()
+
+        service.openApp()
+        service.disconnect()
+        assertEquals(emptyList(), crashes)
+
+        preferences.isWriteFailing = false
+        service.openApp()
+        assertEquals(listOf("Milk"), service.products())
     }
 
     private fun receiptsOfTheShop(request: Request): Answer {
@@ -272,23 +378,15 @@ class BiedronkaReceiptServiceTest {
         val _ = isDownloading.first { !it }
     }
 
-    private suspend fun BiedronkaReceiptService.problem() = observeConnection().first()?.problem
+    private suspend fun problem() = repository.observe().first()?.problem
 
     private suspend fun BiedronkaReceiptService.products() =
         observeReceipts().first().flatMap { it.receipt!!.lines }.map { it.name }
 
-    private suspend fun connected() = repository.update {
-        BiedronkaTokens("access", "refresh").encrypt(ReversingCrypto)
-    }
+    private suspend fun connected() = repository.connect()
 
     private fun service(client: HttpClient = this.client): BiedronkaReceiptService {
-        val connection =
-            BiedronkaConnectionService(
-                BiedronkaApi(client, shop.address, shop.address),
-                repository,
-                ReversingCrypto,
-                Logger,
-            )
+        val connection = shop.connectionService(client, repository)
         return BiedronkaReceiptService(
             connection,
             repository,
@@ -304,7 +402,6 @@ class BiedronkaReceiptServiceTest {
     }
 
     private companion object {
-        const val REDIRECT = "app://cma20.biedronka.pl?code=made.up"
         const val TOKENS = """{"access_token": "new", "refresh_token": "new-refresh"}"""
         const val MILK =
             """{"total_price": 3.0, "items":

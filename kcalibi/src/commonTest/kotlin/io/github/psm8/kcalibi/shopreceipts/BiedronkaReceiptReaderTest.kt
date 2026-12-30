@@ -109,7 +109,7 @@ class BiedronkaReceiptReaderTest {
 
         assertEquals(noon, dateOf("2026-07-01T10:00:00Z"))
         assertEquals(noon, dateOf("2026-07-01T12:00:00+02:00"))
-        assertEquals(noon, dateOf("2026-07-01T12:00:00+0200"))
+        assertEquals(noon, dateOf("2026-07-01T10:00:00+0000"))
         assertEquals(noon, dateOf("2026-07-01T12:00:00"))
     }
 

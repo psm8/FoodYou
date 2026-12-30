@@ -1,8 +1,6 @@
 package io.github.psm8.kcalibi.shopreceipts
 
-import co.touchlab.kermit.Logger
 import io.github.psm8.kcalibi.fakes.InMemoryPreferences
-import io.github.psm8.kcalibi.fakes.ReversingCrypto
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -99,13 +97,28 @@ class BiedronkaReceiptDownloaderTest {
     }
 
     @Test
-    fun downloadNew_archiveFails_downloadsTheFreshOnesAndSaysSo() = runTest {
+    fun downloadNew_firstTimeAndArchiveFails_downloadsTheFreshOnesAndSaysSo() = runTest {
         answers["/v8/transactions/?page=1"] = page(pageCount = 1, 2, 1)
         receipts(2, 1)
 
         assertEquals(BiedronkaError.HttpStatus(404), downloadNew())
 
         assertEquals(listOf("1", "2"), downloaded.keys.toList())
+    }
+
+    @Test
+    fun downloadNew_archiveWithTheStoredOneFails_leavesNoGapBehindTheFreshOnes() = runTest {
+        answers["/v8/transactions/?page=1"] = page(pageCount = 1, 5)
+        failures["/v7/transactions/archived/?page=1"] = 500
+        receipts(5)
+        archivedReceipts(4)
+
+        assertEquals(BiedronkaError.HttpStatus(500), downloadNew("3"))
+        assertEquals(emptyMap(), downloaded)
+
+        answers["/v7/transactions/archived/?page=1"] = page(pageCount = 1, 4, 3)
+        assertEquals(null, downloadNew("3"))
+        assertEquals(listOf("4", "5"), downloaded.keys.toList())
     }
 
     @Test
@@ -156,8 +169,61 @@ class BiedronkaReceiptDownloaderTest {
         failures["/v8/transactions/3/"] = 500
 
         assertEquals(BiedronkaError.HttpStatus(500), downloadNew("1"))
+        assertEquals(listOf("2"), downloaded.keys.toList())
+        assertEquals(BiedronkaError.HttpStatus(500), downloadNew("1", "2"))
+
+        answers["/v8/transactions/?page=1"] = page(pageCount = 1, 4, 3, 2, 1)
+        receipts(4)
+        assertEquals(null, downloadNew("1", "2"))
+        assertEquals(listOf("2", "4"), downloaded.keys.toList())
+    }
+
+    @Test
+    fun downloadNew_onlyMissingOnesKnown_takesAllNewerOnes() = runTest {
+        missing += "1"
+        answers["/v8/transactions/?page=1"] =
+            page(pageCount = 1, *(12 downTo 1).toList().toIntArray())
+        receipts(*(1..12).toList().toIntArray())
+
+        assertEquals(null, downloadNew())
+
+        assertEquals((1..12).map(Int::toString), downloaded.keys.toList())
+    }
+
+    @Test
+    fun downloadNew_tooManyRequestsForAMissingOne_stopsAtOnce() = runTest {
+        missing += "1"
+        answers["/v8/transactions/?page=1"] = page(pageCount = 1, 3, 2)
+        receipts(3)
+        failures["/v8/transactions/1/"] = 429
+
+        assertEquals(BiedronkaError.HttpStatus(429), downloadNew("2"))
+
+        assertEquals("/v8/transactions/1/", shop.requests.last().path)
+    }
+
+    @Test
+    fun downloadNew_receiptListedLateBetweenStoredOnes_isDownloaded() = runTest {
+        answers["/v8/transactions/?page=1"] = page(pageCount = 1, 3, 2, 1)
+        receipts(2)
+
+        assertEquals(null, downloadNew("1", "3"))
 
         assertEquals(listOf("2"), downloaded.keys.toList())
+    }
+
+    @Test
+    fun downloadNew_missingReceiptAndNothingListed_isStillAskedFor() = runTest {
+        missing += "1"
+        answers["/v8/transactions/?page=1"] = page(pageCount = 0)
+        answers["/v7/transactions/archived/?page=1"] = page(pageCount = 0)
+
+        assertEquals(null, downloadNew())
+        assertEquals(setOf("1"), missing.toSet())
+
+        archivedReceipts(1)
+        assertEquals(null, downloadNew())
+        assertEquals(listOf("1"), downloaded.keys.toList())
     }
 
     @Test
@@ -183,9 +249,19 @@ class BiedronkaReceiptDownloaderTest {
     }
 
     private val downloaded = linkedMapOf<String, String>()
+    private val missing = linkedSetOf<String>()
 
     private suspend fun downloadNew(vararg stored: String) =
-        downloader().downloadNew(stored.toSet()) { id, content -> downloaded[id] = content }
+        downloader()
+            .downloadNew(
+                stored = stored.toSet(),
+                missing = missing.toSet(),
+                onReceipt = { id, content ->
+                    downloaded[id] = content
+                    missing -= id
+                },
+                onMissing = { id, _ -> missing += id },
+            )
 
     private fun page(pageCount: Int, vararg ids: Int) =
         """{"transactions": [${ids.joinToString { """{"id": "$it", "total_price": 1.0}""" }}],
@@ -203,14 +279,7 @@ class BiedronkaReceiptDownloaderTest {
 
     private suspend fun downloader(): BiedronkaReceiptDownloader {
         val repository = BiedronkaConnectionRepository(InMemoryPreferences())
-        repository.update { BiedronkaTokens("access", "refresh").encrypt(ReversingCrypto) }
-        return BiedronkaReceiptDownloader(
-            BiedronkaConnectionService(
-                BiedronkaApi(client, shop.address, shop.address),
-                repository,
-                ReversingCrypto,
-                Logger,
-            )
-        )
+        repository.connect()
+        return BiedronkaReceiptDownloader(shop.connectionService(client, repository))
     }
 }

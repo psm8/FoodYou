@@ -46,6 +46,7 @@ import io.github.psm8.kcalibi.shopreceipts.ReceiptLine
 import io.github.psm8.kcalibi.shopreceipts.Shop
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -123,20 +124,15 @@ private fun ShopReceiptsScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item { ConnectionCard(state, onLogin, onCheck, onDisconnect) }
+            if (state.missing > 0)
+                item { ReceiptsNote(Res.plurals.neutral_missing_receipts, state.missing) }
             if (state.unreadable > 0)
-                item {
-                    Text(
-                        text =
-                            pluralStringResource(
-                                Res.plurals.neutral_unreadable_receipts,
-                                state.unreadable,
-                                state.unreadable,
-                            ),
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-            if (state.isConnected && state.receipts.isEmpty() && state.unreadable == 0)
+                item { ReceiptsNote(Res.plurals.neutral_unreadable_receipts, state.unreadable) }
+            if (
+                state.isConnected &&
+                    state.receipts.isEmpty() &&
+                    state.missing + state.unreadable == 0
+            )
                 item {
                     Text(
                         text = stringResource(Res.string.neutral_no_receipts),
@@ -148,6 +144,15 @@ private fun ShopReceiptsScreen(
             }
         }
     }
+}
+
+@Composable
+private fun ReceiptsNote(text: PluralStringResource, receipts: Int) {
+    Text(
+        text = pluralStringResource(text, receipts, receipts),
+        modifier = Modifier.padding(horizontal = 16.dp),
+        style = MaterialTheme.typography.bodyMedium,
+    )
 }
 
 @Composable
@@ -173,7 +178,8 @@ private fun ConnectionCard(
                 text = stringResource(Res.string.headline_biedronka),
                 style = MaterialTheme.typography.titleLarge,
             )
-            if (state.message != null) ShopMessageText(state.message)
+            if (state.problem != null)
+                ShopProblemText(state.problem, isOfNewLogin = state.login.error != null)
             ConnectionStatus(state)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
@@ -217,7 +223,7 @@ private fun ConnectionStatus(state: ShopReceiptsUiState) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
         !state.isConnected -> Text(stringResource(Res.string.description_connect_biedronka))
-        state.message == null -> {
+        state.problem == null -> {
             Text(stringResource(Res.string.neutral_connected))
             if (checkedAt != null) {
                 val time = checkedAt.toLocalDateTime(TimeZone.currentSystemDefault())
@@ -255,8 +261,8 @@ private fun DisconnectDialog(onDismissRequest: () -> Unit, onDisconnect: () -> U
 
 /** Shows the lines of the newest receipt at once, and those of the others when tapped. */
 @Composable
-private fun ReceiptCard(readReceipt: ReadReceipt, isNewest: Boolean) {
-    val (id, receipt) = readReceipt
+private fun ReceiptCard(readableReceipt: ReadableReceipt, isNewest: Boolean) {
+    val (id, receipt) = readableReceipt
     var isOpen by rememberSaveable { mutableStateOf(isNewest) }
 
     Card {
@@ -321,7 +327,9 @@ private fun ReceiptHeader(shop: Shop, receipt: Receipt, isOpen: Boolean) {
             imageVector =
                 if (isOpen) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
             contentDescription =
-                stringResource(if (isOpen) Res.string.action_hide else Res.string.action_show),
+                stringResource(
+                    if (isOpen) Res.string.action_collapse else Res.string.action_expand
+                ),
         )
     }
 }

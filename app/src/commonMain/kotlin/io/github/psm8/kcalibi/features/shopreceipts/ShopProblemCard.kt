@@ -34,22 +34,28 @@ fun ShopProblemCard(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.errorContainer,
     ) {
-        ShopMessageText(problem.toMessage(), Modifier.padding(16.dp))
+        ShopProblemText(problem, Modifier.padding(16.dp))
     }
 }
 
+/** @param isOfNewLogin whether the user just tried to log in, instead of an old login expiring. */
 @Composable
-internal fun ShopMessageText(message: ShopMessage, modifier: Modifier = Modifier) {
+internal fun ShopProblemText(
+    problem: ShopProblem,
+    modifier: Modifier = Modifier,
+    isOfNewLogin: Boolean = false,
+) {
     val (title, description) =
-        when (message) {
-            ShopMessage.LoginFailed -> Res.string.error_biedronka_login_failed to null
-            ShopMessage.LoginExpired ->
-                Res.string.error_biedronka_login_expired to
-                    Res.string.description_biedronka_login_expired
-            ShopMessage.NoConnection ->
+        when (problem) {
+            ShopProblem.LoginExpired ->
+                if (isOfNewLogin) Res.string.error_biedronka_login_failed to null
+                else
+                    Res.string.error_biedronka_login_expired to
+                        Res.string.description_biedronka_login_expired
+            ShopProblem.NoConnection ->
                 Res.string.error_biedronka_no_connection to
                     Res.string.description_biedronka_no_connection
-            ShopMessage.ShopNotWorking ->
+            ShopProblem.ShopNotWorking ->
                 Res.string.error_biedronka_not_working to
                     Res.string.description_biedronka_not_working
         }

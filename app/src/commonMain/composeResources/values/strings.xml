@@ -559,6 +559,10 @@
         <item quantity="one">%1$d product</item>
         <item quantity="other">%1$d products</item>
     </plurals>
+    <plurals name="neutral_missing_receipts">
+        <item quantity="one">%1$d receipt could not be downloaded yet. The app tries again at each check.</item>
+        <item quantity="other">%1$d receipts could not be downloaded yet. The app tries again at each check.</item>
+    </plurals>
     <plurals name="neutral_unreadable_receipts">
         <item quantity="one">%1$d receipt cannot be shown, because this version of the app cannot read it. It is kept, and the app tries again after an update.</item>
         <item quantity="other">%1$d receipts cannot be shown, because this version of the app cannot read them. They are kept, and the app tries again after an update.</item>

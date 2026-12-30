@@ -47,7 +47,11 @@ sealed interface BiedronkaError {
 
     data object BlockedByBotProtection : BiedronkaError
 
+    /** The shop was not asked. */
     data object NoConnection : BiedronkaError
+
+    /** The shop may have been asked, but no answer arrived. */
+    data object ConnectionLost : BiedronkaError
 
     data class HttpStatus(val code: Int) : BiedronkaError
 
@@ -167,8 +171,13 @@ internal class BiedronkaApi(
     ): Result<T, BiedronkaError> =
         try {
             block()
-        } catch (_: IOException) {
-            Err(BiedronkaError.NoConnection)
+        } catch (e: IOException) {
+            // By name, because common code does not know the class that a phone without a network
+            // throws.
+            Err(
+                if (e::class.simpleName == "UnknownHostException") BiedronkaError.NoConnection
+                else BiedronkaError.ConnectionLost
+            )
         }
 
     private fun HttpResponse.toError(): BiedronkaError =

@@ -13,16 +13,13 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.time.Instant
 import kotlinx.datetime.LocalDateTime
 
 class ShopReceiptsUiStateTest {
-    private val checkedAt = Instant.parse("2026-01-10T18:00:00Z")
     private val connection =
         BiedronkaConnection(
             accessToken = SoftwareEncrypted(byteArrayOf(1)),
             refreshToken = SoftwareEncrypted(byteArrayOf(2)),
-            checkedAt = checkedAt,
         )
 
     @Test
@@ -44,11 +41,11 @@ class ShopReceiptsUiStateTest {
     @Test
     fun expiredLogin_asksToLogInAgain_alsoAfterAFailedAttempt() {
         val expired = connection.copy(problem = ShopProblem.LoginExpired)
-        assertEquals(ShopMessage.LoginExpired, state(expired).message)
+        assertEquals(ShopProblem.LoginExpired, state(expired).problem)
         assertTrue(state(expired).needsLogin)
 
-        val failedAgain = state(expired, LoginUiState(error = BiedronkaError.LoginRejected))
-        assertEquals(ShopMessage.LoginFailed, failedAgain.message)
+        val failedAgain = state(expired, LoginUiState(error = BiedronkaError.ConnectionLost))
+        assertEquals(ShopProblem.NoConnection, failedAgain.problem)
         assertTrue(failedAgain.needsLogin)
     }
 
@@ -60,25 +57,15 @@ class ShopReceiptsUiStateTest {
 
     @Test
     fun failedLogin_saysWhetherTheLoginOrTheShopIsToBlame() {
-        fun messageAfter(error: BiedronkaError) =
-            state(connection = null, LoginUiState(error = error)).message
+        fun problemAfter(error: BiedronkaError) =
+            state(connection = null, LoginUiState(error = error)).problem
 
-        assertEquals(ShopMessage.LoginFailed, messageAfter(BiedronkaError.LoginRejected))
-        assertEquals(ShopMessage.NoConnection, messageAfter(BiedronkaError.NoConnection))
+        assertEquals(ShopProblem.LoginExpired, problemAfter(BiedronkaError.LoginRejected))
+        assertEquals(ShopProblem.NoConnection, problemAfter(BiedronkaError.NoConnection))
         assertEquals(
-            ShopMessage.ShopNotWorking,
-            messageAfter(BiedronkaError.BlockedByBotProtection),
+            ShopProblem.ShopNotWorking,
+            problemAfter(BiedronkaError.BlockedByBotProtection),
         )
-    }
-
-    @Test
-    fun lastChecked_isOnlyShownWhenItWorked() {
-        assertEquals(checkedAt, state().checkedAt)
-        assertEquals(
-            null,
-            state(connection.copy(problem = ShopProblem.ShopNotWorking)).checkedAt,
-        )
-        assertEquals(null, state(isDownloading = true).checkedAt)
     }
 
     @Test
@@ -90,9 +77,8 @@ class ShopReceiptsUiStateTest {
     private fun state(
         connection: BiedronkaConnection? = this.connection,
         login: LoginUiState = LoginUiState(),
-        isDownloading: Boolean = false,
         stored: List<StoredReceipt> = emptyList(),
-    ) = shopReceiptsUiState(login, connection, isDownloading, stored)
+    ) = shopReceiptsUiState(login, connection, isDownloading = false, stored)
 
     private fun receipt(number: String, date: LocalDateTime?) =
         StoredReceipt(

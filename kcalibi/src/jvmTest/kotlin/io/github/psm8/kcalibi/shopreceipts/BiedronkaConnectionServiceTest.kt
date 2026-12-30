@@ -18,6 +18,7 @@ import io.github.psm8.kcalibi.fakes.failingHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.http.parseQueryString
 import java.io.IOException
+import java.net.UnknownHostException
 import java.security.KeyStoreException
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CountDownLatch
@@ -56,7 +57,7 @@ class BiedronkaConnectionServiceTest {
 
         assertEquals(
             Ok(Unit),
-            service().connect(BiedronkaLogin("verifier"), "app://cma20.biedronka.pl?code=made.up"),
+            service().connect(BiedronkaLogin("verifier"), REDIRECT),
         )
 
         val request = shop.requests.single()
@@ -86,21 +87,28 @@ class BiedronkaConnectionServiceTest {
     }
 
     @Test
-    fun connect_overAnExpiredLogin_replacesTokensAndForgetsTheProblem() = runTest {
-        repository.update {
-            BiedronkaTokens("old", "old-refresh")
-                .encrypt(ReversingCrypto)
-                .copy(checkedAt = Clock.System.now(), problem = ShopProblem.LoginExpired)
+    fun connect_overAnExpiredLogin_replacesTokensAndForgetsTheProblemButNotMissingReceipts() =
+        runTest {
+            repository.update {
+                BiedronkaTokens("old", "old-refresh")
+                    .encrypt(ReversingCrypto)
+                    .copy(
+                        checkedAt = Clock.System.now(),
+                        problem = ShopProblem.LoginExpired,
+                        missing = setOf("1"),
+                    )
+            }
+            answer = { tokens("new", "new-refresh") }
+
+            assertEquals(Ok(Unit), service().connect(BiedronkaLogin(), REDIRECT))
+
+            assertEquals(
+                BiedronkaTokens("new", "new-refresh")
+                    .encrypt(ReversingCrypto)
+                    .copy(missing = setOf("1")),
+                repository.observe().first(),
+            )
         }
-        answer = { tokens("new", "new-refresh") }
-
-        assertEquals(Ok(Unit), service().connect(BiedronkaLogin(), REDIRECT))
-
-        assertEquals(
-            BiedronkaTokens("new", "new-refresh").encrypt(ReversingCrypto),
-            repository.observe().first(),
-        )
-    }
 
     @Test
     fun connect_emptyRefreshToken_isAnUnknownAnswer() = runTest {
@@ -193,6 +201,21 @@ class BiedronkaConnectionServiceTest {
         }
 
         val _ = service.refresh()
+
+        assertEquals(1, shop.tokenRequests.size)
+        assertEquals(null, repository.observe().first())
+    }
+
+    @Test
+    fun disconnect_whileTheUserLogsInAgain_leavesNoLogin() = runTest {
+        connected()
+        val service = service()
+        answer = {
+            runBlocking { service.disconnect() }
+            tokens("new", "new-refresh")
+        }
+
+        val _ = service.connect(BiedronkaLogin(), REDIRECT)
 
         assertEquals(1, shop.tokenRequests.size)
         assertEquals(null, repository.observe().first())
@@ -383,7 +406,11 @@ class BiedronkaConnectionServiceTest {
         assertEquals(Err(BiedronkaError.HttpStatus(500)), service().get("transactions/"))
         assertEquals(
             Err(BiedronkaError.NoConnection),
-            service(failingHttpClient(IOException("offline"))).get("transactions/"),
+            service(failingHttpClient(UnknownHostException())).get("transactions/"),
+        )
+        assertEquals(
+            Err(BiedronkaError.ConnectionLost),
+            service(failingHttpClient(IOException("timeout"))).get("transactions/"),
         )
     }
 
@@ -434,9 +461,7 @@ class BiedronkaConnectionServiceTest {
         }
     }
 
-    private suspend fun connected() = repository.update {
-        BiedronkaTokens("old", "old-refresh").encrypt(ReversingCrypto)
-    }
+    private suspend fun connected() = repository.connect("old", "old-refresh")
 
     private fun sentRefreshToken() =
         parseQueryString(shop.tokenRequests.single().body)["refresh_token"]
@@ -461,15 +486,5 @@ class BiedronkaConnectionServiceTest {
         repository: BiedronkaConnectionRepository = this.repository,
         crypto: SoftwareCrypto = ReversingCrypto,
         logger: Logger = Logger,
-    ) =
-        BiedronkaConnectionService(
-            BiedronkaApi(client, shop.address, shop.address),
-            repository,
-            crypto,
-            logger,
-        )
-
-    private companion object {
-        const val REDIRECT = "app://cma20.biedronka.pl?code=made.up"
-    }
+    ) = shop.connectionService(client, repository, crypto, logger)
 }

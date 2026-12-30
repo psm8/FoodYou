@@ -23,17 +23,11 @@ internal data class LoginUiState(
     val error: BiedronkaError? = null,
 )
 
-/** What the screen says about the shop. */
-internal enum class ShopMessage {
-    LoginFailed,
-    LoginExpired,
-    NoConnection,
-    ShopNotWorking,
-}
-
 /**
- * @property checkedAt when the shop was last asked. Null when that is not known to have worked.
+ * @property problem of the last login when it did not work, otherwise of the last download.
+ * @property checkedAt when the shop was last asked.
  * @property receipts newest first.
+ * @property missing how many more receipts the shop listed but did not send yet.
  * @property unreadable how many more receipts are stored, but in a form the app does not know.
  */
 @Immutable
@@ -42,46 +36,32 @@ internal data class ShopReceiptsUiState(
     val isConnected: Boolean,
     val needsLogin: Boolean,
     val isBusy: Boolean,
-    val message: ShopMessage?,
+    val problem: ShopProblem?,
     val checkedAt: Instant?,
-    val receipts: List<ReadReceipt>,
+    val receipts: List<ReadableReceipt>,
+    val missing: Int,
     val unreadable: Int,
 )
 
-@Immutable internal data class ReadReceipt(val id: ReceiptId, val receipt: Receipt)
+@Immutable internal data class ReadableReceipt(val id: ReceiptId, val receipt: Receipt)
 
 internal fun shopReceiptsUiState(
     login: LoginUiState,
     connection: BiedronkaConnection?,
     isDownloading: Boolean,
     stored: List<StoredReceipt>,
-): ShopReceiptsUiState {
-    val isBusy = login.isRunning || isDownloading
-    val problem = connection?.problem
-    return ShopReceiptsUiState(
+): ShopReceiptsUiState =
+    ShopReceiptsUiState(
         login = login,
         isConnected = connection != null,
-        needsLogin = connection == null || problem == ShopProblem.LoginExpired,
-        isBusy = isBusy,
-        message = login.error?.toLoginMessage() ?: problem?.toMessage(),
-        checkedAt = connection?.checkedAt.takeIf { !isBusy && problem == null },
+        needsLogin = connection == null || connection.problem == ShopProblem.LoginExpired,
+        isBusy = login.isRunning || isDownloading,
+        problem = login.error?.toShopProblem() ?: connection?.problem,
+        checkedAt = connection?.checkedAt,
         receipts =
             stored
-                .mapNotNull { (id, receipt) -> receipt?.let { ReadReceipt(id, it) } }
+                .mapNotNull { (id, receipt) -> receipt?.let { ReadableReceipt(id, it) } }
                 .sortedByDescending { it.receipt.date },
+        missing = connection?.missing.orEmpty().size,
         unreadable = stored.count { it.receipt == null },
     )
-}
-
-private fun BiedronkaError.toLoginMessage(): ShopMessage =
-    when (val problem = toShopProblem()) {
-        ShopProblem.LoginExpired -> ShopMessage.LoginFailed
-        else -> problem.toMessage()
-    }
-
-internal fun ShopProblem.toMessage(): ShopMessage =
-    when (this) {
-        ShopProblem.LoginExpired -> ShopMessage.LoginExpired
-        ShopProblem.NoConnection -> ShopMessage.NoConnection
-        ShopProblem.ShopNotWorking -> ShopMessage.ShopNotWorking
-    }

@@ -27,15 +27,22 @@ internal class BiedronkaConnectionService(
     suspend fun connect(login: BiedronkaLogin, redirect: String): Result<Unit, BiedronkaError> {
         val code = loginCodeOrNull(redirect) ?: return Err(BiedronkaError.LoginRejected)
         return changeTokens {
+            val old = repository.observe().first()
             when (val answer = api.exchange(code, login)) {
                 is Result.Error -> answer
-                is Result.Success -> save { answer.data.encrypt(crypto) }
+                is Result.Success ->
+                    save { current ->
+                        // Null when the user disconnected in the meantime.
+                        if (old != null && current == null) null
+                        else answer.data.encrypt(crypto).copy(missing = current?.missing.orEmpty())
+                    }
             }
         }
     }
 
-    /** Does not wait for a refresh that is running. Its new tokens are not saved. */
-    suspend fun disconnect() = withContext(NonCancellable) { repository.update { null } }
+    /** Does not wait for a login or refresh that is running. Its new tokens are not saved. */
+    suspend fun disconnect(): Result<Unit, BiedronkaError> =
+        withContext(NonCancellable) { save { null } }
 
     /** Refreshes the login once when the shop does not accept it. */
     suspend fun get(path: String): Result<String, BiedronkaError> {

@@ -366,6 +366,12 @@
         <item quantity="many">%1$d produktów</item>
         <item quantity="other">%1$d produktu</item>
     </plurals>
+    <plurals name="neutral_missing_receipts">
+        <item quantity="one">Nie udało się jeszcze pobrać %1$d paragonu. Aplikacja próbuje ponownie przy każdym sprawdzeniu.</item>
+        <item quantity="few">Nie udało się jeszcze pobrać %1$d paragonów. Aplikacja próbuje ponownie przy każdym sprawdzeniu.</item>
+        <item quantity="many">Nie udało się jeszcze pobrać %1$d paragonów. Aplikacja próbuje ponownie przy każdym sprawdzeniu.</item>
+        <item quantity="other">Nie udało się jeszcze pobrać %1$d paragonu. Aplikacja próbuje ponownie przy każdym sprawdzeniu.</item>
+    </plurals>
     <plurals name="neutral_unreadable_receipts">
         <item quantity="one">Nie można pokazać %1$d paragonu, bo ta wersja aplikacji nie umie go odczytać. Jest zachowany i aplikacja spróbuje ponownie po aktualizacji.</item>
         <item quantity="few">Nie można pokazać %1$d paragonów, bo ta wersja aplikacji nie umie ich odczytać. Są zachowane i aplikacja spróbuje ponownie po aktualizacji.</item>
