@@ -539,4 +539,43 @@
     <string name="neutral_including_assumed" description="%1$s is the part of the calories the user has not logged, such as 1300 kcal">including %1$s assumed eaten</string>
     <string name="error_value_at_most" description="%1$s is the largest value, such as 10000 kcal">At most %1$s</string>
 
+    <!-- Test of Biedronka receipts, removed with it -->
+    <string name="headline_biedronka_test">Biedronka receipts test</string>
+    <string name="action_log_in_to_biedronka">Log in to Biedronka</string>
+    <string name="action_refresh_login">Refresh login</string>
+    <string name="action_download_receipts">Download %1$d newest receipts</string>
+    <string name="action_look_up_barcodes">Look up barcodes</string>
+    <string name="neutral_logged_in_at">Logged in: %1$s</string>
+    <string name="neutral_login_refreshed_at">Login refreshed: %1$s</string>
+    <string name="neutral_login_not_refreshed">Login not refreshed yet</string>
+    <string name="neutral_receipts_add_up">Receipts: %1$d, adding up: %2$d</string>
+    <string name="neutral_food_lines">Food lines: %1$d</string>
+    <string name="neutral_lines_with_calories">With calories: %1$d (%2$d%)</string>
+    <string name="neutral_lines_with_calories_and_pack_size">With calories and pack size: %1$d (%2$d%)</string>
+    <string name="neutral_result_not_final">Not final: %1$d lines without an answer, %2$d of them failed</string>
+    <string name="description_failed_lookups">Look up barcodes again to repeat the failed ones. They also fail while Open Food Facts is turned off in the privacy settings.</string>
+    <string name="neutral_lookups_left">Barcodes left: %1$d. At most 15 a minute.</string>
+    <string name="description_untick_what_is_not_food">Untick what is not food</string>
+    <string name="neutral_receipt_adds_up">Adds up to %1$s</string>
+    <string name="error_receipt_does_not_add_up">Lines add up to %1$s, but the total is %2$s</string>
+    <string name="neutral_deposits">Deposits: %1$s</string>
+    <string name="unit_receipt_kilograms">kg</string>
+    <string name="unit_receipt_pieces">pcs</string>
+    <string name="neutral_barcode_complete">calories and pack size</string>
+    <string name="neutral_barcode_without_pack_size">calories, no pack size</string>
+    <string name="neutral_barcode_without_calories">found, no calories</string>
+    <string name="neutral_barcode_not_found">not found</string>
+    <string name="neutral_barcode_failed">lookup failed</string>
+    <string name="neutral_barcode_of_shop">no public barcode, counts as not found</string>
+    <string name="neutral_barcode_not_looked_up">not looked up yet</string>
+    <string name="error_download_incomplete">Only %1$d of %2$d receipts came, because the download stopped with an error. You can try again.</string>
+    <string name="error_receipts_not_sent">Receipts Biedronka did not send: %1$d</string>
+    <string name="error_receipts_unreadable">Receipts in an unknown form: %1$d</string>
+    <string name="error_biedronka_not_connected">Log in to Biedronka first</string>
+    <string name="error_biedronka_login_rejected">Biedronka rejected the login. Log in again.</string>
+    <string name="error_biedronka_login_not_saved">The new login could not be saved on this phone. Log in again.</string>
+    <string name="error_biedronka_blocked">Biedronka's bot protection blocked the app (HTTP 403)</string>
+    <string name="error_biedronka_no_connection">No connection to Biedronka</string>
+    <string name="error_biedronka_http">Biedronka answered with HTTP %1$d</string>
+    <string name="error_biedronka_unknown_answer">Biedronka answered in a form the app does not know</string>
 </resources>

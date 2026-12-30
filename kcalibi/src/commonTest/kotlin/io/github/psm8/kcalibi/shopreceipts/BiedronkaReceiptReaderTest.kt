@@ -1,0 +1,110 @@
+package io.github.psm8.kcalibi.shopreceipts
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** All receipts here are made up. */
+class BiedronkaReceiptReaderTest {
+    @Test
+    fun read_piecesWithDiscountAndWeighedGoods_hasTheirAmountsAndAddsUp() {
+        val receipt =
+            read(
+                total = "9.0",
+                """{"name": " Milk ", "ean": "5900000000001", "quantity": 2, "measure_unit": "SZT",
+                    "total_price_without_discount": 6.0, "total_discount": 1.0, "total_price": 5.0}""",
+                """{"name": "Apples", "ean": "", "quantity": 0.5, "measure_unit": "KG",
+                    "total_price_without_discount": 4.0, "total_discount": 0.0, "total_price": 4.0}""",
+            )
+
+        assertEquals(
+            listOf(
+                ReceiptLine(
+                    "Milk",
+                    Barcode("5900000000001"),
+                    2.0,
+                    isWeighed = false,
+                    price = Money(600),
+                    discount = Money(100),
+                ),
+                ReceiptLine(
+                    "Apples",
+                    null,
+                    0.5,
+                    isWeighed = true,
+                    price = Money(400),
+                    discount = Money(0),
+                ),
+            ),
+            receipt?.lines,
+        )
+        assertEquals(true, receipt?.addsUp)
+    }
+
+    @Test
+    fun read_depositLines_areNoLinesButCount() {
+        val receipt =
+            read(
+                total = "3.2",
+                line(price = "3.0"),
+                """{"name": "Kaucja za butelkę", "total_price": 0.5}""",
+                """{"name": "KAUCJA zwrot", "total_price": -0.3}""",
+            )
+
+        assertEquals(listOf("Bread"), receipt?.lines?.map { it.name })
+        assertEquals(Money(20), receipt?.deposits)
+        assertEquals(true, receipt?.addsUp)
+    }
+
+    @Test
+    fun read_depositsOnlyInTheSummary_count() {
+        val receipt =
+            readBiedronkaReceipt(
+                """{"total_price": 3.6, "items": [${line(price = "3.0")}],
+                    "sold_returnable_packagings_value": 1.0,
+                    "collected_returnable_packagings_value": 0.4}"""
+            )
+
+        assertEquals(Money(60), receipt?.deposits)
+        assertEquals(true, receipt?.addsUp)
+    }
+
+    @Test
+    fun read_totalOneGroszOff_doesNotAddUp() {
+        assertEquals(false, read(total = "3.01", line(price = "3.0"))?.addsUp)
+    }
+
+    @Test
+    fun read_negativeDiscountAndNumbersAsText_areUnderstood() {
+        val receipt = read(total = "\"2,50\"", line(price = "\"3,00\"", discount = "\"-0,50\""))
+
+        assertEquals(Money(50), receipt?.lines?.single()?.discount)
+        assertEquals(true, receipt?.addsUp)
+    }
+
+    @Test
+    fun read_priceThatIsNotExactInBinary_isRounded() {
+        assertEquals(Money(29), read(total = "0.29", line(price = "0.29"))?.lines?.single()?.price)
+    }
+
+    @Test
+    fun read_unknownForm_isNoReceiptInsteadOfAWrongOne() {
+        assertEquals(null, readBiedronkaReceipt("<html>Welcome</html>"))
+        assertEquals(null, readBiedronkaReceipt("""{"total_price": 3.0}"""))
+        assertEquals(null, read(total = "3.0", line(price = "\"free\"")))
+        assertEquals(null, read(total = "3.0", """{"name": "Bread", "quantity": 1}"""))
+    }
+
+    @Test
+    fun read_lineWithoutQuantity_isNoReceiptInsteadOfOnePiece() {
+        assertEquals(
+            null,
+            read(total = "3.0", """{"name": "Bread", "total_price_without_discount": 3.0}"""),
+        )
+    }
+
+    private fun line(price: String, discount: String = "0") =
+        """{"name": "Bread", "quantity": 1, "total_price_without_discount": $price, "total_discount": $discount}"""
+
+    private fun read(total: String, vararg lines: String) =
+        readBiedronkaReceipt("""{"total_price": $total, "items": [${lines.joinToString()}]}""")
+}

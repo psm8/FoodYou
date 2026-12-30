@@ -15,6 +15,7 @@ import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.About
+import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.BiedronkaTest
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.Colors
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.Contributors
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.CreateProduct
@@ -96,6 +97,7 @@ import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import io.github.psm8.kcalibi.features.leftovercheck.LeftoverCheckScreen
 import io.github.psm8.kcalibi.features.photologging.PhotoServerDialog
 import io.github.psm8.kcalibi.features.photologging.ScalePhotoScreen
+import io.github.psm8.kcalibi.features.shopreceipts.BiedronkaTestScreen
 import io.github.psm8.kcalibi.features.stash.AddFoodsScreen
 import io.github.psm8.kcalibi.features.stash.StashListScreen
 import kotlinx.datetime.LocalDate
@@ -331,11 +333,15 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         onPersonalization = { backStack.add(Personalization) },
                         onLanguage = { backStack.add(Language) },
                         onStashes = { backStack.add(StashList) },
+                        onBiedronkaTest = { backStack.add(BiedronkaTest) },
                         onPrivacy = { backStack.add(Privacy) },
                         onAbout = { backStack.add(About) },
                         onAddProfile = { backStack.add(CreateProfile) },
                         onEditProfile = { backStack.add(EditProfile(it)) },
                     )
+                }
+                entry<BiedronkaTest> {
+                    BiedronkaTestScreen(onBack = { backStack.removeLastIf<BiedronkaTest>() })
                 }
                 entry<StashList> {
                     StashListScreen(
@@ -719,6 +725,8 @@ sealed interface FoodYouNavHostRoute : NavKey {
     @Serializable data class Home(val initialQuery: String?) : FoodYouNavHostRoute
 
     @Serializable data object SwitchProfile : FoodYouNavHostRoute
+
+    @Serializable data object BiedronkaTest : FoodYouNavHostRoute
 
     @Serializable data object StashList : FoodYouNavHostRoute
 

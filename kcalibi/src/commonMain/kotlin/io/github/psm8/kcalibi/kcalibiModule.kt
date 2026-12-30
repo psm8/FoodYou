@@ -9,6 +9,7 @@ import io.github.psm8.kcalibi.assumedeating.LogSettledDaysOnAppLaunchHandler
 import io.github.psm8.kcalibi.dailygoal.DailyGoalService
 import io.github.psm8.kcalibi.packaging.PackagingWeightService
 import io.github.psm8.kcalibi.photologging.photoLogging
+import io.github.psm8.kcalibi.shopreceipts.shopReceipts
 import io.github.psm8.kcalibi.stash.stash
 import org.koin.core.module.dsl.factoryOf
 import org.koin.dsl.module
@@ -16,6 +17,7 @@ import org.koin.dsl.module
 val kcalibiModule = module {
     stash()
     photoLogging()
+    shopReceipts()
 
     factoryOf(::AssumedEatingService)
     factoryOf(::DailyGoalService)
