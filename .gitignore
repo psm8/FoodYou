@@ -50,3 +50,5 @@ node_modules/
 .code-review-graph/
 .claude/settings.local.json
 ai-reports/
+
+walkthroughs/out/

@@ -22,8 +22,9 @@ To take in updates from the original app, run `git fetch upstream && git merge u
 
 | Command | What it runs |
 |---|---|
-| `scripts/ci-local.sh` | Everything CI runs: `build docs secrets` |
+| `scripts/ci-local.sh` | What CI runs: `build docs secrets`, without the walkthroughs |
 | `scripts/ci-local.sh build` | ktfmt on changed files, unit tests, debug APK |
+| `scripts/ci-local.sh walkthroughs` | The stories in the running app, on an emulator. Linux only, so usually CI ([README](../../walkthroughs/README.md)) |
 | `scripts/gradleq :core:jvmTest :kcalibi:jvmTest` | The fastest test loop |
 
 - Git hooks: gitleaks and ktfmt before a commit, Conventional Commits for the message.
