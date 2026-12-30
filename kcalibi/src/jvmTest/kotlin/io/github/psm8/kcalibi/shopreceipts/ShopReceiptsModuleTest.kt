@@ -3,35 +3,60 @@ package io.github.psm8.kcalibi.shopreceipts
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import co.touchlab.kermit.Logger
+import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.di.applicationCoroutineScope
 import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareCrypto
 import com.maksimowiczm.foodyou.common.event.EventNotifier
 import com.maksimowiczm.foodyou.common.event.EventStore
 import com.maksimowiczm.foodyou.common.event.InMemoryEventNotifier
+import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsSettingsRepository
+import io.github.psm8.kcalibi.assumedeating.EatingFixture
 import io.github.psm8.kcalibi.assumedeating.FakeEventStore
 import io.github.psm8.kcalibi.fakes.InMemoryPreferences
 import io.github.psm8.kcalibi.fakes.ReversingCrypto
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertSame
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 
 class ShopReceiptsModuleTest {
+    private val eventStore = FakeEventStore()
+    private val notifier = InMemoryEventNotifier()
+    private val eating = EatingFixture(eventStore = eventStore)
+    private val databases =
+        FakeFoodDatabases(eventStore) {
+            RemoteData.Success(publicProduct(it, "Yoghurt", kcal = 60.0, pack = "400 g"))
+        }
     private val koin = koinApplication {
         modules(
             module {
                 shopReceipts()
                 single<DataStore<Preferences>> { InMemoryPreferences() }
-                single<EventStore> { FakeEventStore() }
-                single<EventNotifier> { InMemoryEventNotifier() }
+                single<EventStore> { eventStore }
+                single<EventNotifier> { notifier }
+                single { eating.service }
+                single { eating.stashService }
+                single { databases.userProductService }
+                single { databases.openFoodFactsService }
+                single<OpenFoodFactsSettingsRepository> { databases.settings }
+                single { OwnProductBarcodes { null } }
                 single<SoftwareCrypto> { ReversingCrypto }
                 single<Clock> { Clock.System }
                 single<Logger> { Logger }
-                applicationCoroutineScope { CoroutineScope(Job()) }
+                applicationCoroutineScope { CoroutineScope(Dispatchers.Default + Job()) }
             }
         )
     }
@@ -43,5 +68,31 @@ class ShopReceiptsModuleTest {
     fun services_thatHoldTheLockAndTheDownload_existOnce() {
         assertSame(koin.get<BiedronkaReceiptService>(), koin.get<BiedronkaReceiptService>())
         assertSame(koin.get<BiedronkaConnectionService>(), koin.get<BiedronkaConnectionService>())
+        assertSame(koin.get<ReceiptFoodService>(), koin.get<ReceiptFoodService>())
+    }
+
+    @Test
+    fun downloadedReceipt_addsItsFood() = runBlocking {
+        val receipt =
+            ReceiptDownloadedEvent(
+                ReceiptId(Shop.Biedronka, "1"),
+                """{"date": "2026-01-10T17:00:00", "total_price": 5.0, "items":
+                    [{"name": "Yoghurt", "ean": "5900000000001", "quantity": 1,
+                    "total_price_without_discount": 5.0}]}""",
+                connectedAt = Instant.parse("2026-01-01T00:00:00Z"),
+            )
+        eventStore.publishAll(mapOf(RECEIPTS_STREAM to listOf(receipt)))
+
+        val added =
+            withTimeoutOrNull(10.seconds) {
+                // The handler can subscribe after the first one.
+                while (eating.stashService.observeBatches().first().isEmpty()) {
+                    notifier.notify(listOf(receipt))
+                    delay(50.milliseconds)
+                }
+                eating.stashService.observeBatches().first().single()
+            }
+
+        assertEquals(400.0, added?.weightLeft?.grams)
     }
 }

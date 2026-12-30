@@ -231,14 +231,18 @@ class StashService(
     /**
      * Makes [amountLeft] what is left in the batch. For food that was eaten, create a diary entry
      * with [StashSource.FromBatch] instead: it lowers the batch, and doing both would do it twice.
+     *
+     * [alongside] is stored in the same write.
      */
     suspend fun correctAmount(
         id: BatchId,
         amountLeft: FoodSnapshotQuantity,
         reason: StashCorrectionReason,
+        alongside: List<StreamCommand> = emptyList(),
     ) {
         runCommand {
-            val _ = batchHandler(batchStream(id), BatchCommand.Correct(amountLeft, reason))
+            val correction = BatchCommand.Correct(amountLeft, reason)
+            handleTogether(listOf(batchDecider.forStream(batchStream(id), correction)) + alongside)
         }
     }
 

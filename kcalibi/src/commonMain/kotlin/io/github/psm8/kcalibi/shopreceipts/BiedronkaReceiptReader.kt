@@ -49,14 +49,14 @@ private class ReceiptNetwork(
     val depositsReturned: JsonPrimitive? = null,
 ) {
     fun toReceipt(): Receipt {
-        val (depositLines, lines) = items.partition { it.isDeposit }
+        val (depositLines, lines) = items.withIndex().partition { it.value.isDeposit }
         val deposits =
             if (depositLines.isEmpty())
                 depositsPaid.toGrosze() - depositsReturned.toGrosze().absoluteValue
-            else depositLines.sumOf { it.total.toGrosze() }
+            else depositLines.sumOf { it.value.total.toGrosze() }
         return Receipt(
             date = date.toShopTime(),
-            lines = lines.map { it.toLine() },
+            lines = lines.map { (number, line) -> line.toLine(number) },
             deposits = Money(deposits),
             total = Money(total.toNumber().toGrosze()),
         )
@@ -76,8 +76,9 @@ private class LineNetwork(
     val isDeposit: Boolean
         get() = name.contains("kaucj", ignoreCase = true)
 
-    fun toLine() =
+    fun toLine(number: Int) =
         ReceiptLine(
+            number = number,
             name = name.trim(),
             barcode = ean?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }?.let(::Barcode),
             amount = requireNotNull(quantity) { "No quantity" }.toNumber(),
@@ -87,11 +88,12 @@ private class LineNetwork(
         )
 }
 
+internal val SHOP_TIME_ZONE = TimeZone.of("Europe/Warsaw")
+
 private val OFFSET_WITHOUT_COLON = Regex("""([+-]\d{2})(\d{2})$""")
 
 private fun String.toShopTime(): LocalDateTime =
-    Instant.parseOrNull(replace(OFFSET_WITHOUT_COLON, "$1:$2"))
-        ?.toLocalDateTime(TimeZone.of("Europe/Warsaw"))
+    Instant.parseOrNull(replace(OFFSET_WITHOUT_COLON, "$1:$2"))?.toLocalDateTime(SHOP_TIME_ZONE)
         // Without an offset it is the time in the shop already. Read up to the seconds.
         ?: LocalDateTime.parse(take(19))
 

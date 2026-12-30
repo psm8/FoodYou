@@ -1,0 +1,120 @@
+package io.github.psm8.kcalibi.features.shopreceipts
+
+import com.maksimowiczm.foodyou.app.infrastructure.room.DomainEventMapper
+import com.maksimowiczm.foodyou.common.domain.food.FoodName
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
+import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
+import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.grams
+import io.github.psm8.kcalibi.shopreceipts.Barcode
+import io.github.psm8.kcalibi.shopreceipts.DecidedLine
+import io.github.psm8.kcalibi.shopreceipts.LineOutcome
+import io.github.psm8.kcalibi.shopreceipts.ReceiptFoodEvent
+import io.github.psm8.kcalibi.shopreceipts.ReceiptId
+import io.github.psm8.kcalibi.shopreceipts.ReceiptLineId
+import io.github.psm8.kcalibi.shopreceipts.ReceiptLineMineEvent
+import io.github.psm8.kcalibi.shopreceipts.ReceiptLineNotMineEvent
+import io.github.psm8.kcalibi.shopreceipts.ReceiptLinesDecidedEvent
+import io.github.psm8.kcalibi.shopreceipts.Shop
+import io.github.psm8.kcalibi.stash.domain.BatchId
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.time.Instant
+import kotlin.uuid.Uuid
+import kotlinx.serialization.json.Json
+
+/** Stored names can never change, so they are spelled out here. */
+class ReceiptFoodEventMappingTest {
+    private val json = Json { explicitNulls = false }
+    private val receiptId = ReceiptId(Shop.Biedronka, "7")
+    private val line = ReceiptLineId(receiptId, 3)
+    private val batchId = BatchId(Uuid.parse("22222222-2222-2222-2222-222222222222"))
+    private val snapshot =
+        TrackedLeafFoodSnapshot(
+            id = FoodSnapshotId.OpenFoodFacts("5900000000001"),
+            name = FoodName(fallback = "Yoghurt"),
+            brand = null,
+            image = null,
+            nutritionFacts = NutritionFacts(),
+        )
+    private val food =
+        MeasuredFoodSnapshot(snapshot, FoodSnapshotQuantity.Weight(400.grams, null, null))
+
+    // The food itself is stored as in the stash, whose tests cover it.
+    private val snapshotJson = json.encodeToString<FoodSnapshot>(snapshot)
+    private val foodJson = json.encodeToString(food)
+
+    @Test
+    fun linesDecided_keepStoredFormat() {
+        fun decided(number: Int, outcome: LineOutcome.Decided) =
+            DecidedLine(number, Barcode("590000000000$number"), outcome)
+        fun json(number: Int, outcome: String) =
+            """{"number": $number, "barcode": "590000000000$number", "outcome": {$outcome}}"""
+
+        assertStored(
+            """
+            {
+                "type": "kcalibi.receipt-lines-decided",
+                "receiptId": {"shop": "biedronka", "number": "7"},
+                "lines": [
+                    ${json(0, """"type": "added", "batchId": {"value": "${batchId.value}"},
+                        "food": $foodJson""",)},
+                    ${json(1, """"type": "not-mine", "food": $foodJson""")},
+                    ${json(2, """"type": "no-food"""")},
+                    ${json(3, """"type": "no-calories", "food": $snapshotJson""")},
+                    ${json(4, """"type": "no-pack-size", "food": $snapshotJson""")}
+                ],
+                "decidedAt": {"epochSeconds": 1768068000}
+            }
+            """,
+            ReceiptLinesDecidedEvent(
+                receiptId,
+                listOf(
+                    decided(0, LineOutcome.Added(batchId, food)),
+                    decided(1, LineOutcome.NotMine(food)),
+                    decided(2, LineOutcome.NoFood),
+                    decided(3, LineOutcome.NoCalories(snapshot)),
+                    decided(4, LineOutcome.NoPackSize(snapshot)),
+                ),
+                Instant.parse("2026-01-10T18:00:00Z"),
+            ),
+        )
+    }
+
+    @Test
+    fun lineNotMineAndMine_keepStoredFormat() {
+        val lineJson = """{"receiptId": {"shop": "biedronka", "number": "7"}, "number": 3}"""
+
+        assertStored(
+            """{"type": "kcalibi.receipt-line-not-mine", "line": $lineJson, "left": $foodJson}""",
+            ReceiptLineNotMineEvent(line, food),
+        )
+        assertStored(
+            """{"type": "kcalibi.receipt-line-not-mine", "line": $lineJson}""",
+            ReceiptLineNotMineEvent(line, null),
+        )
+        assertStored(
+            """{"type": "kcalibi.receipt-line-mine", "line": $lineJson,
+                "batchId": {"value": "${batchId.value}"}}""",
+            ReceiptLineMineEvent(line, batchId),
+        )
+    }
+
+    private fun assertStored(json: String, event: ReceiptFoodEvent) {
+        val entity =
+            DomainEventMapper.toRoomStoredEventEntity(
+                event = event,
+                stream = "stream",
+                dbId = Uuid.random(),
+                persistedAtTimestamp = Instant.fromEpochMilliseconds(0),
+            )
+        assertEquals(Json.parseToJsonElement(json), Json.parseToJsonElement(entity.payloadJson))
+        assertEquals(event, DomainEventMapper.toDomainEvent(entity))
+        // Debug builds log every event.
+        assertFalse("Yoghurt" in event.toString() || "5900000" in event.toString())
+    }
+}

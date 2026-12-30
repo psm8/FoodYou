@@ -577,4 +577,22 @@
     <string name="description_biedronka_login_expired">Log in again to get your new receipts.</string>
     <string name="description_biedronka_no_connection">New receipts may be missing. Check your internet connection.</string>
     <string name="description_biedronka_not_working">New receipts may be missing. The app tries again when you open it later.</string>
+    <string name="neutral_line_added" description="Under a receipt line. %1$s is the food, amount and calories, such as Skyr, 800 g, 520 kcal">Added to the stash: %1$s</string>
+    <string name="neutral_line_not_mine" description="Under a receipt line. %1$s is the food, amount and calories, such as Skyr, 800 g, 520 kcal">Not yours, so it is not in the stash: %1$s</string>
+    <string name="neutral_line_no_calories" description="Under a receipt line. %1$s is the food that was found">Not added: the calories of %1$s are missing</string>
+    <string name="neutral_line_no_pack_size" description="Under a receipt line. %1$s is the food that was found">Not added: the pack size of %1$s is missing</string>
+    <string name="neutral_line_no_food">Not added: no food found for the barcode</string>
+    <string name="neutral_line_no_barcode">Not added: the receipt has no barcode for it, or one that only the shop knows</string>
+    <string name="neutral_line_not_food">Not added: not food</string>
+    <string name="neutral_line_returned">Not added: returned to the shop</string>
+    <string name="neutral_line_before_connecting">Not added: bought before the shop was connected</string>
+    <string name="neutral_line_being_looked_up">Looking up the food…</string>
+    <string name="neutral_line_open_food_facts_off">Not looked up: Open Food Facts is switched off in the privacy settings</string>
+    <string name="neutral_line_tried_again_later">Not looked up yet. The app tries again when you open it.</string>
+    <string name="action_not_mine" description="Button that takes a bought food out of the stash, because someone else eats it">Not mine</string>
+    <string name="action_mine" description="Button that takes back Not mine">It is mine</string>
+    <plurals name="neutral_added_from_receipts_today">
+        <item quantity="one">%1$d food added from receipts today</item>
+        <item quantity="other">%1$d foods added from receipts today</item>
+    </plurals>
 </resources>

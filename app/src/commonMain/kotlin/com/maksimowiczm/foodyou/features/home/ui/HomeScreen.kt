@@ -117,6 +117,7 @@ import io.github.psm8.kcalibi.assumedeating.AssumedPortion
 import io.github.psm8.kcalibi.features.assumedeating.CurrentMealCard
 import io.github.psm8.kcalibi.features.assumedeating.rememberSkipWithUndo
 import io.github.psm8.kcalibi.features.dailygoal.GoalCard
+import io.github.psm8.kcalibi.features.shopreceipts.AddedFromReceiptsCard
 import io.github.psm8.kcalibi.features.shopreceipts.ShopProblemCard
 import io.github.psm8.kcalibi.features.stash.StashCard
 import kotlin.time.Duration.Companion.milliseconds
@@ -555,6 +556,7 @@ fun HomeScreenContent(
                             uiState.homeCardsOrder,
                             uiState.stashCard == null,
                             uiState.shopProblem == null,
+                            uiState.addedFromReceipts.isEmpty(),
                         ) {
                             if (
                                 homeListState.firstVisibleItemIndex == 0 &&
@@ -593,6 +595,14 @@ fun HomeScreenContent(
                                     )
                                 }
                             }
+                            if (uiState.addedFromReceipts.isNotEmpty())
+                                item(key = "AddedFromReceipts") {
+                                    AddedFromReceiptsCard(
+                                        foods = uiState.addedFromReceipts,
+                                        contentPadding = PaddingValues(horizontal = 16.dp),
+                                        onOpen = onShopReceipts,
+                                    )
+                                }
                             uiState.homeCardsOrder.forEach {
                                 when (it) {
                                     HomeCard.Calendar ->

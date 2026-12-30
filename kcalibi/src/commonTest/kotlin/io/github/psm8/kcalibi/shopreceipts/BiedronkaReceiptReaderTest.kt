@@ -20,6 +20,7 @@ class BiedronkaReceiptReaderTest {
         assertEquals(
             listOf(
                 ReceiptLine(
+                    number = 0,
                     "Milk",
                     Barcode("5900000000001"),
                     2.0,
@@ -28,6 +29,7 @@ class BiedronkaReceiptReaderTest {
                     discount = Money(100),
                 ),
                 ReceiptLine(
+                    number = 1,
                     "Apples",
                     null,
                     0.5,

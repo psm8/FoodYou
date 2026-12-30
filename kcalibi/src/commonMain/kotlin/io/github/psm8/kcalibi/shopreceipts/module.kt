@@ -1,6 +1,7 @@
 package io.github.psm8.kcalibi.shopreceipts
 
 import com.maksimowiczm.foodyou.common.di.applicationCoroutineScope
+import com.maksimowiczm.foodyou.common.event.di.eventHandlerOf
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.qualifier.named
@@ -29,4 +30,20 @@ internal fun Module.shopReceipts() {
             get(),
         )
     }
+    factoryOf(::BarcodeFoodFinder)
+    // Not a factory: the lock and the running lookups live in the instance.
+    single {
+        ReceiptFoodService(
+            get(),
+            get(),
+            get(),
+            get(),
+            get(),
+            get(),
+            applicationCoroutineScope(),
+            get(),
+            get(),
+        )
+    }
+    eventHandlerOf(::AddReceiptFoodHandler)
 }

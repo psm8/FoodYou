@@ -8,11 +8,15 @@ class ReceiptEventTest {
     @Test
     fun store_sameReceiptTwice_keepsTheFirst() {
         val milk = ReceiptId(Shop.Biedronka, "1")
-        val stored = receiptDecider.decide(StoreReceipt(milk, "Milk"), emptySet())
+        val stored =
+            receiptDecider.decide(StoreReceipt(milk, "Milk", connectedAt = null), emptySet())
 
         assertEquals(listOf<ReceiptEvent>(ReceiptDownloadedEvent(milk, "Milk")), stored)
         val state = stored.fold(receiptDecider.initialState, receiptDecider.evolve)
-        assertEquals(emptyList(), receiptDecider.decide(StoreReceipt(milk, "Bread"), state))
+        assertEquals(
+            emptyList(),
+            receiptDecider.decide(StoreReceipt(milk, "Bread", connectedAt = null), state),
+        )
     }
 
     @Test

@@ -1,14 +1,26 @@
 package io.github.psm8.kcalibi.features.shopreceipts
 
 import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareEncrypted
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
+import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.grams
+import com.maksimowiczm.foodyou.userproduct.domain.toSnapshot
+import io.github.psm8.kcalibi.shopreceipts.Barcode
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnection
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaError
+import io.github.psm8.kcalibi.shopreceipts.KnownLine
+import io.github.psm8.kcalibi.shopreceipts.LineOutcome
 import io.github.psm8.kcalibi.shopreceipts.Money
 import io.github.psm8.kcalibi.shopreceipts.Receipt
+import io.github.psm8.kcalibi.shopreceipts.ReceiptFood
 import io.github.psm8.kcalibi.shopreceipts.ReceiptId
+import io.github.psm8.kcalibi.shopreceipts.ReceiptLine
+import io.github.psm8.kcalibi.shopreceipts.ReceiptLineId
 import io.github.psm8.kcalibi.shopreceipts.Shop
 import io.github.psm8.kcalibi.shopreceipts.ShopProblem
 import io.github.psm8.kcalibi.shopreceipts.StoredReceipt
+import io.github.psm8.kcalibi.shopreceipts.WaitingReason
+import io.github.psm8.kcalibi.stash.domain.BatchId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -36,8 +48,59 @@ class ShopReceiptsUiStateTest {
 
         val state = state(stored = stored)
 
-        assertEquals(listOf("new", "old"), state.receipts.map { it.id.number })
-        assertEquals(1, state.unreadable)
+        assertEquals(listOf("new", "old"), state.receipts.readable.map { it.id.number })
+        assertEquals(1, state.receipts.unreadable)
+    }
+
+    @Test
+    fun lines_sayWhatBecameOfThemAndWhyTheyWait() {
+        val added = LineOutcome.Added(BatchId(), food)
+        val id = ReceiptId(Shop.Biedronka, "1")
+        val known = KnownLine(Barcode(CODE), added, decidedAt = Instant.DISTANT_PAST)
+        val lines = listOf(line(4, CODE), line(5, CODE), line(6, barcode = null))
+        val receipt = Receipt(LocalDateTime(2026, 1, 2, 9, 0), lines, Money(0), Money(0))
+
+        val state =
+            receiptsUiState(
+                listOf(StoredReceipt(id, receipt, isNew = true)),
+                ReceiptFood(mapOf(ReceiptLineId(id, 4) to known)),
+                WaitingReason.OpenFoodFactsOff,
+            )
+
+        assertEquals(
+            listOf(
+                LineUiState(ReceiptLineId(id, 4), lines[0], added, null),
+                LineUiState(
+                    ReceiptLineId(id, 5),
+                    lines[1],
+                    LineOutcome.Waiting,
+                    WaitingReason.OpenFoodFactsOff,
+                ),
+                LineUiState(ReceiptLineId(id, 6), lines[2], LineOutcome.NoPublicBarcode, null),
+            ),
+            state.readable.single().lines,
+        )
+    }
+
+    private val food =
+        MeasuredFoodSnapshot(
+            ownYoghurt.toSnapshot(),
+            FoodSnapshotQuantity.Weight(400.grams, null, null),
+        )
+
+    private fun line(number: Int, barcode: String?) =
+        ReceiptLine(
+            number = number,
+            name = "Line",
+            barcode = barcode?.let(::Barcode),
+            amount = 1.0,
+            isWeighed = false,
+            price = Money(100),
+            discount = Money(0),
+        )
+
+    private companion object {
+        const val CODE = "5900000000001"
     }
 
     @Test
@@ -107,7 +170,13 @@ class ShopReceiptsUiStateTest {
         login: LoginUiState = LoginUiState(),
         isDownloading: Boolean = false,
         stored: List<StoredReceipt> = emptyList(),
-    ) = shopReceiptsUiState(login, connection, isDownloading, stored)
+    ) =
+        shopReceiptsUiState(
+            login,
+            connection,
+            isDownloading,
+            receiptsUiState(stored, ReceiptFood(), WaitingReason.BeingLookedUp),
+        )
 
     private fun receipt(number: String, date: LocalDateTime) =
         StoredReceipt(

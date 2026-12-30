@@ -1,0 +1,142 @@
+@file:MustUseReturnValues
+
+package io.github.psm8.kcalibi.shopreceipts
+
+import com.maksimowiczm.foodyou.common.Decider
+import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import io.github.psm8.kcalibi.stash.domain.BatchId
+import kotlin.time.Instant
+import kotlin.uuid.Uuid
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import okio.ByteString.Companion.encodeUtf8
+
+/** @property timesTakenBack how often the user said that it is theirs after all. */
+data class KnownLine(
+    val barcode: Barcode,
+    val outcome: LineOutcome.Decided,
+    val decidedAt: Instant,
+    val timesTakenBack: Int = 0,
+)
+
+/**
+ * What is known about the lines of all receipts.
+ *
+ * @property notMine the products whose last line with an answer from the user was not theirs.
+ */
+data class ReceiptFood(
+    val lines: Map<ReceiptLineId, KnownLine> = emptyMap(),
+    val notMine: Set<Barcode> = emptySet(),
+) {
+    fun outcomeOf(receipt: StoredReceipt, line: ReceiptLine): LineOutcome =
+        lines[ReceiptLineId(receipt.id, line.number)]?.outcome
+            ?: when {
+                !receipt.isNew -> LineOutcome.BoughtBeforeConnecting
+                line.amount <= 0 -> LineOutcome.Returned
+                line.isBag -> LineOutcome.NotFood
+                line.barcode == null || line.barcode.isOfShop -> LineOutcome.NoPublicBarcode
+                else -> LineOutcome.Waiting
+            }
+
+    /** The food of receipts that was added on this [date] and is not said to be someone else's. */
+    fun addedOn(date: LocalDate, timeZone: TimeZone): List<MeasuredFoodSnapshot> =
+        lines.values
+            .filter { it.decidedAt.toLocalDateTime(timeZone).date == date }
+            .mapNotNull { (it.outcome as? LineOutcome.Added)?.food }
+}
+
+internal sealed interface ReceiptFoodCommand {
+    /** Leaves out lines that are decided already. */
+    data class Decide(
+        val receiptId: ReceiptId,
+        val lines: List<DecidedLine>,
+        val at: Instant,
+    ) : ReceiptFoodCommand
+
+    data class MarkNotMine(val line: ReceiptLineId, val left: MeasuredFoodSnapshot?) :
+        ReceiptFoodCommand
+
+    data class TakeBack(val line: ReceiptLineId, val batchId: BatchId) : ReceiptFoodCommand
+}
+
+private fun ReceiptFood.decide(command: ReceiptFoodCommand): List<ReceiptFoodEvent> =
+    when (command) {
+        is ReceiptFoodCommand.Decide -> {
+            val new = command.lines.filter { ReceiptLineId(command.receiptId, it.number) !in lines }
+            if (new.isEmpty()) emptyList()
+            else listOf(ReceiptLinesDecidedEvent(command.receiptId, new, command.at))
+        }
+
+        is ReceiptFoodCommand.MarkNotMine ->
+            if (lines[command.line]?.outcome !is LineOutcome.Added) emptyList()
+            else listOf(ReceiptLineNotMineEvent(command.line, command.left))
+
+        is ReceiptFoodCommand.TakeBack ->
+            if (lines[command.line]?.outcome !is LineOutcome.NotMine) emptyList()
+            else listOf(ReceiptLineMineEvent(command.line, command.batchId))
+    }
+
+private fun ReceiptFood.apply(event: ReceiptFoodEvent): ReceiptFood =
+    when (event) {
+        is ReceiptLinesDecidedEvent ->
+            copy(
+                lines =
+                    lines +
+                        event.lines.associate {
+                            ReceiptLineId(event.receiptId, it.number) to
+                                KnownLine(it.barcode, it.outcome, event.decidedAt)
+                        }
+            )
+
+        is ReceiptLineNotMineEvent -> {
+            val line = lines.getValue(event.line)
+            val food = (line.outcome as LineOutcome.Added).food
+            val notMineLine = line.copy(outcome = LineOutcome.NotMine(food, event.left))
+            ReceiptFood(lines + (event.line to notMineLine), notMine + line.barcode)
+        }
+
+        is ReceiptLineMineEvent -> {
+            val line = lines.getValue(event.line)
+            val food = (line.outcome as LineOutcome.NotMine).food
+            val mineLine =
+                line.copy(
+                    outcome = LineOutcome.Added(event.batchId, food),
+                    timesTakenBack = line.timesTakenBack + 1,
+                )
+            ReceiptFood(lines + (event.line to mineLine), notMine - line.barcode)
+        }
+    }
+
+internal fun Iterable<ReceiptFoodEvent>.toReceiptFood(): ReceiptFood =
+    fold(ReceiptFood()) { food, event -> food.apply(event) }
+
+internal val receiptFoodDecider =
+    Decider<ReceiptFoodCommand, ReceiptFoodEvent, ReceiptFood>(
+        decide = { command, food -> food.decide(command) },
+        evolve = { food, event -> food.apply(event) },
+        initialState = ReceiptFood(),
+    )
+
+/** The batches of the last write that added any. */
+internal fun Iterable<ReceiptFoodEvent>.lastAddedBatches(): List<BatchId> = map { event ->
+    when (event) {
+        is ReceiptLinesDecidedEvent ->
+            event.lines.mapNotNull { (it.outcome as? LineOutcome.Added)?.batchId }
+        is ReceiptLineMineEvent -> listOf(event.batchId)
+        is ReceiptLineNotMineEvent -> emptyList()
+    }
+}
+    .lastOrNull { it.isNotEmpty() }
+    .orEmpty()
+
+/**
+ * The same each time for the same line, so that adding it again changes nothing. Another one after
+ * each time the user took back that it is not theirs, because the batch before is closed.
+ */
+internal fun ReceiptLineId.batchId(timesTakenBack: Int): BatchId {
+    val shop = receiptId.shop.name
+    val name = "$shop/${receiptId.number}/$number/$timesTakenBack"
+    val hash = name.encodeUtf8().sha256().toByteArray()
+    return BatchId(Uuid.fromByteArray(hash.copyOf(Uuid.SIZE_BYTES)))
+}

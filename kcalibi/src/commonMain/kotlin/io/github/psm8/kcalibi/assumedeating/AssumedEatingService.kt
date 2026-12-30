@@ -76,13 +76,20 @@ class AssumedEatingService(
      * plans and the choices to remember are stored in one write: a batch left without a plan would
      * never count as eaten. So is what dishes take out of the stashes. A food added before is left
      * out.
+     *
+     * [alongside] is stored in the same write, but not when all [foods] were added before.
      */
-    suspend fun addFoods(foods: List<NewFood>, addedAt: Instant) = keepRunning {
+    suspend fun addFoods(
+        foods: List<NewFood>,
+        addedAt: Instant,
+        alongside: List<StreamCommand> = emptyList(),
+    ) = keepRunning {
         stashService.addFoods(foods.map { it.toNewBatch() }, addedAt) { added ->
             plan(foods.filter { it.id in added.ids }, addedAt) +
                 added.usedInDishes.map { (id, weight) ->
                     usePlanDecider.forStream(usePlanStream(id), useInDish(id, addedAt, weight))
-                }
+                } +
+                alongside
         }
     }
 

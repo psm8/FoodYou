@@ -10,6 +10,7 @@ import com.maksimowiczm.foodyou.account.domain.AccountCommand
 import com.maksimowiczm.foodyou.account.domain.HomeCard
 import com.maksimowiczm.foodyou.account.domain.Profile
 import com.maksimowiczm.foodyou.app.application.AppProfileManager
+import com.maksimowiczm.foodyou.common.di.applicationCoroutineScope
 import com.maksimowiczm.foodyou.common.domain.EnergyUnit
 import com.maksimowiczm.foodyou.common.domain.Language
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
@@ -49,6 +50,7 @@ import io.github.psm8.kcalibi.features.dailygoal.GoalCardUiState
 import io.github.psm8.kcalibi.features.dailygoal.goalCard
 import io.github.psm8.kcalibi.features.photologging.FakeCredentialsRepository
 import io.github.psm8.kcalibi.features.photologging.InMemoryPreferences
+import io.github.psm8.kcalibi.features.shopreceipts.receiptFoodFakes
 import io.github.psm8.kcalibi.features.stash.ActiveProfile
 import io.github.psm8.kcalibi.features.stash.AddToStashViewModel
 import io.github.psm8.kcalibi.features.stash.FakeBatchRepository
@@ -56,7 +58,14 @@ import io.github.psm8.kcalibi.features.stash.FakeEventStore
 import io.github.psm8.kcalibi.features.stash.NoReferences
 import io.github.psm8.kcalibi.features.stash.StashListViewModel
 import io.github.psm8.kcalibi.features.stash.addFoods
+import io.github.psm8.kcalibi.kcalibiModule
+import io.github.psm8.kcalibi.shopreceipts.Barcode
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnectionRepository
+import io.github.psm8.kcalibi.shopreceipts.DecidedLine
+import io.github.psm8.kcalibi.shopreceipts.LineOutcome
+import io.github.psm8.kcalibi.shopreceipts.ReceiptId
+import io.github.psm8.kcalibi.shopreceipts.ReceiptLinesDecidedEvent
+import io.github.psm8.kcalibi.shopreceipts.Shop
 import io.github.psm8.kcalibi.shopreceipts.ShopProblem
 import io.github.psm8.kcalibi.stash.application.StashService
 import io.github.psm8.kcalibi.stash.domain.BatchId
@@ -72,7 +81,9 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -95,6 +106,8 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
 
 class AssumedFoodOnScreensTest {
     private val snacks = Meal(name = "Snacks", timeWindow = Meal.TimeWindow.AllDay)
@@ -120,10 +133,26 @@ class AssumedFoodOnScreensTest {
 
     private val dailyGoalService = DailyGoalService(eventStore, notifier)
     private val preferences = InMemoryPreferences()
+    private val koin =
+        koinApplication(createEagerInstances = false) {
+                modules(
+                    kcalibiModule,
+                    receiptFoodFakes(eventStore),
+                    module {
+                        single<Clock> { Clock.System }
+                        applicationCoroutineScope { CoroutineScope(Job()) }
+                    },
+                )
+            }
+            .koin
 
     @BeforeTest fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
-    @AfterTest fun tearDown() = Dispatchers.resetMain()
+    @AfterTest
+    fun tearDown() {
+        koin.close()
+        Dispatchers.resetMain()
+    }
 
     @Test
     fun home_saladAdded_countsInTheMealNextToLoggedFood() = runScreenTest {
@@ -335,6 +364,30 @@ class AssumedFoodOnScreensTest {
         assertEquals(listOf(snacks.name), home.meals.map { (it as HomeMealState.Linked).name })
     }
 
+    @Test
+    fun home_receiptAddedFoodToday_showsItUntilTomorrow() = runScreenTest {
+        assertEquals(emptyList(), home(first).addedFromReceipts)
+        val decided =
+            ReceiptLinesDecidedEvent(
+                ReceiptId(Shop.Biedronka, "1"),
+                listOf(
+                    DecidedLine(0, Barcode("1"), LineOutcome.Added(BatchId(), salad(300))),
+                    DecidedLine(1, Barcode("2"), LineOutcome.NoFood),
+                ),
+                decidedAt = clock.now(),
+            )
+        eventStore.publishAll(mapOf("ShopReceiptFood" to listOf(decided)))
+
+        assertEquals(listOf(salad(300)), home(first).addedFromReceipts)
+
+        val tomorrow = clock.now() + 1.days
+        clock =
+            object : Clock {
+                override fun now() = tomorrow
+            }
+        assertEquals(emptyList(), home(first).addedFromReceipts)
+    }
+
     private suspend fun addAssumed(food: MeasuredFoodSnapshot, stashId: StashId? = null) =
         assumedEatingService.addFoods(
             listOf(Purchase(food, lastChoice = ChosenPlan())),
@@ -362,6 +415,7 @@ class AssumedFoodOnScreensTest {
             preferencesRepository = DefaultCardsOrder,
             photoServerCredentialsRepository = FakeCredentialsRepository(),
             biedronkaConnectionRepository = BiedronkaConnectionRepository(preferences),
+            receiptFoodService = koin.get(),
             clock = clock,
         )
 

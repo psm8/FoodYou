@@ -22,6 +22,7 @@ import kotlinx.serialization.Serializable
  * @property currentMeal the meal of today that fits the time of day, whatever day is selected. Null
  *   until it is loaded.
  * @property shopProblem why receipts of the connected shop are missing.
+ * @property addedFromReceipts the food that receipts added to the stash today.
  */
 @Immutable
 data class HomeUiState(
@@ -36,6 +37,7 @@ data class HomeUiState(
     val dailyGoals: DailyGoals = DailyGoals(),
     val hasPhotoServer: Boolean = false,
     val shopProblem: ShopProblem? = null,
+    val addedFromReceipts: List<MeasuredFoodSnapshot> = emptyList(),
 ) {
     val selectedProfile = profiles.singleOrNull { it.id == selectedProfileId }
     val activeMeal =
