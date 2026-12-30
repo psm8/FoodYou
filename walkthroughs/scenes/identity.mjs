@@ -3,6 +3,7 @@ import { icon } from '../phone.mjs'
 import { firstStart, openSettings } from '../steps.mjs'
 
 const ORIGINAL = 'Based on Food You by Mateusz Maksimowicz'
+const PRIVACY_POLICY = 'https://github.com/psm8/FoodYou/blob/main/docs/docs/privacy-policy.md'
 
 export const about = {
   title: 'What Kcalibi is based on',
@@ -19,7 +20,7 @@ export const about = {
     await say('It is based on Food You by Mateusz Maksimowicz. The credit leads there.')
     phone.clearLog()
     await phone.tap(ORIGINAL)
-    await phone.opened('github.com')
+    await phone.opened('https://github.com/maksimowiczm/FoodYou')
   },
 }
 
@@ -34,7 +35,7 @@ export const donations = {
     await phone.tap('Sponsor')
     phone.clearLog()
     await phone.tap('ko-fi.com/maksimowiczm')
-    await phone.opened('ko-fi.com')
+    await phone.opened('https://ko-fi.com/maksimowiczm/5')
   },
 }
 
@@ -51,7 +52,7 @@ export const crashReport = {
     await say('Copy and report opens the issues of this project.')
     phone.clearLog()
     await phone.tap('Copy & report')
-    await phone.opened('github.com')
+    await phone.opened('https://github.com/psm8/FoodYou/issues')
   },
 }
 
@@ -66,7 +67,23 @@ export const privacyOnFirstStart = {
     await say('The privacy policy has the details.')
     phone.clearLog()
     await phone.tap('Privacy policy')
-    await phone.opened('github.com')
+    await phone.opened(PRIVACY_POLICY)
+  },
+}
+
+export const privacyInSettings = {
+  title: 'Read again where your data goes',
+  at: '2027-03-01T17:00',
+  prepare: firstStart,
+  perform: async ({ phone, say }) => {
+    await say('The privacy settings say where your data goes, in the same words as the first start.')
+    await openSettings(phone)
+    await phone.tap('Privacy')
+    await phone.see(/food databases.*photo server.*AI provider/)
+    await say('The privacy policy is here too.')
+    phone.clearLog()
+    await phone.tap('Privacy policy')
+    await phone.opened(PRIVACY_POLICY)
   },
 }
 
