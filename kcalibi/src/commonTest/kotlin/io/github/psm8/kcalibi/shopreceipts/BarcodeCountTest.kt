@@ -80,6 +80,13 @@ class BarcodeCountTest {
         )
     }
 
+    @Test
+    fun barcodesToLookUp_publicCodesShorterThan13Digits_areIncluded() {
+        val lines = listOf(line("59000001"), line("590000000001"))
+
+        assertEquals(lines.map { it.barcode }.toSet(), barcodesToLookUp(lines, results))
+    }
+
     private fun line(code: String?) =
         ReceiptLine(
             "Food",

@@ -573,6 +573,7 @@
     <string name="error_receipts_unreadable">Receipts in an unknown form: %1$d</string>
     <string name="error_biedronka_not_connected">Log in to Biedronka first</string>
     <string name="error_biedronka_login_rejected">Biedronka rejected the login. Log in again.</string>
+    <string name="error_biedronka_login_not_saved">The new login could not be saved on this phone. Log in again.</string>
     <string name="error_biedronka_blocked">Biedronka's bot protection blocked the app (HTTP 403)</string>
     <string name="error_biedronka_no_connection">No connection to Biedronka</string>
     <string name="error_biedronka_http">Biedronka answered with HTTP %1$d</string>

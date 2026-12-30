@@ -40,9 +40,10 @@ class BiedronkaReceiptDownloaderTest {
     @Test
     fun downloadNewest_tooFewFreshOnes_fillsUpFromTheArchiveWithoutRepeats() = runTest {
         answers["/v8/transactions/?page=1"] = page(pageCount = 1, 1, 2)
-        answers["/v7/transactions/archived/?page=1"] = page(pageCount = 2, 2, 3)
-        answers["/v7/transactions/archived/?page=2"] = page(pageCount = 2, 4)
-        receipts(1, 2, 3, 4)
+        answers["/v7/transactions/archived/?page=1"] = page(pageCount = 2, 1, 2)
+        answers["/v7/transactions/archived/?page=2"] = page(pageCount = 2, 3, 4)
+        receipts(1, 2)
+        archivedReceipts(3, 4)
 
         assertEquals(listOf("1", "2", "3", "4"), downloader().downloadNewest(10).dates)
     }
@@ -51,7 +52,7 @@ class BiedronkaReceiptDownloaderTest {
     fun downloadNewest_noFreshOnes_takesTheArchive() = runTest {
         answers["/v8/transactions/?page=1"] = page(pageCount = 0)
         answers["/v7/transactions/archived/?page=1"] = page(pageCount = 1, 7)
-        receipts(7)
+        archivedReceipts(7)
 
         assertEquals(listOf("7"), downloader().downloadNewest(10).dates)
     }
@@ -156,7 +157,20 @@ class BiedronkaReceiptDownloaderTest {
         answers["/v8/transactions/?page=1"] = page(pageCount = 0)
         answers["/v7/transactions/archived/?page=1"] = page(pageCount = 99, 1)
         answers["/v7/transactions/archived/?page=2"] = page(pageCount = 99)
-        receipts(1)
+        archivedReceipts(1)
+
+        val downloaded = downloader().downloadNewest(10)
+
+        assertEquals(listOf("1"), downloaded.dates)
+        assertEquals(null, downloaded.error)
+    }
+
+    @Test
+    fun downloadNewest_samePageAgain_stopsThere() = runTest {
+        answers["/v8/transactions/?page=1"] = page(pageCount = 0)
+        answers["/v7/transactions/archived/?page=1"] = page(pageCount = 99, 1)
+        answers["/v7/transactions/archived/?page=2"] = page(pageCount = 99, 1)
+        archivedReceipts(1)
 
         val downloaded = downloader().downloadNewest(10)
 
@@ -170,8 +184,14 @@ class BiedronkaReceiptDownloaderTest {
 
     /** Receipts that have their number as date, to tell them apart. */
     private fun receipts(vararg ids: Int) = ids.forEach {
-        answers["/v8/transactions/$it/"] = """{"date": "$it", "total_price": 0, "items": []}"""
+        answers["/v8/transactions/$it/"] = receipt(it)
     }
+
+    private fun archivedReceipts(vararg ids: Int) = ids.forEach {
+        answers["/v7/transactions/$it/"] = receipt(it)
+    }
+
+    private fun receipt(id: Int) = """{"date": "$id", "total_price": 0, "items": []}"""
 
     private val DownloadedReceipts.dates
         get() = receipts.map { it.date }

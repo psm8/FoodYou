@@ -278,6 +278,7 @@ private fun BiedronkaError.text(): String =
     when (this) {
         BiedronkaError.NotConnected -> stringResource(Res.string.error_biedronka_not_connected)
         BiedronkaError.LoginRejected -> stringResource(Res.string.error_biedronka_login_rejected)
+        BiedronkaError.LoginNotSaved -> stringResource(Res.string.error_biedronka_login_not_saved)
         BiedronkaError.BlockedByBotProtection -> stringResource(Res.string.error_biedronka_blocked)
         BiedronkaError.NoConnection -> stringResource(Res.string.error_biedronka_no_connection)
         is BiedronkaError.HttpStatus -> stringResource(Res.string.error_biedronka_http, code)

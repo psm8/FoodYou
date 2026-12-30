@@ -6,10 +6,13 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
 
-private const val FRESH_RECEIPTS = "v8/transactions/"
+/** @property details where a receipt of this list is, before its id. */
+private enum class ReceiptList(val address: String, val details: String) {
+    Fresh("v8/transactions/", "v8/transactions/"),
 
-/** Only version 7 is known to have this list. */
-private const val ARCHIVED_RECEIPTS = "v7/transactions/archived/"
+    /** Only version 7 is known to have this list and its receipts. */
+    Archived("v7/transactions/archived/", "v7/transactions/"),
+}
 
 /**
  * The statuses that can belong to one receipt, which may never come. Any other one, such as 429,
@@ -36,14 +39,15 @@ class BiedronkaReceiptDownloader(private val connection: BiedronkaConnectionServ
      * receipts before it.
      */
     suspend fun downloadNewest(count: Int): DownloadedReceipts {
-        val ids = linkedSetOf<String>()
-        var error = addIds(ids, FRESH_RECEIPTS, count) ?: addIds(ids, ARCHIVED_RECEIPTS, count)
+        val ids = linkedMapOf<String, ReceiptList>()
+        var error =
+            addIds(ids, ReceiptList.Fresh, count) ?: addIds(ids, ReceiptList.Archived, count)
 
         val receipts = mutableListOf<Receipt>()
         var unreadable = 0
         val notSent = mutableListOf<BiedronkaError>()
-        for (id in ids.take(count)) {
-            val answer = connection.get("$FRESH_RECEIPTS${id.encodeURLPathPart()}/")
+        for ((id, list) in ids.entries.take(count)) {
+            val answer = connection.get("${list.details}${id.encodeURLPathPart()}/")
             when (answer) {
                 is Result.Error -> {
                     if (answer.error !in ERRORS_OF_ONE_RECEIPT) {
@@ -65,22 +69,28 @@ class BiedronkaReceiptDownloader(private val connection: BiedronkaConnectionServ
 
     /** Adds the ids in [list] until there are [count]. Returns the error that ended it early. */
     private suspend fun addIds(
-        ids: MutableSet<String>,
-        list: String,
+        ids: MutableMap<String, ReceiptList>,
+        list: ReceiptList,
         count: Int,
     ): BiedronkaError? {
+        val idsOfList = mutableSetOf<String>()
         var page = 0
         while (ids.size < count) {
             page++
             val answer =
-                when (val answer = connection.get("$list?page=$page")) {
+                when (val answer = connection.get("${list.address}?page=$page")) {
                     is Result.Error -> return answer.error
                     is Result.Success ->
                         readPage(answer.data) ?: return BiedronkaError.UnknownAnswer
                 }
-            ids += answer.receipts.map { it.id.content }
-            // The shop can count pages that are empty.
-            if (page >= answer.pageCount || answer.receipts.isEmpty()) break
+            val idsOfPage = answer.receipts.map { it.id.content }
+            // The shop can count pages that are empty or repeat another one.
+            if (!idsOfList.addAll(idsOfPage)) break
+            // An id already known from the fresh receipts stays one of them.
+            idsOfPage.forEach {
+                val _ = ids.getOrPut(it) { list }
+            }
+            if (page >= answer.pageCount) break
         }
         return null
     }

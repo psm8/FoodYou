@@ -6,8 +6,9 @@ import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.Result
 import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareCrypto
 import com.maksimowiczm.foodyou.common.map
-import com.maksimowiczm.foodyou.common.onSuccess
 import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -33,9 +34,7 @@ internal constructor(
     suspend fun connect(login: BiedronkaLogin, redirect: String): Result<Unit, BiedronkaError> {
         val code = loginCodeOrNull(redirect) ?: return Err(BiedronkaError.LoginRejected)
         return changeTokens {
-            api.exchange(code, login).map {
-                repository.save(it.encrypt(crypto, clock.now(), refreshedAt = null))
-            }
+            api.exchange(code, login).saved(clock.now(), refreshedAt = null).map {}
         }
     }
 
@@ -63,8 +62,27 @@ internal constructor(
             connection?.decryptOrNull() ?: return@changeTokens Err(BiedronkaError.NotConnected)
         if (rejected != null && rejected.access != tokens.access) return@changeTokens Ok(tokens)
 
-        api.refresh(tokens.refresh).onSuccess {
-            repository.save(it.encrypt(crypto, connection.connectedAt, refreshedAt = clock.now()))
+        api.refresh(tokens.refresh).saved(connection.connectedAt, refreshedAt = clock.now())
+    }
+
+    private suspend fun Result<BiedronkaTokens, BiedronkaError>.saved(
+        connectedAt: Instant,
+        refreshedAt: Instant?,
+    ): Result<BiedronkaTokens, BiedronkaError> {
+        val tokens =
+            when (this) {
+                is Result.Error -> return this
+                is Result.Success -> data
+            }
+        return try {
+            repository.save(tokens.encrypt(crypto, connectedAt, refreshedAt))
+            Ok(tokens)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Only its type is logged, because the message could hold a token.
+            logger.e { "Could not save the login of Biedronka: ${e::class.simpleName}" }
+            Err(BiedronkaError.LoginNotSaved)
         }
     }
 

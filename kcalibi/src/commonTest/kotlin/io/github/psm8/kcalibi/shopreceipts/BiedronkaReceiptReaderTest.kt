@@ -82,6 +82,11 @@ class BiedronkaReceiptReaderTest {
     }
 
     @Test
+    fun read_priceThatIsNotExactInBinary_isRounded() {
+        assertEquals(Money(29), read(total = "0.29", line(price = "0.29"))?.lines?.single()?.price)
+    }
+
+    @Test
     fun read_unknownForm_isNoReceiptInsteadOfAWrongOne() {
         assertEquals(null, readBiedronkaReceipt("<html>Welcome</html>"))
         assertEquals(null, readBiedronkaReceipt("""{"total_price": 3.0}"""))

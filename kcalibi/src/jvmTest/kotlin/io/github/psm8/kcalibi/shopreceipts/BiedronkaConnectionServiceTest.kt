@@ -1,20 +1,30 @@
 package io.github.psm8.kcalibi.shopreceipts
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import co.touchlab.kermit.LogWriter
 import co.touchlab.kermit.Logger
+import co.touchlab.kermit.Severity
+import co.touchlab.kermit.StaticConfig
 import com.maksimowiczm.foodyou.common.Err
 import com.maksimowiczm.foodyou.common.Ok
+import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareCrypto
+import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareEncrypted
 import io.github.psm8.kcalibi.fakes.InMemoryPreferences
 import io.github.psm8.kcalibi.fakes.ReversingCrypto
 import io.github.psm8.kcalibi.fakes.failingHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.http.parseQueryString
 import java.io.IOException
+import java.security.KeyStoreException
+import java.util.concurrent.CancellationException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +39,8 @@ class BiedronkaConnectionServiceTest {
     private val loggedInAt = Instant.parse("2026-01-01T10:00:00Z")
     private val nextDay = Instant.parse("2026-01-02T10:00:00Z")
 
-    private val repository = BiedronkaConnectionRepository(InMemoryPreferences())
+    private val preferences = InMemoryPreferences()
+    private val repository = BiedronkaConnectionRepository(preferences)
     private val client = biedronkaHttpClient()
     private var answer: (Request) -> Answer = { Answer(200) }
     private val shop = FakeBiedronka { answer(it) }
@@ -78,6 +89,97 @@ class BiedronkaConnectionServiceTest {
     }
 
     @Test
+    fun connect_overAnOlderLogin_replacesTokensAndTimes() = runTest {
+        repository.save(
+            BiedronkaTokens("old", "old-refresh").encrypt(ReversingCrypto, loggedInAt, loggedInAt)
+        )
+        answer = { tokens("new", "new-refresh") }
+
+        assertEquals(Ok(Unit), service(now = nextDay).connect(BiedronkaLogin(), REDIRECT))
+
+        val saved = repository.observe().first()!!
+        val savedTokens = saved.decrypt(ReversingCrypto)
+        assertEquals("new" to "new-refresh", savedTokens.access to savedTokens.refresh)
+        assertEquals(nextDay to null, saved.connectedAt to saved.refreshedAt)
+    }
+
+    @Test
+    fun connect_emptyToken_isAnUnknownAnswer() = runTest {
+        answer = { tokens("access", "") }
+        assertEquals(
+            Err(BiedronkaError.UnknownAnswer),
+            service().connect(BiedronkaLogin(), REDIRECT),
+        )
+        answer = { tokens("", "refresh") }
+        assertEquals(
+            Err(BiedronkaError.UnknownAnswer),
+            service().connect(BiedronkaLogin(), REDIRECT),
+        )
+    }
+
+    @Test
+    fun connect_phoneFull_saysThatTheLoginIsNotSaved() = runTest {
+        answer = { tokens("new", "new-refresh") }
+
+        assertEquals(
+            Err(BiedronkaError.LoginNotSaved),
+            service(repository = failingToSave(IOException("No space left on device")))
+                .connect(BiedronkaLogin(), REDIRECT),
+        )
+    }
+
+    @Test
+    fun refresh_phoneFull_saysThatTheLoginIsNotSaved() = runTest {
+        connected()
+        answer = { tokens("new", "new-refresh") }
+
+        assertEquals(
+            Err(BiedronkaError.LoginNotSaved),
+            service(repository = failingToSave(IOException("No space left on device"))).refresh(),
+        )
+    }
+
+    @Test
+    fun refresh_encryptionFails_saysSoWithoutLoggingWhatItWasGiven() = runTest {
+        connected()
+        answer = { tokens("new", "new-refresh") }
+        val crypto =
+            object : SoftwareCrypto by ReversingCrypto {
+                override fun encrypt(data: ByteArray) =
+                    throw KeyStoreException("Cannot encrypt ${data.decodeToString()}")
+            }
+        val logged = mutableListOf<String>()
+        val writer =
+            object : LogWriter() {
+                override fun log(
+                    severity: Severity,
+                    message: String,
+                    tag: String,
+                    throwable: Throwable?,
+                ) {
+                    logged += "$message $throwable"
+                }
+            }
+
+        assertEquals(
+            Err(BiedronkaError.LoginNotSaved),
+            service(crypto = crypto, logger = Logger(StaticConfig(logWriterList = listOf(writer))))
+                .refresh(),
+        )
+        assertEquals(1, logged.size)
+        assertEquals(emptyList(), logged.filter { "Cannot encrypt" in it })
+    }
+
+    @Test
+    fun refresh_cancelledWhileSaving_staysCancelled() = runTest {
+        connected()
+        answer = { tokens("new", "new-refresh") }
+        val service = service(repository = failingToSave(CancellationException()))
+
+        val _ = assertFailsWith<CancellationException> { service.refresh() }
+    }
+
+    @Test
     fun refresh_nextDay_replacesBothTokensAndKeepsTheTimeOfTheLogin() = runTest {
         connected()
         answer = { tokens("new", "new-refresh") }
@@ -99,6 +201,47 @@ class BiedronkaConnectionServiceTest {
 
         val saved = repository.observe().first()!!.decrypt(ReversingCrypto)
         assertEquals("new" to "old-refresh", saved.access to saved.refresh)
+
+        answer = { tokens("newer", "") }
+        assertEquals(Ok(Unit), service().refresh())
+        assertEquals(saved.refresh.reversed(), savedRefreshTokenAsStored())
+    }
+
+    @Test
+    fun refresh_malformedContentType_stillSavesTheNewToken() = runTest {
+        connected()
+        val malformed = mapOf("Content-Type" to "json")
+        answer = { Answer(200, tokens("new", "new-refresh").body, malformed) }
+
+        assertEquals(Ok(Unit), service().refresh())
+        assertEquals("new-refresh", savedRefreshToken())
+    }
+
+    @Test
+    fun get_malformedContentType_isReadAnyway() = runTest {
+        connected()
+        val malformed = mapOf("Content-Type" to "json")
+        answer = { Answer(200, "masło", malformed) }
+        assertEquals(Ok("masło"), service().get("transactions/"))
+
+        answer = {
+            if (it.userAgent == "Android/3.0") Answer(200) else Answer(426, "Use 3.0", malformed)
+        }
+        assertEquals(Ok(""), service().get("transactions/"))
+    }
+
+    @Test
+    fun get_loginEncryptedWithAnotherKey_isNotConnected() = runTest {
+        repository.save(
+            BiedronkaConnection(
+                SoftwareEncrypted(byteArrayOf()),
+                SoftwareEncrypted(byteArrayOf()),
+                loggedInAt,
+                refreshedAt = null,
+            )
+        )
+
+        assertEquals(Err(BiedronkaError.NotConnected), service().get("transactions/"))
     }
 
     @Test
@@ -226,6 +369,8 @@ class BiedronkaConnectionServiceTest {
         assertEquals(Err(BiedronkaError.UnknownAnswer), service().refresh())
         answer = { tokens("""line\nbreak""", "new-refresh") }
         assertEquals(Err(BiedronkaError.UnknownAnswer), service().refresh())
+        answer = { tokens("", "new-refresh") }
+        assertEquals(Err(BiedronkaError.UnknownAnswer), service().refresh())
 
         assertEquals("old-refresh", savedRefreshToken())
     }
@@ -250,17 +395,39 @@ class BiedronkaConnectionServiceTest {
     private suspend fun savedRefreshToken() =
         repository.observe().first()?.decrypt(ReversingCrypto)?.refresh
 
+    private suspend fun savedRefreshTokenAsStored() =
+        repository.observe().first()?.refreshToken?.data?.decodeToString()
+
     private fun tokens(access: String, refresh: String) =
         Answer(200, """{"access_token": "$access", "refresh_token": "$refresh", "scope": "x"}""")
 
-    private fun service(client: HttpClient = this.client, now: Instant = nextDay) =
+    private fun failingToSave(error: Exception) =
+        BiedronkaConnectionRepository(
+            object : DataStore<Preferences> by preferences {
+                override suspend fun updateData(
+                    transform: suspend (t: Preferences) -> Preferences
+                ) = throw error
+            }
+        )
+
+    private fun service(
+        client: HttpClient = this.client,
+        now: Instant = nextDay,
+        repository: BiedronkaConnectionRepository = this.repository,
+        crypto: SoftwareCrypto = ReversingCrypto,
+        logger: Logger = Logger,
+    ) =
         BiedronkaConnectionService(
             BiedronkaApi(client, shop.address, shop.address),
             repository,
-            ReversingCrypto,
+            crypto,
             object : Clock {
                 override fun now() = now
             },
-            Logger,
+            logger,
         )
+
+    private companion object {
+        const val REDIRECT = "app://cma20.biedronka.pl?code=made.up"
+    }
 }

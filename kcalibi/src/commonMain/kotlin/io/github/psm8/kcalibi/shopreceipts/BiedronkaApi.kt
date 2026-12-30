@@ -11,7 +11,7 @@ import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.bodyAsBytes
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -41,6 +41,9 @@ sealed interface BiedronkaError {
 
     /** The user has to log in again. */
     data object LoginRejected : BiedronkaError
+
+    /** The user has to log in again, because the shop no longer accepts the login saved before. */
+    data object LoginNotSaved : BiedronkaError
 
     data object BlockedByBotProtection : BiedronkaError
 
@@ -113,7 +116,7 @@ internal class BiedronkaApi(
                 response = request()
             }
         }
-        if (response.status.isSuccess()) Ok(response.bodyAsText()) else Err(response.toError())
+        if (response.status.isSuccess()) Ok(response.bodyText()) else Err(response.toError())
     }
 
     private suspend fun requestTokens(
@@ -133,7 +136,7 @@ internal class BiedronkaApi(
                 userAgent(BROWSER_USER_AGENT)
             }
         when {
-            response.status.isSuccess() -> parseTokens(response.bodyAsText(), oldRefreshToken)
+            response.status.isSuccess() -> parseTokens(response.bodyText(), oldRefreshToken)
             // How OAuth says that a code or a refresh token is not valid.
             response.status == HttpStatusCode.BadRequest -> Err(BiedronkaError.LoginRejected)
             else -> Err(response.toError())
@@ -150,7 +153,10 @@ internal class BiedronkaApi(
             } catch (_: IllegalArgumentException) {
                 return Err(BiedronkaError.UnknownAnswer)
             }
-        val refresh = tokens.refresh ?: oldRefreshToken ?: return Err(BiedronkaError.UnknownAnswer)
+        val refresh =
+            tokens.refresh.orEmpty().ifEmpty { oldRefreshToken }
+                ?: return Err(BiedronkaError.UnknownAnswer)
+        if (tokens.access.isEmpty()) return Err(BiedronkaError.UnknownAnswer)
         // No header can hold another character, and the error about it would show the token.
         if (!tokens.access.all { it in '!'..'~' }) return Err(BiedronkaError.UnknownAnswer)
         return Ok(BiedronkaTokens(tokens.access, refresh))
@@ -172,9 +178,12 @@ internal class BiedronkaApi(
             else -> BiedronkaError.HttpStatus(status.value)
         }
 
+    /** Ignores the content type: ktor throws at a malformed one, and new tokens would be lost. */
+    private suspend fun HttpResponse.bodyText(): String = bodyAsBytes().decodeToString()
+
     private suspend fun HttpResponse.requiredVersion(): String? =
         headers["min-supported-version-android"]?.trim()?.takeIf(VERSION::matches)
-            ?: VERSION.find(bodyAsText())?.value
+            ?: VERSION.find(bodyText())?.value
 
     private companion object {
         val VERSION = Regex("""\d+(\.\d+)+""")
