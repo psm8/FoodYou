@@ -45,7 +45,8 @@ class FoodYouConfigTest {
 
     @Test
     fun `the privacy policy the app opens is a file of this repository`() {
-        val path = FoodYouConfig("1.2.3").privacyPolicyUri.substringAfter("/blob/main/")
+        val config = FoodYouConfig("1.2.3")
+        val path = config.privacyPolicyUri.removePrefix("${config.sourceCodeUri}/blob/main/")
 
         assertTrue(File("..", path).isFile, "no file $path")
     }
