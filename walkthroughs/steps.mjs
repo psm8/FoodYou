@@ -24,8 +24,10 @@ export async function openSetting(phone, screen) {
   await openSettings(phone)
   await phone.tap(screen)
   // A tap while the settings still open is lost.
-  await pause(1_000)
-  if (await phone.isVisible('Switch profile', 500)) await phone.tap(screen)
+  for (let tries = 0; await phone.isVisible('Switch profile', 500); tries++) {
+    if (tries === 5) return phone.tap(screen)
+    await pause(500)
+  }
 }
 
 export async function openStashes(phone) {
