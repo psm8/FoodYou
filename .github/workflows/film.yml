@@ -126,6 +126,9 @@ jobs:
     needs: voice
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: write # switches film-retry.yml on
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -138,6 +141,7 @@ jobs:
           name: clips
           path: walkthroughs/out/voiced
       - name: publish to YouTube
+        id: youtube
         env:
           YOUTUBE_CREDENTIALS: ${{ secrets.YOUTUBE_CREDENTIALS }}
           CHANGE: ${{ inputs.change }}
@@ -149,4 +153,16 @@ jobs:
           if [ "$to" != youtube ]; then echo "The clips are in the artifact. They go to: $to" >>"$GITHUB_STEP_SUMMARY"; exit; fi
           node .claude/skills/ps-walkthrough/youtube.mjs publish walkthroughs/out/voiced --repo "$GITHUB_REPOSITORY" \
             --app "$(jq -r '.app // ""' walkthroughs/publish.json)" --change "$CHANGE" --visibility "$VISIBILITY" \
-            --commit "${GITHUB_SHA::7}" | tee -a "$GITHUB_STEP_SUMMARY"
+            --commit "${GITHUB_SHA::7}" --run "$GITHUB_RUN_NUMBER" | tee -a "$GITHUB_STEP_SUMMARY" || {
+              code=$?
+              if [ "$code" = 75 ]; then echo "stopped=by-limit" >>"$GITHUB_OUTPUT"; fi
+              exit "$code"
+            }
+      # film-retry.mjs finds the run by the name of this step.
+      - name: try again tomorrow
+        if: failure() && steps.youtube.outputs.stopped == 'by-limit'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/film-retry.yml/enable"
+          echo "The upload limit of YouTube is reached. The rest follows by itself in 24 to 30 hours." >>"$GITHUB_STEP_SUMMARY"
