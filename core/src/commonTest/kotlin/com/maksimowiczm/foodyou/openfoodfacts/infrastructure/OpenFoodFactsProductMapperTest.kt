@@ -60,6 +60,7 @@ class OpenFoodFactsProductMapperTest {
                 "0,5 kg" to 500.0,
                 "0,125 kg" to 125.0,
                 "1.000 kg" to 1000.0,
+                "1,500 kg" to 1500.0,
                 "12,25 g" to 12.25,
                 "2.125 oz" to 2.125 * 28.3495,
             )
@@ -70,6 +71,7 @@ class OpenFoodFactsProductMapperTest {
                 "1,5 l" to 1500.0,
                 "2 litres" to 2000.0,
                 "0.330 l" to 330.0,
+                "1,500 l" to 1500.0,
                 "33 cl" to 330.0,
                 "2 dl" to 200.0,
             )
@@ -98,7 +100,8 @@ class OpenFoodFactsProductMapperTest {
 
     @Test
     fun `package size is unknown when the point or comma can separate thousands`() {
-        assertAllUnknown("1,000 g", "1,500 kg", "1,000.5 g", "1,5,5 g", "4 x 1,000 g", "1,000 ml")
+        assertAllUnknown("1,000 g", "1,000 mg", "1,000.5 g", "1,5,5 g", "4 x 1,000 g", "1,000 ml")
+        assertAllUnknown("1,500 cl", "1,500 dl", "1,000 oz")
         assertAllUnknown("1.000 g", "1.500 ml", "2 x 1.000 g", "0.500 g", "0,500 g")
     }
 

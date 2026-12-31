@@ -9,8 +9,9 @@ import com.maksimowiczm.foodyou.common.domain.milliliters
 
 private val MULTIPACK_REGEX = Regex("""([1-9]\d*)\s*[x×*]\s*(.+)""", RegexOption.IGNORE_CASE)
 private val SIZE_REGEX = Regex("""([\d.,]+)\s*(.+)""")
-private val DECIMAL_REGEX = Regex("""[\d.]+|0,\d+|\d+,\d{1,2}""")
+private val DECIMAL_REGEX = Regex("""[\d.]+|0,\d+|\d+,\d{1,3}""")
 private val THOUSANDS_REGEX = Regex("""\d+[.,]\d{3}""")
+private val COMMA_THOUSANDS_REGEX = Regex("""[1-9]\d*,\d{3}""")
 
 /** Like [parseSizeOrNull], and also reads multipacks such as `6 x 1.5 l`. */
 internal fun parsePackageSizeOrNull(text: String): AbsoluteQuantity? {
@@ -22,18 +23,22 @@ internal fun parsePackageSizeOrNull(text: String): AbsoluteQuantity? {
 /**
  * Reads sizes as people all over the world type them. Null when a point or comma may separate
  * thousands, because a wrong size is worse than none: `1.000 g` is a kilogram in some countries,
- * while nobody means a thousand by `1.000 kg`.
+ * while nobody means a thousand by `1.000 kg` or `1,500 l`.
  */
 internal fun parseSizeOrNull(text: String): AbsoluteQuantity? {
     val (typed, unit) = SIZE_REGEX.matchEntire(text.trim())?.destructured ?: return null
     if (!DECIMAL_REGEX.matches(typed)) return null
 
     val number = typed.replace(',', '.')
-    val large = number.toDoubleOrNull()?.let { inLargeUnitOrNull(it, unit) }
-    if (large != null) return large
-    return AbsoluteQuantity.parseOrNull("$number $unit")?.takeUnless {
-        it.isInGramsOrMilliliters && THOUSANDS_REGEX.matches(typed)
+    val amount = number.toDoubleOrNull() ?: return null
+    inKilogramsOrLitersOrNull(amount, unit)?.let {
+        return it
     }
+    if (COMMA_THOUSANDS_REGEX.matches(typed)) return null
+    return inPartsOfLitersOrNull(amount, unit)
+        ?: AbsoluteQuantity.parseOrNull("$number $unit")?.takeUnless {
+            it.isInGramsOrMilliliters && THOUSANDS_REGEX.matches(typed)
+        }
 }
 
 private val AbsoluteQuantity.isInGramsOrMilliliters: Boolean
@@ -44,7 +49,7 @@ private val AbsoluteQuantity.isInGramsOrMilliliters: Boolean
         }
 
 /** In grams or milliliters, because the app shows no larger unit. */
-private fun inLargeUnitOrNull(amount: Double, unit: String): AbsoluteQuantity? =
+private fun inKilogramsOrLitersOrNull(amount: Double, unit: String): AbsoluteQuantity? =
     when (unit.lowercase().removeSuffix(".")) {
         "kg",
         "kgs",
@@ -63,6 +68,11 @@ private fun inLargeUnitOrNull(amount: Double, unit: String): AbsoluteQuantity? =
         "litres",
         "litr",
         "litry" -> (amount * 1_000).milliliters.toAbsoluteQuantity()
+        else -> null
+    }
+
+private fun inPartsOfLitersOrNull(amount: Double, unit: String): AbsoluteQuantity? =
+    when (unit.lowercase().removeSuffix(".")) {
         "dl",
         "deciliter",
         "deciliters",
