@@ -56,6 +56,9 @@ class ReceiptEventTest {
         )
         val otherChoice = ReceiptCommand.Choose(emptySet(), setOf(milk), answeredAt)
         assertEquals(emptyList(), decide(otherChoice, offered + chosen))
+
+        val refused = offered + decide(otherChoice, offered)
+        assertEquals(emptyList(), decide(choice, refused))
     }
 
     @Test

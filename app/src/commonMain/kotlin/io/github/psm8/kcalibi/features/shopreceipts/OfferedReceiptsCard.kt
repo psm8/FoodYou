@@ -25,11 +25,11 @@ import org.jetbrains.compose.resources.stringResource
 /** Asks which receipts from before the shop was connected to add. */
 @Composable
 internal fun OfferedReceiptsCard(
-    receipts: List<OfferedReceipt>,
+    receipts: ReceiptsUiState,
     onTick: (ReceiptId, Boolean) -> Unit,
     onAddTicked: () -> Unit,
 ) {
-    val ticked = receipts.count { it.isTicked }
+    val ticked = receipts.ticked
 
     Card {
         Column {
@@ -38,15 +38,9 @@ internal fun OfferedReceiptsCard(
                     text = stringResource(Res.string.question_add_bought_food),
                     style = MaterialTheme.typography.titleLarge,
                 )
-                Text(
-                    stringResource(
-                        if (receipts.all { it.isCountedAsToday })
-                            Res.string.description_add_latest_receipt
-                        else Res.string.description_add_recent_receipts
-                    )
-                )
+                Text(stringResource(receipts.offerDescription))
             }
-            receipts.forEach { receipt ->
+            receipts.offered.forEach { receipt ->
                 HorizontalDivider()
                 OfferedReceiptRow(receipt, onTick = { onTick(receipt.id, it) })
             }

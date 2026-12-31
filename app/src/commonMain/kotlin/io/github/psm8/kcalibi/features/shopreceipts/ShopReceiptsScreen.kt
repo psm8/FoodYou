@@ -136,7 +136,7 @@ private fun ShopReceiptsScreen(
         ) {
             item { ConnectionCard(state, onLogin, onCheck, onDisconnect) }
             if (state.receipts.offered.isNotEmpty())
-                item { OfferedReceiptsCard(state.receipts.offered, onTickOffered, onAddTicked) }
+                item { OfferedReceiptsCard(state.receipts, onTickOffered, onAddTicked) }
             if (state.missing > 0)
                 item { ReceiptsNote(Res.plurals.neutral_missing_receipts, state.missing) }
             if (state.receipts.unreadable > 0)

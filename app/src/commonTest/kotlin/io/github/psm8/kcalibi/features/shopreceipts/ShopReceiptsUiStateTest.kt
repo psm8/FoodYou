@@ -5,6 +5,7 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.userproduct.domain.toSnapshot
+import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.shopreceipts.Barcode
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnection
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaError
@@ -68,8 +69,28 @@ class ShopReceiptsUiStateTest {
             listOf("new" to true, "old" to false),
             state.receipts.offered.map { it.id.number to it.isTicked },
         )
+        assertEquals(1, state.receipts.ticked)
         assertEquals(listOf("answered"), state.receipts.readable.map { it.id.number })
         assertFalse(state(checked, stored = listOf(new)).hasNoReceipts)
+    }
+
+    @Test
+    fun offerOfOldReceipts_saysThatTheyCountAsToday_unlikeOneWithARecentReceipt() {
+        fun offered(number: String, isCountedAsToday: Boolean) =
+            receipt(number, date = LocalDateTime(2026, 1, 2, 9, 0))
+                .copy(offer = ReceiptOffer.Open(isCountedAsToday))
+        val old = offered("old", isCountedAsToday = true)
+        val recent = offered("recent", isCountedAsToday = false)
+
+        val onlyOld = state(stored = listOf(old)).receipts
+        val both = state(stored = listOf(old, recent)).receipts
+
+        assertEquals(
+            mapOf("old" to true, "recent" to false),
+            both.offered.associate { it.id.number to it.isCountedAsToday },
+        )
+        assertEquals(Res.string.description_add_latest_receipt, onlyOld.offerDescription)
+        assertEquals(Res.string.description_add_recent_receipts, both.offerDescription)
     }
 
     @Test
