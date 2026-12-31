@@ -160,7 +160,6 @@
     <string name="description_incomplete_nutrition_data">Néhány termék nem rendelkezik ezzel, ezért a megjelenített érték nem biztos, hogy pontos</string>
     <string name="description_open_food_facts">Egy kollaboráció, mely ingyenes, nyílt és az világot lefedő ételadatbázist használ</string>
     <string name="action_register">Regisztráció</string>
-    <string name="description_open_food_facts_credentials_message">A belépési adatok titkosítottak, és csak az Ön készülékén tárolódnak. Az érzékeny adatok nem elérhetőek más számára.</string>
     <string name="error_open_food_facts_failed_to_authenticate">Sikertelen hitelesítés az Open Food Facts-el</string>
     <string name="error_open_food_facts_service_unavailable">Az Open Food Facts szolgáltatása ideiglenesen jelenleg nem elérhető. A regisztrált felhasználók számára nincs elérési korlát, és elsődleges hozzáférést kapnak csúcsidőben is.</string>
     <string name="headline_source_code">Forráskód</string>
