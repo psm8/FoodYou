@@ -31,6 +31,8 @@ private fun LineOutcome.text(): String =
     when (this) {
         is LineOutcome.Added -> stringResource(Res.string.neutral_line_added, food.text())
         is LineOutcome.NotMine -> stringResource(Res.string.neutral_line_not_mine, food.text())
+        is LineOutcome.NothingLeft ->
+            stringResource(Res.string.neutral_line_nothing_left, food.snapshot.name())
         is LineOutcome.NoCalories ->
             stringResource(Res.string.neutral_line_no_calories, food.name())
         is LineOutcome.NoPackSize ->

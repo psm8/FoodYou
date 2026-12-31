@@ -28,18 +28,25 @@ sealed interface LineOutcome {
     data object Returned : LineOutcome
 
     /**
+     * The user took back that it is not theirs, but all of it was gone before.
+     *
+     * @property food as the line showed it before.
+     */
+    data class NothingLeft(val food: MeasuredFoodSnapshot) : LineOutcome
+
+    /**
      * What a barcode led to. Stored under fixed names, like the events. See ADR-0003.
      *
      * The food and pack size of [Added] and [NotMine] are the product match of the barcode.
      */
     @Serializable sealed interface Decided : LineOutcome
 
-    /** @property food as it was bought, also when some of it was eaten since. */
+    /** @property food as it was added, also when some of it was eaten since. */
     @Serializable
     @SerialName("added")
     data class Added(val batchId: BatchId, val food: MeasuredFoodSnapshot) : Decided
 
-    /** @property food as it was bought. */
+    /** @property food as the line showed it before, or as it was bought. */
     @Serializable
     @SerialName("not-mine")
     data class NotMine(val food: MeasuredFoodSnapshot) : Decided

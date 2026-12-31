@@ -43,11 +43,9 @@ class ReceiptFoodTest {
     fun takeBack_worksOnlyOnALineThatIsNotMine() {
         val outcomes = arrayOf(0 to LineOutcome.NotMine(pack), 1 to LineOutcome.NoFood, 2 to added)
         val before = listOf(decided("1", *outcomes))
-        val batchId = BatchId()
-        fun takeBack(number: Int) =
-            before.handle(ReceiptFoodCommand.TakeBack(line(number), batchId))
+        fun takeBack(number: Int) = before.handle(ReceiptFoodCommand.TakeBack(line(number), added))
 
-        assertEquals(listOf<ReceiptFoodEvent>(ReceiptLineMineEvent(line(0), batchId)), takeBack(0))
+        assertEquals(listOf<ReceiptFoodEvent>(ReceiptLineMineEvent(line(0), added)), takeBack(0))
         assertEquals(emptyList(), takeBack(1) + takeBack(2) + takeBack(3))
     }
 
@@ -67,14 +65,11 @@ class ReceiptFoodTest {
             events.toReceiptFood(),
         )
 
-        val batchId = BatchId()
-        events += ReceiptLineMineEvent(line(0), batchId)
+        val addedAgain = LineOutcome.Added(BatchId(), rest)
+        events += ReceiptLineMineEvent(line(0), addedAgain)
         assertEquals(
             ReceiptFood(
-                mapOf(
-                    line(0) to
-                        KnownLine(yoghurt, LineOutcome.Added(batchId, pack), at, isPartGone = true)
-                ),
+                mapOf(line(0) to KnownLine(yoghurt, addedAgain, at, isPartGone = true)),
                 notMine = emptySet(),
             ),
             events.toReceiptFood(),

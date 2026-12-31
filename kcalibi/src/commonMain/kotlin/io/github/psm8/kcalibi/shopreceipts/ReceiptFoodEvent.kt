@@ -2,7 +2,6 @@ package io.github.psm8.kcalibi.shopreceipts
 
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.event.DomainEvent
-import io.github.psm8.kcalibi.stash.domain.BatchId
 import kotlin.time.Instant
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -56,10 +55,11 @@ data class ReceiptLineNotMineEvent(
 /**
  * The user took back that a line is not theirs.
  *
- * @property batchId the new batch. There is none when nothing was left to add.
+ * @property added what was added, or null when nothing was left to add.
  */
 @Serializable
 @SerialName("kcalibi.receipt-line-mine")
-data class ReceiptLineMineEvent(val line: ReceiptLineId, val batchId: BatchId) : ReceiptFoodEvent {
+data class ReceiptLineMineEvent(val line: ReceiptLineId, val added: LineOutcome.Added?) :
+    ReceiptFoodEvent {
     override fun toString() = "ReceiptLineMineEvent"
 }

@@ -377,7 +377,8 @@ private fun Line(
         LineOutcomeText(state.outcome)
         val end = Modifier.align(Alignment.End)
         when (state.outcome) {
-            is LineOutcome.Added ->
+            is LineOutcome.Added,
+            is LineOutcome.NothingLeft ->
                 LineButton(Res.string.action_not_mine, end) { onNotMine(state.id) }
             is LineOutcome.NotMine -> LineButton(Res.string.action_mine, end) { onMine(state.id) }
             else -> Unit

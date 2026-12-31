@@ -390,6 +390,7 @@
     <string name="description_biedronka_not_working">Może brakować nowych paragonów. Aplikacja spróbuje ponownie, gdy otworzysz ją później.</string>
     <string name="neutral_line_added">Dodano do zapasów: %1$s</string>
     <string name="neutral_line_not_mine">Nie Twoje, więc nie ma w zapasach: %1$s</string>
+    <string name="neutral_line_nothing_left">Nie dodano, bo nic nie zostało: %1$s</string>
     <string name="neutral_line_no_calories">Nie dodano: brak kalorii dla %1$s</string>
     <string name="neutral_line_no_pack_size">Nie dodano: brak wielkości opakowania dla %1$s</string>
     <string name="neutral_line_no_food">Nie dodano: nie znaleziono produktu o tym kodzie</string>

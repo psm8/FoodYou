@@ -100,8 +100,12 @@ class ReceiptFoodEventMappingTest {
         )
         assertStored(
             """{"type": "kcalibi.receipt-line-mine", "line": $lineJson,
-                "batchId": {"value": "${batchId.value}"}}""",
-            ReceiptLineMineEvent(line, batchId),
+                "added": {"batchId": {"value": "${batchId.value}"}, "food": $foodJson}}""",
+            ReceiptLineMineEvent(line, LineOutcome.Added(batchId, food)),
+        )
+        assertStored(
+            """{"type": "kcalibi.receipt-line-mine", "line": $lineJson}""",
+            ReceiptLineMineEvent(line, null),
         )
     }
 

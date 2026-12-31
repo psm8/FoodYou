@@ -20,7 +20,7 @@ import okio.ByteString.Companion.encodeUtf8
  */
 data class KnownLine(
     val barcode: Barcode,
-    val outcome: LineOutcome.Decided,
+    val outcome: LineOutcome,
     val decidedAt: Instant,
     val left: MeasuredFoodSnapshot? = null,
     val isPartGone: Boolean = false,
@@ -77,7 +77,7 @@ internal sealed interface ReceiptFoodCommand {
         val isPartGone: Boolean,
     ) : ReceiptFoodCommand
 
-    data class TakeBack(val line: ReceiptLineId, val batchId: BatchId) : ReceiptFoodCommand
+    data class TakeBack(val line: ReceiptLineId, val added: LineOutcome.Added?) : ReceiptFoodCommand
 }
 
 private fun ReceiptFood.decide(command: ReceiptFoodCommand): List<ReceiptFoodEvent> =
@@ -89,13 +89,22 @@ private fun ReceiptFood.decide(command: ReceiptFoodCommand): List<ReceiptFoodEve
         }
 
         is ReceiptFoodCommand.MarkNotMine ->
-            if (lines[command.line]?.outcome !is LineOutcome.Added) emptyList()
+            if (lines[command.line]?.outcome?.foodOfUser == null) emptyList()
             else listOf(ReceiptLineNotMineEvent(command.line, command.left, command.isPartGone))
 
         is ReceiptFoodCommand.TakeBack ->
             if (lines[command.line]?.outcome !is LineOutcome.NotMine) emptyList()
-            else listOf(ReceiptLineMineEvent(command.line, command.batchId))
+            else listOf(ReceiptLineMineEvent(command.line, command.added))
     }
+
+/** The food of a line that can be marked as not mine. */
+private val LineOutcome.foodOfUser: MeasuredFoodSnapshot?
+    get() =
+        when (this) {
+            is LineOutcome.Added -> food
+            is LineOutcome.NothingLeft -> food
+            else -> null
+        }
 
 private fun ReceiptFood.apply(event: ReceiptFoodEvent): ReceiptFood =
     when (event) {
@@ -116,7 +125,7 @@ private fun ReceiptFood.apply(event: ReceiptFoodEvent): ReceiptFood =
 
         is ReceiptLineNotMineEvent -> {
             val line = lines.getValue(event.line)
-            val food = (line.outcome as LineOutcome.Added).food
+            val food = checkNotNull(line.outcome.foodOfUser)
             val notMineLine =
                 line.copy(
                     outcome = LineOutcome.NotMine(food),
@@ -129,7 +138,8 @@ private fun ReceiptFood.apply(event: ReceiptFoodEvent): ReceiptFood =
         is ReceiptLineMineEvent -> {
             val line = lines.getValue(event.line)
             val food = (line.outcome as LineOutcome.NotMine).food
-            val mineLine = line.copy(outcome = LineOutcome.Added(event.batchId, food), left = null)
+            val outcome = event.added ?: LineOutcome.NothingLeft(food)
+            val mineLine = line.copy(outcome = outcome, left = null)
             ReceiptFood(lines + (event.line to mineLine), notMine - line.barcode)
         }
     }
@@ -149,7 +159,7 @@ internal fun Iterable<ReceiptFoodEvent>.lastAddedBatches(): List<BatchId> = map 
     when (event) {
         is ReceiptLinesDecidedEvent ->
             event.lines.mapNotNull { (it.outcome as? LineOutcome.Added)?.batchId }
-        is ReceiptLineMineEvent -> listOf(event.batchId)
+        is ReceiptLineMineEvent -> listOfNotNull(event.added?.batchId)
         is ReceiptLineNotMineEvent -> emptyList()
     }
 }

@@ -98,7 +98,9 @@ internal constructor(
 
     /** Takes what is left of an added line out of the stash without logging it. */
     fun markNotMine(line: ReceiptLineId) = change { food ->
-        val added = food.lines[line]?.outcome as? LineOutcome.Added ?: return@change
+        val outcome = food.lines[line]?.outcome
+        if (outcome is LineOutcome.NothingLeft) store(markNotMine(line, batch = null))
+        val added = outcome as? LineOutcome.Added ?: return@change
         stashService.correctAmount(
             added.batchId,
             amountLeft = added.food.quantity.withWeight(0.grams),
@@ -123,12 +125,12 @@ internal constructor(
         if (known.outcome !is LineOutcome.NotMine) return@change
         val receipt = loadReceipts().find { it.id == line.receiptId }?.receipt ?: return@change
 
-        val batchId = BatchId()
+        val added = known.left?.let { LineOutcome.Added(BatchId(), it.asItIsNow()) }
         store(
-            foods = listOfNotNull(known.left?.let { LineOutcome.Added(batchId, it.asItIsNow()) }),
+            foods = listOfNotNull(added),
             // The days since the receipt can be logged already with what is gone.
             addedAt = if (known.isPartGone) clock.now() else receipt.boughtAt(),
-            command = ReceiptFoodCommand.TakeBack(line, batchId),
+            command = ReceiptFoodCommand.TakeBack(line, added),
         )
     }
 
@@ -198,20 +200,20 @@ internal constructor(
     /** The day on the receipt, wherever the phone is. */
     private fun Receipt.boughtAt(): Instant = date.toInstant(TimeZone.currentSystemDefault())
 
+    private suspend fun store(command: ReceiptFoodCommand) =
+        handleTogether(
+            listOf(command.forStream()),
+            store = eventStore,
+            afterStore = eventNotifier.asEventSink(),
+        )
+
     /** Stores the [command] and the batches in one write. */
     private suspend fun store(
         foods: List<LineOutcome.Added>,
         addedAt: Instant,
         command: ReceiptFoodCommand,
     ) {
-        if (foods.isEmpty()) {
-            handleTogether(
-                listOf(command.forStream()),
-                store = eventStore,
-                afterStore = eventNotifier.asEventSink(),
-            )
-            return
-        }
+        if (foods.isEmpty()) return store(command)
 
         val habits = assumedEatingService.observeHabits().first()
         assumedEatingService.addFoods(

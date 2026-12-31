@@ -403,6 +403,31 @@ class ReceiptFoodServiceTest {
     }
 
     @Test
+    fun takingBack_showsTheFoodAndAmountThatReallyWentIntoTheStash() = runFoodTest {
+        databases.addOwn(MILK, "Own milk", pack = "40 g")
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        download("1", line(MILK), line(YOGHURT))
+        val yoghurt = batches().single { it.name == "Yoghurt" }
+        eating.stashService.correctAmount(
+            yoghurt.id,
+            grams(150.0),
+            StashCorrectionReason.WrongCount,
+        )
+        service.markNotMine(lineId("1", 0))
+        service.markNotMine(lineId("1", 1))
+        advanceUntilIdle()
+
+        databases.correctOwn(MILK, pack = "400 g")
+        service.takeBack(lineId("1", 0))
+        service.takeBack(lineId("1", 1))
+        advanceUntilIdle()
+
+        val shown = outcomes("1").map { assertIs<LineOutcome.Added>(it).food }
+        assertEquals(listOf(400, 150), shown.map { it.grams.roundToInt() })
+        assertEquals(batches().map { it.snapshot }.toSet(), shown.toSet())
+    }
+
+    @Test
     fun takingBackFoodThatWasPartlyEaten_addsOnlyWhatWasLeft() = runFoodTest {
         publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
         download("1", line(YOGHURT))
@@ -483,7 +508,7 @@ class ReceiptFoodServiceTest {
         advanceUntilIdle()
 
         assertEquals(emptyMap(), stash())
-        assertIs<LineOutcome.Added>(outcomes("1").single())
+        assertIs<LineOutcome.NothingLeft>(outcomes("1").single())
     }
 
     @Test
@@ -498,7 +523,7 @@ class ReceiptFoodServiceTest {
         advanceUntilIdle()
 
         assertEquals(emptyMap(), stash())
-        assertIs<LineOutcome.Added>(outcomes("1").single())
+        assertIs<LineOutcome.NothingLeft>(outcomes("1").single())
     }
 
     @Test
@@ -573,7 +598,12 @@ class ReceiptFoodServiceTest {
         advanceUntilIdle()
 
         assertEquals(emptyMap(), stash())
-        assertIs<LineOutcome.Added>(outcomes("1").single())
+        assertIs<LineOutcome.NothingLeft>(outcomes("1").single())
+
+        service.markNotMine(lineId("1", 0))
+        download("2", line(YOGHURT))
+        assertIs<LineOutcome.NotMine>(outcomes("1").single())
+        assertIs<LineOutcome.NotMine>(outcomes("2").single())
     }
 
     @Test

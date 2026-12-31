@@ -579,6 +579,7 @@
     <string name="description_biedronka_not_working">New receipts may be missing. The app tries again when you open it later.</string>
     <string name="neutral_line_added" description="Under a receipt line. %1$s is the food, amount and calories, such as Skyr, 800 g, 520 kcal">Added to the stash: %1$s</string>
     <string name="neutral_line_not_mine" description="Under a receipt line. %1$s is the food, amount and calories, such as Skyr, 800 g, 520 kcal">Not yours, so it is not in the stash: %1$s</string>
+    <string name="neutral_line_nothing_left" description="Under a receipt line that is the user's again. %1$s is the food that was found">Not added, because nothing was left: %1$s</string>
     <string name="neutral_line_no_calories" description="Under a receipt line. %1$s is the food that was found">Not added: the calories of %1$s are missing</string>
     <string name="neutral_line_no_pack_size" description="Under a receipt line. %1$s is the food that was found">Not added: the pack size of %1$s is missing</string>
     <string name="neutral_line_no_food">Not added: no food found for the barcode</string>
