@@ -37,18 +37,15 @@ data class ReceiptLinesDecidedEvent(
 }
 
 /**
- * The user said that an added line is not theirs. Later lines of the product start the same way.
+ * The user said that a line is not theirs, which was added or had nothing left to add. Later lines
+ * of the product start the same way.
  *
  * @property left what was taken out of the stash, or null when nothing was left there.
- * @property isPartGone whether some of the batch was eaten, logged or thrown away before.
  */
 @Serializable
 @SerialName("kcalibi.receipt-line-not-mine")
-data class ReceiptLineNotMineEvent(
-    val line: ReceiptLineId,
-    val left: MeasuredFoodSnapshot?,
-    val isPartGone: Boolean,
-) : ReceiptFoodEvent {
+data class ReceiptLineNotMineEvent(val line: ReceiptLineId, val left: MeasuredFoodSnapshot?) :
+    ReceiptFoodEvent {
     override fun toString() = "ReceiptLineNotMineEvent"
 }
 

@@ -20,7 +20,6 @@ import io.github.psm8.kcalibi.stash.domain.Batch
 import io.github.psm8.kcalibi.stash.domain.BatchId
 import io.github.psm8.kcalibi.stash.domain.StashCorrectionReason
 import io.github.psm8.kcalibi.stash.domain.changedTo
-import io.github.psm8.kcalibi.stash.domain.hasLessThan
 import io.github.psm8.kcalibi.stash.domain.withWeight
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -96,27 +95,31 @@ internal constructor(
         val _ = requests.trySend(Unit)
     }
 
-    /** Takes what is left of an added line out of the stash without logging it. */
+    /**
+     * Takes what is left of an added line out of the stash without logging it. Also works for a
+     * line with nothing left, because later lines of the product start the same way.
+     */
     fun markNotMine(line: ReceiptLineId) = change { food ->
-        val outcome = food.lines[line]?.outcome
-        if (outcome is LineOutcome.NothingLeft) store(markNotMine(line, batch = null))
-        val added = outcome as? LineOutcome.Added ?: return@change
-        stashService.correctAmount(
-            added.batchId,
-            amountLeft = added.food.quantity.withWeight(0.grams),
-            reason = StashCorrectionReason.WrongCount,
-            alongside = { batch -> listOf(markNotMine(line, batch).forStream()) },
-        )
+        when (val outcome = food.lines[line]?.outcome) {
+            is LineOutcome.Added ->
+                stashService.correctAmount(
+                    outcome.batchId,
+                    amountLeft = outcome.food.quantity.withWeight(0.grams),
+                    reason = StashCorrectionReason.WrongCount,
+                    alongside = { batch -> listOf(notMineCommand(line, batch).forStream()) },
+                )
+            is LineOutcome.NothingLeft -> store(notMineCommand(line, batch = null))
+            else -> Unit
+        }
     }
 
-    private fun markNotMine(line: ReceiptLineId, batch: Batch?) =
+    private fun notMineCommand(line: ReceiptLineId, batch: Batch?) =
         ReceiptFoodCommand.MarkNotMine(
             line,
             left =
                 batch
                     ?.takeUnless { it.hasNothingLeft }
                     ?.let { it.snapshot.copy(quantity = it.amountLeft) },
-            isPartGone = batch == null || batch.hasLessThan(batch.snapshot.quantity),
         )
 
     /** Takes back [markNotMine], also when the line only started that way. */
@@ -125,18 +128,17 @@ internal constructor(
         if (known.outcome !is LineOutcome.NotMine) return@change
         val receipt = loadReceipts().find { it.id == line.receiptId }?.receipt ?: return@change
 
-        val added = known.left?.let { LineOutcome.Added(BatchId(), it.asItIsNow()) }
+        val added = known.left?.let { LineOutcome.Added(BatchId(), it.asItIsNow(known.barcode)) }
         store(
             foods = listOfNotNull(added),
-            // The days since the receipt can be logged already with what is gone.
-            addedAt = if (known.isPartGone) clock.now() else receipt.boughtAt(),
+            addedAt = if (known.wasInStash) clock.now() else receipt.boughtAt(),
             command = ReceiptFoodCommand.TakeBack(line, added),
         )
     }
 
-    /** With the corrections that the user made to an own product. */
-    private suspend fun MeasuredFoodSnapshot.asItIsNow() =
-        finder.reloadOwn(id)?.let {
+    /** As the own product with the [barcode], which can be new or corrected. */
+    private suspend fun MeasuredFoodSnapshot.asItIsNow(barcode: Barcode) =
+        finder.findOwn(barcode)?.let {
             changedTo(it.food, it.servingQuantity, it.packageQuantity)
         } ?: this
 

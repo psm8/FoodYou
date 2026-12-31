@@ -3,7 +3,6 @@ package io.github.psm8.kcalibi.shopreceipts
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshot
-import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.barcodeForms
 import com.maksimowiczm.foodyou.openfoodfacts.application.OpenFoodFactsService
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsApiError
@@ -13,7 +12,6 @@ import com.maksimowiczm.foodyou.openfoodfacts.domain.toSnapshot
 import com.maksimowiczm.foodyou.userproduct.application.UserProductService
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import com.maksimowiczm.foodyou.userproduct.domain.toSnapshot
-import com.maksimowiczm.foodyou.userproduct.domain.toUserProductId
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -53,17 +51,10 @@ internal class BarcodeFoodFinder(
         val id =
             barcodeForms(barcode.code).firstNotNullOfOrNull { ownProductBarcodes.find(it) }
                 ?: return null
-        return loadOwn(id)
-    }
-
-    private suspend fun loadOwn(id: UserProductId): FoundFood? =
-        userProductService.observe(id).first()?.let {
+        return userProductService.observe(id).first()?.let {
             FoundFood(it.toSnapshot(), it.servingQuantity, it.packageQuantity)
         }
-
-    /** Null when it is not an own product, or deleted. */
-    suspend fun reloadOwn(id: FoodSnapshotId): FoundFood? =
-        (id as? FoodSnapshotId.UserProduct)?.let { loadOwn(it.toUserProductId()) }
+    }
 
     suspend fun findPublic(barcode: Barcode): BarcodeLookup {
         val id = OpenFoodFactsProductId(barcode.code)

@@ -333,7 +333,7 @@ class ReceiptFoodServiceTest {
 
         assertEquals(mapOf("Milk" to 900.0, "Yoghurt" to 400.0), stash())
         val added = batches().single { it.name == "Yoghurt" }
-        assertEquals(instant("2026-01-10T17:00"), added.addedAt)
+        assertEquals(now, added.addedAt)
         assertNotEquals(batch.id, added.id)
         assertIs<LineOutcome.Added>(outcomes("1").first())
 
@@ -428,6 +428,22 @@ class ReceiptFoodServiceTest {
     }
 
     @Test
+    fun takingBack_usesAnOwnProductThatWasMadeMeanwhile() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        download("1", line(YOGHURT))
+        service.markNotMine(lineId("1", 0))
+        advanceUntilIdle()
+        // Starts as not mine.
+        download("2", line(YOGHURT, amount = 2.0))
+
+        databases.addOwn(YOGHURT, "Own yoghurt", pack = "150 g")
+        service.takeBack(lineId("2", 0))
+        advanceUntilIdle()
+
+        assertEquals(mapOf("Own yoghurt" to 300.0), stash())
+    }
+
+    @Test
     fun takingBackFoodThatWasPartlyEaten_addsOnlyWhatWasLeft() = runFoodTest {
         publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
         download("1", line(YOGHURT))
@@ -457,43 +473,30 @@ class ReceiptFoodServiceTest {
                 (10..19).map { it to 80 },
                 eating.portions().map { it.date.day to it.food.grams.roundToInt() },
             )
-
-            // The new batch is untouched, but the days before it are still logged.
-            now = instant("2026-01-20T12:00")
-            service.markNotMine(lineId("1", 0))
-            service.takeBack(lineId("1", 0))
-            advanceUntilIdle()
-            assertEquals(now, batches().single().addedAt)
         }
 
     @Test
-    fun takingBackFoodThatWasPartlyLogged_countsFromThenOnAlsoAfterThePackGotLarger() =
-        runFoodTest {
-            databases.addOwn(MILK, "Own milk", pack = "400 g")
-            logTwoOfTenDays(MILK)
-            assertEquals(listOf(1 to 40, 2 to 40), logged())
-            correctPackInStash("1000 g")
-
-            service.markNotMine(lineId("1", 0))
-            service.takeBack(lineId("1", 0))
-            advanceUntilIdle()
-
-            assertEquals(listOf(1 to 40, 2 to 40), logged())
-            assertEquals(now, batches().single().addedAt)
-        }
-
-    @Test
-    fun takingBackUntouchedFoodWhosePackGotSmaller_countsFromTheReceipt() = runFoodTest {
-        databases.addOwn(MILK, "Own milk", pack = "400 g")
-        download("1", line(MILK))
-        correctPackInStash("350 g")
+    fun takingBackFoodAfterACheckThatNothingWasEaten_countsFromThenOn() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        now = instant("2026-01-05T20:00")
+        download("1", line(YOGHURT, amount = 2.0), date = "2026-01-05T12:00:00")
+        now = instant("2026-01-08T12:00")
+        val batch = batches().single()
+        eating.service.checkBatch(
+            batch.id,
+            left = batch.amountLeft,
+            isThrownAway = false,
+            at = now,
+            isTracked = true,
+        )
 
         service.markNotMine(lineId("1", 0))
         service.takeBack(lineId("1", 0))
         advanceUntilIdle()
 
-        assertEquals(mapOf("Own milk" to 350.0), stash())
-        assertEquals(instant("2026-01-10T17:00"), batches().single().addedAt)
+        val portions = eating.portions()
+        assertEquals(8, portions.minOf { it.date.day })
+        assertEquals(800, portions.sumOf { it.food.grams }.roundToInt())
     }
 
     @Test
@@ -671,9 +674,9 @@ class ReceiptFoodServiceTest {
     }
 
     /** From 1 January on, until 10 January. */
-    private suspend fun TestScope.logTwoOfTenDays(barcode: String = YOGHURT) {
+    private suspend fun TestScope.logTwoOfTenDays() {
         now = instant("2026-01-01T13:00")
-        download("1", line(barcode), date = "2026-01-01T12:00:00")
+        download("1", line(YOGHURT), date = "2026-01-01T12:00:00")
         val tenDays = ChosenPlan(UsePeriod.Days(10))
         eating.service.changeUsePlan(batches().single().id, tenDays, at = now)
         now = instant("2026-01-10T12:00")

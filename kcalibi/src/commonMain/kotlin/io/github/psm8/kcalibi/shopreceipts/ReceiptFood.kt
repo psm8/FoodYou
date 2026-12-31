@@ -15,15 +15,15 @@ import okio.ByteString.Companion.encodeUtf8
 /**
  * @property left what taking back that it is not mine adds. Not all of the food when some was eaten
  *   and logged before, and null when all was. Also null for other outcomes.
- * @property isPartGone whether some of what was bought was gone when it was marked as not mine. It
- *   stays so for the rest, which can be marked again.
+ * @property wasInStash whether it was in the stash before it was marked as not mine. The days since
+ *   the receipt can be logged or changed then, so taking it back counts from that moment.
  */
 data class KnownLine(
     val barcode: Barcode,
     val outcome: LineOutcome,
     val decidedAt: Instant,
     val left: MeasuredFoodSnapshot? = null,
-    val isPartGone: Boolean = false,
+    val wasInStash: Boolean = false,
 )
 
 /**
@@ -71,11 +71,8 @@ internal sealed interface ReceiptFoodCommand {
         val at: Instant,
     ) : ReceiptFoodCommand
 
-    data class MarkNotMine(
-        val line: ReceiptLineId,
-        val left: MeasuredFoodSnapshot?,
-        val isPartGone: Boolean,
-    ) : ReceiptFoodCommand
+    data class MarkNotMine(val line: ReceiptLineId, val left: MeasuredFoodSnapshot?) :
+        ReceiptFoodCommand
 
     data class TakeBack(val line: ReceiptLineId, val added: LineOutcome.Added?) : ReceiptFoodCommand
 }
@@ -90,7 +87,7 @@ private fun ReceiptFood.decide(command: ReceiptFoodCommand): List<ReceiptFoodEve
 
         is ReceiptFoodCommand.MarkNotMine ->
             if (lines[command.line]?.outcome?.foodOfUser == null) emptyList()
-            else listOf(ReceiptLineNotMineEvent(command.line, command.left, command.isPartGone))
+            else listOf(ReceiptLineNotMineEvent(command.line, command.left))
 
         is ReceiptFoodCommand.TakeBack ->
             if (lines[command.line]?.outcome !is LineOutcome.NotMine) emptyList()
@@ -130,7 +127,7 @@ private fun ReceiptFood.apply(event: ReceiptFoodEvent): ReceiptFood =
                 line.copy(
                     outcome = LineOutcome.NotMine(food),
                     left = event.left,
-                    isPartGone = line.isPartGone || event.isPartGone,
+                    wasInStash = true,
                 )
             ReceiptFood(lines + (event.line to notMineLine), notMine + line.barcode)
         }

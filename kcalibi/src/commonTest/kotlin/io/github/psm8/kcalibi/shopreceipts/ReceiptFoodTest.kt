@@ -29,11 +29,10 @@ class ReceiptFoodTest {
     fun markNotMine_worksOnlyOnAnAddedLine() {
         val outcomes = arrayOf(0 to added, 1 to LineOutcome.NoFood, 2 to LineOutcome.NotMine(pack))
         val before = listOf(decided("1", *outcomes))
-        fun mark(number: Int) =
-            before.handle(ReceiptFoodCommand.MarkNotMine(line(number), rest, isPartGone = true))
+        fun mark(number: Int) = before.handle(ReceiptFoodCommand.MarkNotMine(line(number), rest))
 
         assertEquals(
-            listOf<ReceiptFoodEvent>(ReceiptLineNotMineEvent(line(0), rest, isPartGone = true)),
+            listOf<ReceiptFoodEvent>(ReceiptLineNotMineEvent(line(0), rest)),
             mark(0),
         )
         assertEquals(emptyList(), mark(1) + mark(2) + mark(3))
@@ -53,12 +52,12 @@ class ReceiptFoodTest {
     fun notMineAndMine_changeTheLineAndWhatLaterLinesOfTheProductStartAs() {
         val events = mutableListOf<ReceiptFoodEvent>(decided("1", 0 to added))
 
-        events += ReceiptLineNotMineEvent(line(0), rest, isPartGone = true)
+        events += ReceiptLineNotMineEvent(line(0), rest)
         assertEquals(
             ReceiptFood(
                 mapOf(
                     line(0) to
-                        KnownLine(yoghurt, LineOutcome.NotMine(pack), at, rest, isPartGone = true)
+                        KnownLine(yoghurt, LineOutcome.NotMine(pack), at, rest, wasInStash = true)
                 ),
                 notMine = setOf(yoghurt),
             ),
@@ -69,7 +68,7 @@ class ReceiptFoodTest {
         events += ReceiptLineMineEvent(line(0), addedAgain)
         assertEquals(
             ReceiptFood(
-                mapOf(line(0) to KnownLine(yoghurt, addedAgain, at, isPartGone = true)),
+                mapOf(line(0) to KnownLine(yoghurt, addedAgain, at, wasInStash = true)),
                 notMine = emptySet(),
             ),
             events.toReceiptFood(),
