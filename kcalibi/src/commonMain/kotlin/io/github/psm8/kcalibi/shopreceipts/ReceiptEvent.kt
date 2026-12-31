@@ -27,6 +27,7 @@ enum class Shop {
  * @property content exactly what the shop sent, so that a corrected reader can read it again.
  * @property connectedAt since when the shop was connected. When it is null, the food is never added
  *   by itself.
+ * @property needsConfirmation whether the user wanted to be asked about new receipts when it came.
  */
 @Serializable
 @SerialName("kcalibi.receipt-downloaded")
@@ -34,6 +35,7 @@ data class ReceiptDownloadedEvent(
     val receiptId: ReceiptId,
     val content: String,
     @Serializable(with = InstantComponentSerializer::class) val connectedAt: Instant? = null,
+    val needsConfirmation: Boolean = false,
 ) : ReceiptEvent {
     /** Debug builds log every event, and the [content] is personal. */
     override fun toString() = "ReceiptDownloadedEvent(shop=${receiptId.shop})"
@@ -65,20 +67,9 @@ data class OfferedReceiptsChosenEvent(
     override fun toString() = "OfferedReceiptsChosenEvent(chosen=${chosen.size})"
 }
 
-/**
- * Whether the user confirms the lines of each receipt before its food is added. It counts for the
- * receipts that come after it, so turning it off adds none that waits.
- */
-@Serializable
-@SerialName("kcalibi.ask-before-adding-changed")
-data class AskBeforeAddingChangedEvent(val isOn: Boolean) : ReceiptEvent
-
 /** What became of asking the user whether to add a receipt from before the shop was connected. */
 sealed interface ReceiptOffer {
-    /**
-     * Waits for the user. Stays until there is an answer, because closing the app is none, and for
-     * good when the lines are confirmed instead.
-     */
+    /** Waits for the user. Stays until there is an answer, because closing the app is none. */
     data class Open(val isCountedAsToday: Boolean) : ReceiptOffer
 
     /** @property countedAsBoughtAt null when the date on the receipt counts. */
@@ -92,8 +83,8 @@ sealed interface ReceiptOffer {
  * @property isNew whether it was bought after the shop was connected, so that its food is added by
  *   itself.
  * @property offer null when the user was not asked about it.
- * @property needsConfirmation whether each line waits until the user confirms it. An offered
- *   receipt is not asked about as a whole then.
+ * @property needsConfirmation whether the user confirms the lines of a new one before they are
+ *   added. The answer to an offer is enough for the others.
  */
 data class StoredReceipt(
     val id: ReceiptId,
@@ -102,32 +93,23 @@ data class StoredReceipt(
     val offer: ReceiptOffer? = null,
     val needsConfirmation: Boolean = false,
 ) {
-    /** The offer that is answered for the whole receipt. */
-    val openOffer: ReceiptOffer.Open?
-        get() = (offer as? ReceiptOffer.Open)?.takeUnless { needsConfirmation }
+    internal val isAdded: Boolean
+        get() = isNew || offer is ReceiptOffer.Chosen
 
-    /** Whether to find the food of its lines, to add it or to ask about it. */
-    internal val isLookedUp: Boolean
-        get() =
-            isNew || offer is ReceiptOffer.Chosen || offer is ReceiptOffer.Open && needsConfirmation
-
-    /**
-     * From when its food counts. The day on the receipt is meant wherever the phone is.
-     *
-     * @param answeredAt when the user confirmed the line.
-     */
-    internal fun countsFrom(receipt: Receipt, answeredAt: Instant): Instant =
-        when (offer) {
-            is ReceiptOffer.Open -> answeredAt.takeIf { offer.isCountedAsToday }
-            is ReceiptOffer.Chosen -> offer.countedAsBoughtAt
-            ReceiptOffer.NotChosen,
-            null -> null
-        } ?: receipt.date.toInstant(TimeZone.currentSystemDefault())
+    /** From when its food counts. The day on the receipt is meant wherever the phone is. */
+    internal fun countsFrom(receipt: Receipt): Instant =
+        (offer as? ReceiptOffer.Chosen)?.countedAsBoughtAt
+            ?: receipt.date.toInstant(TimeZone.currentSystemDefault())
 }
 
 internal sealed interface ReceiptCommand {
     /** Stores each receipt once. */
-    class Store(val id: ReceiptId, val content: String, val connectedAt: Instant?) : ReceiptCommand
+    class Store(
+        val id: ReceiptId,
+        val content: String,
+        val connectedAt: Instant?,
+        val needsConfirmation: Boolean,
+    ) : ReceiptCommand
 
     /** Leaves out receipts that were offered before. */
     data class Offer(val receiptIds: List<ReceiptId>, val isCountedAsToday: Boolean) :
@@ -136,95 +118,66 @@ internal sealed interface ReceiptCommand {
     /** Leaves out receipts that are not offered or have an answer. */
     class Choose(val chosen: Set<ReceiptId>, val notChosen: Set<ReceiptId>, val at: Instant) :
         ReceiptCommand
-
-    data class AskBeforeAdding(val isOn: Boolean) : ReceiptCommand
 }
 
-/**
- * @property offers of the stored receipts, null when there was none.
- * @property asksBeforeAdding the setting of the user.
- * @property toConfirm the receipts that came while it was on, or were still offered then.
- */
-internal data class Receipts(
-    val offers: Map<ReceiptId, ReceiptOffer?> = emptyMap(),
-    val asksBeforeAdding: Boolean = false,
-    val toConfirm: Set<ReceiptId> = emptySet(),
-)
+/** The stored receipts. Their offer is null when there was none. */
+private typealias ReceiptOffers = Map<ReceiptId, ReceiptOffer?>
 
-private fun Receipts.decide(command: ReceiptCommand): List<ReceiptEvent> =
+private fun ReceiptOffers.decide(command: ReceiptCommand): List<ReceiptEvent> =
     when (command) {
         is ReceiptCommand.Store ->
-            if (command.id in offers) emptyList()
-            else listOf(ReceiptDownloadedEvent(command.id, command.content, command.connectedAt))
+            if (command.id in this) emptyList()
+            else
+                listOf(
+                    ReceiptDownloadedEvent(
+                        command.id,
+                        command.content,
+                        command.connectedAt,
+                        command.needsConfirmation,
+                    )
+                )
 
         is ReceiptCommand.Offer -> {
-            val new = command.receiptIds.filter { offers[it] == null }
+            val new = command.receiptIds.filter { this[it] == null }
             if (new.isEmpty()) emptyList()
             else listOf(ReceiptsOfferedEvent(new, command.isCountedAsToday))
         }
 
         is ReceiptCommand.Choose -> {
-            val chosen = command.chosen.filter { offers[it] is ReceiptOffer.Open }
-            val notChosen = command.notChosen.filter { offers[it] is ReceiptOffer.Open }
+            val chosen = command.chosen.filter { this[it] is ReceiptOffer.Open }
+            val notChosen = command.notChosen.filter { this[it] is ReceiptOffer.Open }
             if (chosen.isEmpty() && notChosen.isEmpty()) emptyList()
             else listOf(OfferedReceiptsChosenEvent(chosen, notChosen, command.at))
         }
-
-        is ReceiptCommand.AskBeforeAdding ->
-            if (command.isOn == asksBeforeAdding) emptyList()
-            else listOf(AskBeforeAddingChangedEvent(command.isOn))
     }
 
-private fun Receipts.apply(event: ReceiptEvent): Receipts =
+private fun ReceiptOffers.apply(event: ReceiptEvent): ReceiptOffers =
     when (event) {
-        is ReceiptDownloadedEvent ->
-            copy(offers = offers + (event.receiptId to null)).withQuestions(listOf(event.receiptId))
-        is ReceiptsOfferedEvent -> {
-            val open = ReceiptOffer.Open(event.isCountedAsToday)
-            copy(offers = offers + event.receiptIds.associateWith { open })
-                .withQuestions(event.receiptIds)
-        }
+        is ReceiptDownloadedEvent -> this + (event.receiptId to null)
+        is ReceiptsOfferedEvent ->
+            this + event.receiptIds.associateWith { ReceiptOffer.Open(event.isCountedAsToday) }
         is OfferedReceiptsChosenEvent ->
-            copy(
-                offers =
-                    offers +
-                        event.chosen.associateWith {
-                            val isCountedAsToday =
-                                (offers[it] as ReceiptOffer.Open).isCountedAsToday
-                            ReceiptOffer.Chosen(event.chosenAt.takeIf { isCountedAsToday })
-                        } +
-                        event.notChosen.associateWith { ReceiptOffer.NotChosen }
-            )
-        is AskBeforeAddingChangedEvent ->
-            copy(asksBeforeAdding = event.isOn)
-                .withQuestions(offers.filterValues { it is ReceiptOffer.Open }.keys)
+            this +
+                event.chosen.associateWith {
+                    val isCountedAsToday = (this[it] as ReceiptOffer.Open).isCountedAsToday
+                    ReceiptOffer.Chosen(event.chosenAt.takeIf { isCountedAsToday })
+                } +
+                event.notChosen.associateWith { ReceiptOffer.NotChosen }
     }
-
-private fun Receipts.withQuestions(receiptIds: Collection<ReceiptId>): Receipts =
-    if (asksBeforeAdding) copy(toConfirm = toConfirm + receiptIds) else this
 
 internal val receiptDecider =
-    Decider<ReceiptCommand, ReceiptEvent, Receipts>(
-        decide = { command, receipts -> receipts.decide(command) },
-        evolve = { receipts, event -> receipts.apply(event) },
-        initialState = Receipts(),
+    Decider<ReceiptCommand, ReceiptEvent, ReceiptOffers>(
+        decide = { command, offers -> offers.decide(command) },
+        evolve = { offers, event -> offers.apply(event) },
+        initialState = emptyMap(),
     )
 
-internal fun List<ReceiptEvent>.toReceipts(): Receipts =
-    fold(receiptDecider.initialState, receiptDecider.evolve)
-
 internal fun List<ReceiptEvent>.toStoredReceipts(): List<StoredReceipt> {
-    val receipts = toReceipts()
-    return filterIsInstance<ReceiptDownloadedEvent>().map {
-        val id = it.receiptId
-        it.read(receipts.offers[id], needsConfirmation = id in receipts.toConfirm)
-    }
+    val offers = fold(receiptDecider.initialState, receiptDecider.evolve)
+    return filterIsInstance<ReceiptDownloadedEvent>().map { it.read(offers[it.receiptId]) }
 }
 
-private fun ReceiptDownloadedEvent.read(
-    offer: ReceiptOffer?,
-    needsConfirmation: Boolean,
-): StoredReceipt {
+private fun ReceiptDownloadedEvent.read(offer: ReceiptOffer?): StoredReceipt {
     val receipt =
         when (receiptId.shop) {
             Shop.Biedronka -> readBiedronkaReceipt(content)
@@ -233,7 +186,7 @@ private fun ReceiptDownloadedEvent.read(
         connectedAt != null &&
             receipt != null &&
             receipt.date.toInstant(SHOP_TIME_ZONE) > connectedAt
-    return StoredReceipt(receiptId, receipt, isNew, offer, needsConfirmation)
+    return StoredReceipt(receiptId, receipt, isNew, offer, isNew && needsConfirmation)
 }
 
 /**

@@ -25,7 +25,8 @@ internal class ShopReceiptsViewModel(
     private val receiptFoodService: ReceiptFoodService,
 ) : ViewModel() {
     private val login = MutableStateFlow(LoginUiState())
-    private val ticks = MutableStateFlow(Ticks())
+    private val unticked = MutableStateFlow(emptySet<ReceiptId>())
+    private val lineTicks = MutableStateFlow(emptyMap<ReceiptLineId, Boolean>())
 
     init {
         // The user can have allowed Open Food Facts since the last lookup.
@@ -38,7 +39,8 @@ internal class ShopReceiptsViewModel(
                 receiptService.observeReceipts(),
                 receiptFoodService.observe(),
                 receiptFoodService.notLookedUp,
-                ticks,
+                unticked,
+                lineTicks,
                 ::receiptsUiState,
             )
             .flowOn(Dispatchers.Default)
@@ -81,25 +83,25 @@ internal class ShopReceiptsViewModel(
 
     fun setAskBeforeAdding(isOn: Boolean) = receiptService.setAskBeforeAdding(isOn)
 
-    fun tickOffered(receipt: ReceiptId, isTicked: Boolean) = ticks.update {
-        it.copy(unticked = if (isTicked) it.unticked - receipt else it.unticked + receipt)
+    fun tickOffered(receipt: ReceiptId, isTicked: Boolean) = unticked.update {
+        if (isTicked) it - receipt else it + receipt
     }
 
     fun addTicked() {
         val offered = uiState.value?.receipts?.offered.orEmpty().map { it.id }
         // Not from the state above, which can lag behind the last tap.
-        val (notChosen, chosen) = offered.partition { it in ticks.value.unticked }
+        val (notChosen, chosen) = offered.partition { it in unticked.value }
         receiptService.chooseOffered(chosen.toSet(), notChosen.toSet())
     }
 
-    fun tickLine(line: ReceiptLineId, isTicked: Boolean) = ticks.update {
-        it.copy(lines = it.lines + (line to isTicked))
+    fun tickLine(line: ReceiptLineId, isTicked: Boolean) = lineTicks.update {
+        it + (line to isTicked)
     }
 
     /** Only for the lines that are shown, because others can have been looked up since. */
     fun confirm(receipt: ReadableReceipt) {
         // The ticks shown can lag behind the last tap.
-        val tapped = ticks.value.lines
+        val tapped = lineTicks.value
         val isMine =
             receipt.ticks.mapValues { (number, isTicked) ->
                 tapped[ReceiptLineId(receipt.id, number)] ?: isTicked

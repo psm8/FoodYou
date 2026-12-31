@@ -64,6 +64,7 @@ class ReceiptFoodServiceTest {
 
     // The evening of the receipts.
     private var now = instant("2026-01-10T20:00")
+    private var asksBeforeAdding = false
 
     private val products = mutableMapOf<String, OpenFoodFactsProduct>()
     private var answer: suspend (String) -> RemoteData<OpenFoodFactsProduct> = ::productOf
@@ -403,13 +404,13 @@ class ReceiptFoodServiceTest {
         runFoodTest {
             publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
             publicProduct(MILK, "Milk", pack = "900 g")
-            askBeforeAdding(true)
+            asksBeforeAdding = true
             download("1", line(YOGHURT), line(MILK), line(BREAD))
             assertIs<LineOutcome.Unconfirmed>(outcomes("1")[0])
             assertIs<LineOutcome.Unconfirmed>(outcomes("1")[1])
             assertEquals(LineOutcome.NoFood, outcomes("1")[2])
 
-            askBeforeAdding(false)
+            asksBeforeAdding = false
             addFood()
             reopenApp()
             // Long enough for food that counts to be logged.
@@ -439,12 +440,12 @@ class ReceiptFoodServiceTest {
     fun confirming_decidesHowLaterLinesOfTheProductStart() = runFoodTest {
         publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
         publicProduct(MILK, "Milk", pack = "900 g")
-        askBeforeAdding(true)
+        asksBeforeAdding = true
         download("1", line(YOGHURT), line(MILK))
         confirm("1", 0 to false, 1 to false)
         download("2", line(MILK))
         confirm("2", 0 to true)
-        askBeforeAdding(false)
+        asksBeforeAdding = false
 
         download("3", line(YOGHURT), line(MILK, amount = 2.0))
 
@@ -453,9 +454,21 @@ class ReceiptFoodServiceTest {
     }
 
     @Test
+    fun productTwiceOnAReceipt_oneUntickedLineIsEnoughToLeaveItOutNextTime() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        publicProduct(MILK, "Milk", pack = "900 g")
+        asksBeforeAdding = true
+        download("1", line(YOGHURT), line(YOGHURT), line(MILK), line(MILK))
+
+        confirm("1", 0 to false, 1 to true, 2 to true, 3 to false)
+
+        assertEquals(setOf(Barcode(YOGHURT), Barcode(MILK)), service.observe().first().notMine)
+    }
+
+    @Test
     fun confirmingTwice_keepsTheFirstAnswer() = runFoodTest {
         publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
-        askBeforeAdding(true)
+        asksBeforeAdding = true
         download("1", line(YOGHURT))
 
         confirm("1", 0 to false)
@@ -469,11 +482,11 @@ class ReceiptFoodServiceTest {
     fun lineThatIsLookedUpAfterTheOthersWereConfirmed_isNotAddedUnseen() = runFoodTest {
         publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
         publicProduct(MILK, "Milk", pack = "900 g")
-        askBeforeAdding(true)
+        asksBeforeAdding = true
         answer = { if (it == MILK) SERVER_ERROR else productOf(it) }
         download("1", line(YOGHURT), line(MILK))
         confirm("1", 0 to true)
-        askBeforeAdding(false)
+        asksBeforeAdding = false
 
         answer = ::productOf
         addFood()
@@ -493,7 +506,7 @@ class ReceiptFoodServiceTest {
     @Test
     fun killedRightAfterConfirming_addsNothingTwiceAndLosesNothing() = runFoodTest {
         publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
-        askBeforeAdding(true)
+        asksBeforeAdding = true
         download("1", line(YOGHURT))
 
         eventStore.isKilledAfterWrite = true
@@ -508,34 +521,26 @@ class ReceiptFoodServiceTest {
     }
 
     @Test
-    fun askBeforeAdding_asksAboutTheLinesOfAnOfferedReceipt_andCountsFromTheAnswer() = runFoodTest {
+    fun askBeforeAdding_doesNotAskAgainAboutAnOfferedReceipt() = runFoodTest {
         publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
-        publicProduct(MILK, "Milk", pack = "900 g")
-        now = instant("2026-02-10T09:00")
-        storeReceipt("1", line(YOGHURT), line(MILK), connectedAt = now)
-        offer("1", isCountedAsToday = true)
-        askBeforeAdding(true)
+        asksBeforeAdding = true
+        storeReceipt("1", line(YOGHURT), connectedAt = now)
+        storeReceipt("2", line(YOGHURT), connectedAt = now)
+        offer("1", "2", isCountedAsToday = false)
         addFood()
-        assertEquals(emptyMap(), stash())
-        assertIs<LineOutcome.Unconfirmed>(outcomes("1")[0])
+        assertEquals(LineOutcome.BoughtBeforeConnecting, outcomes("1").single())
 
-        val answeredAt = instant("2026-02-11T09:00")
-        now = answeredAt
-        confirm("1", 0 to true, 1 to false)
-        now = instant("2026-02-12T09:00")
-        service.takeBack(lineId("1", 1))
-        advanceUntilIdle()
+        choose("1", "2")
+        addFood()
 
-        assertEquals(
-            mapOf("Yoghurt" to answeredAt, "Milk" to answeredAt),
-            batches().associate { it.name to it.addedAt },
-        )
+        assertEquals(mapOf("Yoghurt" to 400.0), stash())
+        assertEquals(LineOutcome.BoughtBeforeConnecting, outcomes("2").single())
     }
 
     @Test
     fun confirming_addsAnOwnProductWithTheCorrectionsMadeMeanwhile() = runFoodTest {
         databases.addOwn(MILK, "Own milk", pack = "900 g")
-        askBeforeAdding(true)
+        asksBeforeAdding = true
         download("1", line(MILK, amount = 2.0))
 
         databases.correctOwn(MILK, pack = "500 g")
@@ -1031,7 +1036,9 @@ class ReceiptFoodServiceTest {
         val content =
             """{"date": "$date", "total_price": 1.0,
                 "items": [${lines.joinToString()}]}"""
-        storeReceiptEvent(ReceiptDownloadedEvent(receiptId(number), content, connectedAt))
+        storeReceiptEvent(
+            ReceiptDownloadedEvent(receiptId(number), content, connectedAt, asksBeforeAdding)
+        )
     }
 
     private suspend fun offer(vararg numbers: String, isCountedAsToday: Boolean) =
@@ -1045,9 +1052,6 @@ class ReceiptFoodServiceTest {
                 chosenAt = now,
             )
         )
-
-    private suspend fun askBeforeAdding(isOn: Boolean) =
-        storeReceiptEvent(AskBeforeAddingChangedEvent(isOn))
 
     private fun TestScope.confirm(receipt: String, vararg isMine: Pair<Int, Boolean>) {
         service.confirm(receiptId(receipt), isMine.toMap())

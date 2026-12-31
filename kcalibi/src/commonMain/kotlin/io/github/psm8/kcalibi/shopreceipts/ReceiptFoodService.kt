@@ -113,10 +113,9 @@ internal constructor(
     }
 
     /**
-     * Adds the lines of a receipt that waited for the user, or marks them as not mine, all in one
-     * write.
+     * Adds the unconfirmed lines of a receipt, or marks them as not mine, all in one write.
      *
-     * @param isMine by the number of the line. Lines that are not in it keep waiting.
+     * @param isMine by the number of the line. Lines that are not in it stay unconfirmed.
      */
     fun confirm(receiptId: ReceiptId, isMine: Map<Int, Boolean>) = change { food ->
         val stored = loadReceipts().find { it.id == receiptId }
@@ -125,18 +124,17 @@ internal constructor(
         val lines = isMine.mapNotNull { (number, isTicked) ->
             val id = ReceiptLineId(receiptId, number)
             val known = food.lines[id] ?: return@mapNotNull null
-            val waiting = known.outcome as? LineOutcome.Unconfirmed ?: return@mapNotNull null
-            val bought = waiting.food.asItIsNow(known.barcode)
+            val unconfirmed = known.outcome as? LineOutcome.Unconfirmed ?: return@mapNotNull null
+            val bought = unconfirmed.food.asItIsNow(known.barcode)
             val outcome =
                 if (isTicked) LineOutcome.Added(id.firstBatchId(), bought)
                 else LineOutcome.NotMine(bought)
             DecidedLine(number, known.barcode, outcome)
         }
-        val now = clock.now()
         store(
             foods = lines.mapNotNull { it.outcome as? LineOutcome.Added },
-            addedAt = stored.countsFrom(receipt, answeredAt = now),
-            command = ReceiptFoodCommand.Confirm(receiptId, lines, now),
+            addedAt = stored.countsFrom(receipt),
+            command = ReceiptFoodCommand.Confirm(receiptId, lines, clock.now()),
         )
     }
 
@@ -159,9 +157,7 @@ internal constructor(
         val added = known.left?.let { LineOutcome.Added(BatchId(), it.asItIsNow(known.barcode)) }
         store(
             foods = listOfNotNull(added),
-            addedAt =
-                if (known.wasInStash) clock.now()
-                else stored.countsFrom(receipt, answeredAt = known.decidedAt),
+            addedAt = if (known.wasInStash) clock.now() else stored.countsFrom(receipt),
             command = ReceiptFoodCommand.TakeBack(line, added),
         )
     }
@@ -211,21 +207,20 @@ internal constructor(
         if (found.isEmpty()) return
 
         withFood { current ->
-            val now = clock.now()
             // Not from the history above, because the user can say what is not theirs meanwhile.
             val lines = found.map {
                 val batchId = ReceiptLineId(stored.id, it.line.number).firstBatchId()
-                val outcome = it.line.decide(it.food, it.barcode in current.notMine, batchId)
+                val isNotMine = it.barcode in current.notMine
                 DecidedLine(
                     it.line.number,
                     it.barcode,
-                    if (stored.needsConfirmation) outcome.untilConfirmed() else outcome,
+                    it.line.decide(it.food, isNotMine, stored.needsConfirmation, batchId),
                 )
             }
             store(
                 foods = lines.mapNotNull { it.outcome as? LineOutcome.Added },
-                addedAt = stored.countsFrom(receipt, answeredAt = now),
-                command = ReceiptFoodCommand.Decide(stored.id, lines, now),
+                addedAt = stored.countsFrom(receipt),
+                command = ReceiptFoodCommand.Decide(stored.id, lines, clock.now()),
             )
         }
     }

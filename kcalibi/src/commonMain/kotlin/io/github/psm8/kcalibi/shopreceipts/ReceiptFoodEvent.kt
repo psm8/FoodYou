@@ -37,8 +37,8 @@ data class ReceiptLinesDecidedEvent(
 }
 
 /**
- * The user confirmed lines that waited for it, which are added or not mine since. Later lines of
- * the products start the same way. Stored in one write with the batches of those that were added.
+ * The user confirmed lines, which are added or not mine since. Later lines of the products start
+ * the same way. Stored in one write with the batches of those that were added.
  */
 @Serializable
 @SerialName("kcalibi.receipt-lines-confirmed")

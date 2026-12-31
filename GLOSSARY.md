@@ -191,7 +191,7 @@ A **Receipt** from before the shop was connected that the app asks the user abou
 _Avoid_: Suggested receipt, import
 
 **Unconfirmed line**:
-A **Receipt line** whose food was found but is not added before the user confirms it, because they chose to be asked. A **Receipt** with any is an unconfirmed receipt, and an **Offered receipt** is asked about in the same way then.
+A **Receipt line** whose food was found but is not added before the user confirms it, because they chose to be asked. A **Receipt** with any is an unconfirmed receipt.
 _Avoid_: Waiting line, pending line
 
 **Unreadable receipt**:

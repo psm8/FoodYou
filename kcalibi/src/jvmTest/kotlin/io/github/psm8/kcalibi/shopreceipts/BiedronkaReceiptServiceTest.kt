@@ -716,36 +716,36 @@ class BiedronkaReceiptServiceTest {
     }
 
     @Test
-    fun askBeforeAdding_isOffUntilTheUserTurnsItOn_andIsKeptWithoutAConnection() = runTest {
+    fun askBeforeAdding_isFixedForANewReceiptWhenItArrives() = runTest {
         connected()
         val service = service()
         service.openApp()
-        assertEquals(false, service.observeAskBeforeAdding().first())
-
-        service.turnAskBeforeAdding(on = true)
-        service.disconnect()
-        answer = {
-            if (it.path == TOKEN_PATH) Answer(200, TOKENS) else receiptsOfTheShop(it)
+        suspend fun arrives(number: String) {
+            receipts[number] = receiptOf("2026-01-11T09:00:00")
+            service.checkNow()
         }
-        receipts["2"] = BREAD
-        service.connectAgain()
 
-        assertEquals(true, service.observeAskBeforeAdding().first())
-        // The first one was still offered.
+        arrives("2")
+        service.turnAskBeforeAdding(on = true)
+        arrives("3")
+        service.turnAskBeforeAdding(on = false)
+        arrives("4")
+
         assertEquals(
-            mapOf("1" to true, "2" to true),
+            mapOf("1" to false, "2" to false, "3" to true, "4" to false),
             service.observeReceipts().first().associate { it.id.number to it.needsConfirmation },
         )
+    }
 
+    @Test
+    fun disconnect_keepsAskBeforeAdding() = runTest {
+        connected()
+        val service = service()
         service.turnAskBeforeAdding(on = true)
-        service.turnAskBeforeAdding(on = false)
-        assertEquals(false, service.observeAskBeforeAdding().first())
-        assertEquals(
-            listOf(true, false),
-            eventStore.writes.flatten().filterIsInstance<AskBeforeAddingChangedEvent>().map {
-                it.isOn
-            },
-        )
+
+        service.disconnect()
+
+        assertEquals(true, service.observeAskBeforeAdding().first())
     }
 
     @Test
@@ -855,6 +855,7 @@ class BiedronkaReceiptServiceTest {
         return BiedronkaReceiptService(
             connection,
             repository,
+            ReceiptSettingsRepository(preferences),
             BiedronkaReceiptDownloader(connection),
             eventStore,
             InMemoryEventNotifier(),

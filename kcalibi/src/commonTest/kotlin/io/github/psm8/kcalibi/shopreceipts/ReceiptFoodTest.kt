@@ -26,9 +26,9 @@ class ReceiptFoodTest {
     }
 
     @Test
-    fun confirm_worksOnlyOnLinesThatWaitForIt() {
-        val waiting = LineOutcome.Unconfirmed(pack)
-        val outcomes = arrayOf(0 to waiting, 1 to LineOutcome.NotMine(pack), 2 to waiting)
+    fun confirm_worksOnlyOnUnconfirmedLines() {
+        val unconfirmed = LineOutcome.Unconfirmed(pack)
+        val outcomes = arrayOf(0 to unconfirmed, 1 to LineOutcome.NotMine(pack), 2 to unconfirmed)
         val before = listOf(decided("1", *outcomes))
         fun confirm(vararg numbers: Int) =
             before.handle(

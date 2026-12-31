@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
@@ -160,18 +160,21 @@ private fun ShopReceiptsScreen(
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
-            itemsIndexed(state.receipts.readable, key = { _, it -> it.id.toString() }) {
-                index,
-                receipt ->
+            items(state.receipts.readable, key = { it.id.toString() }) { receipt ->
                 if (receipt.ticks.isNotEmpty())
-                    return@itemsIndexed UnconfirmedReceiptCard(
+                    return@items ConfirmReceiptCard(
                         receipt,
                         onTickLine,
                         onConfirm = { onConfirm(receipt) },
                         onNotMine,
                         onMine,
                     )
-                ReceiptCard(receipt, isNewest = index == 0, onNotMine, onMine)
+                ReceiptCard(
+                    receipt,
+                    isOpenAtFirst = receipt.id == state.receipts.opened,
+                    onNotMine,
+                    onMine,
+                )
             }
         }
     }
@@ -290,16 +293,15 @@ private fun DisconnectDialog(onDismissRequest: () -> Unit, onDisconnect: () -> U
     )
 }
 
-/** Shows the lines of the newest receipt at once, and those of the others when tapped. */
 @Composable
 private fun ReceiptCard(
     readableReceipt: ReadableReceipt,
-    isNewest: Boolean,
+    isOpenAtFirst: Boolean,
     onNotMine: (ReceiptLineId) -> Unit,
     onMine: (ReceiptLineId) -> Unit,
 ) {
     val (id, receipt, lines) = readableReceipt
-    var isOpen by rememberSaveable { mutableStateOf(isNewest) }
+    var isOpen by rememberSaveable { mutableStateOf(isOpenAtFirst) }
 
     Card {
         Column {

@@ -62,6 +62,10 @@ internal data class ReceiptsUiState(
 ) {
     val ticked: Int
         get() = offered.count { it.isTicked }
+
+    /** The newest one that is not a question. Its lines are shown at once. */
+    val opened: ReceiptId?
+        get() = readable.find { it.ticks.isEmpty() }?.id
 }
 
 @Immutable
@@ -72,20 +76,18 @@ internal data class OfferedReceipt(
     val isTicked: Boolean,
 )
 
-/** @property isCountedAsToday whether lines the user confirms count as bought then. */
 @Immutable
 internal data class ReadableReceipt(
     val id: ReceiptId,
     val receipt: Receipt,
     val lines: List<LineUiState>,
-    val isCountedAsToday: Boolean = false,
 ) {
-    /** What the user says by confirming: whether each line that waits for it is theirs. */
+    /** What the user says by confirming: whether each unconfirmed line is theirs. */
     val ticks: Map<Int, Boolean>
         get() = lines.mapNotNull { line -> line.isTicked?.let { line.id.number to it } }.toMap()
 }
 
-/** @property isTicked null when the line does not wait for the user to confirm it. */
+/** @property isTicked null when the user does not have to confirm the line. */
 @Immutable
 internal data class LineUiState(
     val id: ReceiptLineId,
@@ -94,31 +96,21 @@ internal data class LineUiState(
     val isTicked: Boolean? = null,
 )
 
-/**
- * What the user ticked or unticked and has not confirmed yet.
- *
- * @property unticked the offered receipts, which start ticked.
- */
-internal data class Ticks(
-    val unticked: Set<ReceiptId> = emptySet(),
-    val lines: Map<ReceiptLineId, Boolean> = emptyMap(),
-)
-
+/** @param lineTicks what the user changed on unconfirmed lines. */
 internal fun receiptsUiState(
     stored: List<StoredReceipt>,
     food: ReceiptFood,
     notLookedUp: LineOutcome.NotLookedUp,
-    ticks: Ticks,
+    unticked: Set<ReceiptId>,
+    lineTicks: Map<ReceiptLineId, Boolean>,
 ): ReceiptsUiState =
     ReceiptsUiState(
         offered =
-            stored
-                .mapNotNull { it.toOffered(ticks.unticked) }
-                .sortedByDescending { it.receipt.date },
+            stored.mapNotNull { it.toOffered(unticked) }.sortedByDescending { it.receipt.date },
         readable =
             stored
-                .filter { it.openOffer == null }
-                .mapNotNull { it.toReadable(food, notLookedUp, ticks.lines) }
+                .filter { it.offer !is ReceiptOffer.Open }
+                .mapNotNull { it.toReadable(food, notLookedUp, lineTicks) }
                 .sortedWith(
                     compareByDescending<ReadableReceipt> { it.ticks.isNotEmpty() }
                         .thenByDescending { it.receipt.date }
@@ -128,14 +120,14 @@ internal fun receiptsUiState(
 
 private fun StoredReceipt.toOffered(unticked: Set<ReceiptId>): OfferedReceipt? {
     val receipt = receipt ?: return null
-    val offer = openOffer ?: return null
+    val offer = offer as? ReceiptOffer.Open ?: return null
     return OfferedReceipt(id, receipt, offer.isCountedAsToday, isTicked = id !in unticked)
 }
 
 private fun StoredReceipt.toReadable(
     food: ReceiptFood,
     notLookedUp: LineOutcome.NotLookedUp,
-    ticks: Map<ReceiptLineId, Boolean>,
+    lineTicks: Map<ReceiptLineId, Boolean>,
 ): ReadableReceipt? {
     val receipt = receipt ?: return null
     val lines =
@@ -144,12 +136,11 @@ private fun StoredReceipt.toReadable(
             val outcome = food.outcomeOf(this, it, notLookedUp)
             val isTicked =
                 if (outcome is LineOutcome.Unconfirmed)
-                    ticks[lineId] ?: (it.barcode !in food.notMine)
+                    lineTicks[lineId] ?: (it.barcode !in food.notMine)
                 else null
             LineUiState(lineId, it, outcome, isTicked)
         }
-    val isCountedAsToday = (offer as? ReceiptOffer.Open)?.isCountedAsToday == true
-    return ReadableReceipt(id, receipt, lines, isCountedAsToday)
+    return ReadableReceipt(id, receipt, lines)
 }
 
 internal fun shopReceiptsUiState(

@@ -14,12 +14,18 @@ class ReceiptEventTest {
 
     @Test
     fun store_sameReceiptTwice_keepsTheFirst() {
-        val stored = decide(ReceiptCommand.Store(milk, "Milk", connectedAt = null))
+        val stored =
+            decide(
+                ReceiptCommand.Store(milk, "Milk", connectedAt = null, needsConfirmation = false)
+            )
 
         assertEquals(listOf<ReceiptEvent>(ReceiptDownloadedEvent(milk, "Milk")), stored)
         assertEquals(
             emptyList(),
-            decide(ReceiptCommand.Store(milk, "Bread", connectedAt = null), stored),
+            decide(
+                ReceiptCommand.Store(milk, "Bread", connectedAt = null, needsConfirmation = false),
+                stored,
+            ),
         )
     }
 
@@ -59,39 +65,6 @@ class ReceiptEventTest {
 
         val refused = offered + decide(otherChoice, offered)
         assertEquals(emptyList(), decide(choice, refused))
-    }
-
-    @Test
-    fun askBeforeAdding_isFixedForAReceiptWhenItArrives() {
-        val events =
-            listOf(
-                ReceiptDownloadedEvent(receiptId("before"), "Milk"),
-                AskBeforeAddingChangedEvent(isOn = true),
-                ReceiptDownloadedEvent(receiptId("while on"), "Milk"),
-                AskBeforeAddingChangedEvent(isOn = false),
-                ReceiptDownloadedEvent(receiptId("after"), "Milk"),
-            )
-
-        assertEquals(listOf("while on"), events.needingConfirmation())
-    }
-
-    @Test
-    fun askBeforeAdding_turnsOffersThatWaitIntoQuestionsAboutTheirLines_forGood() {
-        val numbers = listOf("chosen", "refused", "open", "offered later", "never offered")
-        val asked =
-            numbers.map { ReceiptDownloadedEvent(receiptId(it), "Milk") } +
-                ReceiptsOfferedEvent(numbers.take(3).map(::receiptId), isCountedAsToday = false) +
-                OfferedReceiptsChosenEvent(
-                    listOf(receiptId("chosen")),
-                    listOf(receiptId("refused")),
-                    answeredAt,
-                ) +
-                AskBeforeAddingChangedEvent(isOn = true) +
-                ReceiptsOfferedEvent(listOf(receiptId("offered later")), isCountedAsToday = false)
-
-        assertEquals(listOf("open", "offered later"), asked.needingConfirmation())
-        val off = asked + AskBeforeAddingChangedEvent(isOn = false)
-        assertEquals(listOf("open", "offered later"), off.needingConfirmation())
     }
 
     @Test
@@ -156,9 +129,6 @@ class ReceiptEventTest {
             command,
             history.fold(receiptDecider.initialState, receiptDecider.evolve),
         )
-
-    private fun List<ReceiptEvent>.needingConfirmation() =
-        toStoredReceipts().filter { it.needsConfirmation }.map { it.id.number }
 
     private fun receiptId(number: String) = ReceiptId(Shop.Biedronka, number)
 

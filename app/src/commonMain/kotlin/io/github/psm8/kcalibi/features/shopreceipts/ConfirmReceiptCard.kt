@@ -52,7 +52,7 @@ internal fun AskBeforeAddingCard(isOn: Boolean, onChange: (Boolean) -> Unit) {
 
 /** Asks which lines of a receipt to add. Those that cannot be added have no tick. */
 @Composable
-internal fun UnconfirmedReceiptCard(
+internal fun ConfirmReceiptCard(
     receipt: ReadableReceipt,
     onTick: (ReceiptLineId, Boolean) -> Unit,
     onConfirm: () -> Unit,
@@ -70,12 +70,6 @@ internal fun UnconfirmedReceiptCard(
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(Modifier.weight(1f)) {
                     ShopAndDate(receipt.id.shop, receipt.receipt)
-                    if (receipt.isCountedAsToday)
-                        Text(
-                            text = stringResource(Res.string.neutral_counted_as_bought_today),
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
                 }
                 Text(
                     text = receipt.receipt.total.text(),

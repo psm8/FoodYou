@@ -191,15 +191,19 @@ class ShopReceiptsViewModelTest {
     }
 
     @Test
-    fun confirm_addsTheTickedLinesAndMarksTheOthersAsNotMine() = runTest {
+    fun setAskBeforeAdding_turnsTheSwitchOn() = runTest {
         viewModel.setAskBeforeAdding(true)
         val asking =
             withContext(Dispatchers.Default) {
                 withTimeoutOrNull(5.seconds) { state { it.asksBeforeAdding } }
             }
         assertNotNull(asking, "The setting stays off")
-        storeYoghurt("1")
-        storeYoghurt("2")
+    }
+
+    @Test
+    fun confirm_addsTheTickedLinesAndMarksTheOthersAsNotMine() = runTest {
+        storeYoghurt("1", needsConfirmation = true)
+        storeYoghurt("2", needsConfirmation = true)
         viewModel.checkForReceipts()
         val _ = line("1") { it is LineOutcome.Unconfirmed }
         val unticked = line("2") { it is LineOutcome.Unconfirmed }
@@ -214,6 +218,7 @@ class ShopReceiptsViewModelTest {
     private suspend fun storeYoghurt(
         receiptNumber: String,
         connectedAt: Instant = Instant.parse("2026-01-01T00:00:00Z"),
+        needsConfirmation: Boolean = false,
     ) {
         val receipt =
             ReceiptDownloadedEvent(
@@ -222,6 +227,7 @@ class ShopReceiptsViewModelTest {
                     [{"name": "Yoghurt", "ean": "${ownYoghurt.barcode?.value}", "quantity": 1,
                     "total_price_without_discount": 5.0}]}""",
                 connectedAt,
+                needsConfirmation,
             )
         eventStore.publishAll(mapOf("ShopReceipts" to listOf(receipt)))
     }

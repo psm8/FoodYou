@@ -72,11 +72,13 @@ sealed interface LineOutcome {
 /**
  * What the line becomes with the food that its barcode leads to, or null when there is none.
  *
+ * @param needsConfirmation whether the user decides instead of [isNotMine].
  * @param batchId for the food when it is added.
  */
 internal fun ReceiptLine.decide(
     found: FoundFood?,
     isNotMine: Boolean,
+    needsConfirmation: Boolean,
     batchId: BatchId,
 ): LineOutcome.Decided {
     if (found == null) return LineOutcome.NoFood
@@ -85,16 +87,12 @@ internal fun ReceiptLine.decide(
     val quantity =
         quantityOf(found)?.takeIf { it.isAddable } ?: return LineOutcome.NoPackSize(found.food)
     val food = MeasuredFoodSnapshot(found.food, quantity)
-    return if (isNotMine) LineOutcome.NotMine(food) else LineOutcome.Added(batchId, food)
-}
-
-/** What the line is instead until the user confirms it. */
-internal fun LineOutcome.Decided.untilConfirmed(): LineOutcome.Decided =
-    when (this) {
-        is LineOutcome.Added -> LineOutcome.Unconfirmed(food)
-        is LineOutcome.NotMine -> LineOutcome.Unconfirmed(food)
-        else -> this
+    return when {
+        needsConfirmation -> LineOutcome.Unconfirmed(food)
+        isNotMine -> LineOutcome.NotMine(food)
+        else -> LineOutcome.Added(batchId, food)
     }
+}
 
 private fun ReceiptLine.quantityOf(found: FoundFood): FoodSnapshotQuantity? =
     if (isWeighed)
