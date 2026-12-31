@@ -55,6 +55,8 @@ class OpenFoodFactsProductMapperTest {
             mapOf(
                 "400 g" to 400.0,
                 "1 kg" to 1000.0,
+                "1 kg." to 1000.0,
+                "1\u00a0kg" to 1000.0,
                 "0.5KG" to 500.0,
                 "2 kilograms" to 2000.0,
                 "0,5 kg" to 500.0,
@@ -89,6 +91,7 @@ class OpenFoodFactsProductMapperTest {
     @Test
     fun `package size of a multipack is the size of all pieces`() {
         assertEquals(400.0.grams.toAbsoluteQuantity(), packageQuantity("4 x 100 g"))
+        assertEquals(400.0.grams.toAbsoluteQuantity(), packageQuantity("4 * 100 g"))
         assertEquals(9000.0.milliliters.toAbsoluteQuantity(), packageQuantity("6x1.5 l"))
         assertEquals(1980.0.milliliters.toAbsoluteQuantity(), packageQuantity("6 × 33 cl"))
     }
@@ -101,8 +104,17 @@ class OpenFoodFactsProductMapperTest {
     @Test
     fun `package size is unknown when the point or comma can separate thousands`() {
         assertAllUnknown("1,000 g", "1,000 mg", "1,000.5 g", "1,5,5 g", "4 x 1,000 g", "1,000 ml")
-        assertAllUnknown("1,500 cl", "1,500 dl", "1,000 oz")
+        assertAllUnknown("1,500 cl", "1.500 cl", "1,500 dl", "1,000 oz")
         assertAllUnknown("1.000 g", "1.500 ml", "2 x 1.000 g", "0.500 g", "0,500 g")
+    }
+
+    @Test
+    fun `serving size is read in the same units as the package size`() {
+        val network = OpenFoodFactsProductNetwork(code = "123", servingSize = "0,25 l")
+
+        val product = OpenFoodFactsProductMapper().toModel(network)
+
+        assertEquals(250.0.milliliters.toAbsoluteQuantity(), product.servingQuantity)
     }
 
     private fun assertAllUnknown(vararg texts: String) =

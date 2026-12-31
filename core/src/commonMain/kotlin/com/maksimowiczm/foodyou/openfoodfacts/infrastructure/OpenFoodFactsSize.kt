@@ -23,22 +23,23 @@ internal fun parsePackageSizeOrNull(text: String): AbsoluteQuantity? {
 /**
  * Reads sizes as people all over the world type them. Null when a point or comma may separate
  * thousands, because a wrong size is worse than none: `1.000 g` is a kilogram in some countries,
- * while nobody means a thousand by `1.000 kg` or `1,500 l`.
+ * while nobody means a thousand by `1.000 kg` or `1,500 l`. Ounces are American, so only a comma
+ * separates thousands there.
  */
 internal fun parseSizeOrNull(text: String): AbsoluteQuantity? {
-    val (typed, unit) = SIZE_REGEX.matchEntire(text.trim())?.destructured ?: return null
+    val (typed, unitText) = SIZE_REGEX.matchEntire(text.trim())?.destructured ?: return null
     if (!DECIMAL_REGEX.matches(typed)) return null
 
     val number = typed.replace(',', '.')
     val amount = number.toDoubleOrNull() ?: return null
+    // Also takes away a non-breaking space, which the regex leaves.
+    val unit = unitText.trim()
     inKilogramsOrLitersOrNull(amount, unit)?.let {
         return it
     }
     if (COMMA_THOUSANDS_REGEX.matches(typed)) return null
-    return inPartsOfLitersOrNull(amount, unit)
-        ?: AbsoluteQuantity.parseOrNull("$number $unit")?.takeUnless {
-            it.isInGramsOrMilliliters && THOUSANDS_REGEX.matches(typed)
-        }
+    val size = inPartsOfLitersOrNull(amount, unit) ?: AbsoluteQuantity.parseOrNull("$number $unit")
+    return size?.takeUnless { it.isInGramsOrMilliliters && THOUSANDS_REGEX.matches(typed) }
 }
 
 private val AbsoluteQuantity.isInGramsOrMilliliters: Boolean
