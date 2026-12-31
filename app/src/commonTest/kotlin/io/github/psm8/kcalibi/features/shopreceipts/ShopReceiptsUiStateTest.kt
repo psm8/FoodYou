@@ -5,6 +5,7 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.userproduct.domain.toSnapshot
+import io.github.psm8.kcalibi.features.assumedeating.UnchosenUsePeriod
 import io.github.psm8.kcalibi.shopreceipts.Barcode
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnection
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaError
@@ -21,7 +22,9 @@ import io.github.psm8.kcalibi.shopreceipts.Shop
 import io.github.psm8.kcalibi.shopreceipts.ShopProblem
 import io.github.psm8.kcalibi.shopreceipts.ShopProduct
 import io.github.psm8.kcalibi.shopreceipts.StoredReceipt
+import io.github.psm8.kcalibi.stash.domain.Batch
 import io.github.psm8.kcalibi.stash.domain.BatchId
+import io.github.psm8.kcalibi.stash.domain.StashId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -61,13 +64,15 @@ class ShopReceiptsUiStateTest {
             KnownLine(ShopProduct.Public(Barcode(CODE)), added, decidedAt = Instant.DISTANT_PAST)
         val lines = listOf(line(4, CODE), line(5, CODE), line(6, barcode = null))
         val receipt = Receipt(LocalDateTime(2026, 1, 2, 9, 0), lines, Money(0), Money(0))
+        val batch = Batch(added.batchId, StashId(), food, addedAt = Instant.DISTANT_PAST)
+        val unchosen = UnchosenUsePeriod(batch, usePlan = null)
 
         val state =
             receiptsUiState(
                 listOf(StoredReceipt(id, receipt, isNew = true)),
                 ReceiptFood(mapOf(ReceiptLineId(id, 4) to known)),
                 LineOutcome.NotLookedUp.OpenFoodFactsOff,
-                unchosenUsePeriods = emptyMap(),
+                unchosenUsePeriods = mapOf(added.batchId to unchosen),
             )
 
         assertEquals(
@@ -77,6 +82,7 @@ class ShopReceiptsUiStateTest {
                     lines[0],
                     added,
                     found = ProductMatch.Food(food.snapshot, null, null),
+                    unchosenUsePeriod = unchosen,
                 ),
                 LineUiState(
                     ReceiptLineId(id, 5),

@@ -25,7 +25,7 @@ sealed interface ShopProduct {
 }
 
 internal fun ReceiptLine.productIn(shop: Shop): ShopProduct =
-    publicBarcode?.let(ShopProduct::Public)
+    publicBarcode?.let { ShopProduct.Public(it.longestForm) }
         ?: barcode?.let { ShopProduct.Numbered(shop, it.code) }
         ?: ShopProduct.Named(shop, name)
 

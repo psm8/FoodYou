@@ -1,5 +1,6 @@
 package io.github.psm8.kcalibi.shopreceipts
 
+import com.maksimowiczm.foodyou.common.domain.food.barcodeForms
 import kotlin.jvm.JvmInline
 import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.Serializable
@@ -54,6 +55,10 @@ data class ReceiptLine(
 @Serializable
 @JvmInline
 value class Barcode(val code: String) {
+    /** The same for both ways to write the barcode of a product. */
+    internal val longestForm: Barcode
+        get() = Barcode(barcodeForms(code).maxBy { it.length })
+
     /** Whether it is a number of the shop, which means nothing in a public database. */
     internal val isOfShop: Boolean
         get() =

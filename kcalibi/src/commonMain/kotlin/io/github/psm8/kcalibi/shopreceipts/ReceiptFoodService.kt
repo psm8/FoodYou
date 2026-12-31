@@ -298,7 +298,7 @@ internal constructor(
         val found =
             stored.openLines(food).mapNotNull { line ->
                 val product = line.productIn(stored.id.shop)
-                val barcode = (product as? ShopProduct.Public)?.barcode
+                val barcode = line.publicBarcode
                 when {
                     food.matchOf(product) != null -> FoundLine(line, product)
                     !food.needsLookup(stored, line) -> null

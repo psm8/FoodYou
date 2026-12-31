@@ -5,6 +5,8 @@ import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
 import co.touchlab.kermit.StaticConfig
 import com.maksimowiczm.foodyou.common.RemoteData
+import com.maksimowiczm.foodyou.common.domain.food.FoodName
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.forceWeight
 import com.maksimowiczm.foodyou.common.event.InMemoryEventNotifier
 import com.maksimowiczm.foodyou.common.event.StreamCommand
@@ -17,6 +19,9 @@ import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsApiError
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsProduct
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductEvent
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
+import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipe
+import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeCommand
+import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.EatingFixture
 import io.github.psm8.kcalibi.assumedeating.UsePeriod
@@ -808,6 +813,7 @@ class ReceiptFoodServiceTest {
             listOf<LineOutcome>(LineOutcome.NotFood, LineOutcome.NotFood),
             outcomes("1") + outcomes("2"),
         )
+        assertEquals(listOf(null), laterMatches("1"))
 
         match("1", rolls)
         assertEquals(emptyMap(), stash())
@@ -932,6 +938,15 @@ class ReceiptFoodServiceTest {
     }
 
     @Test
+    fun matchedProduct_isKnownByTheNumberOfTheShop() = runFoodTest {
+        download("1", line("1234567"))
+        match("1", rolls)
+
+        val known = service.observeStored().first().lines.values.single()
+        assertEquals(ShopProduct.Numbered(Shop.Biedronka, "1234567"), known.product)
+    }
+
+    @Test
     fun linesWithoutABarcode_areToldApartByTheNumberOfTheShopOrTheirName() = runFoodTest {
         download("1", line("1234567", name = "A"), line("", name = "B"))
         match("1", rolls)
@@ -1046,6 +1061,7 @@ class ReceiptFoodServiceTest {
         correct("1", databases.addOwn(YOGHURT, "Own yoghurt", pack = "350 g", kcal = null))
 
         assertEquals(mapOf("Yoghurt" to 400.0), stash())
+        assertEquals(listOf(null), laterMatches("1"))
     }
 
     @Test
@@ -1162,8 +1178,8 @@ class ReceiptFoodServiceTest {
 
     @Test
     fun takingBackTwice_doesNotBringBackWhatWasEaten() = runFoodTest {
-        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
-        download("1", line(YOGHURT))
+        download("1", line(BREAD))
+        match("1", rolls)
         logInGrams(100.0)
 
         repeat(2) {
@@ -1172,7 +1188,7 @@ class ReceiptFoodServiceTest {
         }
         advanceUntilIdle()
 
-        assertEquals(mapOf("Yoghurt" to 300.0), stash())
+        assertEquals(mapOf("Rolls" to 400.0), stash())
     }
 
     @Test
@@ -1252,6 +1268,127 @@ class ReceiptFoodServiceTest {
         reopenApp()
         addFood()
         assertEquals(mapOf("Own yoghurt" to 350.0, "Yoghurt" to 400.0, "Rolls" to 500.0), stash())
+    }
+
+    @Test
+    fun correctedProductWithoutAPackSize_isNotSaidToBeUsedLater() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        download("1", line(YOGHURT, amount = 2.0))
+
+        correct("1", databases.addOwn(YOGHURT, "Own yoghurt", pack = null))
+
+        assertEquals(listOf(null), laterMatches("1"))
+        download("2", line(YOGHURT))
+        assertIs<LineOutcome.NoPackSize>(outcomes("2").single())
+    }
+
+    @Test
+    fun match_isAlsoUsedForTheOtherWayToWriteTheBarcode() = runFoodTest {
+        download("1", line("590000000002"))
+        match("1", rolls)
+
+        download("2", line("0590000000002"))
+
+        assertEquals(listOf("Rolls", "Rolls"), batches().map { it.name })
+    }
+
+    @Test
+    fun match_addsNothingOfReceiptsFromBeforeConnecting() = runFoodTest {
+        storeReceipt("old", line("1234567"), connectedAt = null)
+        download("1", line("1234567"))
+
+        match("1", rolls)
+
+        assertEquals(listOf("Rolls" to 500.0), batches().map { it.name to it.weightLeft.grams })
+        assertEquals(listOf<LineOutcome>(LineOutcome.BoughtBeforeConnecting), outcomes("old"))
+    }
+
+    @Test
+    fun match_addsEachOfTwoEqualLines() = runFoodTest {
+        download("1", line(BREAD), line(BREAD))
+
+        match("1", rolls)
+
+        assertEquals(listOf(500.0, 500.0), batches().map { it.weightLeft.grams })
+    }
+
+    @Test
+    fun matchedRecipe_isAddedAsTheWholeRecipe() = runFoodTest {
+        val id = UserRecipeId()
+        val soup =
+            UserRecipe(
+                id = id,
+                name = FoodName(fallback = "Soup"),
+                note = null,
+                image = null,
+                servings = 4.0,
+                components = listOf(food("Vegetables", grams(1200.0))),
+            )
+        databases.userRecipeService.handle(id, UserRecipeCommand.Create(soup))
+        download("1", line("1234567"))
+
+        match("1", checkNotNull(databases.finder.findOwn(FoodSnapshotId.UserRecipe(id.value))))
+
+        assertEquals(mapOf("Soup" to 1200.0), stash())
+    }
+
+    @Test
+    fun correctedProduct_ofFoodThatIsGone_changesNothing() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        download("1", line(YOGHURT))
+        val before = outcomes("1")
+        eating.stashService.correctAmount(
+            batches().single().id,
+            amountLeft = grams(0.0),
+            reason = StashCorrectionReason.WrongCount,
+        )
+
+        correct("1", databases.addOwn(YOGHURT, "Own yoghurt", pack = "350 g"))
+
+        assertEquals(emptyMap(), stash())
+        assertEquals(before, outcomes("1"))
+    }
+
+    @Test
+    fun ownProductThatWaitsForItsSize_isStoredOnce() = runFoodTest {
+        val _ = databases.addOwn(MILK, "Own milk", pack = null)
+        download("1", line(MILK))
+        val written = eventStore.writes.flatten().size
+
+        addFood()
+
+        assertEquals(written, eventStore.writes.flatten().size)
+    }
+
+    @Test
+    fun ownProductDeletedDuringALookup_isNotAdded() = runFoodTest {
+        publicProduct(MILK, "Milk", pack = "900 g")
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        val _ = databases.addOwn(MILK, "Own milk", pack = "750 g")
+        answer = {
+            if (it == YOGHURT) databases.deleteOwn(MILK)
+            productOf(it)
+        }
+
+        download("1", line(MILK), line(YOGHURT))
+        assertEquals(mapOf("Yoghurt" to 400.0), stash())
+
+        addFood()
+        assertEquals(mapOf("Yoghurt" to 400.0, "Milk" to 900.0), stash())
+    }
+
+    @Test
+    fun notMineThatMissedTheStash_isBroughtThereWithoutARestart() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        download("1", line(YOGHURT))
+        eventStore.isKilledAfterWrite = true
+        service.markNotMine(lineId("1", 0))
+        advanceUntilIdle()
+        assertEquals(mapOf("Yoghurt" to 400.0), stash())
+
+        addFood()
+
+        assertEquals(emptyMap(), stash())
     }
 
     @Test

@@ -90,6 +90,8 @@ data class ReceiptFood(
     fun laterMatch(receipt: StoredReceipt, line: ReceiptLine): ProductMatch? {
         val known = lines[ReceiptLineId(receipt.id, line.number)] ?: return null
         val match = matches[known.product] ?: return null
+        // Without calories or a pack size, a later line is not counted.
+        if (line.decide(match, isNotMine = false, BatchId()) is LineOutcome.Unmatched) return null
         val food = (known.outcome as? LineOutcome.NotMine)?.food ?: known.outcome.foodOfUser
         val isUsedHere =
             when {
@@ -243,7 +245,10 @@ internal val receiptFoodDecider =
         initialState = ReceiptFood(),
     )
 
-/** The batches of the last write that added any. */
+/**
+ * The batches of the last write that added any. A later write can have marked such a line as not
+ * mine and missed the stash too.
+ */
 internal fun Iterable<ReceiptFoodEvent>.lastAddedBatches(): List<BatchId> = map { event ->
     when (event) {
         is ReceiptLinesDecidedEvent ->
