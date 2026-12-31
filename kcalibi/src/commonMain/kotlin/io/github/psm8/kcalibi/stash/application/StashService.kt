@@ -169,18 +169,8 @@ class StashService(
             if (batch == null || batch.isClosed || batch.isLogged)
                 return@runCommand handleTogether(alongside(false))
 
-            val (snapshot, quantity) = food
-            val change =
-                BatchCommand.ChangeFood(
-                    snapshot,
-                    quantity.servingQuantity,
-                    quantity.packageQuantity,
-                )
-            val correction = BatchCommand.Correct(quantity, StashCorrectionReason.WrongCount)
-            val commands = listOfNotNull(change, correction.takeUnless { batch.isAmountCorrected })
-            handleTogether(
-                listOf(batchDecider.forStream(batchStream(id), commands)) + alongside(true)
-            )
+            val change = batchDecider.forStream(batchStream(id), BatchCommand.ReplaceFood(food))
+            handleTogether(listOf(change) + alongside(true))
         }
     }
 

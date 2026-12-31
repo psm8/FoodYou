@@ -55,7 +55,7 @@ internal class ShopReceiptsViewModel(
     private val receipts =
         combine(
                 receiptService.observeReceipts(),
-                receiptFoodService.observe(),
+                receiptFoodService.observeWithCurrentMatches(),
                 receiptFoodService.notLookedUp,
                 unchosenUsePeriodsQuery.observe(),
                 ::receiptsUiState,

@@ -41,11 +41,11 @@ import kotlinx.datetime.toInstant
 
 private const val FOOD_STREAM = "ShopReceiptFood"
 
-/** @property match null when no database has the barcode. */
+/** @property public what the public databases said, null when they were not asked. */
 private class FoundLine(
     val line: ReceiptLine,
     val product: ShopProduct,
-    val match: ProductMatch?,
+    val public: BarcodeLookup.Answered? = null,
 )
 
 /**
@@ -87,7 +87,7 @@ internal constructor(
      * With the matches as a new line would get them now. The store emits again after a write to any
      * stream, so also when the user changes a product.
      */
-    fun observe(): Flow<ReceiptFood> =
+    fun observeWithCurrentMatches(): Flow<ReceiptFood> =
         observeStored().map { food ->
             val matches =
                 food.matches.keys.mapNotNull { product ->
@@ -96,7 +96,8 @@ internal constructor(
             food.copy(matches = matches.toMap())
         }
 
-    private fun observeStored(): Flow<ReceiptFood> =
+    /** With the matches as the user made them. */
+    fun observeStored(): Flow<ReceiptFood> =
         eventStore.observe<ReceiptFoodEvent>(FOOD_STREAM).map { it.toReceiptFood() }
 
     /** How many lines wait for the user to say what they are. */
@@ -135,6 +136,8 @@ internal constructor(
         val product = matched.productIn(receipt.id.shop)
         withFood { store(ReceiptFoodCommand.Match(product, match)) }
         decideOpenLinesOf(product)
+        // The matched food can have been deleted, and then the barcode decides again.
+        addFood()
     }
 
     /**
@@ -152,7 +155,7 @@ internal constructor(
             if (added == null || own.food.nutritionFacts.energy.value == null)
                 return@withFood store(match)
 
-            val correctedFood = corrected.foodInsteadOf(added.food, own, known.wasInStash)
+            val correctedFood = corrected.foodInsteadOf(added.food, own, known.isAmountChanged)
             stashService.replaceFood(added.batchId, correctedFood) { isReplaced ->
                 val correction = ReceiptFoodCommand.Correct(line, correctedFood)
                 val commands = listOfNotNull(match, correction.takeIf { isReplaced })
@@ -170,7 +173,7 @@ internal constructor(
                 stored
                     .openLines(food)
                     .filter { it.productIn(stored.id.shop) == product }
-                    .map { FoundLine(it, product, food.matches[product]) }
+                    .map { FoundLine(it, product) }
             decide(stored, found)
         }
     }
@@ -208,6 +211,7 @@ internal constructor(
                 batch
                     ?.takeUnless { it.hasNothingLeft }
                     ?.let { it.snapshot.copy(quantity = it.amountLeft) },
+            isAmountChanged = batch != null && (batch.isLogged || batch.isAmountCorrected),
         )
 
     /** Takes back [markNotMine], also when the line only started that way. */
@@ -224,7 +228,9 @@ internal constructor(
             }
         val added =
             known.left?.let { left ->
-                val foodNow = match?.let { takenBack.foodInsteadOf(left, it, known.wasInStash) }
+                val foodNow = match?.let {
+                    takenBack.foodInsteadOf(left, it, known.isAmountChanged)
+                }
                 LineOutcome.Added(BatchId(), foodNow ?: left)
             }
         store(
@@ -257,10 +263,9 @@ internal constructor(
     private fun ReceiptLine.foodInsteadOf(
         current: MeasuredFoodSnapshot,
         match: ProductMatch.Food,
-        wasInStash: Boolean,
+        isAmountChanged: Boolean,
     ): MeasuredFoodSnapshot {
-        // Less than was bought can be left.
-        val bought = if (wasInStash) null else foodOf(match)
+        val bought = if (isAmountChanged) null else foodOf(match)
         return bought ?: current.changedTo(match.food, match.servingQuantity, match.packageQuantity)
     }
 
@@ -294,10 +299,10 @@ internal constructor(
             stored.openLines(food).mapNotNull { line ->
                 val product = line.productIn(stored.id.shop)
                 val barcode = (product as? ShopProduct.Public)?.barcode
-                val match = food.matchOf(product)
                 when {
-                    match != null -> FoundLine(line, product, match)
-                    barcode == null || !food.needsLookup(stored, line) -> null
+                    food.matchOf(product) != null -> FoundLine(line, product)
+                    !food.needsLookup(stored, line) -> null
+                    barcode == null -> FoundLine(line, product, BarcodeLookup.Answered(null))
                     else -> {
                         val lookup =
                             lookups.getOrPut(barcode) {
@@ -306,7 +311,7 @@ internal constructor(
                                 else finder.findPublic(barcode)
                             }
                         (lookup as? BarcodeLookup.Answered)?.let {
-                            FoundLine(line, product, it.food)
+                            FoundLine(line, product, it)
                         }
                     }
                 }
@@ -325,9 +330,11 @@ internal constructor(
             val lines =
                 found
                     .filter { current.isOpen(stored, it.line) }
-                    .map {
+                    .mapNotNull {
                         val batchId = ReceiptLineId(stored.id, it.line.number).firstBatchId()
-                        val match = current.matchOf(it.product) ?: it.match
+                        val match =
+                            current.matchOf(it.product)
+                                ?: (it.public ?: return@mapNotNull null).food
                         val isNotMine = it.product in current.notMine
                         val outcome = it.line.decide(match, isNotMine, batchId)
                         DecidedLine(it.line.number, it.product, outcome)

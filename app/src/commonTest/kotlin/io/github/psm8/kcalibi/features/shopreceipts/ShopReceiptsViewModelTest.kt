@@ -188,6 +188,7 @@ class ShopReceiptsViewModelTest {
 
     @Test
     fun chosenFood_isAddedInTheAmountOfOnePiece() = runTest {
+        koin.get<UserProductService>().handle(ownYoghurt.id, UserProductCommand.Create(ownYoghurt))
         storeLine("1", name = "Rolls", barcode = null, amount = 2)
         val line = line("1") { it is LineOutcome.Unmatched }
         chosenFood = RemoteData.Success(foodToAdd(yoghurt, null, null, isLiquid = false))

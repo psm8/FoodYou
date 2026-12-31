@@ -72,6 +72,7 @@ import io.github.psm8.kcalibi.shopreceipts.ShopProblem
 import io.github.psm8.kcalibi.shopreceipts.ShopProduct
 import io.github.psm8.kcalibi.stash.application.StashService
 import io.github.psm8.kcalibi.stash.domain.BatchId
+import io.github.psm8.kcalibi.stash.domain.StashCorrectionReason
 import io.github.psm8.kcalibi.stash.domain.StashId
 import io.github.psm8.kcalibi.stash.domain.StashListCommand
 import kotlin.test.AfterTest
@@ -328,14 +329,7 @@ class AssumedFoodOnScreensTest {
     fun bigPurchaseAddedWithoutTheUser_isAskedAboutUntilTheySayHowLongItLasts() = runScreenTest {
         dailyGoalService.setGoal(first.id, 1200.kilocalories, Clock.System.now())
         addAssumed(salad(1500))
-        val query =
-            UnchosenUsePeriodsQuery(
-                stashService,
-                assumedEatingService,
-                accountService,
-                dailyGoalService,
-                clock,
-            )
+        val query = unchosenUsePeriodsQuery()
         val batch = stashService.observeBatches().first().single()
         assertEquals(setOf(batch.id), query.observe().first().keys)
 
@@ -352,6 +346,19 @@ class AssumedFoodOnScreensTest {
         stashService.replaceFood(batch.id, MeasuredFoodSnapshot(own, quantity)) { emptyList() }
         assertEquals(own.id, stashService.observeBatches().first().single().snapshot.id)
         assertEquals(emptySet(), query.observe().first().keys)
+    }
+
+    @Test
+    fun useOfABigPurchase_isAskedAboutForTheAmountThatIsInTheBatch() = runScreenTest {
+        dailyGoalService.setGoal(first.id, 1200.kilocalories, Clock.System.now())
+        addAssumed(salad(40))
+        val id = stashService.observeBatches().first().single().id
+
+        stashService.replaceFood(id, salad(4000)) { emptyList() }
+        assertEquals(setOf(id), unchosenUsePeriodsQuery().observe().first().keys)
+
+        stashService.correctAmount(id, salad(50).quantity, StashCorrectionReason.WrongCount)
+        assertEquals(emptySet(), unchosenUsePeriodsQuery().observe().first().keys)
     }
 
     @Test
@@ -538,6 +545,15 @@ class AssumedFoodOnScreensTest {
             date = clock.now().toLocalDateTime(TimeZone.currentSystemDefault()).date,
             time = LocalTime(12, 0),
             payload = HomeEntryPayload.FoodDiaryEntry(food),
+        )
+
+    private fun unchosenUsePeriodsQuery() =
+        UnchosenUsePeriodsQuery(
+            stashService,
+            assumedEatingService,
+            accountService,
+            dailyGoalService,
+            clock,
         )
 
     /** One kilocalorie per gram. */

@@ -77,7 +77,8 @@ class ReceiptFoodEventMappingTest {
                     ${json(2, """"type": "no-food"""")},
                     ${json(3, """"type": "no-calories", "found": {"food": $snapshotJson}""")},
                     ${json(4, """"type": "no-pack-size", "found": {"food": $snapshotJson}""")},
-                    ${json(5, """"type": "not-food"""")}
+                    ${json(5, """"type": "not-food"""")},
+                    ${json(6, """"type": "no-public-barcode"""")}
                 ],
                 "decidedAt": {"epochSeconds": 1768068000}
             }
@@ -91,6 +92,7 @@ class ReceiptFoodEventMappingTest {
                     decided(3, LineOutcome.NoCalories(found)),
                     decided(4, LineOutcome.NoPackSize(found)),
                     decided(5, LineOutcome.NotFood),
+                    decided(6, LineOutcome.NoPublicBarcode),
                 ),
                 Instant.parse("2026-01-10T18:00:00Z"),
             ),
@@ -135,8 +137,9 @@ class ReceiptFoodEventMappingTest {
     @Test
     fun lineNotMineAndMine_keepStoredFormat() {
         assertStored(
-            """{"type": "kcalibi.receipt-line-not-mine", "line": $lineJson, "left": $foodJson}""",
-            ReceiptLineNotMineEvent(line, food),
+            """{"type": "kcalibi.receipt-line-not-mine", "line": $lineJson, "left": $foodJson,
+                "isAmountChanged": true}""",
+            ReceiptLineNotMineEvent(line, food, isAmountChanged = true),
         )
         assertStored(
             """{"type": "kcalibi.receipt-line-not-mine", "line": $lineJson}""",

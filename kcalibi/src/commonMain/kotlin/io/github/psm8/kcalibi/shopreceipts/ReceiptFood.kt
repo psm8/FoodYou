@@ -18,6 +18,8 @@ import okio.ByteString.Companion.encodeUtf8
  *   and logged before, and null when all was. Also null for other outcomes.
  * @property wasInStash whether it was in the stash before it was marked as not mine. The days since
  *   the receipt can be logged or changed then, so taking it back counts from that moment.
+ * @property isAmountChanged whether some was eaten or its amount was changed by hand before it was
+ *   marked as not mine. Then taking it back does not add what was bought.
  */
 data class KnownLine(
     val product: ShopProduct,
@@ -25,14 +27,16 @@ data class KnownLine(
     val decidedAt: Instant,
     val left: MeasuredFoodSnapshot? = null,
     val wasInStash: Boolean = false,
+    val isAmountChanged: Boolean = false,
 )
 
 /**
  * What is known about the lines of all receipts.
  *
  * @property notMine the products whose last line with an answer from the user was not theirs.
- * @property matches what the user said that products are. Those made by a barcode are not kept,
- *   because an own product can take their place at any time.
+ * @property matches what the user said that products are, or only what size the food has that a
+ *   barcode found. Other matches made by a barcode are not kept, because an own product can take
+ *   their place at any time.
  */
 data class ReceiptFood(
     val lines: Map<ReceiptLineId, KnownLine> = emptyMap(),
@@ -46,9 +50,17 @@ data class ReceiptFood(
         notLookedUp: LineOutcome.NotLookedUp,
     ): LineOutcome = outcomeOrNull(receipt, line) ?: notLookedUp
 
-    /** Whether the barcode still has to be looked up. */
+    /**
+     * Whether the barcode has to be looked up when the product has no match: it was not yet, or the
+     * line waits with an own product that is not its match any more.
+     */
     internal fun needsLookup(receipt: StoredReceipt, line: ReceiptLine): Boolean =
-        outcomeOrNull(receipt, line) == null
+        when (val outcome = outcomeOrNull(receipt, line)) {
+            null -> true
+            is LineOutcome.NoCalories -> outcome.found.isOwn
+            is LineOutcome.NoPackSize -> outcome.found.isOwn
+            else -> false
+        }
 
     /** Whether a product match still decides what becomes of the line. */
     internal fun isOpen(receipt: StoredReceipt, line: ReceiptLine): Boolean =
@@ -78,14 +90,14 @@ data class ReceiptFood(
     fun laterMatch(receipt: StoredReceipt, line: ReceiptLine): ProductMatch? {
         val known = lines[ReceiptLineId(receipt.id, line.number)] ?: return null
         val match = matches[known.product] ?: return null
-        val food = known.outcome.foodOfUser
+        val food = (known.outcome as? LineOutcome.NotMine)?.food ?: known.outcome.foodOfUser
         val isUsedHere =
             when {
                 known.outcome == LineOutcome.NotFood -> match == ProductMatch.NotFood
                 food == null -> true
                 match !is ProductMatch.Food || match.food.id != food.id -> false
-                // Taking back can add less than was bought, which says nothing about the match.
-                known.wasInStash -> true
+                // The amount says nothing about the match then.
+                known.isAmountChanged -> true
                 else -> line.foodOf(match)?.weight == food.weight
             }
         return match.takeUnless { isUsedHere }
@@ -123,8 +135,11 @@ internal sealed interface ReceiptFoodCommand {
 
     data class Correct(val line: ReceiptLineId, val food: MeasuredFoodSnapshot) : ReceiptFoodCommand
 
-    data class MarkNotMine(val line: ReceiptLineId, val left: MeasuredFoodSnapshot?) :
-        ReceiptFoodCommand
+    data class MarkNotMine(
+        val line: ReceiptLineId,
+        val left: MeasuredFoodSnapshot?,
+        val isAmountChanged: Boolean = false,
+    ) : ReceiptFoodCommand
 
     data class TakeBack(val line: ReceiptLineId, val added: LineOutcome.Added?) : ReceiptFoodCommand
 }
@@ -153,7 +168,8 @@ private fun ReceiptFood.decide(command: ReceiptFoodCommand): List<ReceiptFoodEve
 
         is ReceiptFoodCommand.MarkNotMine ->
             if (lines[command.line]?.outcome?.foodOfUser == null) emptyList()
-            else listOf(ReceiptLineNotMineEvent(command.line, command.left))
+            else
+                listOf(ReceiptLineNotMineEvent(command.line, command.left, command.isAmountChanged))
 
         is ReceiptFoodCommand.TakeBack ->
             if (lines[command.line]?.outcome !is LineOutcome.NotMine) emptyList()
@@ -202,6 +218,8 @@ private fun ReceiptFood.apply(event: ReceiptFoodEvent): ReceiptFood =
                     outcome = LineOutcome.NotMine(food),
                     left = event.left,
                     wasInStash = true,
+                    // What was taken back before can be less than was bought.
+                    isAmountChanged = line.isAmountChanged || event.isAmountChanged,
                 )
             copy(lines + (event.line to notMineLine), notMine + line.product)
         }

@@ -712,7 +712,7 @@ class ReceiptFoodServiceTest {
         service.markNotMine(lineId("1", 1))
         advanceUntilIdle()
 
-        val food = service.observe().first()
+        val food = service.observeWithCurrentMatches().first()
         fun addedOn(day: Int) =
             food.addedOn(LocalDate(2026, 1, day), TimeZone.currentSystemDefault()).map {
                 it.snapshot.name.fallback
@@ -899,7 +899,7 @@ class ReceiptFoodServiceTest {
         val own = databases.addOwn(MILK, "Own milk", pack = "900 g")
         download("1", line("1234567"))
         match("1", checkNotNull(databases.finder.findOwn(own)))
-        val shown = service.observe().stateIn(app)
+        val shown = service.observeWithCurrentMatches().stateIn(app)
 
         databases.correctOwn(MILK, pack = "750 g")
         advanceUntilIdle()
@@ -1094,6 +1094,109 @@ class ReceiptFoodServiceTest {
             listOf("Rolls" to 300.0, "Rolls" to 1000.0),
             batches().map { it.name to it.weightLeft.grams }.sortedBy { it.second },
         )
+    }
+
+    @Test
+    fun takingBackAnUntouchedLine_addsWhatANewLineGets() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        download("1", line(YOGHURT))
+        match("1", rolls)
+
+        service.markNotMine(lineId("1", 0))
+        service.takeBack(lineId("1", 0))
+        advanceUntilIdle()
+
+        assertEquals(mapOf("Rolls" to 500.0), stash())
+    }
+
+    @Test
+    fun lineThatIsNotMine_saysWhatItsProductIsMatchedToNow() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        download("1", line(YOGHURT))
+        service.markNotMine(lineId("1", 0))
+        advanceUntilIdle()
+        assertEquals(listOf(null), laterMatches("1"))
+
+        match("1", rolls)
+
+        assertEquals(listOf<ProductMatch?>(rolls), laterMatches("1"))
+    }
+
+    @Test
+    fun untouchedLineThatWasTakenBack_saysThatLaterReceiptsUseAnotherAmount() = runFoodTest {
+        download("1", line(BREAD))
+        match("1", rolls)
+        service.markNotMine(lineId("1", 0))
+        service.takeBack(lineId("1", 0))
+        advanceUntilIdle()
+
+        val biggerRolls = rolls.copy(pieceQuantity = grams(600.0).absoluteQuantity)
+        match("1", biggerRolls)
+
+        assertEquals(listOf<ProductMatch?>(biggerRolls), laterMatches("1"))
+    }
+
+    @Test
+    fun correctingAnUntouchedLineThatWasTakenBack_usesTheNewPackSize() = runFoodTest {
+        download("1", line(YOGHURT))
+        match("1", rolls)
+        service.markNotMine(lineId("1", 0))
+        service.takeBack(lineId("1", 0))
+        advanceUntilIdle()
+
+        correct("1", databases.addOwn(YOGHURT, "Own yoghurt", pack = "350 g"))
+
+        assertEquals(mapOf("Own yoghurt" to 350.0), stash())
+    }
+
+    @Test
+    fun correctingTwice_usesTheLastPackSize() = runFoodTest {
+        download("1", line(YOGHURT))
+        match("1", rolls)
+
+        correct("1", databases.addOwn(YOGHURT, "Own yoghurt", pack = "350 g"))
+        correct("1", databases.addOwn(YOGHURT, "Own skyr", pack = "450 g"))
+
+        assertEquals(mapOf("Own skyr" to 450.0), stash())
+    }
+
+    @Test
+    fun takingBackTwice_doesNotBringBackWhatWasEaten() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        download("1", line(YOGHURT))
+        logInGrams(100.0)
+
+        repeat(2) {
+            service.markNotMine(lineId("1", 0))
+            service.takeBack(lineId("1", 0))
+        }
+        advanceUntilIdle()
+
+        assertEquals(mapOf("Yoghurt" to 300.0), stash())
+    }
+
+    @Test
+    fun deletedOwnProduct_isNoMatchForTheLineThatWaitedForItsSize() = runFoodTest {
+        publicProduct(MILK, "Milk", pack = "900 g")
+        val _ = databases.addOwn(MILK, "Own milk", pack = null)
+        val _ = databases.addOwn("1234567", "Own rolls", pack = null)
+        download("1", line(MILK), line("1234567"))
+        service.match(lineId("1", 1), checkNotNull(databases.finder.findOwn(Barcode("1234567"))))
+        advanceUntilIdle()
+        val found = outcomes("1").map { assertIs<LineOutcome.NoPackSize>(it).found }
+        databases.deleteOwn(MILK)
+        databases.deleteOwn("1234567")
+
+        found.forEachIndexed { number, food ->
+            service.match(
+                lineId("1", number),
+                food.copy(pieceQuantity = grams(400.0).absoluteQuantity),
+            )
+        }
+        advanceUntilIdle()
+
+        assertEquals(mapOf("Milk" to 900.0), stash())
+        assertEquals(LineOutcome.NoPublicBarcode, outcomes("1").last())
     }
 
     @Test
@@ -1305,7 +1408,7 @@ class ReceiptFoodServiceTest {
 
     private suspend fun laterMatches(receipt: String): List<ProductMatch?> {
         val stored = stored(receipt)
-        val food = service.observe().first()
+        val food = service.observeWithCurrentMatches().first()
         return stored.receipt!!.lines.map { food.laterMatch(stored, it) }
     }
 
@@ -1331,7 +1434,7 @@ class ReceiptFoodServiceTest {
 
     private suspend fun outcomes(number: String): List<LineOutcome> {
         val stored = stored(number)
-        val food = service.observe().first()
+        val food = service.observeWithCurrentMatches().first()
         val notLookedUp = service.notLookedUp.first()
         return stored.receipt!!.lines.map { food.outcomeOf(stored, it, notLookedUp) }
     }

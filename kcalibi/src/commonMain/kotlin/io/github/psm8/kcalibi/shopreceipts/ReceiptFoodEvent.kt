@@ -61,11 +61,15 @@ data class ReceiptLineCorrectedEvent(val line: ReceiptLineId, val food: Measured
  * of the product start the same way.
  *
  * @property left what was taken out of the stash, or null when nothing was left there.
+ * @property isAmountChanged whether some was eaten or its amount was changed by hand before.
  */
 @Serializable
 @SerialName("kcalibi.receipt-line-not-mine")
-data class ReceiptLineNotMineEvent(val line: ReceiptLineId, val left: MeasuredFoodSnapshot?) :
-    ReceiptFoodEvent {
+data class ReceiptLineNotMineEvent(
+    val line: ReceiptLineId,
+    val left: MeasuredFoodSnapshot?,
+    val isAmountChanged: Boolean = false,
+) : ReceiptFoodEvent {
     override fun toString() = "ReceiptLineNotMineEvent"
 }
 

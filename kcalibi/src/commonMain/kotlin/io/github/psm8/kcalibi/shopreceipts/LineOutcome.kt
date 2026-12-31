@@ -36,9 +36,6 @@ sealed interface LineOutcome {
     /** It counts no calories until the user says what the product is. */
     sealed interface Unmatched : LineOutcome
 
-    /** Without a barcode, or with a number that only the shop knows. */
-    data object NoPublicBarcode : Unmatched
-
     /** What a product match led to. Stored under fixed names, like the events. See ADR-0003. */
     @Serializable sealed interface Decided : LineOutcome
 
@@ -55,6 +52,9 @@ sealed interface LineOutcome {
     /** The user said that the product is not food. */
     @Serializable @SerialName("not-food") data object NotFood : Decided
 
+    /** Without a barcode, or with a number that only the shop knows. */
+    @Serializable @SerialName("no-public-barcode") data object NoPublicBarcode : Decided, Unmatched
+
     @Serializable @SerialName("no-food") data object NoFood : Decided, Unmatched
 
     @Serializable
@@ -67,7 +67,7 @@ sealed interface LineOutcome {
 }
 
 /**
- * What the line becomes with this [match], which is null when no database has its barcode.
+ * What the line becomes with this [match], which is null when nothing was found for it.
  *
  * @param batchId for the food when it is added.
  */
@@ -78,7 +78,9 @@ internal fun ReceiptLine.decide(
 ): LineOutcome.Decided {
     val found =
         when (match) {
-            null -> return LineOutcome.NoFood
+            null ->
+                return if (publicBarcode == null) LineOutcome.NoPublicBarcode
+                else LineOutcome.NoFood
             ProductMatch.NotFood -> return LineOutcome.NotFood
             is ProductMatch.Food -> match
         }

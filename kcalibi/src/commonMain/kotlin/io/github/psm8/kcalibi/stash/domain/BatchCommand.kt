@@ -31,6 +31,9 @@ sealed interface BatchCommand {
         val packageQuantity: AbsoluteQuantity?,
     ) : BatchCommand
 
+    /** Holds [food] as if that had been added. An amount that was corrected stays. */
+    data class ReplaceFood(val food: MeasuredFoodSnapshot) : BatchCommand
+
     data class Move(val stashId: StashId) : BatchCommand
 
     /** Removes the batch for good, also when it is used up. Diary entries keep what they took. */

@@ -61,14 +61,16 @@ fun MeasuredFoodSnapshot.needsUsePeriod(remembered: ChosenPlan, dailyGoal: Energ
 }
 
 /**
- * As for a purchase, but a batch whose [usePlan] has a last day keeps it, also when its food was
- * corrected to one without a remembered choice.
+ * As for a purchase, but for what is left. A batch whose [usePlan] has a last day keeps it, also
+ * when its food was corrected to one without a remembered choice.
  */
 fun Batch.needsUsePeriod(
     usePlan: UsePlan?,
     remembered: ChosenPlan,
     dailyGoal: Energy?,
-): Boolean = usePlan?.lastDay == null && snapshot.needsUsePeriod(remembered, dailyGoal)
+): Boolean =
+    usePlan?.lastDay == null &&
+        snapshot.copy(quantity = amountLeft).needsUsePeriod(remembered, dailyGoal)
 
 sealed interface EatingHabitsCommand {
     /** Choices in the order they were made. */
