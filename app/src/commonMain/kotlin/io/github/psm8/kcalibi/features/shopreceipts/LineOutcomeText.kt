@@ -12,6 +12,7 @@ import com.maksimowiczm.foodyou.shared.ui.utility.QuantityFormatter.stringResour
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.shopreceipts.LineOutcome
+import io.github.psm8.kcalibi.shopreceipts.ProductMatch
 import org.jetbrains.compose.resources.stringResource
 
 /** Says which food was added, or why none was. */
@@ -26,6 +27,25 @@ internal fun LineOutcomeText(outcome: LineOutcome) {
     )
 }
 
+/** Says that the user chose something else for later receipts, which this line does not show. */
+@Composable
+internal fun LaterMatchText(match: ProductMatch) {
+    val text =
+        when (match) {
+            ProductMatch.NotFood -> stringResource(Res.string.neutral_later_not_food)
+            is ProductMatch.Food -> {
+                val size = match.pieceQuantity ?: match.packageQuantity
+                val food = listOfNotNull(match.food.name(), size?.stringResource()).joinToString()
+                stringResource(Res.string.neutral_later_food, food)
+            }
+        }
+    Text(
+        text = text,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+    )
+}
+
 @Composable
 private fun LineOutcome.text(): String =
     when (this) {
@@ -34,12 +54,13 @@ private fun LineOutcome.text(): String =
         is LineOutcome.NothingLeft ->
             stringResource(Res.string.neutral_line_nothing_left, food.snapshot.name())
         is LineOutcome.NoCalories ->
-            stringResource(Res.string.neutral_line_no_calories, food.name())
+            stringResource(Res.string.neutral_line_no_calories, found.food.name())
         is LineOutcome.NoPackSize ->
-            stringResource(Res.string.neutral_line_no_pack_size, food.name())
+            stringResource(Res.string.neutral_line_no_pack_size, found.food.name())
         LineOutcome.NoFood -> stringResource(Res.string.neutral_line_no_food)
         LineOutcome.NoPublicBarcode -> stringResource(Res.string.neutral_line_no_barcode)
         LineOutcome.NotFood -> stringResource(Res.string.neutral_line_not_food)
+        LineOutcome.Bag -> stringResource(Res.string.neutral_line_bag)
         LineOutcome.Returned -> stringResource(Res.string.neutral_line_returned)
         LineOutcome.BoughtBeforeConnecting ->
             stringResource(Res.string.neutral_line_before_connecting)

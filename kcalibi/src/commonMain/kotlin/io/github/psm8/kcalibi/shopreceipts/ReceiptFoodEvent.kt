@@ -21,7 +21,7 @@ import kotlinx.serialization.builtins.InstantComponentSerializer
 @Serializable
 data class DecidedLine(
     val number: Int,
-    val barcode: Barcode,
+    val product: ShopProduct,
     val outcome: LineOutcome.Decided,
 )
 
@@ -34,6 +34,26 @@ data class ReceiptLinesDecidedEvent(
     @Serializable(with = InstantComponentSerializer::class) val decidedAt: Instant,
 ) : ReceiptFoodEvent {
     override fun toString() = "ReceiptLinesDecidedEvent(lines=${lines.size})"
+}
+
+/** The user said what a product is. Its unmatched lines are decided right after. */
+@Serializable
+@SerialName("kcalibi.product-matched")
+data class ProductMatchedEvent(val product: ShopProduct, val match: ProductMatch) :
+    ReceiptFoodEvent {
+    override fun toString() = "ProductMatchedEvent"
+}
+
+/**
+ * The user corrected the food of a line that was added, before any of it was logged.
+ *
+ * @property added what the line added instead, in the same batch.
+ */
+@Serializable
+@SerialName("kcalibi.receipt-line-corrected")
+data class ReceiptLineCorrectedEvent(val line: ReceiptLineId, val added: LineOutcome.Added) :
+    ReceiptFoodEvent {
+    override fun toString() = "ReceiptLineCorrectedEvent"
 }
 
 /**

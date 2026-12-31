@@ -6,6 +6,7 @@ import com.maksimowiczm.foodyou.app.TestOpenFoodFactsSettingsRepository
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareCrypto
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.NutrientValue.Companion.toNutrientValue
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
@@ -29,6 +30,9 @@ import com.maksimowiczm.foodyou.userproduct.domain.UserProduct
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductBarcode
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductCommand
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
+import com.maksimowiczm.foodyou.userrecipe.application.UserRecipeService
+import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeCompositionRepository
+import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import io.github.psm8.kcalibi.features.photologging.ReversingCrypto
 import io.github.psm8.kcalibi.features.stash.FakeBatchRepository
 import io.github.psm8.kcalibi.features.stash.FakeEventStore
@@ -64,6 +68,7 @@ internal fun receiptFoodFakes(eventStore: FakeEventStore) = module {
     single { AccountService(get(), get()) }
     single { FoodDiaryService(get(), get(), NoReferences, NoReferences) }
     single { UserProductService(get(), get()) }
+    single { UserRecipeService(get(), get(), NoRecipeParts) }
     single<OpenFoodFactsSettingsRepository> {
         TestOpenFoodFactsSettingsRepository(OpenFoodFactsSettings(remoteEnabled = false))
     }
@@ -76,6 +81,19 @@ internal fun receiptFoodFakes(eventStore: FakeEventStore) = module {
                 ?.also { userProductService.handle(it, UserProductCommand.Create(ownYoghurt)) }
         }
     }
+}
+
+private object NoRecipeParts : UserRecipeCompositionRepository {
+    override suspend fun findRecipesUsing(id: FoodSnapshotId.Tracked) = error("Not used")
+
+    override fun observeAncestors(id: UserRecipeId) = error("Not used")
+
+    override suspend fun saveReferences(
+        id: UserRecipeId,
+        trackedIds: Set<FoodSnapshotId.Tracked>,
+    ) = error("Not used")
+
+    override suspend fun removeReferences(id: UserRecipeId) = error("Not used")
 }
 
 private object NoOpenFoodFacts : OpenFoodFactsRepository {

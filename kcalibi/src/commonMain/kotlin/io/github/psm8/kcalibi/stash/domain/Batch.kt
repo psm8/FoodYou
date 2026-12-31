@@ -70,6 +70,10 @@ data class Batch(
     val hasNothingLeft: Boolean
         get() = weightLeft <= negligibleWeight
 
+    /** Whether a diary entry took some of it and did not give it back. */
+    val isLogged: Boolean
+        get() = weightOf(takenInTotal) > negligibleWeight
+
     /** What is left, plus what the entry already took. */
     fun availableTo(diaryEntryId: FoodDiaryEntryId): Weight = weightLeft + takenBy(diaryEntryId)
 

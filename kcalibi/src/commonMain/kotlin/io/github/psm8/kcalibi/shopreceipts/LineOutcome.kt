@@ -1,8 +1,10 @@
 package io.github.psm8.kcalibi.shopreceipts
 
-import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantityUpdateService
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.PackageQuantity
+import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
 import io.github.psm8.kcalibi.stash.domain.BatchId
 import io.github.psm8.kcalibi.stash.domain.isAddable
@@ -20,10 +22,7 @@ sealed interface LineOutcome {
 
     data object BoughtBeforeConnecting : LineOutcome
 
-    /** Without a barcode, or with a number that only the shop knows. */
-    data object NoPublicBarcode : LineOutcome
-
-    data object NotFood : LineOutcome
+    data object Bag : LineOutcome
 
     data object Returned : LineOutcome
 
@@ -34,11 +33,13 @@ sealed interface LineOutcome {
      */
     data class NothingLeft(val food: MeasuredFoodSnapshot) : LineOutcome
 
-    /**
-     * What a barcode led to. Stored under fixed names, like the events. See ADR-0003.
-     *
-     * The food and pack size of [Added] and [NotMine] are the product match of the barcode.
-     */
+    /** It counts no calories until the user says what the product is. */
+    sealed interface Unmatched : LineOutcome
+
+    /** Without a barcode, or with a number that only the shop knows. */
+    data object NoPublicBarcode : Unmatched
+
+    /** What a product match led to. Stored under fixed names, like the events. See ADR-0003. */
     @Serializable sealed interface Decided : LineOutcome
 
     /** @property food as it was added, also when some of it was eaten since. */
@@ -51,42 +52,56 @@ sealed interface LineOutcome {
     @SerialName("not-mine")
     data class NotMine(val food: MeasuredFoodSnapshot) : Decided
 
-    @Serializable @SerialName("no-food") data object NoFood : Decided
+    /** The user said that the product is not food. */
+    @Serializable @SerialName("not-food") data object NotFood : Decided
 
-    @Serializable @SerialName("no-calories") data class NoCalories(val food: FoodSnapshot) : Decided
+    @Serializable @SerialName("no-food") data object NoFood : Decided, Unmatched
+
+    @Serializable
+    @SerialName("no-calories")
+    data class NoCalories(val found: ProductMatch.Food) : Decided, Unmatched
 
     @Serializable
     @SerialName("no-pack-size")
-    data class NoPackSize(val food: FoodSnapshot) : Decided
+    data class NoPackSize(val found: ProductMatch.Food) : Decided, Unmatched
 }
 
 /**
- * What the line becomes with the food that its barcode leads to, or null when there is none.
+ * What the line becomes with this [match], which is null when no database has its barcode.
  *
  * @param batchId for the food when it is added.
  */
 internal fun ReceiptLine.decide(
-    found: FoundFood?,
+    match: ProductMatch?,
     isNotMine: Boolean,
     batchId: BatchId,
 ): LineOutcome.Decided {
-    if (found == null) return LineOutcome.NoFood
-    if (found.food.nutritionFacts.energy.value == null) return LineOutcome.NoCalories(found.food)
+    val found =
+        when (match) {
+            null -> return LineOutcome.NoFood
+            ProductMatch.NotFood -> return LineOutcome.NotFood
+            is ProductMatch.Food -> match
+        }
+    if (found.food.nutritionFacts.energy.value == null) return LineOutcome.NoCalories(found)
 
-    val quantity =
-        quantityOf(found)?.takeIf { it.isAddable } ?: return LineOutcome.NoPackSize(found.food)
-    val food = MeasuredFoodSnapshot(found.food, quantity)
+    val food = foodOf(found) ?: return LineOutcome.NoPackSize(found)
     return if (isNotMine) LineOutcome.NotMine(food) else LineOutcome.Added(batchId, food)
 }
 
-private fun ReceiptLine.quantityOf(found: FoundFood): FoodSnapshotQuantity? =
-    if (isWeighed)
-        FoodSnapshotQuantity.Weight(
-            (amount * 1000).grams,
-            found.servingQuantity,
-            found.packageQuantity,
-        )
-    else
-        found.packageQuantity?.let {
-            FoodSnapshotQuantity.Package(amount, found.servingQuantity, it)
+/** The whole amount bought, or null when nobody knows what one piece holds. */
+internal fun ReceiptLine.foodOf(match: ProductMatch.Food): MeasuredFoodSnapshot? {
+    val bought =
+        when {
+            isWeighed -> (amount * 1000).grams.toAbsoluteQuantity()
+            match.pieceQuantity != null -> match.pieceQuantity * amount
+            match.packageQuantity != null -> PackageQuantity(amount)
+            else -> return null
         }
+    val quantity: FoodSnapshotQuantity =
+        FoodSnapshotQuantityUpdateService.map(
+            bought,
+            match.servingQuantity,
+            match.packageQuantity,
+        )
+    return if (quantity.isAddable) MeasuredFoodSnapshot(match.food, quantity) else null
+}

@@ -12,6 +12,7 @@ import com.maksimowiczm.foodyou.common.event.handleTogether
 import com.maksimowiczm.foodyou.common.load
 import com.maksimowiczm.foodyou.common.observe
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsSettingsRepository
+import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import io.github.psm8.kcalibi.assumedeating.NewFood
 import io.github.psm8.kcalibi.assumedeating.Purchase
@@ -29,6 +30,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -39,8 +41,12 @@ import kotlinx.datetime.toInstant
 
 private const val FOOD_STREAM = "ShopReceiptFood"
 
-/** @property food null when no database has the barcode. */
-private class FoundLine(val line: ReceiptLine, val barcode: Barcode, val food: FoundFood?)
+/** @property match null when no database has the barcode. */
+private class FoundLine(
+    val line: ReceiptLine,
+    val product: ShopProduct,
+    val match: ProductMatch?,
+)
 
 /**
  * Adds the food of new receipts to the first stash in the background. Only one instance may exist,
@@ -80,6 +86,18 @@ internal constructor(
     fun observe(): Flow<ReceiptFood> =
         eventStore.observe<ReceiptFoodEvent>(FOOD_STREAM).map { it.toReceiptFood() }
 
+    /** How many lines wait for the user to say what they are. */
+    val unmatchedLines: Flow<Int> =
+        combine(
+                eventStore.observe<ReceiptDownloadedEvent>(RECEIPTS_STREAM).map { events ->
+                    events.map { it.read() }
+                },
+                observe(),
+            ) { receipts, food ->
+                receipts.sumOf(food::unmatchedIn)
+            }
+            .distinctUntilChanged()
+
     /** The outcome of all lines that still have to be looked up. */
     val notLookedUp: Flow<LineOutcome.NotLookedUp> =
         combine(isLookingUp, openFoodFactsSettings.observe()) { isLookingUp, settings ->
@@ -94,6 +112,66 @@ internal constructor(
     fun addFood() {
         val _ = requests.trySend(Unit)
     }
+
+    /**
+     * Says what the product of the [line] is. All unmatched lines of it are decided at once, each
+     * from the day of its receipt, and so are later ones. Food already added stays as it is.
+     */
+    fun match(line: ReceiptLineId, match: ProductMatch) = inBackground {
+        val (receipt, matched) = findLine(line) ?: return@inBackground
+        val product = matched.productIn(receipt.id.shop)
+        withFood { store(ReceiptFoodCommand.Match(product, match)) }
+        decideOpenLinesOf(product)
+    }
+
+    /**
+     * Like [match] with an own product that corrects the food of the [line]. Its food in the stash
+     * is corrected too, as long as nothing of it is logged and the calories are known.
+     */
+    fun correct(line: ReceiptLineId, id: UserProductId) = inBackground {
+        val (receipt, corrected) = findLine(line) ?: return@inBackground
+        val own = finder.findOwn(id) ?: return@inBackground
+        val product = corrected.productIn(receipt.id.shop)
+        withFood { food ->
+            val match = ReceiptFoodCommand.Match(product, own)
+            val known = food.lines[line]
+            val added = known?.outcome as? LineOutcome.Added
+            if (added == null || own.food.nutritionFacts.energy.value == null)
+                return@withFood store(match)
+
+            // Taking back can have added less than was bought.
+            val bought = if (known.wasInStash) null else corrected.foodOf(own)
+            val correctedFood =
+                bought ?: added.food.changedTo(own.food, own.servingQuantity, own.packageQuantity)
+            stashService.replaceFood(added.batchId, correctedFood) { isReplaced ->
+                val correction = ReceiptFoodCommand.Correct(line, added.copy(food = correctedFood))
+                val commands = listOfNotNull(match, correction.takeIf { isReplaced })
+                listOf(receiptFoodDecider.forStream(FOOD_STREAM, commands))
+            }
+        }
+        decideOpenLinesOf(product)
+    }
+
+    /** What is not done when the app is killed in between is done by [addFood]. */
+    private suspend fun decideOpenLinesOf(product: ShopProduct) {
+        val food = changing.withLock { loadFoodAndRepairStash() }
+        loadReceipts().forEach { stored ->
+            val found =
+                stored
+                    .openLines(food)
+                    .filter { it.productIn(stored.id.shop) == product }
+                    .map { FoundLine(it, product, food.matches[product]) }
+            decide(stored, found)
+        }
+    }
+
+    private suspend fun findLine(line: ReceiptLineId): Pair<StoredReceipt, ReceiptLine>? {
+        val stored = loadReceipts().find { it.id == line.receiptId } ?: return null
+        return stored.receipt?.lines?.find { it.number == line.number }?.let { stored to it }
+    }
+
+    private fun StoredReceipt.openLines(food: ReceiptFood): List<ReceiptLine> =
+        receipt?.lines.orEmpty().filter { food.isOpen(this, it) }
 
     /**
      * Takes what is left of an added line out of the stash without logging it. Also works for a
@@ -128,7 +206,8 @@ internal constructor(
         if (known.outcome !is LineOutcome.NotMine) return@change
         val receipt = loadReceipts().find { it.id == line.receiptId }?.receipt ?: return@change
 
-        val added = known.left?.let { LineOutcome.Added(BatchId(), it.asItIsNow(known.barcode)) }
+        val added =
+            known.left?.let { LineOutcome.Added(BatchId(), food.asItIsNow(it, known.product)) }
         store(
             foods = listOfNotNull(added),
             addedAt = if (known.wasInStash) clock.now() else receipt.boughtAt(),
@@ -136,17 +215,35 @@ internal constructor(
         )
     }
 
-    /** As the own product with the [barcode], which can be new or corrected, if it has calories. */
-    private suspend fun MeasuredFoodSnapshot.asItIsNow(barcode: Barcode) =
-        finder
-            .findOwn(barcode)
-            ?.takeIf { it.food.nutritionFacts.energy.value != null }
-            ?.let { changedTo(it.food, it.servingQuantity, it.packageQuantity) } ?: this
+    /**
+     * As the own product with the barcode, which can be new or corrected, if it has calories. When
+     * the user said what the [product] is, only the food itself can have been corrected.
+     */
+    private suspend fun ReceiptFood.asItIsNow(
+        food: MeasuredFoodSnapshot,
+        product: ShopProduct,
+    ): MeasuredFoodSnapshot {
+        val own =
+            if (product is ShopProduct.Public && product !in matches)
+                finder.findOwn(product.barcode)
+            else finder.findOwn(food.id)
+        return own?.takeIf { it.food.nutritionFacts.energy.value != null }
+            ?.let { food.changedTo(it.food, it.servingQuantity, it.packageQuantity) } ?: food
+    }
+
+    /** What the user said the [product] is, unless they deleted that food of their own. */
+    private suspend fun ReceiptFood.matchOf(product: ShopProduct): ProductMatch? {
+        val match = matches[product]
+        if (match !is ProductMatch.Food || !match.isOwn) return match
+        return finder.findOwn(match.food.id)?.copy(pieceQuantity = match.pieceQuantity)
+    }
 
     /** In the scope of the app, because it must not end when the user leaves the screen. */
-    private fun change(block: suspend (ReceiptFood) -> Unit) {
-        val _ = scope.launch { logFailure { withFood(block) } }
+    private fun inBackground(block: suspend () -> Unit) {
+        val _ = scope.launch { logFailure(block) }
     }
+
+    private fun change(block: suspend (ReceiptFood) -> Unit) = inBackground { withFood(block) }
 
     private suspend fun lookUpAll() {
         val food = changing.withLock { loadFoodAndRepairStash() }
@@ -157,7 +254,8 @@ internal constructor(
     }
 
     /**
-     * Everything is looked up first, so that all that can be added is stored in one write.
+     * Everything is looked up first, so that all that can be added is stored in one write. A line
+     * that waits for the user is looked up only among their own products.
      *
      * @param lookups the ones of this run.
      */
@@ -166,27 +264,48 @@ internal constructor(
         food: ReceiptFood,
         lookups: MutableMap<Barcode, BarcodeLookup>,
     ) {
-        val receipt = stored.receipt ?: return
         val found =
-            receipt.lines
-                .filter { food.needsLookup(stored, it) }
-                .mapNotNull { line ->
-                    val barcode = line.barcode ?: return@mapNotNull null
-                    val lookup =
-                        lookups.getOrPut(barcode) {
-                            find(barcode, isOnline = BarcodeLookup.NoConnection !in lookups.values)
+            stored.openLines(food).mapNotNull { line ->
+                val product = line.productIn(stored.id.shop)
+                val barcode = (product as? ShopProduct.Public)?.barcode
+                val match = food.matchOf(product) ?: barcode?.let { finder.findOwn(it) }
+                when {
+                    match != null -> FoundLine(line, product, match)
+                    barcode == null || !food.needsLookup(stored, line) -> null
+                    else -> {
+                        val lookup =
+                            lookups.getOrPut(barcode) {
+                                if (BarcodeLookup.NoConnection in lookups.values)
+                                    BarcodeLookup.NoConnection
+                                else finder.findPublic(barcode)
+                            }
+                        (lookup as? BarcodeLookup.Answered)?.let {
+                            FoundLine(line, product, it.food)
                         }
-                    (lookup as? BarcodeLookup.Answered)?.let { FoundLine(line, barcode, it.food) }
+                    }
                 }
-        if (found.isEmpty()) return
+            }
+        decide(stored, found)
+    }
+
+    /** Stores what becomes of the [found] lines of a receipt, in one write with their food. */
+    private suspend fun decide(stored: StoredReceipt, found: List<FoundLine>) {
+        val receipt = stored.receipt
+        if (receipt == null || found.isEmpty()) return
 
         withFood { current ->
-            // Not from the history above, because the user can say what is not theirs meanwhile.
-            val lines = found.map {
-                val batchId = ReceiptLineId(stored.id, it.line.number).firstBatchId()
-                val outcome = it.line.decide(it.food, it.barcode in current.notMine, batchId)
-                DecidedLine(it.line.number, it.barcode, outcome)
-            }
+            // Not from the history before, because the user can say what is not theirs and what a
+            // product is meanwhile.
+            val lines =
+                found
+                    .filter { current.isOpen(stored, it.line) }
+                    .map {
+                        val batchId = ReceiptLineId(stored.id, it.line.number).firstBatchId()
+                        val match = current.matchOf(it.product) ?: it.match
+                        val isNotMine = it.product in current.notMine
+                        val outcome = it.line.decide(match, isNotMine, batchId)
+                        DecidedLine(it.line.number, it.product, outcome)
+                    }
             store(
                 foods = lines.mapNotNull { it.outcome as? LineOutcome.Added },
                 addedAt = receipt.boughtAt(),
@@ -194,10 +313,6 @@ internal constructor(
             )
         }
     }
-
-    private suspend fun find(barcode: Barcode, isOnline: Boolean): BarcodeLookup =
-        finder.findOwn(barcode)?.let(BarcodeLookup::Answered)
-            ?: if (isOnline) finder.findPublic(barcode) else BarcodeLookup.NoConnection
 
     /** The day on the receipt, wherever the phone is. */
     private fun Receipt.boughtAt(): Instant = date.toInstant(TimeZone.currentSystemDefault())

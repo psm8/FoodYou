@@ -34,6 +34,7 @@ import com.maksimowiczm.foodyou.shared.ui.component.ArrowBackIconButton
 import com.maksimowiczm.foodyou.shared.ui.component.DiscardChangesDialog
 import com.maksimowiczm.foodyou.shared.ui.extension.LaunchedCollectWithLifecycle
 import com.maksimowiczm.foodyou.shared.ui.extension.add
+import com.maksimowiczm.foodyou.userproduct.domain.UserProduct
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import com.valentinilk.shimmer.shimmer
 import foodyou.app.generated.resources.*
@@ -41,15 +42,20 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
+/** @param prefilled what the form starts with. The product that is made gets an ID of its own. */
 @Composable
 fun CreateProductScreen(
     onBack: () -> Unit,
     onCreate: (UserProductId) -> Unit,
     modifier: Modifier = Modifier,
+    prefilled: UserProduct? = null,
 ) {
     val viewModel: CreateProductViewModel = koinViewModel()
     val energyFormat by viewModel.energyFormat.collectAsStateWithLifecycle()
-    val formState = rememberProductFormState(defaultEnergyUnit = energyFormat)
+    val formState =
+        if (prefilled == null) rememberProductFormState(defaultEnergyUnit = energyFormat)
+        // The unit of the view model loads later, but the energy is filled in only once.
+        else rememberProductFormState(prefilled)
     val isLocked by viewModel.isLocked.collectAsStateWithLifecycle()
 
     LaunchedCollectWithLifecycle(viewModel.uiEvents) {

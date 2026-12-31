@@ -3,6 +3,7 @@ package io.github.psm8.kcalibi.stash.application
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
+import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.TrackedFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.event.EventNotifier
@@ -38,6 +39,7 @@ import io.github.psm8.kcalibi.stash.domain.StashSourceEvent
 import io.github.psm8.kcalibi.stash.domain.TakenFood
 import io.github.psm8.kcalibi.stash.domain.afterSaving
 import io.github.psm8.kcalibi.stash.domain.allocate
+import io.github.psm8.kcalibi.stash.domain.amountIn
 import io.github.psm8.kcalibi.stash.domain.batchDecider
 import io.github.psm8.kcalibi.stash.domain.cook
 import io.github.psm8.kcalibi.stash.domain.dateIn
@@ -148,6 +150,39 @@ class StashService(
                         BatchCommand.ChangeFood(food, servingQuantity, packageQuantity),
                     )
                 }
+            )
+        }
+    }
+
+    /**
+     * Makes the batch hold [food] as if that had been added, unless it is closed or some of it is
+     * logged. When its amount was changed since, that change stays.
+     *
+     * [alongside] gets whether the food is replaced. Its commands are stored in the same write.
+     */
+    suspend fun replaceFood(
+        id: BatchId,
+        food: MeasuredFoodSnapshot,
+        alongside: (isReplaced: Boolean) -> List<StreamCommand>,
+    ) {
+        runCommand {
+            val batch = eventStore.load<BatchEvent>(batchStream(id)).toBatch()
+            if (batch == null || batch.isClosed || batch.isLogged)
+                return@runCommand handleTogether(alongside(false))
+
+            val (snapshot, quantity) = food
+            val change =
+                BatchCommand.ChangeFood(
+                    snapshot,
+                    quantity.servingQuantity,
+                    quantity.packageQuantity,
+                )
+            val isUntouched =
+                batch.start == batch.snapshot.quantity.amountIn(batch.snapshot.quantity)
+            val correction = BatchCommand.Correct(quantity, StashCorrectionReason.WrongCount)
+            val commands = listOfNotNull(change, correction.takeIf { isUntouched })
+            handleTogether(
+                listOf(batchDecider.forStream(batchStream(id), commands)) + alongside(true)
             )
         }
     }

@@ -11,6 +11,7 @@ import io.github.psm8.kcalibi.shopreceipts.BiedronkaError
 import io.github.psm8.kcalibi.shopreceipts.KnownLine
 import io.github.psm8.kcalibi.shopreceipts.LineOutcome
 import io.github.psm8.kcalibi.shopreceipts.Money
+import io.github.psm8.kcalibi.shopreceipts.ProductMatch
 import io.github.psm8.kcalibi.shopreceipts.Receipt
 import io.github.psm8.kcalibi.shopreceipts.ReceiptFood
 import io.github.psm8.kcalibi.shopreceipts.ReceiptId
@@ -18,6 +19,7 @@ import io.github.psm8.kcalibi.shopreceipts.ReceiptLine
 import io.github.psm8.kcalibi.shopreceipts.ReceiptLineId
 import io.github.psm8.kcalibi.shopreceipts.Shop
 import io.github.psm8.kcalibi.shopreceipts.ShopProblem
+import io.github.psm8.kcalibi.shopreceipts.ShopProduct
 import io.github.psm8.kcalibi.shopreceipts.StoredReceipt
 import io.github.psm8.kcalibi.stash.domain.BatchId
 import kotlin.test.Test
@@ -55,7 +57,8 @@ class ShopReceiptsUiStateTest {
     fun lines_sayWhatBecameOfThem() {
         val added = LineOutcome.Added(BatchId(), food)
         val id = ReceiptId(Shop.Biedronka, "1")
-        val known = KnownLine(Barcode(CODE), added, decidedAt = Instant.DISTANT_PAST)
+        val known =
+            KnownLine(ShopProduct.Public(Barcode(CODE)), added, decidedAt = Instant.DISTANT_PAST)
         val lines = listOf(line(4, CODE), line(5, CODE), line(6, barcode = null))
         val receipt = Receipt(LocalDateTime(2026, 1, 2, 9, 0), lines, Money(0), Money(0))
 
@@ -64,11 +67,17 @@ class ShopReceiptsUiStateTest {
                 listOf(StoredReceipt(id, receipt, isNew = true)),
                 ReceiptFood(mapOf(ReceiptLineId(id, 4) to known)),
                 LineOutcome.NotLookedUp.OpenFoodFactsOff,
+                unplanned = emptyMap(),
             )
 
         assertEquals(
             listOf(
-                LineUiState(ReceiptLineId(id, 4), lines[0], added),
+                LineUiState(
+                    ReceiptLineId(id, 4),
+                    lines[0],
+                    added,
+                    food = ProductMatch.Food(food.snapshot, null, null),
+                ),
                 LineUiState(
                     ReceiptLineId(id, 5),
                     lines[1],
@@ -78,6 +87,7 @@ class ShopReceiptsUiStateTest {
             ),
             state.readable.single().lines,
         )
+        assertEquals(1, state.readable.single().unmatched)
     }
 
     @Test
@@ -152,7 +162,12 @@ class ShopReceiptsUiStateTest {
             login,
             connection,
             isDownloading,
-            receiptsUiState(stored, ReceiptFood(), LineOutcome.NotLookedUp.BeingLookedUp),
+            receiptsUiState(
+                stored,
+                ReceiptFood(),
+                LineOutcome.NotLookedUp.BeingLookedUp,
+                emptyMap(),
+            ),
         )
 
     private fun receipt(number: String, date: LocalDateTime) =
