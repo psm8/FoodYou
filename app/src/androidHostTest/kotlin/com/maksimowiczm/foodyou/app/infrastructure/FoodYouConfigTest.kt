@@ -1,8 +1,10 @@
 package com.maksimowiczm.foodyou.app.infrastructure
 
+import java.io.File
 import java.net.URI
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class FoodYouConfigTest {
 
@@ -30,6 +32,11 @@ class FoodYouConfigTest {
     }
 
     @Test
+    fun `food databases are told the name, version and repository of Kcalibi`() {
+        assertEquals("Kcalibi/1.2.3 (https://github.com/psm8/kcalibi)", texts["getUserAgent"])
+    }
+
+    @Test
     fun `every link is a valid https address`() {
         val links = texts - setOf("getVersionName", "getUserAgent")
 
@@ -39,5 +46,13 @@ class FoodYouConfigTest {
         }
 
         assertEquals(emptyMap(), invalid)
+    }
+
+    @Test
+    fun `the privacy policy the app opens is a file of this repository`() {
+        val config = FoodYouConfig("1.2.3")
+        val path = config.privacyPolicyUri.removePrefix("${config.sourceCodeUri}/blob/main/")
+
+        assertTrue(File("..", path).isFile, "no file $path")
     }
 }

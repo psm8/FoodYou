@@ -175,7 +175,7 @@
     <string name="description_incomplete_nutrition_data">Niektóre z używanych produktów nie mają tej wartości, dlatego wyświetlana wartość może być niedokładna</string>
     <string name="description_open_food_facts">Wspólna, wolna i otwarta baza produktów spożywczych z całego świata</string>
     <string name="action_register">Zarejestruj się</string>
-    <string name="description_open_food_facts_credentials_message">Twoje dane logowania są bezpiecznie przechowywane i szyfrowane tylko na Twoim urządzeniu. Nikt inny nie ma do nich dostępu.</string>
+    <string name="description_open_food_facts_credentials_message">Twój login i hasło są przechowywane na urządzeniu w postaci zaszyfrowanej i wysyłane tylko do Open Food Facts, aby Cię zalogować.</string>
     <string name="error_open_food_facts_failed_to_authenticate">Nie udało się uwierzytelnić z Open Food Facts</string>
     <string name="error_open_food_facts_service_unavailable">Usługa Open Food Facts jest chwilowo niedostępna. Zarejestrowani użytkownicy nie mają limitów zapytań i mają priorytetowy dostęp w godzinach szczytu.</string>
     <string name="headline_source_code">Kod źródłowy</string>
@@ -233,6 +233,7 @@
     <string name="headline_random_theme">Losowy motyw</string>
     <string name="description_random_theme">Przy każdym uruchomieniu aplikacji zostanie zastosowany losowy motyw</string>
     <string name="headline_terms_of_use">Warunki użytkowania</string>
+    <string name="onboarding_privacy_tip">Ta aplikacja ma otwarty kod źródłowy. Twoje dane pozostają na urządzeniu, z wyjątkiem zapytań do baz żywności, na przykład wyszukiwanych nazw i kodów kreskowych. Jeśli skonfigurujesz serwer zdjęć, Twoje zdjęcia oraz nazwy produktów i przepisów trafią na ten serwer i do dostawcy AI.</string>
     <string name="headline_add_profile">Dodaj profil</string>
     <string name="headline_how_do_you_want_to_be_called">Jak chcesz być nazywany?</string>
     <string name="headline_profile_name">Nazwa profilu</string>

@@ -24,6 +24,7 @@ import io.ktor.client.request.delete
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.put
@@ -146,6 +147,9 @@ internal class HttpPhotoServer(
     private fun HttpRequestBuilder.authorize(credentials: PhotoServerCredentials.Decrypted) {
         userAgent(networkConfig.userAgent)
         bearerAuth(credentials.key)
+        // The server can close an idle connection just before the next photo, which then fails.
+        // Sending it again would count twice for the daily limit, so no connection is reused.
+        header(HttpHeaders.Connection, "close")
     }
 
     private fun requestBody(photo: ByteArray, foods: List<ListedFoodNetwork>) =

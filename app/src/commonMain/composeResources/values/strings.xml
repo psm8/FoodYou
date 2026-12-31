@@ -198,7 +198,7 @@
     <string name="openfoodfacts_version_legacy" description="Old OpenFoodFacts search API">Legacy</string>
     <string name="openfoodfacts_version_search_a_licious" translatable="false">Search-a-licious</string>
     <string name="action_register">Register</string>
-    <string name="description_open_food_facts_credentials_message">Login credentials are encrypted and stored only on your device. Sensitive data is not accessible to anyone else.</string>
+    <string name="description_open_food_facts_credentials_message">Your login and password are stored encrypted on your device and sent only to Open Food Facts, to sign you in.</string>
     <string name="error_open_food_facts_failed_to_authenticate">Failed to authenticate with Open Food Facts</string>
     <string name="error_open_food_facts_service_unavailable">Open Food Facts service temporary unavailable. Registered users are not subject to request limits and get priority access during peak times.</string>
 
@@ -277,7 +277,7 @@
     <string name="description_random_theme">A random theme will be applied each time the app is started</string>
 
     <string name="headline_terms_of_use">Terms of use</string>
-    <string name="onboarding_privacy_tip">This app is open-source and respects your privacy. Your personal data stays on your device unless you set up a service that needs it, such as a photo server.</string>
+    <string name="onboarding_privacy_tip">This app is open-source. Your data stays on your device, except for requests to food databases, such as the names and barcodes you search for. If you set up a photo server, your photos and the names of your foods and recipes go to that server and to an AI provider.</string>
 
     <string name="headline_add_profile">Add profile</string>
     <string name="headline_how_do_you_want_to_be_called">How do you want to be called?</string>

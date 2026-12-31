@@ -1,0 +1,73 @@
+name: walkthroughs
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      film:
+        description: Film the scenes. The clips are in the artifacts
+        type: boolean
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+          cache: gradle
+      - run: scripts/ci-local.sh walkthrough-app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app
+          path: androidApp/build/outputs/apk/miniDevRelease/*.apk
+          retention-days: 1
+
+  scenes:
+    needs: app
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    strategy:
+      # Every failed scene is worth seeing.
+      fail-fast: false
+      matrix:
+        # Films are made in one part, so that a failed scene leaves no video at all.
+        shard: ${{ fromJSON(inputs.film && '["1/1"]' || '["1/4", "2/4", "3/4", "4/4"]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app
+          path: app-to-test
+      - run: sudo chmod 666 /dev/kvm
+      - run: scripts/ci-local.sh walkthroughs
+        env:
+          WALKTHROUGH_APK: app-to-test/androidApp-miniDevRelease.apk
+          WALKTHROUGH_ARGS: --shard ${{ matrix.shard }} ${{ inputs.film && '--film' || '' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: scenes-${{ strategy.job-index }}
+          path: |
+            walkthroughs/out/
+            !walkthroughs/out/*.pem
+          retention-days: 7

@@ -165,7 +165,6 @@
     <string name="description_open_food_facts">Dünyanın dört bir yanından gıda ürünlerini barındıran, herkesin katkısına açık, ücretsiz ve bağımsız bir veri tabanı</string>
     <string name="openfoodfacts_version_legacy" description="Old OpenFoodFacts search API">Eski sürüm</string>
     <string name="action_register">Kayıt ol</string>
-    <string name="description_open_food_facts_credentials_message">Giriş bilgileriniz şifrelenir ve sadece cihazınızda saklanır. Hassas verilerinize sizden başka hiç kimse erişemez.</string>
     <string name="error_open_food_facts_failed_to_authenticate">Open Food Facts ile oturum açılamadı</string>
     <string name="error_open_food_facts_service_unavailable">Open Food Facts hizmetine şu an ulaşılamıyor. Kayıtlı kullanıcılar istek sınırına takılmaz ve yoğun saatlerde öncelik hakkına sahiptir.</string>
     <string name="description_fooddata_central">FoodData Central; ABD Tarım Bakanlığı'nın (USDA) farklı veri tiplerini içeren kapsamlı gıda bileşimi kaynağıdır</string>
@@ -224,7 +223,6 @@
     <string name="headline_random_theme">Rastgele tema</string>
     <string name="description_random_theme">Uygulama her açıldığında sürpriz bir tema karşınıza çıkar</string>
     <string name="headline_terms_of_use">Kullanım koşulları</string>
-    <string name="onboarding_privacy_tip">Bu uygulama açık kaynaklıdır ve tamamen sizin için geliştirilmiştir. Gizliliğinize saygı duyar; verileriniz yalnızca cihazınızda kalır.</string>
     <string name="headline_add_profile">Profil ekle</string>
     <string name="headline_how_do_you_want_to_be_called">Size nasıl hitap edelim?</string>
     <string name="headline_profile_name">Profil adı</string>

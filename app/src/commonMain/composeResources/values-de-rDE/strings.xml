@@ -163,7 +163,6 @@
     <string name="description_incomplete_nutrition_data">Einige der verwendeten Produkte haben diesen Wert nicht, daher könnte der angezeigte Wert ungenau sein</string>
     <string name="description_open_food_facts">Eine kollaborative, kostenlose und offene Datenbank mit Lebensmitteln aus aller Welt</string>
     <string name="action_register">Registrieren</string>
-    <string name="description_open_food_facts_credentials_message">Anmeldedaten werden verschlüsselt und nur auf deinem Gerät gespeichert. Sensible Daten sind für niemanden zugänglich.</string>
     <string name="error_open_food_facts_failed_to_authenticate">Die Authentifizierung mit Open Food Facts ist fehlgeschlagen</string>
     <string name="error_open_food_facts_service_unavailable">Open Food Facts ist vorübergehend nicht verfügbar. Registrierte Benutzer unterliegen keinen Rate-Limits und erhalten bevorzugten Zugriff während den Hauptzeiten.</string>
     <string name="headline_source_code">Quellcode</string>
@@ -217,7 +216,6 @@
     <string name="headline_random_theme">Zufälliges Thema</string>
     <string name="description_random_theme">Bei jedem Start der App wird ein zufälliges Thema angewandt</string>
     <string name="headline_terms_of_use">Nutzungsbedingungen</string>
-    <string name="onboarding_privacy_tip">Diese App ist quelloffen und für dich gemacht. Sie respektiert deine Privatsphäre, deine Informationen bleiben privat.</string>
     <string name="headline_add_profile">Profil hinzufügen</string>
     <string name="headline_how_do_you_want_to_be_called">Wie möchtest du genannt werden?</string>
     <string name="headline_profile_name">Profilname</string>
