@@ -161,7 +161,7 @@ private fun ShopReceiptsScreen(
                     )
                 }
             items(state.receipts.readable, key = { it.id.toString() }) { receipt ->
-                if (receipt.ticks.isNotEmpty())
+                if (receipt.isUnconfirmed)
                     return@items ConfirmReceiptCard(
                         receipt,
                         onTickLine,
@@ -318,11 +318,7 @@ private fun ReceiptCard(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     lines.forEach { Line(it, onNotMine, onMine) }
-                    if (receipt.deposits.grosze != 0L)
-                        NameAndPrice(
-                            name = stringResource(Res.string.neutral_bottle_deposits),
-                            price = receipt.deposits,
-                        )
+                    Deposits(receipt)
                 }
             }
         }
@@ -413,6 +409,16 @@ internal fun Line(
             else -> Unit
         }
     }
+}
+
+/** So that the lines add up to the total. */
+@Composable
+internal fun Deposits(receipt: Receipt) {
+    if (receipt.deposits.grosze != 0L)
+        NameAndPrice(
+            name = stringResource(Res.string.neutral_bottle_deposits),
+            price = receipt.deposits,
+        )
 }
 
 @Composable

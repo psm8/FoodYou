@@ -59,7 +59,7 @@ internal fun ConfirmReceiptCard(
     onNotMine: (ReceiptLineId) -> Unit,
     onMine: (ReceiptLineId) -> Unit,
 ) {
-    val ticked = receipt.ticks.count { it.value }
+    val ticked = receipt.ticked
 
     Card {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -82,6 +82,7 @@ internal fun ConfirmReceiptCard(
                 if (line.isTicked == null) Line(line, onNotMine, onMine)
                 else TickedLine(line, line.isTicked, onTick, onNotMine, onMine)
             }
+            Deposits(receipt.receipt)
             Button(
                 onClick = onConfirm,
                 modifier = Modifier.fillMaxWidth(),

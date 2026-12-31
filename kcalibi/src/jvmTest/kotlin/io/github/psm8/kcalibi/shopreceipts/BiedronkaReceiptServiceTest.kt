@@ -738,6 +738,26 @@ class BiedronkaReceiptServiceTest {
     }
 
     @Test
+    fun askBeforeAdding_turnedOnDuringADownload_countsForTheReceiptsStillToCome() = runTest {
+        connected()
+        val service = service()
+        service.openApp()
+        for (number in listOf("2", "3")) receipts[number] = receiptOf("2026-01-11T09:00:00")
+        answer = {
+            if (it.path == "/v8/transactions/3/")
+                runBlocking { ReceiptSettingsRepository(preferences).setAskBeforeAdding(true) }
+            receiptsOfTheShop(it)
+        }
+
+        service.checkNow()
+
+        assertEquals(
+            mapOf("1" to false, "2" to false, "3" to true),
+            service.observeReceipts().first().associate { it.id.number to it.needsConfirmation },
+        )
+    }
+
+    @Test
     fun disconnect_keepsAskBeforeAdding() = runTest {
         connected()
         val service = service()

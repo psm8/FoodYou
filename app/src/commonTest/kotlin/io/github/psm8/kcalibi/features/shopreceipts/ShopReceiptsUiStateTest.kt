@@ -148,7 +148,27 @@ class ShopReceiptsUiStateTest {
 
         assertEquals(listOf("unconfirmed", "newer", "older"), state.readable.map { it.id.number })
         assertEquals(mapOf(1 to true, 2 to false, 3 to true), state.readable.first().ticks)
+        assertEquals(2, state.readable.first().ticked)
         assertEquals("newer", state.opened?.number)
+    }
+
+    @Test
+    fun receiptWithOneLineToConfirm_isUnconfirmed() {
+        val id = ReceiptId(Shop.Biedronka, "1")
+        val lines = listOf(line(1, CODE), line(2, barcode = null))
+        val receipt = Receipt(LocalDateTime(2026, 1, 2, 9, 0), lines, Money(0), Money(0))
+        val known = KnownLine(Barcode(CODE), LineOutcome.Unconfirmed(food), Instant.DISTANT_PAST)
+
+        val state =
+            receiptsUiState(
+                listOf(StoredReceipt(id, receipt, isNew = true)),
+                ReceiptFood(mapOf(ReceiptLineId(id, 1) to known)),
+                LineOutcome.NotLookedUp.BeingLookedUp,
+                unticked = emptySet(),
+                lineTicks = emptyMap(),
+            )
+
+        assertTrue(state.readable.single().isUnconfirmed)
     }
 
     @Test

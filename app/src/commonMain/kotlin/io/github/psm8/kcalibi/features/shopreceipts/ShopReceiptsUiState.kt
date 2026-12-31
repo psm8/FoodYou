@@ -65,7 +65,7 @@ internal data class ReceiptsUiState(
 
     /** The newest one that is not a question. Its lines are shown at once. */
     val opened: ReceiptId?
-        get() = readable.find { it.ticks.isEmpty() }?.id
+        get() = readable.find { !it.isUnconfirmed }?.id
 }
 
 @Immutable
@@ -85,6 +85,12 @@ internal data class ReadableReceipt(
     /** What the user says by confirming: whether each unconfirmed line is theirs. */
     val ticks: Map<Int, Boolean>
         get() = lines.mapNotNull { line -> line.isTicked?.let { line.id.number to it } }.toMap()
+
+    val isUnconfirmed: Boolean
+        get() = ticks.isNotEmpty()
+
+    val ticked: Int
+        get() = ticks.count { it.value }
 }
 
 /** @property isTicked null when the user does not have to confirm the line. */
@@ -112,7 +118,7 @@ internal fun receiptsUiState(
                 .filter { it.offer !is ReceiptOffer.Open }
                 .mapNotNull { it.toReadable(food, notLookedUp, lineTicks) }
                 .sortedWith(
-                    compareByDescending<ReadableReceipt> { it.ticks.isNotEmpty() }
+                    compareByDescending<ReadableReceipt> { it.isUnconfirmed }
                         .thenByDescending { it.receipt.date }
                 ),
         unreadable = stored.count { it.receipt == null },

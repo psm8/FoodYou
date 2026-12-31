@@ -134,9 +134,9 @@ class HomeViewModel(
             ::stashCardUiState,
         )
 
-    private val addedFromReceipts =
+    private val addedAndUnconfirmed =
         combine(receiptFoodService.observe(), clock.observeDate(1.minutes)) { food, today ->
-            food.addedOn(today, TimeZone.currentSystemDefault())
+            food.addedOn(today, TimeZone.currentSystemDefault()) to food.unconfirmedReceipts
         }
 
     val uiState =
@@ -190,9 +190,8 @@ class HomeViewModel(
             .combine(biedronkaConnectionRepository.observe()) { state, connection ->
                 state.copy(shopProblem = connection?.problem)
             }
-            .combine(addedFromReceipts) { state, foods -> state.copy(addedFromReceipts = foods) }
-            .combine(receiptFoodService.observe()) { state, food ->
-                state.copy(unconfirmedReceipts = food.unconfirmedReceipts)
+            .combine(addedAndUnconfirmed) { state, (added, unconfirmed) ->
+                state.copy(addedFromReceipts = added, unconfirmedReceipts = unconfirmed)
             }
             .stateIn(
                 scope = viewModelScope,
