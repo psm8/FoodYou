@@ -272,11 +272,18 @@ export class Phone {
 
   screenshot = () => adb('exec-out', 'screencap', '-p')
 
-  /** Waits until the phone reaches the host of this address. */
+  /**
+   * Waits until the phone reaches the host of this address. After its clock was moved the emulator sometimes has no
+   * network, and gets it back only when the network is started again.
+   */
   async reaches(address) {
     const ping = `ping -c 1 -W 1 ${new URL(address).hostname} >/dev/null && echo reached; true`
     for (let tries = 0; !shell(ping).includes('reached'); tries++) {
       if (tries === 30) throw new Error(`the phone does not reach ${address}`)
+      if (tries % 10 === 9) {
+        console.log(`     starting the network again, routes: ${shell('ip route').trim() || 'none'}`)
+        shell('svc wifi disable; svc data disable; sleep 1; svc wifi enable; svc data enable')
+      }
       await pause(1_000)
     }
   }

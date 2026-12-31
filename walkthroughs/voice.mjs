@@ -1,39 +1,61 @@
-// Adds the voice and the captions to filmed clips. Windows, because the voice is Microsoft Zira. Needs ffmpeg.
-// Usage: node walkthroughs/voice.mjs <directory with the clips>     The results are in its directory "voiced".
+// Makes the clips of clips.mjs from the filmed scenes: phone on the left, captions beside it, and the voice.
+// Windows, because the voice is Microsoft Zira. Needs ffmpeg.
+// Usage: node walkthroughs/voice.mjs <directory with the filmed scenes>     The clips are in its directory "voiced".
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { clips } from './clips.mjs'
 
 const PAUSE = 0.4 // seconds after a sentence
 const MAX_SPEED = 2
-const LINE = 46 // characters of a caption that fit in its width
+const LINE = 34 // characters of a caption that fit beside the phone
+const LOUDNESS = 'loudnorm=I=-16:TP=-1.5'
 
-const clips = resolve(process.argv[2])
-const voiced = join(clips, 'voiced')
-const work = join(clips, 'work')
+const filmed = resolve(process.argv[2])
+const voiced = join(filmed, 'voiced')
+const work = join(filmed, 'work')
+rmSync(voiced, { recursive: true, force: true })
 mkdirSync(voiced, { recursive: true })
 
 const run = (command, ...args) => execFileSync(command, args, { cwd: work, stdio: ['ignore', 'pipe', 'inherit'] }).toString()
 const ffmpeg = (...args) => run('ffmpeg', '-v', 'error', '-y', ...args)
 const secondsOf = (file) => Number(run('ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file))
 
-for (const name of readdirSync(clips).filter((file) => file.endsWith('.json')).map((file) => file.slice(0, -5))) {
+const there = readdirSync(filmed).filter((file) => file.endsWith('.json')).map((file) => file.slice(0, -5))
+if (!there.length) throw new Error(`no filmed scene in ${filmed}`)
+for (const [name, { title, scenes }] of Object.entries(clips)) {
+  if (!scenes.some((scene) => there.includes(scene))) continue
+  const missing = scenes.filter((scene) => !there.includes(scene))
+  if (missing.length) throw new Error(`${name}: not filmed: ${missing.join(', ')}`)
+  const parts = scenes.map(voicedScene)
+  writeFileSync(join(voiced, 'parts.txt'), parts.map(({ file }) => `file ${file}`).join('\n'))
+  const file = join(voiced, `${name}.mp4`)
+  ffmpeg('-f', 'concat', '-i', join(voiced, 'parts.txt'), '-c:v', 'copy', '-af', LOUDNESS, '-ar', '48000', '-c:a', 'aac', '-movflags', '+faststart', file)
+  for (const part of parts) rmSync(join(voiced, part.file))
+  rmSync(join(voiced, 'parts.txt'))
+  writeFileSync(join(voiced, `${name}.json`), JSON.stringify({ title, description: parts.map((part) => part.title).join('\n') }, null, 2))
+  console.log(`${name}: ${Math.round(secondsOf(file))} s`)
+}
+rmSync(work, { recursive: true, force: true })
+
+/** One scene with voice and captions. */
+function voicedScene(name) {
   rmSync(work, { recursive: true, force: true })
   mkdirSync(work)
   copyFileSync('C:/Windows/Fonts/segoeui.ttf', join(work, 'font.ttf'))
-  const { title, cues, end } = JSON.parse(readFileSync(join(clips, `${name}.json`)))
-  const film = join(clips, `${name}.mp4`)
+  const { title, cues, end } = JSON.parse(readFileSync(join(filmed, `${name}.json`)))
+  const film = join(filmed, `${name}.mp4`)
   if (secondsOf(film) < end) throw new Error(`${name}: the film ends before the scene`)
+  writeFileSync(join(work, 'title.txt'), title)
   speak(cues)
   // The recording has a frame only when the screen changed. A steady one can be cut anywhere.
   ffmpeg('-i', film, '-vf', 'fps=30', '-t', end, 'steady.mp4')
   cues.forEach((cue, index) => captioned(index, cue, cues[index + 1]?.at ?? end))
-  writeFileSync(join(work, 'parts.txt'), cues.map((_, index) => `file ${index}.mp4`).join('\n'))
-  const file = join(voiced, `${name}.mp4`)
-  ffmpeg('-f', 'concat', '-i', 'parts.txt', '-c', 'copy', '-metadata', `title=${title}`, '-movflags', '+faststart', file)
-  console.log(`${name}: ${Math.round(secondsOf(file))} s`)
+  writeFileSync(join(work, 'parts.txt'), cues.map((_, index) => `file ${index}.mkv`).join('\n'))
+  const file = `scene-${name}.mkv`
+  ffmpeg('-f', 'concat', '-i', 'parts.txt', '-c', 'copy', join(voiced, file))
+  return { file, title }
 }
-rmSync(work, { recursive: true, force: true })
 
 /** Speaks each sentence into 0.wav, 1.wav and so on. */
 function speak(cues) {
@@ -66,15 +88,16 @@ function captioned(index, { at, text }, next) {
   const length = Math.max(filmed, spoken)
   const picture = [
     `setpts=PTS/${speed}`,
-    'scale=720:-2',
+    'scale=-2:1080',
     `tpad=stop_mode=clone:stop_duration=${length - filmed + 1}`,
-    'pad=iw:ih+200:0:0:color=0x202020',
-    `drawtext=fontfile=font.ttf:textfile=${index}.txt:expansion=none:fontcolor=white:fontsize=30:line_spacing=8:x=(w-text_w)/2:y=h-100-text_h/2`,
+    'pad=1920:1080:180:0:color=0x202020',
+    'drawtext=fontfile=font.ttf:textfile=title.txt:expansion=none:fontcolor=0xa8c7d6:fontsize=40:x=800:y=150',
+    `drawtext=fontfile=font.ttf:textfile=${index}.txt:expansion=none:fontcolor=white:fontsize=56:line_spacing=18:x=800:y=(h-text_h)/2`,
   ].join(',')
   ffmpeg(
     ...['-ss', at, '-t', next - at, '-i', 'steady.mp4', '-i', `${index}.wav`],
     ...['-filter_complex', `[0:v]${picture}[v];[1:a]aresample=44100,apad[a]`, '-map', '[v]', '-map', '[a]', '-t', length],
-    ...['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '26', '-pix_fmt', 'yuv420p', '-c:a', 'aac', `${index}.mp4`],
+    ...['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '26', '-pix_fmt', 'yuv420p', '-c:a', 'pcm_s16le', `${index}.mkv`],
   )
 }
 
