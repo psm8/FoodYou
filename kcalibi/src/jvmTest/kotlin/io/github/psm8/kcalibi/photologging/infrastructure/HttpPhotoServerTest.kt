@@ -46,10 +46,14 @@ class HttpPhotoServerTest {
     private var status = 200
     private var answer = ""
     private var location: String? = null
+    private var breaksOffWithoutAnswer = false
 
     /** Stands in for the photo server on this computer. */
-    private val fakeServer =
-        HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
+    private var fakeServer = startServer(port = 0)
+    private val address = "http://localhost:${fakeServer.address.port}"
+
+    private fun startServer(port: Int) =
+        HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0).apply {
             createContext("/") { exchange ->
                 requests +=
                     Request(
@@ -60,6 +64,10 @@ class HttpPhotoServerTest {
                         contentType = exchange.requestHeaders.getFirst("Content-Type"),
                         body = exchange.requestBody.readBytes().decodeToString(),
                     )
+                if (breaksOffWithoutAnswer) {
+                    exchange.close()
+                    return@createContext
+                }
                 location?.let { exchange.responseHeaders.add("Location", it) }
                 val bytes = answer.encodeToByteArray()
                 exchange.sendResponseHeaders(
@@ -70,7 +78,6 @@ class HttpPhotoServerTest {
             }
             start()
         }
-    private val address = "http://localhost:${fakeServer.address.port}"
 
     private val client = photoServerHttpClient()
 
@@ -106,6 +113,8 @@ class HttpPhotoServerTest {
         assertEquals("/recognitions", request.path)
         assertEquals("Bearer secret", request.authorization)
         assertContains(request.contentType!!, "multipart/form-data")
+        val boundary = request.contentType.substringAfter("boundary=")
+        assertEquals("--$boundary--", request.body.trimEnd().lines().last())
         val (photoPart, foodsPart) = request.body.split("name=\"foods\"").let { it[0] to it[1] }
         assertContains(photoPart, "Content-Type: image/jpeg")
         assertContains(photoPart, "a photo")
@@ -288,6 +297,29 @@ class HttpPhotoServerTest {
             Err(PhotoServerError.ServerFailed),
             recognise(failingHttpClient(HttpRequestTimeoutException(address, 60_000))),
         )
+    }
+
+    @Test
+    fun recognise_serverClosedTheConnectionOfTheLastRequest_sendsThePhotoOverANewOne() = runTest {
+        status = 204
+        assertEquals(Ok(), checkKey("secret"))
+        fakeServer.stop(0)
+        fakeServer = startServer(fakeServer.address.port)
+        status = 429
+
+        assertEquals(Err(PhotoServerError.DailyLimitReached), recognise())
+        assertContains(requests.last().body, "a photo")
+    }
+
+    /** Each photo the server reads counts for the daily limit and is sent to the AI provider. */
+    @Test
+    fun recognise_connectionBreaksOffAfterThePhoto_doesNotSendItAgain() = runTest {
+        status = 204
+        assertEquals(Ok(), checkKey("secret"))
+        breaksOffWithoutAnswer = true
+
+        assertEquals(Err(PhotoServerError.NoConnection), recognise())
+        assertEquals(listOf("/key", "/recognitions"), requests.map { it.path })
     }
 
     @Test

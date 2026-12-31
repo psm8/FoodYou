@@ -165,7 +165,6 @@
     <string name="description_open_food_facts">Un database collaborativo, gratuito e aperto di prodotti alimentari da tutto il mondo</string>
     <string name="openfoodfacts_version_legacy" description="Old OpenFoodFacts search API">Legacy</string>
     <string name="action_register">Registra</string>
-    <string name="description_open_food_facts_credentials_message">Le credenziali di accesso sono crittografate e memorizzate solo sul tuo dispositivo. I dati sensibili non sono accessibili a nessun altro.</string>
     <string name="error_open_food_facts_failed_to_authenticate">Autenticazione con Open Food Facts non riuscita</string>
     <string name="error_open_food_facts_service_unavailable">Servizio Open Food Facts temporaneamente non disponibile. Gli utenti registrati non sono soggetti a limiti di richiesta e ottengono l'accesso prioritario durante le ore di punta.</string>
     <string name="description_fooddata_central">FoodData Central è la fonte completa di dati sulla composizione degli alimenti dell'USDA, con diversi tipi di dati distinti</string>
@@ -225,7 +224,6 @@
     <string name="headline_random_theme">Tema casuale</string>
     <string name="description_random_theme">Verrà applicato un tema casuale ogni volta che viene avviata l'applicazione</string>
     <string name="headline_terms_of_use">Termini di utilizzo</string>
-    <string name="onboarding_privacy_tip">Questa app è open-source e costruita per te. Rispetta la tua privacy e le tue informazioni rimango private.</string>
     <string name="headline_add_profile">Aggiungi profilo</string>
     <string name="headline_how_do_you_want_to_be_called">Come vuoi essere chiamato?</string>
     <string name="headline_profile_name">Nome profilo</string>

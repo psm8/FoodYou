@@ -160,7 +160,6 @@
     <string name="description_incomplete_nutrition_data">Alguns dos produtos usados não têm esse valor; portanto, o valor apresentado pode não ser preciso</string>
     <string name="description_open_food_facts">Uma base de dados colaborativa, livre e aberta sobre produtos alimentares de todo o mundo</string>
     <string name="action_register">Registe-se</string>
-    <string name="description_open_food_facts_credentials_message">As credenciais de autenticação são encriptadas e guardadas apenas no seu dispositivo. Quaisquer dados que considere sensíveis estão acessíveis apenas a si e a mais ninguém.</string>
     <string name="error_open_food_facts_failed_to_authenticate">Falha ao autenticar com o Open Food Facts</string>
     <string name="error_open_food_facts_service_unavailable">O serviço Open Food Facts está temporariamente indisponível. Os utilizadores registados não estão sujeitos a limites de pedidos da API e têm acesso prioritário durante picos de acesso.</string>
     <string name="headline_source_code">Código-fonte</string>

@@ -266,6 +266,37 @@ class LeftoverCheckTest {
     }
 
     @Test
+    fun checkedDuringAMeal_theRestGoesToTheAllDayMealOnlyWhenItIsTheNextOne() {
+        val snacks = Meal(name = "Snacks", timeWindow = Meal.TimeWindow.AllDay)
+        val meals = AssumedMeals(MealPlan(listOf(snacks, lunch, dinner)))
+
+        val shelf = Shelf(meals)
+        shelf.add(grams(200.0), "2026-01-05T12:30")
+
+        shelf.check("2026-01-05T13:00", grams(150.0))
+        assertEquals(listOf(5 to lunch to 50), shelf.logged())
+        assertEquals(listOf(5 to dinner to 150), shelf.assumed())
+
+        val evening = Shelf(meals)
+        evening.add(grams(200.0), "2026-01-05T17:00")
+        evening.check("2026-01-05T17:30", grams(150.0))
+        assertEquals(listOf(5 to dinner to 50), evening.logged())
+        assertEquals(listOf(5 to snacks to 150), evening.assumed())
+    }
+
+    @Test
+    fun checkedDuringLunch_theRestGoesToADinnerUntilMidnightBeforeTheAllDayMeal() {
+        val snacks = Meal(name = "Snacks", timeWindow = Meal.TimeWindow.AllDay)
+        val lateDinner = meal("Dinner", from = 18, until = 0)
+        val shelf = Shelf(AssumedMeals(MealPlan(listOf(snacks, lunch, lateDinner))))
+        shelf.add(grams(200.0), "2026-01-05T12:30")
+
+        shelf.check("2026-01-05T13:00", grams(150.0))
+
+        assertEquals(listOf(5 to lateDinner to 150), shelf.assumed())
+    }
+
+    @Test
     fun crispsForSnacksAllDay_areLoggedTodayAndTheRestGoesToTomorrow() {
         val snacks = Meal(name = "Snacks", timeWindow = Meal.TimeWindow.AllDay)
         val shelf = Shelf(AssumedMeals(MealPlan(listOf(lunch, snacks)), otherFoodMeal = snacks))

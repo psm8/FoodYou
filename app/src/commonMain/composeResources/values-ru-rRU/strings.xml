@@ -177,7 +177,6 @@
     <string name="description_open_food_facts">Совместная, бесплатная и открытая база данных продуктов питания со всего мира</string>
     <string name="openfoodfacts_version_legacy" description="Old OpenFoodFacts search API">Устаревший</string>
     <string name="action_register">Регистрация</string>
-    <string name="description_open_food_facts_credentials_message">Учётные данные зашифрованы и хранятся только на вашем устройстве. Чувствительные данные недоступны кому-либо ещё.</string>
     <string name="error_open_food_facts_failed_to_authenticate">Аутентификация в Open Food Facts не удалась</string>
     <string name="error_open_food_facts_service_unavailable">Open Food Facts временно недоступен. Зарегистрированные пользователи не ограничиваются по количеству запросов и являются приоритетными в моменты нагрузки.</string>
     <string name="description_fooddata_central">FoodData Central — это всеобъемлющий источник данных о составе продуктов питания Министерства сельского хозяйства США, содержащий несколько различных типов данных</string>
@@ -240,7 +239,6 @@
     <string name="headline_random_theme">Случайная тема</string>
     <string name="description_random_theme">При каждом запуске приложения будет применяться случайная тема</string>
     <string name="headline_terms_of_use">Условия использования</string>
-    <string name="onboarding_privacy_tip">Это приложение с открытым исходным кодом и создано для вас. Мы уважаем вашу конфиденциальность, ваша информация остается только вашей.</string>
     <string name="headline_add_profile">Добавить профиль</string>
     <string name="headline_how_do_you_want_to_be_called">Как вы хотите, чтобы вас называли?</string>
     <string name="headline_profile_name">Название профиля</string>
