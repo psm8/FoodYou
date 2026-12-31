@@ -71,7 +71,6 @@ internal data class ReadableReceipt(
 
 /**
  * @property found the food that was found for it, also when it could not be added.
- * @property laterMatch what later receipts use instead, since the user matched the product.
  * @property unchosenUsePeriod set until the user says how long this big purchase lasts.
  */
 @Immutable
@@ -80,7 +79,6 @@ internal data class LineUiState(
     val line: ReceiptLine,
     val outcome: LineOutcome,
     val found: ProductMatch.Food? = null,
-    val laterMatch: ProductMatch? = null,
     val unchosenUsePeriod: UnchosenUsePeriod? = null,
 )
 
@@ -112,7 +110,6 @@ private fun StoredReceipt.toReadable(
                 line = it,
                 outcome = outcome,
                 found = food.foodOf(this, it),
-                laterMatch = food.laterMatch(this, it),
                 unchosenUsePeriod =
                     (outcome as? LineOutcome.Added)?.let { unchosenUsePeriods[it.batchId] },
             )

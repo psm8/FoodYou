@@ -414,8 +414,6 @@
     <string name="action_choose_food">Wybierz produkt</string>
     <string name="action_choose_another_food">Wybierz inny produkt</string>
     <string name="neutral_line_bag">Nie dodano: torba</string>
-    <string name="neutral_later_food">Od następnego paragonu: %1$s</string>
-    <string name="neutral_later_not_food">Od następnego paragonu: to nie jedzenie</string>
     <string name="neutral_counts_in_one_meal">Liczy się w jednym posiłku, dopóki nie powiesz, na jak długo wystarczy.</string>
     <string name="action_say_what_it_is">Powiedz, co to jest</string>
     <string name="action_change_match">Zmień</string>
@@ -434,6 +432,7 @@
     <string name="description_match_piece">„%1$s” to %2$s</string>
     <string name="description_match_weighed">„%1$s” to ten produkt. Waga jest brana z każdego paragonu.</string>
     <string name="error_food_without_calories">%1$s nie ma kalorii. Wybierz inny produkt albo utwórz własny.</string>
+    <string name="neutral_counts_later">%1$s liczy się od następnego paragonu</string>
     <plurals name="neutral_not_counted_yet">
         <item quantity="one">%1$d jeszcze nie liczony</item>
         <item quantity="few">%1$d jeszcze nie liczone</item>

@@ -83,21 +83,7 @@ internal constructor(
         }
     }
 
-    /**
-     * With the matches as a new line would get them now. The store emits again after a write to any
-     * stream, so also when the user changes a product.
-     */
-    fun observeWithCurrentMatches(): Flow<ReceiptFood> =
-        observeStored().map { food ->
-            val matches =
-                food.matches.keys.mapNotNull { product ->
-                    food.matchOf(product)?.let { product to it }
-                }
-            food.copy(matches = matches.toMap())
-        }
-
-    /** With the matches as the user made them. */
-    fun observeStored(): Flow<ReceiptFood> =
+    fun observe(): Flow<ReceiptFood> =
         eventStore.observe<ReceiptFoodEvent>(FOOD_STREAM).map { it.toReceiptFood() }
 
     /** How many lines wait for the user to say what they are. */
@@ -106,7 +92,7 @@ internal constructor(
                 eventStore.observe<ReceiptDownloadedEvent>(RECEIPTS_STREAM).map { events ->
                     events.map { it.read() }
                 },
-                observeStored(),
+                observe(),
             ) { receipts, food ->
                 receipts.sumOf(food::unmatchedIn)
             }

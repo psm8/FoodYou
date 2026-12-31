@@ -89,7 +89,11 @@ class StashService(
         withContext(NonCancellable) {
             mutex.withLock {
                 if (!isReadModelChecked) refreshOpenBatches()
+                // Again after a command that failed, because its events may be stored but missing
+                // in the read model.
+                isReadModelChecked = false
                 command()
+                isReadModelChecked = true
             }
         }
 
@@ -97,10 +101,8 @@ class StashService(
      * Repairs open batches that missed later events because the app was killed before the read
      * model was updated. A new batch that never reached the read model is not found.
      */
-    private suspend fun refreshOpenBatches() {
+    private suspend fun refreshOpenBatches() =
         batchRepository.observeOpen().first().forEach { projection.refresh(batchStream(it.id)) }
-        isReadModelChecked = true
-    }
 
     /** Deleting a stash removes its batches too, the used-up ones included. */
     suspend fun handle(command: StashListCommand) {

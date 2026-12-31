@@ -597,8 +597,6 @@
         <item quantity="other">%1$d foods added from receipts today</item>
     </plurals>
     <string name="neutral_line_bag" description="Under a receipt line for a shopping bag">Not added: a bag</string>
-    <string name="neutral_later_food" description="Under a receipt line whose product the user matched to another food. %1$s is the food and its size, such as Skyr, 400 g">From the next receipt on: %1$s</string>
-    <string name="neutral_later_not_food">From the next receipt on: not food</string>
     <string name="neutral_counts_in_one_meal" description="Under a big purchase on a receipt">Counts in one meal until you say how long it lasts.</string>
     <string name="action_say_what_it_is" description="Button on a receipt line that the app does not know">Say what it is</string>
     <string name="action_change_match" description="Button on a receipt line that changes which food the product is">Change</string>
@@ -617,6 +615,7 @@
     <string name="description_match_piece" description="%1$s is the name printed on the receipt, %2$s the food the user chose">“%1$s” is %2$s</string>
     <string name="description_match_weighed" description="%1$s is the name printed on the receipt">“%1$s” is this food. The weight is taken from each receipt.</string>
     <string name="error_food_without_calories">%1$s has no calories. Choose another food or create your own product.</string>
+    <string name="neutral_counts_later" description="Message after the user changed which food a product on a receipt is">%1$s will count from the next receipt on</string>
     <plurals name="neutral_not_counted_yet" description="On a receipt with products that the user has to match">
         <item quantity="one">%1$d not counted yet</item>
         <item quantity="other">%1$d not counted yet</item>

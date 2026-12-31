@@ -138,7 +138,7 @@ class HomeViewModel(
         )
 
     private val addedFromReceipts =
-        combine(receiptFoodService.observeStored(), clock.observeDate(1.minutes)) { food, today ->
+        combine(receiptFoodService.observe(), clock.observeDate(1.minutes)) { food, today ->
             food.addedOn(today, TimeZone.currentSystemDefault())
         }
 

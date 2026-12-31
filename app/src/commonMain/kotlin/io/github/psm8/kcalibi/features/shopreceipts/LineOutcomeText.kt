@@ -12,7 +12,6 @@ import com.maksimowiczm.foodyou.shared.ui.utility.QuantityFormatter.stringResour
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.shopreceipts.LineOutcome
-import io.github.psm8.kcalibi.shopreceipts.ProductMatch
 import org.jetbrains.compose.resources.stringResource
 
 /** Says which food was added, or why none was. */
@@ -23,25 +22,6 @@ internal fun LineOutcomeText(outcome: LineOutcome) {
         color =
             if (outcome is LineOutcome.Added) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.bodyMedium,
-    )
-}
-
-/** Says that the user chose something else for later receipts, which this line does not show. */
-@Composable
-internal fun LaterMatchText(match: ProductMatch) {
-    val text =
-        when (match) {
-            ProductMatch.NotFood -> stringResource(Res.string.neutral_later_not_food)
-            is ProductMatch.Food -> {
-                val size = match.pieceQuantity ?: match.packageQuantity
-                val food = listOfNotNull(match.food.name(), size?.stringResource()).joinToString()
-                stringResource(Res.string.neutral_later_food, food)
-            }
-        }
-    Text(
-        text = text,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodyMedium,
     )
 }

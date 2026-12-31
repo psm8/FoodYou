@@ -183,6 +183,11 @@ private fun MatchMessages(events: Flow<MatchUiEvent>, snackbarHostState: Snackba
                             Res.string.error_food_without_calories,
                             event.food.headline(nameSelector),
                         )
+                    is MatchUiEvent.CountsLater ->
+                        getString(
+                            Res.string.neutral_counts_later,
+                            event.food.headline(nameSelector),
+                        )
                 }
             snackbarHostState.currentSnackbarData?.dismiss()
             val _ = snackbarHostState.showSnackbar(message)
@@ -532,7 +537,6 @@ private fun Line(
         )
         LineOutcomeText(state.outcome)
         if (state.unchosenUsePeriod != null) UsePeriodQuestion(state.unchosenUsePeriod)
-        if (state.laterMatch != null) LaterMatchText(state.laterMatch)
         Row(Modifier.align(Alignment.End)) {
             when (state.outcome) {
                 is LineOutcome.Added,

@@ -172,7 +172,7 @@ class ShopReceiptsViewModelTest {
     }
 
     @Test
-    fun notMineMineAndNotFood_changeTheLine() = runTest {
+    fun notMineAndMine_changeTheLine() = runTest {
         storeYoghurt("1")
         val line = line("1") { it is LineOutcome.Added }
 
@@ -181,9 +181,15 @@ class ShopReceiptsViewModelTest {
 
         viewModel.takeBack(line.id)
         val _ = line("1") { it is LineOutcome.Added }
+    }
 
-        viewModel.matchToNotFood(line.id)
-        val _ = lineWhen("1") { it.laterMatch == ProductMatch.NotFood }
+    @Test
+    fun matchToNotFood_changesALineThatWaits() = runTest {
+        storeLine("1", name = "Soap", barcode = null)
+
+        viewModel.matchToNotFood(line("1") { it is LineOutcome.Unmatched }.id)
+
+        val _ = line("1") { it == LineOutcome.NotFood }
     }
 
     @Test
@@ -217,6 +223,25 @@ class ShopReceiptsViewModelTest {
         viewModel.chooseFood(line, yoghurt.id)
         assertEquals(MatchUiEvent.NoCalories(withoutCalories), viewModel.uiEvents.first())
         assertNull(viewModel.chosenFood.value)
+    }
+
+    @Test
+    fun chosenFood_isSaidToCountLater_whenTheLineWasAddedBefore() = runTest {
+        koin.get<UserProductService>().handle(ownYoghurt.id, UserProductCommand.Create(ownYoghurt))
+        storeLine("1", name = "Rolls", barcode = null)
+        val piece = foodToAdd(yoghurt, null, 150.grams.toAbsoluteQuantity(), isLiquid = false)
+        chosenFood = RemoteData.Success(piece)
+        suspend fun messageAfterMatching(line: LineUiState): MatchUiEvent? {
+            viewModel.chooseFood(line, yoghurt.id)
+            viewModel.matchChosenFood(piece.snapshot)
+            return withTimeoutOrNull(1.seconds) { viewModel.uiEvents.first() }
+        }
+
+        assertNull(messageAfterMatching(line("1") { it is LineOutcome.Unmatched }))
+        assertEquals(
+            MatchUiEvent.CountsLater(yoghurt),
+            messageAfterMatching(line("1") { it is LineOutcome.Added }),
+        )
     }
 
     @Test

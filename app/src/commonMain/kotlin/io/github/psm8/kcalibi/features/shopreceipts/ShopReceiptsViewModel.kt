@@ -15,6 +15,7 @@ import io.github.psm8.kcalibi.features.assumedeating.UnchosenUsePeriodsQuery
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnectionRepository
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaLogin
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaReceiptService
+import io.github.psm8.kcalibi.shopreceipts.LineOutcome
 import io.github.psm8.kcalibi.shopreceipts.ProductMatch
 import io.github.psm8.kcalibi.shopreceipts.ReceiptFoodService
 import io.github.psm8.kcalibi.shopreceipts.ReceiptLineId
@@ -35,6 +36,9 @@ internal sealed interface MatchUiEvent {
     data object FoodUnavailable : MatchUiEvent
 
     data class NoCalories(val food: FoodSnapshot) : MatchUiEvent
+
+    /** The line itself keeps what became of it. */
+    data class CountsLater(val food: FoodSnapshot) : MatchUiEvent
 }
 
 internal class ShopReceiptsViewModel(
@@ -55,7 +59,7 @@ internal class ShopReceiptsViewModel(
     private val receipts =
         combine(
                 receiptService.observeReceipts(),
-                receiptFoodService.observeWithCurrentMatches(),
+                receiptFoodService.observe(),
                 receiptFoodService.notLookedUp,
                 unchosenUsePeriodsQuery.observe(),
                 ::receiptsUiState,
@@ -142,6 +146,8 @@ internal class ShopReceiptsViewModel(
         val match = piece.toProductMatch(chosen.line.line.isWeighed)
         receiptFoodService.match(chosen.line.id, match.copy(isByBarcode = chosen.isByBarcode))
         closeChosenFood()
+        if (chosen.line.outcome !is LineOutcome.Unmatched)
+            viewModelScope.launch { eventChannel.send(MatchUiEvent.CountsLater(match.food)) }
     }
 
     fun matchToNotFood(line: ReceiptLineId) = receiptFoodService.match(line, ProductMatch.NotFood)

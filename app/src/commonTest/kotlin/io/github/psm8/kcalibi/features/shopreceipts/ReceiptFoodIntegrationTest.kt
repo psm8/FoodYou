@@ -58,7 +58,7 @@ class ReceiptFoodIntegrationTest {
                     }
                 }
             assertEquals(800.0, batch?.amountLeft?.absoluteQuantity?.forceWeight()?.grams)
-            val food = get<ReceiptFoodService>().observeStored().first { it.lines.isNotEmpty() }
+            val food = get<ReceiptFoodService>().observe().first { it.lines.isNotEmpty() }
             assertIs<LineOutcome.Added>(food.lines.values.single().outcome)
         }
     }

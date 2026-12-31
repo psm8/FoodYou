@@ -4,7 +4,6 @@ package io.github.psm8.kcalibi.shopreceipts
 
 import com.maksimowiczm.foodyou.common.Decider
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
-import com.maksimowiczm.foodyou.common.domain.food.forceWeight
 import io.github.psm8.kcalibi.stash.domain.BatchId
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
@@ -85,28 +84,6 @@ data class ReceiptFood(
             }
         }
     }
-
-    /** What later receipts use since the user matched the product, when the [line] has another. */
-    fun laterMatch(receipt: StoredReceipt, line: ReceiptLine): ProductMatch? {
-        val known = lines[ReceiptLineId(receipt.id, line.number)] ?: return null
-        val match = matches[known.product] ?: return null
-        // Without calories or a pack size, a later line is not counted.
-        if (line.decide(match, isNotMine = false, BatchId()) is LineOutcome.Unmatched) return null
-        val food = (known.outcome as? LineOutcome.NotMine)?.food ?: known.outcome.foodOfUser
-        val isUsedHere =
-            when {
-                known.outcome == LineOutcome.NotFood -> match == ProductMatch.NotFood
-                food == null -> true
-                match !is ProductMatch.Food || match.food.id != food.id -> false
-                // The amount says nothing about the match then.
-                known.isAmountChanged -> true
-                else -> line.foodOf(match)?.weight == food.weight
-            }
-        return match.takeUnless { isUsedHere }
-    }
-
-    private val MeasuredFoodSnapshot.weight
-        get() = quantity.absoluteQuantity.forceWeight()
 
     private fun outcomeOrNull(receipt: StoredReceipt, line: ReceiptLine): LineOutcome? =
         lines[ReceiptLineId(receipt.id, line.number)]?.outcome
@@ -245,22 +222,17 @@ internal val receiptFoodDecider =
         initialState = ReceiptFood(),
     )
 
-/**
- * The batches of the last write that added any. A later write can have marked such a line as not
- * mine and missed the stash too.
- */
-internal fun Iterable<ReceiptFoodEvent>.lastAddedBatches(): List<BatchId> = map { event ->
-    when (event) {
+/** The batches that the last write added. */
+internal fun Iterable<ReceiptFoodEvent>.lastAddedBatches(): List<BatchId> =
+    when (val event = lastOrNull()) {
         is ReceiptLinesDecidedEvent ->
             event.lines.mapNotNull { (it.outcome as? LineOutcome.Added)?.batchId }
         is ReceiptLineMineEvent -> listOfNotNull(event.added?.batchId)
         is ProductMatchedEvent,
         is ReceiptLineCorrectedEvent,
-        is ReceiptLineNotMineEvent -> emptyList()
+        is ReceiptLineNotMineEvent,
+        null -> emptyList()
     }
-}
-    .lastOrNull { it.isNotEmpty() }
-    .orEmpty()
 
 /** The same each time for the same line, so that adding it again changes nothing. */
 internal fun ReceiptLineId.firstBatchId(): BatchId {
