@@ -94,28 +94,18 @@ internal constructor(
      */
     fun chooseOffered(chosen: Set<ReceiptId>, notChosen: Set<ReceiptId>) {
         val _ = scope.launch {
-            try {
-                handle(ReceiptCommand.Choose(chosen, notChosen, clock.now()))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // They stay offered.
-                logFailure(e)
-            }
+            // After a failure they stay offered.
+            logFailure { handle(ReceiptCommand.Choose(chosen, notChosen, clock.now())) }
         }
     }
 
     private fun start(isDue: (BiedronkaConnection) -> Boolean) {
         val job =
             scope.launch(start = CoroutineStart.LAZY) {
-                try {
-                    val connection = connectionRepository.observe().first() ?: return@launch
-                    if (isDue(connection)) downloadNew(connection.missing)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // The settings cannot be read or saved, so neither can a problem.
-                    logFailure(e)
+                // Fails when the settings cannot be read or saved, so neither can a problem.
+                logFailure {
+                    val connection = connectionRepository.observe().first()
+                    if (connection != null && isDue(connection)) downloadNew(connection.missing)
                 }
             }
         if (!running.compareAndSet(null, job)) {
@@ -224,6 +214,16 @@ internal constructor(
         connectionRepository.update {
             it?.copy(missing = change(it.missing))
         }
+
+    private suspend fun logFailure(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logFailure(e)
+        }
+    }
 
     /** Only the type, because the message could hold a receipt. */
     private fun logFailure(e: Exception) = logger.e {

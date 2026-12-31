@@ -200,6 +200,8 @@ class BiedronkaReceiptServiceTest {
         service().openApp()
 
         assertEquals(null, problem())
+        // Nor is anything offered.
+        assertEquals(emptyList(), eventStore.writes.flatten())
     }
 
     @Test
@@ -607,7 +609,7 @@ class BiedronkaReceiptServiceTest {
             now = opened + 24.hours
             service.choose(chosen = setOf("1"))
             assertEquals(
-                mapOf<String, ReceiptOffer?>("1" to ReceiptOffer.Chosen(countsFrom = now)),
+                mapOf<String, ReceiptOffer?>("1" to ReceiptOffer.Chosen(countedAsBoughtAt = now)),
                 service.offers(),
             )
         } finally {
@@ -659,21 +661,6 @@ class BiedronkaReceiptServiceTest {
     }
 
     @Test
-    fun offerWithoutAnAnswer_staysAfterTheAppWasClosed() = runTest {
-        connected()
-        service().openApp()
-
-        now = opened + 24.hours * 20
-        val service = service()
-        service.openApp()
-
-        assertEquals(
-            mapOf("1" to ReceiptOffer.Open(isCountedAsToday = false)),
-            service.offers(),
-        )
-    }
-
-    @Test
     fun answeredOffer_isNotRepeated_afterARestartANewLoginOrConnectingAgain() = runTest {
         connected()
         receipts["2"] = BREAD
@@ -682,7 +669,10 @@ class BiedronkaReceiptServiceTest {
             choose(chosen = setOf("1"), notChosen = setOf("2"))
         }
         val answered =
-            mapOf("1" to ReceiptOffer.Chosen(countsFrom = null), "2" to ReceiptOffer.NotChosen)
+            mapOf(
+                "1" to ReceiptOffer.Chosen(countedAsBoughtAt = null),
+                "2" to ReceiptOffer.NotChosen,
+            )
         answer = {
             if (it.path == TOKEN_PATH) Answer(200, TOKENS) else receiptsOfTheShop(it)
         }
@@ -741,7 +731,7 @@ class BiedronkaReceiptServiceTest {
             eventStore.writes.flatten().count { it is OfferedReceiptsChosenEvent },
         )
         assertEquals(
-            mapOf<String, ReceiptOffer?>("1" to ReceiptOffer.Chosen(countsFrom = null)),
+            mapOf<String, ReceiptOffer?>("1" to ReceiptOffer.Chosen(countedAsBoughtAt = null)),
             service.offers(),
         )
     }

@@ -70,8 +70,8 @@ sealed interface ReceiptOffer {
     /** Waits for the user. Stays until there is an answer, because closing the app is none. */
     data class Open(val isCountedAsToday: Boolean) : ReceiptOffer
 
-    /** @property countsFrom null when the food counts from the day it was bought. */
-    data class Chosen(val countsFrom: Instant?) : ReceiptOffer
+    /** @property countedAsBoughtAt null when the date on the receipt counts. */
+    data class Chosen(val countedAsBoughtAt: Instant?) : ReceiptOffer
 
     data object NotChosen : ReceiptOffer
 }
@@ -92,9 +92,9 @@ data class StoredReceipt(
         get() = isNew || offer is ReceiptOffer.Chosen
 
     /** From when its food counts. The day on the receipt is meant wherever the phone is. */
-    internal fun countsFrom(): Instant? =
-        (offer as? ReceiptOffer.Chosen)?.countsFrom
-            ?: receipt?.date?.toInstant(TimeZone.currentSystemDefault())
+    internal fun countsFrom(receipt: Receipt): Instant =
+        (offer as? ReceiptOffer.Chosen)?.countedAsBoughtAt
+            ?: receipt.date.toInstant(TimeZone.currentSystemDefault())
 }
 
 internal sealed interface ReceiptCommand {

@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.shopreceipts.ReceiptId
@@ -89,6 +90,8 @@ private fun OfferedReceiptRow(offered: OfferedReceipt, onTick: (Boolean) -> Unit
             Text(
                 text = receipt.lines.joinToString { it.name },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                overflow = TextOverflow.Ellipsis,
+                maxLines = 2,
                 style = MaterialTheme.typography.bodyMedium,
             )
         }

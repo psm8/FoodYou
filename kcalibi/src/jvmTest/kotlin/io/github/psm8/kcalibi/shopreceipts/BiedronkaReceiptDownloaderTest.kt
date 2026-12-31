@@ -30,15 +30,17 @@ class BiedronkaReceiptDownloaderTest {
     }
 
     @Test
-    fun downloadNew_firstTime_takesTheNewestTenOldestFirst() = runTest {
-        answers["/v8/transactions/?page=1"] = page(pageCount = 3, 12, 11, 10, 9, 8, 7)
-        answers["/v8/transactions/?page=2"] = page(pageCount = 3, 6, 5, 4, 3, 2, 1)
-        receipts(*(1..12).toList().toIntArray())
+    fun downloadNew_firstTime_takesOnlyTheNewestOnesOldestFirst() = runTest {
+        answers["/v8/transactions/?page=1"] =
+            page(pageCount = 3, *(22 downTo 12).toList().toIntArray())
+        answers["/v8/transactions/?page=2"] =
+            page(pageCount = 3, *(11 downTo 1).toList().toIntArray())
+        receipts(*(1..22).toList().toIntArray())
 
         assertEquals(null, downloadNew())
 
-        assertEquals((3..12).map(Int::toString), downloaded.keys.toList())
-        assertEquals(2 + 10, shop.requests.size)
+        assertEquals((3..22).map(Int::toString), downloaded.keys.toList())
+        assertEquals(2 + 20, shop.requests.size)
     }
 
     @Test
@@ -73,13 +75,13 @@ class BiedronkaReceiptDownloaderTest {
     @Test
     fun downloadNew_moreNewOnesThanOnOnePage_goesOnToTheStoredOne() = runTest {
         answers["/v8/transactions/?page=1"] =
-            page(pageCount = 9, *(20 downTo 11).toList().toIntArray())
+            page(pageCount = 9, *(30 downTo 11).toList().toIntArray())
         answers["/v8/transactions/?page=2"] = page(pageCount = 9, 10, 9, 8)
-        receipts(*(8..20).toList().toIntArray())
+        receipts(*(8..30).toList().toIntArray())
 
         assertEquals(null, downloadNew("9"))
 
-        assertEquals((10..20).map(Int::toString), downloaded.keys.toList())
+        assertEquals((10..30).map(Int::toString), downloaded.keys.toList())
     }
 
     @Test
@@ -165,12 +167,12 @@ class BiedronkaReceiptDownloaderTest {
     fun downloadNew_onlyMissingOnesKnown_takesAllNewerOnes() = runTest {
         missing += "1"
         answers["/v8/transactions/?page=1"] =
-            page(pageCount = 1, *(12 downTo 1).toList().toIntArray())
-        receipts(*(1..12).toList().toIntArray())
+            page(pageCount = 1, *(22 downTo 1).toList().toIntArray())
+        receipts(*(1..22).toList().toIntArray())
 
         assertEquals(null, downloadNew())
 
-        assertEquals(((2..12) + 1).map(Int::toString), downloaded.keys.toList())
+        assertEquals(((2..22) + 1).map(Int::toString), downloaded.keys.toList())
     }
 
     @Test

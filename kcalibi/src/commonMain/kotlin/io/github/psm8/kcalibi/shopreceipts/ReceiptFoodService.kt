@@ -41,8 +41,8 @@ private const val FOOD_STREAM = "ShopReceiptFood"
 private class FoundLine(val line: ReceiptLine, val barcode: Barcode, val food: FoundFood?)
 
 /**
- * Adds the food of new receipts to the first stash in the background. Only one instance may exist,
- * because it holds the lock and the running lookups.
+ * Adds the food of new and of chosen receipts to the first stash in the background. Only one
+ * instance may exist, because it holds the lock and the running lookups.
  */
 class ReceiptFoodService
 internal constructor(
@@ -124,13 +124,13 @@ internal constructor(
     fun takeBack(line: ReceiptLineId) = change { food ->
         val known = food.lines[line] ?: return@change
         if (known.outcome !is LineOutcome.NotMine) return@change
-        val countsFrom =
-            loadReceipts().find { it.id == line.receiptId }?.countsFrom() ?: return@change
+        val stored = loadReceipts().find { it.id == line.receiptId }
+        val receipt = stored?.receipt ?: return@change
 
         val added = known.left?.let { LineOutcome.Added(BatchId(), it.asItIsNow(known.barcode)) }
         store(
             foods = listOfNotNull(added),
-            addedAt = if (known.wasInStash) clock.now() else countsFrom,
+            addedAt = if (known.wasInStash) clock.now() else stored.countsFrom(receipt),
             command = ReceiptFoodCommand.TakeBack(line, added),
         )
     }
@@ -166,7 +166,6 @@ internal constructor(
         lookups: MutableMap<Barcode, BarcodeLookup>,
     ) {
         val receipt = stored.receipt ?: return
-        val countsFrom = stored.countsFrom() ?: return
         val found =
             receipt.lines
                 .filter { food.needsLookup(stored, it) }
@@ -189,7 +188,7 @@ internal constructor(
             }
             store(
                 foods = lines.mapNotNull { it.outcome as? LineOutcome.Added },
-                addedAt = countsFrom,
+                addedAt = stored.countsFrom(receipt),
                 command = ReceiptFoodCommand.Decide(stored.id, lines, clock.now()),
             )
         }
