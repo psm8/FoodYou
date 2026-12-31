@@ -135,12 +135,13 @@ private fun ReceiptFood.apply(event: ReceiptFoodEvent): ReceiptFood =
             copy(lines = lines + event.lines.known(event.receiptId, event.decidedAt))
 
         is ReceiptLinesConfirmedEvent ->
-            ReceiptFood(
-                lines + event.lines.known(event.receiptId, event.confirmedAt),
-                event.lines.fold(notMine) { products, line ->
-                    if (line.outcome is LineOutcome.NotMine) products + line.barcode
-                    else products - line.barcode
-                },
+            copy(
+                lines = lines + event.lines.known(event.receiptId, event.confirmedAt),
+                notMine =
+                    event.lines.fold(notMine) { products, line ->
+                        if (line.outcome is LineOutcome.NotMine) products + line.barcode
+                        else products - line.barcode
+                    },
             )
 
         is ReceiptLineNotMineEvent -> {

@@ -423,13 +423,13 @@ class ReceiptFoodServiceTest {
             val writes = eventStore.writes.size
             confirm("1", 0 to true, 1 to false)
 
-            val batch = batches().single()
-            assertEquals("Yoghurt", batch.name)
-            assertEquals(instant("2026-01-10T17:00"), batch.addedAt)
+            assertEquals(mapOf("Yoghurt" to 400.0), stash())
+            assertEquals(instant("2026-01-10T17:00"), batches().single().addedAt)
             assertIs<LineOutcome.NotMine>(outcomes("1")[1])
-            val write = eventStore.writes.drop(writes).single { it.isNotEmpty() }
-            assertEquals(1, write.count { it is BatchAddedEvent })
-            assertEquals(1, write.count { it is ReceiptLinesConfirmedEvent })
+            val stored = eventStore.writes.drop(writes).filter { it.isNotEmpty() }
+            assertEquals(1, stored.size)
+            assertEquals(1, stored.first().count { it is BatchAddedEvent })
+            assertEquals(1, stored.first().count { it is ReceiptLinesConfirmedEvent })
             // Home says what was added today.
             val food = service.observe().first()
             assertEquals(1, food.addedOn(LocalDate(2026, 1, 11), TimeZone.UTC).size)
@@ -450,6 +450,19 @@ class ReceiptFoodServiceTest {
 
         assertIs<LineOutcome.NotMine>(outcomes("3")[0])
         assertEquals(listOf(900.0, 1800.0), batches().map { it.weightLeft.grams }.sorted())
+    }
+
+    @Test
+    fun confirmingTwice_keepsTheFirstAnswer() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        askBeforeAdding(true)
+        download("1", line(YOGHURT))
+
+        confirm("1", 0 to false)
+        confirm("1", 0 to true)
+
+        assertEquals(emptyMap(), stash())
+        assertIs<LineOutcome.NotMine>(outcomes("1").single())
     }
 
     @Test

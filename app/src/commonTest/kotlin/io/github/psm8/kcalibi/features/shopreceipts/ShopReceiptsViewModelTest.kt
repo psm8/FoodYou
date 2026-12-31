@@ -193,7 +193,11 @@ class ShopReceiptsViewModelTest {
     @Test
     fun confirm_addsTheTickedLinesAndMarksTheOthersAsNotMine() = runTest {
         viewModel.setAskBeforeAdding(true)
-        val _ = state { it.asksBeforeAdding }
+        val asking =
+            withContext(Dispatchers.Default) {
+                withTimeoutOrNull(5.seconds) { state { it.asksBeforeAdding } }
+            }
+        assertNotNull(asking, "The setting stays off")
         storeYoghurt("1")
         storeYoghurt("2")
         viewModel.checkForReceipts()
