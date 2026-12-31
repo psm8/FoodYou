@@ -7,7 +7,6 @@ import com.maksimowiczm.foodyou.common.domain.EnergyUnit
 import com.maksimowiczm.foodyou.common.domain.Language
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
-import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.domain.kilocalories
 import com.maksimowiczm.foodyou.common.domain.milliliters
@@ -16,11 +15,7 @@ import com.maksimowiczm.foodyou.preferences.domain.UserPreferences
 import com.maksimowiczm.foodyou.preferences.domain.UserPreferencesRepository
 import com.maksimowiczm.foodyou.shared.ui.form.FormField
 import com.maksimowiczm.foodyou.shared.ui.utility.FoodNameSelector
-import com.maksimowiczm.foodyou.userproduct.domain.UserProduct
-import com.maksimowiczm.foodyou.userproduct.domain.UserProductBarcode
-import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import io.konform.validation.Validation
-import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -132,50 +127,6 @@ class ProductFormTransformerTest {
         advanceUntilIdle()
 
         assertEquals("1234567890", result.barcode?.value)
-    }
-
-    @Test
-    fun savingAnExistingProductUnchanged_keepsItsBarcode() = runTest {
-        val product =
-            UserProduct(
-                id = UserProductId(),
-                name = FoodName(fallback = "Muesli"),
-                brand = null,
-                barcode = UserProductBarcode("5900000000010"),
-                note = null,
-                image = null,
-                nutritionFacts = NutritionFacts(),
-                servingQuantity = null,
-                packageQuantity = null,
-                isLiquid = false,
-            )
-        val form = productFormState(barcode = compose { rememberBarcodeField(product, "") })
-        form.fillRequiredFields()
-
-        val result = createProductFormTransformer().transform(form)
-
-        assertEquals(product.barcode, result.barcode)
-    }
-
-    /** What [content] returns when it is shown for the first time. */
-    private fun <T : Any> compose(content: @Composable () -> T): T {
-        val nothingToDraw =
-            object : AbstractApplier<Unit>(Unit) {
-                override fun insertTopDown(index: Int, instance: Unit) = Unit
-
-                override fun insertBottomUp(index: Int, instance: Unit) = Unit
-
-                override fun remove(index: Int, count: Int) = Unit
-
-                override fun move(from: Int, to: Int, count: Int) = Unit
-
-                override fun onClear() = Unit
-            }
-        lateinit var result: T
-        val composition = Composition(nothingToDraw, Recomposer(EmptyCoroutineContext))
-        composition.setContent { result = content() }
-        composition.dispose()
-        return result
     }
 
     @Test

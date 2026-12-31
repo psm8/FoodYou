@@ -220,7 +220,10 @@ internal fun rememberProductFormState(
             constrain(required) { !it.isNullOrBlank() }
         }
     val brand = rememberFormField(product?.brand)
-    val barcode = rememberBarcodeField(product, notABarcode)
+    val barcode =
+        rememberFormField(defaultValue = product?.barcode?.value) {
+            ifPresent { constrain(notABarcode) { it.all(Char::isDigit) } }
+        }
 
     val imageUri = product?.image?.let { LocalBlobResolver.current.resolve(it).value }
     val imageUriState = rememberSaveable(imageUri) { mutableStateOf(imageUri) }
@@ -600,12 +603,6 @@ internal fun rememberProductFormState(
         )
     }
 }
-
-@Composable
-internal fun rememberBarcodeField(product: UserProduct?, notABarcode: String): FormField =
-    rememberFormField(defaultValue = product?.barcode?.value) {
-        ifPresent { constrain(notABarcode) { it.all(Char::isDigit) } }
-    }
 
 @Composable
 private fun rememberDoubleFormField(defaultValue: String?): FormField {

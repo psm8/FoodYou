@@ -44,8 +44,7 @@ kotlin {
 
         androidResources.enable = true
 
-        // Compose calls Android only for traces when a test composes without a screen.
-        withHostTest { isReturnDefaultValues = true }
+        withHostTest {}
         withDeviceTestBuilder { sourceSetTreeName = "test" }
             .configure {
                 localProperties.getProperty("usda.api.key")?.let {

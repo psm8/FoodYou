@@ -29,7 +29,7 @@ class FormField(
 @Composable
 fun rememberFormField(
     vararg keys: Any?,
-    defaultValue: String? = null,
+    defaultValue: String?,
     validationBuilder: ValidationBuilder<String?>.() -> Unit,
 ): FormField {
     val textFieldState = rememberTextFieldState(defaultValue ?: "")
