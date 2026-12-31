@@ -96,6 +96,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.DateTimeUnit
@@ -378,14 +379,20 @@ class AssumedFoodOnScreensTest {
             )
         eventStore.publishAll(mapOf("ShopReceiptFood" to listOf(decided)))
 
-        assertEquals(listOf(salad(300)), home(first).addedFromReceipts)
-
-        val tomorrow = clock.now() + 1.days
+        var now = decided.decidedAt
         clock =
             object : Clock {
-                override fun now() = tomorrow
+                override fun now() = now
             }
-        assertEquals(emptyList(), home(first).addedFromReceipts)
+        val viewModel = homeViewModel(first)
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+        assertEquals(listOf(salad(300)), viewModel.uiState.value.addedFromReceipts)
+
+        now += 1.days
+        advanceTimeBy(2.minutes)
+        assertEquals(emptyList(), viewModel.uiState.value.addedFromReceipts)
+        viewModel.viewModelScope.cancel()
     }
 
     private suspend fun addAssumed(food: MeasuredFoodSnapshot, stashId: StashId? = null) =

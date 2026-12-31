@@ -91,7 +91,7 @@ internal class FakeFoodDatabases(
         ownIds[barcode] = id
     }
 
-    suspend fun correctOwn(barcode: String, pack: String?, kcal: Double = 50.0) =
+    suspend fun correctOwn(barcode: String, pack: String?, kcal: Double? = 50.0) =
         userProductService.handle(
             ownIds.getValue(barcode),
             UserProductCommand.Update {
@@ -122,13 +122,19 @@ internal class FakeOpenFoodFactsSettings : OpenFoodFactsSettingsRepository {
         error("Not used")
 }
 
-internal fun publicProduct(barcode: String, name: String, kcal: Double?, pack: String?) =
+internal fun publicProduct(
+    barcode: String,
+    name: String,
+    kcal: Double?,
+    pack: String?,
+    serving: String? = null,
+) =
     OpenFoodFactsProduct(
         id = OpenFoodFactsProductId(barcode),
         name = FoodName(fallback = name),
         brand = null,
         nutritionFacts = energy(kcal),
-        servingQuantity = null,
+        servingQuantity = serving?.let(AbsoluteQuantity::parseOrNull),
         packageQuantity = pack?.let(AbsoluteQuantity::parseOrNull),
         thumbnail = null,
         image = null,

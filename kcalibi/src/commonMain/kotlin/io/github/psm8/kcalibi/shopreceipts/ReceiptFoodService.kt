@@ -136,11 +136,12 @@ internal constructor(
         )
     }
 
-    /** As the own product with the [barcode], which can be new or corrected. */
+    /** As the own product with the [barcode], which can be new or corrected, if it has calories. */
     private suspend fun MeasuredFoodSnapshot.asItIsNow(barcode: Barcode) =
-        finder.findOwn(barcode)?.let {
-            changedTo(it.food, it.servingQuantity, it.packageQuantity)
-        } ?: this
+        finder
+            .findOwn(barcode)
+            ?.takeIf { it.food.nutritionFacts.energy.value != null }
+            ?.let { changedTo(it.food, it.servingQuantity, it.packageQuantity) } ?: this
 
     /** In the scope of the app, because it must not end when the user leaves the screen. */
     private fun change(block: suspend (ReceiptFood) -> Unit) {
@@ -151,7 +152,6 @@ internal constructor(
         val food = changing.withLock { loadFoodAndRepairStash() }
         val lookups = mutableMapOf<Barcode, BarcodeLookup>()
         loadReceipts()
-            .sortedBy { it.receipt?.date }
             // One that cannot be added must not hold up the others.
             .forEach { logFailure { lookUp(it, food, lookups) } }
     }

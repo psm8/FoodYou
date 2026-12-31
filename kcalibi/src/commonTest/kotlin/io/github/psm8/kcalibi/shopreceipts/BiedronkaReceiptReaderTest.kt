@@ -48,12 +48,13 @@ class BiedronkaReceiptReaderTest {
         val receipt =
             read(
                 total = "3.2",
-                line(price = "3.0"),
                 """{"name": "Kaucja za butelkę", "total_price": 0.5}""",
+                line(price = "3.0"),
                 """{"name": "KAUCJA zwrot", "total_price": -0.3}""",
             )
 
-        assertEquals(listOf("Bread"), receipt?.lines?.map { it.name })
+        // The number is its place among all that the shop sent.
+        assertEquals(listOf("Bread" to 1), receipt?.lines?.map { it.name to it.number })
         assertEquals(Money(20), receipt?.deposits)
         assertEquals(true, receipt.addsUp)
     }

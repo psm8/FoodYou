@@ -30,6 +30,7 @@ import io.github.psm8.kcalibi.stash.application.BatchChecksToStore
 import io.github.psm8.kcalibi.stash.application.StashProductSynchronizer
 import io.github.psm8.kcalibi.stash.domain.Batch
 import io.github.psm8.kcalibi.stash.domain.BatchAddedEvent
+import io.github.psm8.kcalibi.stash.domain.BatchAmountCorrectedEvent
 import io.github.psm8.kcalibi.stash.domain.BatchCheck
 import io.github.psm8.kcalibi.stash.domain.StashCorrectionReason
 import kotlin.math.roundToInt
@@ -115,7 +116,7 @@ class ReceiptFoodServiceTest {
     @Test
     fun foodWithoutCaloriesOrPackSize_orNoFood_addsNothingAndSaysWhy() = runFoodTest {
         publicProduct(MILK, "Milk", pack = "900 g", kcal = null)
-        publicProduct(YOGHURT, "Yoghurt", pack = null)
+        publicProduct(YOGHURT, "Yoghurt", pack = null, serving = "150 g")
 
         download("1", line(MILK), line(YOGHURT), line(BREAD))
 
@@ -272,6 +273,19 @@ class ReceiptFoodServiceTest {
     }
 
     @Test
+    fun storedFoodThatMissedTheStash_isBroughtThereTheNextTimeWithoutARestart() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        storeReceipt("1", line(YOGHURT))
+        eventStore.isKilledAfterWrite = true
+        addFood()
+        assertEquals(emptyMap(), stash())
+
+        addFood()
+
+        assertEquals(mapOf("Yoghurt" to 400.0), stash())
+    }
+
+    @Test
     fun phoneFull_addsItLaterAndNeitherCrashesNorLogsWhatWasBought() = runFoodTest {
         publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
         storeReceipt("1", line(YOGHURT))
@@ -286,6 +300,31 @@ class ReceiptFoodServiceTest {
         eventStore.isWriteFailing = false
         addFood()
         assertEquals(mapOf("Yoghurt" to 400.0), stash())
+    }
+
+    @Test
+    fun receiptThatCannotBeStored_doesNotHoldUpTheNextOne() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        publicProduct(MILK, "Milk", pack = "900 g")
+        answer = {
+            eventStore.isWriteFailing = it == YOGHURT
+            productOf(it)
+        }
+        storeReceipt("1", line(YOGHURT))
+
+        download("2", line(MILK))
+
+        assertEquals(mapOf("Milk" to 900.0), stash())
+    }
+
+    @Test
+    fun unknownBarcodeOnTwoReceipts_isAskedForOnce() = runFoodTest {
+        storeReceipt("1", line(BREAD))
+
+        download("2", line(BREAD))
+
+        assertEquals(listOf(BREAD), databases.requests)
+        assertEquals(List(2) { LineOutcome.NoFood }, outcomes("1") + outcomes("2"))
     }
 
     @Test
@@ -325,6 +364,9 @@ class ReceiptFoodServiceTest {
         assertEquals(mapOf("Milk" to 900.0), stash())
         assertEquals(emptyList(), eating.portions().filter { it.food.name.fallback == "Yoghurt" })
         assertEquals(emptyList(), eating.logged())
+        val correction =
+            eventStore.writes.flatten().filterIsInstance<BatchAmountCorrectedEvent>().single()
+        assertEquals(StashCorrectionReason.WrongCount, correction.reason)
         assertIs<LineOutcome.NotMine>(outcomes("1").first())
         assertIs<LineOutcome.Added>(outcomes("1").last())
 
@@ -439,8 +481,12 @@ class ReceiptFoodServiceTest {
         databases.addOwn(YOGHURT, "Own yoghurt", pack = "150 g")
         service.takeBack(lineId("2", 0))
         advanceUntilIdle()
+        // Without calories it would count as nothing.
+        databases.correctOwn(YOGHURT, pack = "150 g", kcal = null)
+        service.takeBack(lineId("1", 0))
+        advanceUntilIdle()
 
-        assertEquals(mapOf("Own yoghurt" to 300.0), stash())
+        assertEquals(mapOf("Own yoghurt" to 300.0, "Yoghurt" to 400.0), stash())
     }
 
     @Test
@@ -821,8 +867,14 @@ class ReceiptFoodServiceTest {
     private val Batch.name
         get() = snapshot.snapshot.name.fallback
 
-    private fun publicProduct(barcode: String, name: String, pack: String?, kcal: Double? = 60.0) {
-        products[barcode] = publicProduct(barcode, name, kcal, pack)
+    private fun publicProduct(
+        barcode: String,
+        name: String,
+        pack: String?,
+        kcal: Double? = 60.0,
+        serving: String? = null,
+    ) {
+        products[barcode] = publicProduct(barcode, name, kcal, pack, serving)
     }
 
     private fun productOf(barcode: String): RemoteData<OpenFoodFactsProduct> =
