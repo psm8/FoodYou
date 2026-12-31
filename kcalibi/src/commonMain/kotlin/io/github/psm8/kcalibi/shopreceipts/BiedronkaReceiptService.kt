@@ -63,6 +63,9 @@ internal constructor(
     fun observeReceipts(): Flow<List<StoredReceipt>> =
         eventStore.observe<ReceiptEvent>(RECEIPTS_STREAM).map { it.toStoredReceipts() }
 
+    fun observeAskBeforeAdding(): Flow<Boolean> =
+        eventStore.observe<ReceiptEvent>(RECEIPTS_STREAM).map { it.toReceipts().asksBeforeAdding }
+
     /** @param redirect where the shop's page sent the user after [login]. */
     suspend fun connect(login: BiedronkaLogin, redirect: String): Result<Unit, BiedronkaError> =
         connectionService.connect(login, redirect).onSuccess {
@@ -97,6 +100,11 @@ internal constructor(
             // After a failure they stay offered.
             logFailure { handle(ReceiptCommand.Choose(chosen, notChosen, clock.now())) }
         }
+    }
+
+    /** Receipts that are still offered are asked about line by line once this [isOn]. */
+    fun setAskBeforeAdding(isOn: Boolean) {
+        val _ = scope.launch { logFailure { handle(ReceiptCommand.AskBeforeAdding(isOn)) } }
     }
 
     private fun start(isDue: (BiedronkaConnection) -> Boolean) {

@@ -72,6 +72,9 @@ fun ShopReceiptsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             onDisconnect = viewModel::disconnect,
             onTickOffered = viewModel::tickOffered,
             onAddTicked = viewModel::addTicked,
+            onAskBeforeAdding = viewModel::setAskBeforeAdding,
+            onTickLine = viewModel::tickLine,
+            onConfirm = viewModel::confirm,
             onNotMine = viewModel::markNotMine,
             onMine = viewModel::takeBack,
             modifier = modifier,
@@ -115,6 +118,9 @@ private fun ShopReceiptsScreen(
     onDisconnect: () -> Unit,
     onTickOffered: (ReceiptId, Boolean) -> Unit,
     onAddTicked: () -> Unit,
+    onAskBeforeAdding: (Boolean) -> Unit,
+    onTickLine: (ReceiptLineId, Boolean) -> Unit,
+    onConfirm: (ReadableReceipt) -> Unit,
     onNotMine: (ReceiptLineId) -> Unit,
     onMine: (ReceiptLineId) -> Unit,
     modifier: Modifier = Modifier,
@@ -135,6 +141,7 @@ private fun ShopReceiptsScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item { ConnectionCard(state, onLogin, onCheck, onDisconnect) }
+            item { AskBeforeAddingCard(state.asksBeforeAdding, onAskBeforeAdding) }
             if (state.receipts.offered.isNotEmpty())
                 item { OfferedReceiptsCard(state.receipts, onTickOffered, onAddTicked) }
             if (state.missing > 0)
@@ -156,6 +163,14 @@ private fun ShopReceiptsScreen(
             itemsIndexed(state.receipts.readable, key = { _, it -> it.id.toString() }) {
                 index,
                 receipt ->
+                if (receipt.ticks.isNotEmpty())
+                    return@itemsIndexed UnconfirmedReceiptCard(
+                        receipt,
+                        onTickLine,
+                        onConfirm = { onConfirm(receipt) },
+                        onNotMine,
+                        onMine,
+                    )
                 ReceiptCard(receipt, isNewest = index == 0, onNotMine, onMine)
             }
         }
@@ -359,7 +374,7 @@ internal fun ShopAndDate(shop: Shop, receipt: Receipt) {
 }
 
 @Composable
-private fun Line(
+internal fun Line(
     state: LineUiState,
     onNotMine: (ReceiptLineId) -> Unit,
     onMine: (ReceiptLineId) -> Unit,

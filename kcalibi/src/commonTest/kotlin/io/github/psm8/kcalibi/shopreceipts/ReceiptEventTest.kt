@@ -62,6 +62,39 @@ class ReceiptEventTest {
     }
 
     @Test
+    fun askBeforeAdding_isFixedForAReceiptWhenItArrives() {
+        val events =
+            listOf(
+                ReceiptDownloadedEvent(receiptId("before"), "Milk"),
+                AskBeforeAddingChangedEvent(isOn = true),
+                ReceiptDownloadedEvent(receiptId("while on"), "Milk"),
+                AskBeforeAddingChangedEvent(isOn = false),
+                ReceiptDownloadedEvent(receiptId("after"), "Milk"),
+            )
+
+        assertEquals(listOf("while on"), events.needingConfirmation())
+    }
+
+    @Test
+    fun askBeforeAdding_turnsOffersThatWaitIntoQuestionsAboutTheirLines_forGood() {
+        val numbers = listOf("chosen", "refused", "open", "offered later", "never offered")
+        val asked =
+            numbers.map { ReceiptDownloadedEvent(receiptId(it), "Milk") } +
+                ReceiptsOfferedEvent(numbers.take(3).map(::receiptId), isCountedAsToday = false) +
+                OfferedReceiptsChosenEvent(
+                    listOf(receiptId("chosen")),
+                    listOf(receiptId("refused")),
+                    answeredAt,
+                ) +
+                AskBeforeAddingChangedEvent(isOn = true) +
+                ReceiptsOfferedEvent(listOf(receiptId("offered later")), isCountedAsToday = false)
+
+        assertEquals(listOf("open", "offered later"), asked.needingConfirmation())
+        val off = asked + AskBeforeAddingChangedEvent(isOn = false)
+        assertEquals(listOf("open", "offered later"), off.needingConfirmation())
+    }
+
+    @Test
     fun last7Days_startWithTheWholeDay7DaysAgo() {
         val stored =
             listOf(
@@ -123,6 +156,9 @@ class ReceiptEventTest {
             command,
             history.fold(receiptDecider.initialState, receiptDecider.evolve),
         )
+
+    private fun List<ReceiptEvent>.needingConfirmation() =
+        toStoredReceipts().filter { it.needsConfirmation }.map { it.id.number }
 
     private fun receiptId(number: String) = ReceiptId(Shop.Biedronka, number)
 

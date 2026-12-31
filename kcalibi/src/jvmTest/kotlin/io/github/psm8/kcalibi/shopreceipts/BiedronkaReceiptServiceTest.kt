@@ -716,6 +716,39 @@ class BiedronkaReceiptServiceTest {
     }
 
     @Test
+    fun askBeforeAdding_isOffUntilTheUserTurnsItOn_andIsKeptWithoutAConnection() = runTest {
+        connected()
+        val service = service()
+        service.openApp()
+        assertEquals(false, service.observeAskBeforeAdding().first())
+
+        service.turnAskBeforeAdding(on = true)
+        service.disconnect()
+        answer = {
+            if (it.path == TOKEN_PATH) Answer(200, TOKENS) else receiptsOfTheShop(it)
+        }
+        receipts["2"] = BREAD
+        service.connectAgain()
+
+        assertEquals(true, service.observeAskBeforeAdding().first())
+        // The first one was still offered.
+        assertEquals(
+            mapOf("1" to true, "2" to true),
+            service.observeReceipts().first().associate { it.id.number to it.needsConfirmation },
+        )
+
+        service.turnAskBeforeAdding(on = true)
+        service.turnAskBeforeAdding(on = false)
+        assertEquals(false, service.observeAskBeforeAdding().first())
+        assertEquals(
+            listOf(true, false),
+            eventStore.writes.flatten().filterIsInstance<AskBeforeAddingChangedEvent>().map {
+                it.isOn
+            },
+        )
+    }
+
+    @Test
     fun choosingTwiceAtOnce_isStoredOnce() = runTest {
         connected()
         service().openApp()
@@ -761,6 +794,11 @@ class BiedronkaReceiptServiceTest {
     ) {
         fun Set<String>.ids() = map { ReceiptId(Shop.Biedronka, it) }.toSet()
         chooseOffered(chosen.ids(), notChosen.ids())
+        scope.coroutineContext[Job]!!.children.forEach { it.join() }
+    }
+
+    private suspend fun BiedronkaReceiptService.turnAskBeforeAdding(on: Boolean) {
+        setAskBeforeAdding(on)
         scope.coroutineContext[Job]!!.children.forEach { it.join() }
     }
 

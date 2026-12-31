@@ -191,6 +191,9 @@ class HomeViewModel(
                 state.copy(shopProblem = connection?.problem)
             }
             .combine(addedFromReceipts) { state, foods -> state.copy(addedFromReceipts = foods) }
+            .combine(receiptFoodService.observe()) { state, food ->
+                state.copy(unconfirmedReceipts = food.unconfirmedReceipts)
+            }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5.seconds),

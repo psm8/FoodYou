@@ -26,6 +26,25 @@ class ReceiptFoodTest {
     }
 
     @Test
+    fun confirm_worksOnlyOnLinesThatWaitForIt() {
+        val waiting = LineOutcome.Unconfirmed(pack)
+        val outcomes = arrayOf(0 to waiting, 1 to LineOutcome.NotMine(pack), 2 to waiting)
+        val before = listOf(decided("1", *outcomes))
+        fun confirm(vararg numbers: Int) =
+            before.handle(
+                ReceiptFoodCommand.Confirm(
+                    ReceiptId(Shop.Biedronka, "1"),
+                    numbers.map { DecidedLine(it, yoghurt, added) },
+                    at,
+                )
+            )
+
+        val confirmed = confirm(0, 1, 3).single() as ReceiptLinesConfirmedEvent
+        assertEquals(listOf(0), confirmed.lines.map { it.number })
+        assertEquals(emptyList(), confirm(1, 3))
+    }
+
+    @Test
     fun markNotMine_worksOnlyOnAnAddedLine() {
         val outcomes = arrayOf(0 to added, 1 to LineOutcome.NoFood, 2 to LineOutcome.NotMine(pack))
         val before = listOf(decided("1", *outcomes))

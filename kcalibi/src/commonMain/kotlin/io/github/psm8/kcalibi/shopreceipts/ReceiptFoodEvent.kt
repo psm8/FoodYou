@@ -37,6 +37,20 @@ data class ReceiptLinesDecidedEvent(
 }
 
 /**
+ * The user confirmed lines that waited for it, which are added or not mine since. Later lines of
+ * the products start the same way. Stored in one write with the batches of those that were added.
+ */
+@Serializable
+@SerialName("kcalibi.receipt-lines-confirmed")
+data class ReceiptLinesConfirmedEvent(
+    val receiptId: ReceiptId,
+    val lines: List<DecidedLine>,
+    @Serializable(with = InstantComponentSerializer::class) val confirmedAt: Instant,
+) : ReceiptFoodEvent {
+    override fun toString() = "ReceiptLinesConfirmedEvent(lines=${lines.size})"
+}
+
+/**
  * The user said that a line is not theirs, which was added or had nothing left to add. Later lines
  * of the product start the same way.
  *

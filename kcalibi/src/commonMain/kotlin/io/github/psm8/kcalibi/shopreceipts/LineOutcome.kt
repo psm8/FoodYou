@@ -51,6 +51,15 @@ sealed interface LineOutcome {
     @SerialName("not-mine")
     data class NotMine(val food: MeasuredFoodSnapshot) : Decided
 
+    /**
+     * Not added, because the user has not confirmed the line yet.
+     *
+     * @property food as it was found.
+     */
+    @Serializable
+    @SerialName("unconfirmed")
+    data class Unconfirmed(val food: MeasuredFoodSnapshot) : Decided
+
     @Serializable @SerialName("no-food") data object NoFood : Decided
 
     @Serializable @SerialName("no-calories") data class NoCalories(val food: FoodSnapshot) : Decided
@@ -78,6 +87,14 @@ internal fun ReceiptLine.decide(
     val food = MeasuredFoodSnapshot(found.food, quantity)
     return if (isNotMine) LineOutcome.NotMine(food) else LineOutcome.Added(batchId, food)
 }
+
+/** What the line is instead until the user confirms it. */
+internal fun LineOutcome.Decided.untilConfirmed(): LineOutcome.Decided =
+    when (this) {
+        is LineOutcome.Added -> LineOutcome.Unconfirmed(food)
+        is LineOutcome.NotMine -> LineOutcome.Unconfirmed(food)
+        else -> this
+    }
 
 private fun ReceiptLine.quantityOf(found: FoundFood): FoodSnapshotQuantity? =
     if (isWeighed)

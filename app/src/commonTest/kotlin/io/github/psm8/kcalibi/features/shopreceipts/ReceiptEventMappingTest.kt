@@ -1,6 +1,7 @@
 package io.github.psm8.kcalibi.features.shopreceipts
 
 import com.maksimowiczm.foodyou.app.infrastructure.room.DomainEventMapper
+import io.github.psm8.kcalibi.shopreceipts.AskBeforeAddingChangedEvent
 import io.github.psm8.kcalibi.shopreceipts.OfferedReceiptsChosenEvent
 import io.github.psm8.kcalibi.shopreceipts.ReceiptDownloadedEvent
 import io.github.psm8.kcalibi.shopreceipts.ReceiptEvent
@@ -78,6 +79,13 @@ class ReceiptEventMappingTest {
             ),
         )
     }
+
+    @Test
+    fun askBeforeAddingChanged_keepsStoredFormat() =
+        assertStored(
+            """{"type": "kcalibi.ask-before-adding-changed", "isOn": true}""",
+            AskBeforeAddingChangedEvent(isOn = true),
+        )
 
     private fun assertStored(json: String, event: ReceiptEvent) {
         val entity =

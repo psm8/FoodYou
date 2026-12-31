@@ -102,7 +102,7 @@ class ShopReceiptsUiStateTest {
                 listOf(StoredReceipt(id, receipt, isNew = true)),
                 ReceiptFood(mapOf(ReceiptLineId(id, 4) to known)),
                 LineOutcome.NotLookedUp.OpenFoodFactsOff,
-                unticked = emptySet(),
+                Ticks(),
             )
 
         assertEquals(
@@ -117,6 +117,41 @@ class ShopReceiptsUiStateTest {
             ),
             state.readable.single().lines,
         )
+    }
+
+    @Test
+    fun linesToConfirm_startTickedUnlessTheProductWasLastNotMine_andComeFirst() {
+        val id = ReceiptId(Shop.Biedronka, "waiting")
+        val lines = listOf(line(1, CODE), line(2, OTHER), line(3, OTHER), line(4, barcode = null))
+        val receipt = Receipt(LocalDateTime(2026, 1, 2, 9, 0), lines, Money(0), Money(0))
+        val waiting =
+            StoredReceipt(
+                id,
+                receipt,
+                isNew = false,
+                ReceiptOffer.Open(isCountedAsToday = true),
+                needsConfirmation = true,
+            )
+        fun known(number: Int, code: String) =
+            ReceiptLineId(id, number) to
+                KnownLine(Barcode(code), LineOutcome.Unconfirmed(food), Instant.DISTANT_PAST)
+
+        val state =
+            receiptsUiState(
+                listOf(receipt("newer", date = LocalDateTime(2026, 1, 10, 9, 0)), waiting),
+                ReceiptFood(
+                    mapOf(known(1, CODE), known(2, OTHER), known(3, OTHER)),
+                    notMine = setOf(Barcode(OTHER)),
+                ),
+                LineOutcome.NotLookedUp.BeingLookedUp,
+                Ticks(lines = mapOf(ReceiptLineId(id, 3) to true)),
+            )
+
+        assertEquals(listOf("waiting", "newer"), state.readable.map { it.id.number })
+        assertEquals(mapOf(1 to true, 2 to false, 3 to true), state.readable.first().ticks)
+        assertTrue(state.readable.first().isCountedAsToday)
+        // It is not asked about as a whole too.
+        assertEquals(emptyList(), state.offered)
     }
 
     @Test
@@ -196,8 +231,9 @@ class ShopReceiptsUiStateTest {
                 stored,
                 ReceiptFood(),
                 LineOutcome.NotLookedUp.BeingLookedUp,
-                unticked,
+                Ticks(unticked),
             ),
+            asksBeforeAdding = false,
         )
 
     private fun receipt(number: String, date: LocalDateTime) =
@@ -226,5 +262,6 @@ class ShopReceiptsUiStateTest {
 
     private companion object {
         const val CODE = "5900000000001"
+        const val OTHER = "5900000000002"
     }
 }

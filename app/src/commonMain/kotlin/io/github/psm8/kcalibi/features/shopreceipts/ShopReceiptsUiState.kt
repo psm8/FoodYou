@@ -46,11 +46,12 @@ internal data class ShopReceiptsUiState(
     val receipts: ReceiptsUiState,
     val missing: Int,
     val hasNoReceipts: Boolean,
+    val asksBeforeAdding: Boolean,
 )
 
 /**
  * @property offered those the user is asked about, newest first.
- * @property readable the others, newest first.
+ * @property readable the others, those with lines to confirm first, then newest first.
  * @property unreadable how many more are stored, but in a form the app does not know.
  */
 @Immutable
@@ -71,53 +72,84 @@ internal data class OfferedReceipt(
     val isTicked: Boolean,
 )
 
+/** @property isCountedAsToday whether lines the user confirms count as bought then. */
 @Immutable
 internal data class ReadableReceipt(
     val id: ReceiptId,
     val receipt: Receipt,
     val lines: List<LineUiState>,
-)
+    val isCountedAsToday: Boolean = false,
+) {
+    /** What the user says by confirming: whether each line that waits for it is theirs. */
+    val ticks: Map<Int, Boolean>
+        get() = lines.mapNotNull { line -> line.isTicked?.let { line.id.number to it } }.toMap()
+}
 
+/** @property isTicked null when the line does not wait for the user to confirm it. */
 @Immutable
 internal data class LineUiState(
     val id: ReceiptLineId,
     val line: ReceiptLine,
     val outcome: LineOutcome,
+    val isTicked: Boolean? = null,
+)
+
+/**
+ * What the user ticked or unticked and has not confirmed yet.
+ *
+ * @property unticked the offered receipts, which start ticked.
+ */
+internal data class Ticks(
+    val unticked: Set<ReceiptId> = emptySet(),
+    val lines: Map<ReceiptLineId, Boolean> = emptyMap(),
 )
 
 internal fun receiptsUiState(
     stored: List<StoredReceipt>,
     food: ReceiptFood,
     notLookedUp: LineOutcome.NotLookedUp,
-    unticked: Set<ReceiptId>,
+    ticks: Ticks,
 ): ReceiptsUiState =
     ReceiptsUiState(
         offered =
-            stored.mapNotNull { it.toOffered(unticked) }.sortedByDescending { it.receipt.date },
+            stored
+                .mapNotNull { it.toOffered(ticks.unticked) }
+                .sortedByDescending { it.receipt.date },
         readable =
             stored
-                .filter { it.offer !is ReceiptOffer.Open }
-                .mapNotNull { it.toReadable(food, notLookedUp) }
-                .sortedByDescending { it.receipt.date },
+                .filter { it.openOffer == null }
+                .mapNotNull { it.toReadable(food, notLookedUp, ticks.lines) }
+                .sortedWith(
+                    compareByDescending<ReadableReceipt> { it.ticks.isNotEmpty() }
+                        .thenByDescending { it.receipt.date }
+                ),
         unreadable = stored.count { it.receipt == null },
     )
 
 private fun StoredReceipt.toOffered(unticked: Set<ReceiptId>): OfferedReceipt? {
     val receipt = receipt ?: return null
-    val offer = offer as? ReceiptOffer.Open ?: return null
+    val offer = openOffer ?: return null
     return OfferedReceipt(id, receipt, offer.isCountedAsToday, isTicked = id !in unticked)
 }
 
 private fun StoredReceipt.toReadable(
     food: ReceiptFood,
     notLookedUp: LineOutcome.NotLookedUp,
+    ticks: Map<ReceiptLineId, Boolean>,
 ): ReadableReceipt? {
     val receipt = receipt ?: return null
     val lines =
         receipt.lines.map {
-            LineUiState(ReceiptLineId(id, it.number), it, food.outcomeOf(this, it, notLookedUp))
+            val lineId = ReceiptLineId(id, it.number)
+            val outcome = food.outcomeOf(this, it, notLookedUp)
+            val isTicked =
+                if (outcome is LineOutcome.Unconfirmed)
+                    ticks[lineId] ?: (it.barcode !in food.notMine)
+                else null
+            LineUiState(lineId, it, outcome, isTicked)
         }
-    return ReadableReceipt(id, receipt, lines)
+    val isCountedAsToday = (offer as? ReceiptOffer.Open)?.isCountedAsToday == true
+    return ReadableReceipt(id, receipt, lines, isCountedAsToday)
 }
 
 internal fun shopReceiptsUiState(
@@ -125,6 +157,7 @@ internal fun shopReceiptsUiState(
     connection: BiedronkaConnection?,
     isDownloading: Boolean,
     receipts: ReceiptsUiState,
+    asksBeforeAdding: Boolean,
 ): ShopReceiptsUiState =
     ShopReceiptsUiState(
         login = login,
@@ -143,4 +176,5 @@ internal fun shopReceiptsUiState(
                 connection?.checkedAt != null &&
                 connection.problem == null &&
                 connection.missing.isEmpty(),
+        asksBeforeAdding = asksBeforeAdding,
     )

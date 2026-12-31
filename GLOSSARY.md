@@ -190,6 +190,10 @@ _Avoid_: Skipped receipt, lost receipt
 A **Receipt** from before the shop was connected that the app asks the user about: those of the last 7 days, or without any the latest one, whose food then counts as bought on the day of the answer. It stays offered until the user answers, and is offered only once.
 _Avoid_: Suggested receipt, import
 
+**Unconfirmed line**:
+A **Receipt line** whose food was found but is not added before the user confirms it, because they chose to be asked. A **Receipt** with any is an unconfirmed receipt, and an **Offered receipt** is asked about in the same way then.
+_Avoid_: Waiting line, pending line
+
 **Unreadable receipt**:
 A **Receipt** in a form the app does not know, also when only its date is. It is kept as the shop sent it and read again after an update of the app.
 _Avoid_: Broken receipt, failed receipt

@@ -49,7 +49,7 @@ data class ReceiptFood(
     private fun outcomeOrNull(receipt: StoredReceipt, line: ReceiptLine): LineOutcome? =
         lines[ReceiptLineId(receipt.id, line.number)]?.outcome
             ?: when {
-                !receipt.isAdded -> LineOutcome.BoughtBeforeConnecting
+                !receipt.isLookedUp -> LineOutcome.BoughtBeforeConnecting
                 line.amount <= 0 -> LineOutcome.Returned
                 line.isBag -> LineOutcome.NotFood
                 line.barcode == null || line.barcode.isOfShop -> LineOutcome.NoPublicBarcode
@@ -61,11 +61,27 @@ data class ReceiptFood(
         lines.values
             .filter { it.decidedAt.toLocalDateTime(timeZone).date == date }
             .mapNotNull { (it.outcome as? LineOutcome.Added)?.food }
+
+    /** How many receipts have lines that wait for the user to confirm them. */
+    val unconfirmedReceipts: Int
+        get() =
+            lines
+                .filterValues { it.outcome is LineOutcome.Unconfirmed }
+                .keys
+                .distinctBy { it.receiptId }
+                .size
 }
 
 internal sealed interface ReceiptFoodCommand {
     /** Leaves out lines that are decided already. */
     data class Decide(
+        val receiptId: ReceiptId,
+        val lines: List<DecidedLine>,
+        val at: Instant,
+    ) : ReceiptFoodCommand
+
+    /** Leaves out lines that do not wait for it. */
+    data class Confirm(
         val receiptId: ReceiptId,
         val lines: List<DecidedLine>,
         val at: Instant,
@@ -83,6 +99,16 @@ private fun ReceiptFood.decide(command: ReceiptFoodCommand): List<ReceiptFoodEve
             val new = command.lines.filter { ReceiptLineId(command.receiptId, it.number) !in lines }
             if (new.isEmpty()) emptyList()
             else listOf(ReceiptLinesDecidedEvent(command.receiptId, new, command.at))
+        }
+
+        is ReceiptFoodCommand.Confirm -> {
+            val waiting =
+                command.lines.filter {
+                    val line = lines[ReceiptLineId(command.receiptId, it.number)]
+                    line?.outcome is LineOutcome.Unconfirmed
+                }
+            if (waiting.isEmpty()) emptyList()
+            else listOf(ReceiptLinesConfirmedEvent(command.receiptId, waiting, command.at))
         }
 
         is ReceiptFoodCommand.MarkNotMine ->
@@ -106,18 +132,15 @@ private val LineOutcome.foodOfUser: MeasuredFoodSnapshot?
 private fun ReceiptFood.apply(event: ReceiptFoodEvent): ReceiptFood =
     when (event) {
         is ReceiptLinesDecidedEvent ->
-            copy(
-                lines =
-                    lines +
-                        event.lines.associate {
-                            ReceiptLineId(event.receiptId, it.number) to
-                                KnownLine(
-                                    it.barcode,
-                                    it.outcome,
-                                    event.decidedAt,
-                                    left = (it.outcome as? LineOutcome.NotMine)?.food,
-                                )
-                        }
+            copy(lines = lines + event.lines.known(event.receiptId, event.decidedAt))
+
+        is ReceiptLinesConfirmedEvent ->
+            ReceiptFood(
+                lines + event.lines.known(event.receiptId, event.confirmedAt),
+                event.lines.fold(notMine) { products, line ->
+                    if (line.outcome is LineOutcome.NotMine) products + line.barcode
+                    else products - line.barcode
+                },
             )
 
         is ReceiptLineNotMineEvent -> {
@@ -141,6 +164,16 @@ private fun ReceiptFood.apply(event: ReceiptFoodEvent): ReceiptFood =
         }
     }
 
+private fun List<DecidedLine>.known(receiptId: ReceiptId, at: Instant) = associate {
+    ReceiptLineId(receiptId, it.number) to
+        KnownLine(
+            it.barcode,
+            it.outcome,
+            at,
+            left = (it.outcome as? LineOutcome.NotMine)?.food,
+        )
+}
+
 internal fun Iterable<ReceiptFoodEvent>.toReceiptFood(): ReceiptFood =
     fold(ReceiptFood()) { food, event -> food.apply(event) }
 
@@ -154,14 +187,18 @@ internal val receiptFoodDecider =
 /** The batches of the last write that added any. */
 internal fun Iterable<ReceiptFoodEvent>.lastAddedBatches(): List<BatchId> = map { event ->
     when (event) {
-        is ReceiptLinesDecidedEvent ->
-            event.lines.mapNotNull { (it.outcome as? LineOutcome.Added)?.batchId }
+        is ReceiptLinesDecidedEvent -> event.lines.addedBatches()
+        is ReceiptLinesConfirmedEvent -> event.lines.addedBatches()
         is ReceiptLineMineEvent -> listOfNotNull(event.added?.batchId)
         is ReceiptLineNotMineEvent -> emptyList()
     }
 }
     .lastOrNull { it.isNotEmpty() }
     .orEmpty()
+
+private fun List<DecidedLine>.addedBatches() = mapNotNull {
+    (it.outcome as? LineOutcome.Added)?.batchId
+}
 
 /** The same each time for the same line, so that adding it again changes nothing. */
 internal fun ReceiptLineId.firstBatchId(): BatchId {
