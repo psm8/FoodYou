@@ -83,7 +83,20 @@ internal constructor(
         }
     }
 
+    /**
+     * With the matches as a new line would get them now. The store emits again after a write to any
+     * stream, so also when the user changes a product.
+     */
     fun observe(): Flow<ReceiptFood> =
+        observeStored().map { food ->
+            val matches =
+                food.matches.keys.mapNotNull { product ->
+                    food.matchOf(product)?.let { product to it }
+                }
+            food.copy(matches = matches.toMap())
+        }
+
+    private fun observeStored(): Flow<ReceiptFood> =
         eventStore.observe<ReceiptFoodEvent>(FOOD_STREAM).map { it.toReceiptFood() }
 
     /** How many lines wait for the user to say what they are. */
@@ -92,7 +105,7 @@ internal constructor(
                 eventStore.observe<ReceiptDownloadedEvent>(RECEIPTS_STREAM).map { events ->
                     events.map { it.read() }
                 },
-                observe(),
+                observeStored(),
             ) { receipts, food ->
                 receipts.sumOf(food::unmatchedIn)
             }
@@ -139,12 +152,9 @@ internal constructor(
             if (added == null || own.food.nutritionFacts.energy.value == null)
                 return@withFood store(match)
 
-            // Taking back can have added less than was bought.
-            val bought = if (known.wasInStash) null else corrected.foodOf(own)
-            val correctedFood =
-                bought ?: added.food.changedTo(own.food, own.servingQuantity, own.packageQuantity)
+            val correctedFood = corrected.foodInsteadOf(added.food, own, known.wasInStash)
             stashService.replaceFood(added.batchId, correctedFood) { isReplaced ->
-                val correction = ReceiptFoodCommand.Correct(line, added.copy(food = correctedFood))
+                val correction = ReceiptFoodCommand.Correct(line, correctedFood)
                 val commands = listOfNotNull(match, correction.takeIf { isReplaced })
                 listOf(receiptFoodDecider.forStream(FOOD_STREAM, commands))
             }
@@ -204,10 +214,19 @@ internal constructor(
     fun takeBack(line: ReceiptLineId) = change { food ->
         val known = food.lines[line] ?: return@change
         if (known.outcome !is LineOutcome.NotMine) return@change
-        val receipt = loadReceipts().find { it.id == line.receiptId }?.receipt ?: return@change
+        val (stored, takenBack) = findLine(line) ?: return@change
+        val receipt = stored.receipt ?: return@change
 
+        // Without calories it would count as nothing.
+        val match =
+            (food.matchOf(known.product) as? ProductMatch.Food)?.takeIf {
+                it.food.nutritionFacts.energy.value != null
+            }
         val added =
-            known.left?.let { LineOutcome.Added(BatchId(), food.asItIsNow(it, known.product)) }
+            known.left?.let { left ->
+                val foodNow = match?.let { takenBack.foodInsteadOf(left, it, known.wasInStash) }
+                LineOutcome.Added(BatchId(), foodNow ?: left)
+            }
         store(
             foods = listOfNotNull(added),
             addedAt = if (known.wasInStash) clock.now() else receipt.boughtAt(),
@@ -216,26 +235,33 @@ internal constructor(
     }
 
     /**
-     * As the own product with the barcode, which can be new or corrected, if it has calories. When
-     * the user said what the [product] is, only the food itself can have been corrected.
+     * What a new line of the [product] gets now, or null when only its barcode can say it. A
+     * changed food of the user is used as it is now, and a deleted one no longer.
      */
-    private suspend fun ReceiptFood.asItIsNow(
-        food: MeasuredFoodSnapshot,
-        product: ShopProduct,
-    ): MeasuredFoodSnapshot {
-        val own =
-            if (product is ShopProduct.Public && product !in matches)
-                finder.findOwn(product.barcode)
-            else finder.findOwn(food.id)
-        return own?.takeIf { it.food.nutritionFacts.energy.value != null }
-            ?.let { food.changedTo(it.food, it.servingQuantity, it.packageQuantity) } ?: food
+    private suspend fun ReceiptFood.matchOf(product: ShopProduct): ProductMatch? {
+        val own = (product as? ShopProduct.Public)?.let { finder.findOwn(it.barcode) }
+        val match = matches[product]
+        if (match !is ProductMatch.Food) return match ?: own
+        return when {
+            match.isByBarcode && own != null && own.food.id != match.food.id -> own
+            !match.isOwn -> match
+            else ->
+                finder
+                    .findOwn(match.food.id)
+                    ?.copy(pieceQuantity = match.pieceQuantity, isByBarcode = match.isByBarcode)
+                    ?: own
+        }
     }
 
-    /** What the user said the [product] is, unless they deleted that food of their own. */
-    private suspend fun ReceiptFood.matchOf(product: ShopProduct): ProductMatch? {
-        val match = matches[product]
-        if (match !is ProductMatch.Food || !match.isOwn) return match
-        return finder.findOwn(match.food.id)?.copy(pieceQuantity = match.pieceQuantity)
+    /** The food of a line whose product has this [match] now, instead of the [current] food. */
+    private fun ReceiptLine.foodInsteadOf(
+        current: MeasuredFoodSnapshot,
+        match: ProductMatch.Food,
+        wasInStash: Boolean,
+    ): MeasuredFoodSnapshot {
+        // Less than was bought can be left.
+        val bought = if (wasInStash) null else foodOf(match)
+        return bought ?: current.changedTo(match.food, match.servingQuantity, match.packageQuantity)
     }
 
     /** In the scope of the app, because it must not end when the user leaves the screen. */
@@ -268,7 +294,7 @@ internal constructor(
             stored.openLines(food).mapNotNull { line ->
                 val product = line.productIn(stored.id.shop)
                 val barcode = (product as? ShopProduct.Public)?.barcode
-                val match = food.matchOf(product) ?: barcode?.let { finder.findOwn(it) }
+                val match = food.matchOf(product)
                 when {
                     match != null -> FoundLine(line, product, match)
                     barcode == null || !food.needsLookup(stored, line) -> null

@@ -37,8 +37,8 @@ internal fun MatchLineSheet(
     onOwnProduct: () -> Unit,
     onNotFood: () -> Unit,
 ) {
-    val food = state.food
-    val foodName = food?.food?.headline(LocalFoodNameSelector.current)
+    val found = state.found
+    val foodName = found?.food?.headline(LocalFoodNameSelector.current)
     val isUnmatched = state.outcome is LineOutcome.Unmatched
 
     ModalBottomSheet(onDismissRequest = onDismissRequest) {
@@ -68,7 +68,7 @@ internal fun MatchLineSheet(
                 icon = Icons.Outlined.Search,
                 title =
                     stringResource(
-                        if (food == null) Res.string.action_choose_food
+                        if (found == null) Res.string.action_choose_food
                         else Res.string.action_choose_another_food
                     ),
                 description = stringResource(Res.string.description_choose_food_for_line),
@@ -81,7 +81,7 @@ internal fun MatchLineSheet(
                     description = stringResource(Res.string.description_create_product_for_line),
                     onClick = onOwnProduct,
                 )
-            if (foodName != null && !food.isOwn)
+            if (foodName != null && !found.isOwn)
                 Option(
                     icon = Icons.Outlined.Edit,
                     title = stringResource(Res.string.action_correct_values),

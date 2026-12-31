@@ -172,7 +172,7 @@ class ShopReceiptsViewModelTest {
     }
 
     @Test
-    fun notMineAndMine_changeTheLine() = runTest {
+    fun notMineMineAndNotFood_changeTheLine() = runTest {
         storeYoghurt("1")
         val line = line("1") { it is LineOutcome.Added }
 
@@ -181,6 +181,9 @@ class ShopReceiptsViewModelTest {
 
         viewModel.takeBack(line.id)
         val _ = line("1") { it is LineOutcome.Added }
+
+        viewModel.matchToNotFood(line.id)
+        val _ = lineWhen("1") { it.laterMatch == ProductMatch.NotFood }
     }
 
     @Test
@@ -230,24 +233,20 @@ class ShopReceiptsViewModelTest {
     }
 
     @Test
-    fun notFood_changesTheLine() = runTest {
-        storeLine("1", name = "Soap", barcode = null)
-        val line = line("1") { it is LineOutcome.Unmatched }
-
-        viewModel.matchToNotFood(line.id)
-
-        val _ = line("1") { it == LineOutcome.NotFood }
-    }
-
-    @Test
-    fun ownProductMadeForALine_isUsedForIt() = runTest {
+    fun enteredPackSize_keepsThatTheBarcodeChoseTheFood_unlikeAFoodTheUserChose() = runTest {
+        koin.get<UserProductService>().handle(ownYoghurt.id, UserProductCommand.Create(ownYoghurt))
         storeLine("1", name = "Rolls", barcode = null)
         val line = line("1") { it is LineOutcome.Unmatched }
-        koin.get<UserProductService>().handle(ownYoghurt.id, UserProductCommand.Create(ownYoghurt))
+        val piece = foodToAdd(yoghurt, null, 150.grams.toAbsoluteQuantity(), isLiquid = false)
+        chosenFood = RemoteData.Success(piece)
 
-        viewModel.correct(line.id, ownYoghurt.id)
+        viewModel.enterPackSize(line, ProductMatch.Food(yoghurt, null, null, isByBarcode = true))
+        viewModel.matchChosenFood(piece.snapshot)
+        assertEquals(true, line("1") { it is LineOutcome.Added }.found?.isByBarcode)
 
-        val _ = line("1") { it is LineOutcome.Added }
+        viewModel.chooseFood(line, yoghurt.id)
+        viewModel.matchChosenFood(piece.snapshot)
+        val _ = lineWhen("1") { it.found?.isByBarcode == false }
     }
 
     @Test
@@ -283,19 +282,22 @@ class ShopReceiptsViewModelTest {
     }
 
     /** The line of the receipt, when it has become this. In real time, like the work before. */
-    private suspend fun line(
+    private suspend fun line(receiptNumber: String, condition: (LineOutcome) -> Boolean) =
+        lineWhen(receiptNumber) { condition(it.outcome) }
+
+    private suspend fun lineWhen(
         receiptNumber: String,
-        condition: (LineOutcome) -> Boolean,
+        condition: (LineUiState) -> Boolean,
     ): LineUiState {
         fun ShopReceiptsUiState.line() =
             receipts.readable.find { it.id.number == receiptNumber }?.lines?.single()
         val state =
             withContext(Dispatchers.Default) {
                 withTimeoutOrNull(5.seconds) {
-                    state { state -> state.line()?.let { condition(it.outcome) } == true }
+                    state { state -> state.line()?.let(condition) == true }
                 }
             }
-        return assertNotNull(state?.line(), "It stays ${viewModel.uiState.value?.line()?.outcome}")
+        return assertNotNull(state?.line(), "It stays ${viewModel.uiState.value?.line()}")
     }
 
     private suspend fun state(condition: (ShopReceiptsUiState) -> Boolean) =

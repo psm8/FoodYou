@@ -74,6 +74,10 @@ data class Batch(
     val isLogged: Boolean
         get() = weightOf(takenInTotal) > negligibleWeight
 
+    /** Whether a correction showed that it started with another amount than was added. */
+    internal val isAmountCorrected: Boolean
+        get() = start != snapshot.quantity.amountIn(snapshot.quantity)
+
     /** What is left, plus what the entry already took. */
     fun availableTo(diaryEntryId: FoodDiaryEntryId): Weight = weightLeft + takenBy(diaryEntryId)
 

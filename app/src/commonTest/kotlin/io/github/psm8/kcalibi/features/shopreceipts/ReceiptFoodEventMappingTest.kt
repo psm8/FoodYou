@@ -106,10 +106,11 @@ class ReceiptFoodEventMappingTest {
             """{"type": "kcalibi.product-matched",
                 "product": {"type": "shop-number", "shop": "biedronka", "number": "1234567"},
                 "match": {"type": "food", "food": $snapshotJson, "servingQuantity": $gramsJson,
-                    "packageQuantity": $gramsJson, "pieceQuantity": $gramsJson}}""",
+                    "packageQuantity": $gramsJson, "pieceQuantity": $gramsJson,
+                    "isByBarcode": true}}""",
             ProductMatchedEvent(
                 ShopProduct.Numbered(Shop.Biedronka, "1234567"),
-                ProductMatch.Food(snapshot, grams, grams, grams),
+                ProductMatch.Food(snapshot, grams, grams, grams, isByBarcode = true),
             ),
         )
         assertStored(
@@ -127,8 +128,8 @@ class ReceiptFoodEventMappingTest {
     fun lineCorrected_keepsStoredFormat() =
         assertStored(
             """{"type": "kcalibi.receipt-line-corrected", "line": $lineJson,
-                "added": {"batchId": {"value": "${batchId.value}"}, "food": $foodJson}}""",
-            ReceiptLineCorrectedEvent(line, LineOutcome.Added(batchId, food)),
+                "food": $foodJson}""",
+            ReceiptLineCorrectedEvent(line, food),
         )
 
     @Test

@@ -16,20 +16,20 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 
-/** A big purchase that counts in one meal, because nobody has said how long it lasts. */
-data class UnplannedPurchase(val batch: Batch, val usePlan: UsePlan?)
+/** A big purchase that counts in one meal, because the user has not chosen its use period. */
+data class UnchosenUsePeriod(val batch: Batch, val usePlan: UsePlan?)
 
 /**
  * Finds the purchases that were added without the user, who still has to say how long they last.
  */
-class UnplannedPurchasesQuery(
+class UnchosenUsePeriodsQuery(
     private val stashService: StashService,
     private val assumedEatingService: AssumedEatingService,
     private val accountService: AccountService,
     private val dailyGoalService: DailyGoalService,
     private val clock: Clock,
 ) {
-    fun observe(): Flow<Map<BatchId, UnplannedPurchase>> =
+    fun observe(): Flow<Map<BatchId, UnchosenUsePeriod>> =
         combine(
             stashService.observeBatches(),
             assumedEatingService.observeUsePlans(),
@@ -38,12 +38,13 @@ class UnplannedPurchasesQuery(
         ) { batches, usePlans, habits, goals ->
             batches
                 .filter {
-                    it.snapshot.needsUsePeriod(
+                    it.needsUsePeriod(
+                        usePlans[it.id],
                         remembered = habits.choiceFor(it.snapshot.id),
                         dailyGoal = goals.goalAt(clock.now()),
                     )
                 }
-                .associate { it.id to UnplannedPurchase(it, usePlans[it.id]) }
+                .associate { it.id to UnchosenUsePeriod(it, usePlans[it.id]) }
         }
 }
 

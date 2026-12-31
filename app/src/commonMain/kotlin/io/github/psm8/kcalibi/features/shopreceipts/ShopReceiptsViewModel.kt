@@ -11,7 +11,7 @@ import com.maksimowiczm.foodyou.common.getOrNull
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import io.github.psm8.kcalibi.capabilities.foodtoadd.FoodToAdd
 import io.github.psm8.kcalibi.capabilities.foodtoadd.foodToAdd
-import io.github.psm8.kcalibi.features.assumedeating.UnplannedPurchasesQuery
+import io.github.psm8.kcalibi.features.assumedeating.UnchosenUsePeriodsQuery
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnectionRepository
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaLogin
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaReceiptService
@@ -41,7 +41,7 @@ internal class ShopReceiptsViewModel(
     private val receiptService: BiedronkaReceiptService,
     connectionRepository: BiedronkaConnectionRepository,
     private val receiptFoodService: ReceiptFoodService,
-    unplannedPurchasesQuery: UnplannedPurchasesQuery,
+    unchosenUsePeriodsQuery: UnchosenUsePeriodsQuery,
     private val loadFood: suspend (FoodSnapshotId.Tracked) -> RemoteData<FoodToAdd>,
 ) : ViewModel() {
     private val login = MutableStateFlow(LoginUiState())
@@ -57,7 +57,7 @@ internal class ShopReceiptsViewModel(
                 receiptService.observeReceipts(),
                 receiptFoodService.observe(),
                 receiptFoodService.notLookedUp,
-                unplannedPurchasesQuery.observe(),
+                unchosenUsePeriodsQuery.observe(),
                 ::receiptsUiState,
             )
             .flowOn(Dispatchers.Default)
@@ -129,7 +129,7 @@ internal class ShopReceiptsViewModel(
         loadJob?.cancel()
         val food =
             foodToAdd(found.food, found.servingQuantity, packageQuantity = null, isLiquid = false)
-        chosenFood.value = ChosenFood(line, food)
+        chosenFood.value = ChosenFood(line, food, found.isByBarcode)
     }
 
     fun closeChosenFood() {
@@ -138,8 +138,9 @@ internal class ShopReceiptsViewModel(
 
     /** @param piece what one piece of the line holds. */
     fun matchChosenFood(piece: MeasuredFoodSnapshot) {
-        val line = chosenFood.value?.line ?: return
-        receiptFoodService.match(line.id, piece.toProductMatch(line.line.isWeighed))
+        val chosen = chosenFood.value ?: return
+        val match = piece.toProductMatch(chosen.line.line.isWeighed)
+        receiptFoodService.match(chosen.line.id, match.copy(isByBarcode = chosen.isByBarcode))
         closeChosenFood()
     }
 

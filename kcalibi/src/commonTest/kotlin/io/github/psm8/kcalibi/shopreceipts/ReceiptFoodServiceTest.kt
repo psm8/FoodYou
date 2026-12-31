@@ -49,6 +49,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -720,9 +721,8 @@ class ReceiptFoodServiceTest {
         assertEquals(emptyList(), addedOn(10))
     }
 
-    /** From 1 January on, until 10 January. */
     @Test
-    fun chosenFood_isAddedForAllWaitingLinesFromTheirOwnDaysAndForLaterReceipts() = runFoodTest {
+    fun chosenFood_isAddedForAllUnmatchedLinesFromTheirOwnDaysAndForLaterReceipts() = runFoodTest {
         download("1", line(BREAD), date = "2026-01-09T17:00:00")
         download("2", line(BREAD, amount = 2.0), line(MILK))
 
@@ -761,6 +761,33 @@ class ReceiptFoodServiceTest {
         download("2", line(YOGHURT))
 
         assertEquals(listOf(800.0, 400.0), batches().map { it.weightLeft.grams })
+    }
+
+    @Test
+    fun enteredPackSize_givesWayToAnOwnProductWithTheBarcode() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = null)
+        download("1", line(YOGHURT))
+        val found = assertIs<LineOutcome.NoPackSize>(outcomes("1").single()).found
+        match("1", found.copy(pieceQuantity = grams(400.0).absoluteQuantity))
+
+        val own = databases.addOwn(YOGHURT, "Own yoghurt", pack = "350 g")
+        download("2", line(YOGHURT))
+
+        assertEquals(mapOf("Yoghurt" to 400.0, "Own yoghurt" to 350.0), stash())
+        val now = databases.finder.findOwn(own)?.copy(isByBarcode = true)
+        assertEquals(listOf<ProductMatch?>(now, null), laterMatches("1") + laterMatches("2"))
+    }
+
+    @Test
+    fun enteredPackSizeOfAnOwnProduct_isUsedForLaterReceipts() = runFoodTest {
+        val _ = databases.addOwn(MILK, "Own milk", pack = null)
+        download("1", line(MILK))
+        val found = assertIs<LineOutcome.NoPackSize>(outcomes("1").single()).found
+
+        match("1", found.copy(pieceQuantity = grams(400.0).absoluteQuantity))
+        download("2", line(MILK, amount = 2.0))
+
+        assertEquals(listOf(400.0, 800.0), batches().map { it.weightLeft.grams })
     }
 
     @Test
@@ -856,7 +883,7 @@ class ReceiptFoodServiceTest {
     }
 
     @Test
-    fun waitingLine_isAddedOnceAnOwnProductHasItsBarcode() = runFoodTest {
+    fun unmatchedLine_isAddedOnceAnOwnProductHasItsBarcode() = runFoodTest {
         download("1", line(BREAD))
         val _ = databases.addOwn(BREAD, "Own bread", pack = "300 g")
 
@@ -872,12 +899,21 @@ class ReceiptFoodServiceTest {
         val own = databases.addOwn(MILK, "Own milk", pack = "900 g")
         download("1", line("1234567"))
         match("1", checkNotNull(databases.finder.findOwn(own)))
+        val shown = service.observe().stateIn(app)
 
         databases.correctOwn(MILK, pack = "750 g")
+        advanceUntilIdle()
+        assertEquals<ProductMatch?>(
+            databases.finder.findOwn(own),
+            shown.value.matches.values.single(),
+        )
         download("2", line("1234567"))
         assertEquals(listOf(900.0, 750.0), batches().map { it.weightLeft.grams })
+        val now = databases.finder.findOwn(own)
+        assertEquals(listOf<ProductMatch?>(now, null), laterMatches("1") + laterMatches("2"))
 
         databases.deleteOwn(MILK)
+        assertEquals(listOf(null, null), laterMatches("1") + laterMatches("2"))
         download("3", line("1234567"))
         assertEquals(listOf<LineOutcome>(LineOutcome.NoPublicBarcode), outcomes("3"))
     }
@@ -1013,7 +1049,7 @@ class ReceiptFoodServiceTest {
     }
 
     @Test
-    fun correctedProduct_ofAWaitingLine_addsIt() = runFoodTest {
+    fun correctedProduct_ofAnUnmatchedLine_addsIt() = runFoodTest {
         publicProduct(MILK, "Milk", pack = "900 g", kcal = null)
         download("1", line(MILK))
 
@@ -1037,6 +1073,59 @@ class ReceiptFoodServiceTest {
             "Own yoghurt" to 300.0,
             batches().last().let { it.name to it.weightLeft.grams },
         )
+    }
+
+    @Test
+    fun takingBack_usesWhatTheProductIsMatchedToNow() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        download("1", line(YOGHURT))
+        logInGrams(100.0)
+        service.markNotMine(lineId("1", 0))
+        advanceUntilIdle()
+        // Starts as not mine.
+        download("2", line(YOGHURT, amount = 2.0))
+
+        match("1", rolls)
+        service.takeBack(lineId("1", 0))
+        service.takeBack(lineId("2", 0))
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf("Rolls" to 300.0, "Rolls" to 1000.0),
+            batches().map { it.name to it.weightLeft.grams }.sortedBy { it.second },
+        )
+    }
+
+    @Test
+    fun takingBack_afterAnotherLineWasCorrected_addsTheOwnProduct() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        download("1", line(YOGHURT))
+        download("2", line(YOGHURT))
+        service.markNotMine(lineId("1", 0))
+        advanceUntilIdle()
+
+        correct("2", databases.addOwn(YOGHURT, "Own yoghurt", pack = "350 g"))
+        service.takeBack(lineId("1", 0))
+        advanceUntilIdle()
+
+        assertEquals(
+            List(2) { "Own yoghurt" to 350.0 },
+            batches().map { it.name to it.weightLeft.grams },
+        )
+    }
+
+    @Test
+    fun takingBackAProductThatIsNotFoodNow_addsTheFoodItWas() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        download("1", line(YOGHURT))
+        service.markNotMine(lineId("1", 0))
+        advanceUntilIdle()
+
+        match("1", ProductMatch.NotFood)
+        service.takeBack(lineId("1", 0))
+        advanceUntilIdle()
+
+        assertEquals(mapOf("Yoghurt" to 400.0), stash())
     }
 
     @Test
@@ -1077,6 +1166,7 @@ class ReceiptFoodServiceTest {
         assertEquals(mapOf("Rolls" to 500.0), stash())
     }
 
+    /** From 1 January on, until 10 January. */
     private suspend fun TestScope.logTwoOfTenDays() {
         now = instant("2026-01-01T13:00")
         download("1", line(YOGHURT), date = "2026-01-01T12:00:00")

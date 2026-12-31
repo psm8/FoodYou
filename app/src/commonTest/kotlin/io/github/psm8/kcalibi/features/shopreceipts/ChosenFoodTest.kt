@@ -66,13 +66,13 @@ class ChosenFoodTest {
 
     @Test
     fun ownProduct_ofAnUnknownLine_startsWithWhatTheReceiptSays() {
-        val product = line("5900000000002", food = null).toOwnProduct()
+        val product = line("5900000000002", found = null).toOwnProduct()
 
         assertEquals("Printed name", product.name.fallback)
         assertEquals("5900000000002", product.barcode?.value)
         assertEquals(NutritionFacts(), product.nutritionFacts)
         // It could become the barcode of another product elsewhere.
-        assertEquals(null, line("1234567", food = null).toOwnProduct().barcode)
+        assertEquals(null, line("1234567", found = null).toOwnProduct().barcode)
     }
 
     @Test
@@ -91,7 +91,7 @@ class ChosenFoodTest {
         return checkNotNull(food.withQuantityOrNull(quantity)).toProductMatch(isWeighed)
     }
 
-    private fun line(barcode: String?, food: ProductMatch.Food?) =
+    private fun line(barcode: String?, found: ProductMatch.Food?) =
         LineUiState(
             ReceiptLineId(ReceiptId(Shop.Biedronka, "1"), 0),
             ReceiptLine(
@@ -104,6 +104,6 @@ class ChosenFoodTest {
                 discount = Money(0),
             ),
             LineOutcome.NoFood,
-            food,
+            found,
         )
 }

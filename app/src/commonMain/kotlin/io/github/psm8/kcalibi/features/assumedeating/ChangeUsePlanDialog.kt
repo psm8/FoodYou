@@ -35,13 +35,13 @@ fun ChangeUsePlanDialog(batch: Batch, usePlan: UsePlan?, onDismissRequest: () ->
 
     val last = state.habits.choiceFor(batch.snapshot.id)
     val lastDay = usePlan?.lastDay
-    // A big purchase from a receipt has a plan for one meal that nobody chose.
-    val isUnplanned =
-        batch.snapshot.needsUsePeriod(last, state.dailyGoals.goalAt(Clock.System.now()))
+    // A big purchase from a receipt has a use plan, whose period nobody chose.
+    val needsUsePeriod =
+        batch.needsUsePeriod(usePlan, last, state.dailyGoals.goalAt(Clock.System.now()))
     // A plan with a last day keeps it unless a new period is chosen, so none is preselected.
     val lastPeriod =
         when {
-            isUnplanned -> null
+            needsUsePeriod -> null
             usePlan == null -> last.period
             lastDay == null -> UsePeriod.OneMeal
             else -> null
@@ -59,7 +59,7 @@ fun ChangeUsePlanDialog(batch: Batch, usePlan: UsePlan?, onDismissRequest: () ->
                 shapes = ButtonDefaults.shapes(),
                 enabled =
                     form.isComplete(
-                        mustChoosePeriod = isUnplanned || usePlan == null && last.period == null
+                        mustChoosePeriod = needsUsePeriod || usePlan == null && last.period == null
                     ),
             ) {
                 Text(stringResource(Res.string.action_save))

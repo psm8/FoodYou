@@ -18,8 +18,17 @@ import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import io.github.psm8.kcalibi.capabilities.foodtoadd.FoodToAdd
 import io.github.psm8.kcalibi.shopreceipts.ProductMatch
 
-/** The [food] the user chose for the [line], before they said what one piece holds. */
-@Immutable internal data class ChosenFood(val line: LineUiState, val food: FoodToAdd)
+/**
+ * The [food] for the [line], before the user said what one piece holds.
+ *
+ * @property isByBarcode whether the barcode chose it and the user only enters its size.
+ */
+@Immutable
+internal data class ChosenFood(
+    val line: LineUiState,
+    val food: FoodToAdd,
+    val isByBarcode: Boolean = false,
+)
 
 /**
  * The match for a product of which one piece is this food in this amount. Weighed goods take the
@@ -40,8 +49,8 @@ internal fun MeasuredFoodSnapshot.toProductMatch(isWeighed: Boolean): ProductMat
  * receipt says when there is none.
  */
 internal fun LineUiState.toOwnProduct(): UserProduct {
-    val food = food?.food
-    val packageQuantity = this.food?.let { it.pieceQuantity ?: it.packageQuantity }
+    val food = found?.food
+    val packageQuantity = found?.let { it.pieceQuantity ?: it.packageQuantity }
     val barcode = line.publicBarcode?.code ?: (food?.id as? FoodSnapshotId.OpenFoodFacts)?.barcode
     return UserProduct(
         id = UserProductId(),
@@ -52,7 +61,7 @@ internal fun LineUiState.toOwnProduct(): UserProduct {
         note = null,
         image = null,
         nutritionFacts = food?.nutritionFacts ?: NutritionFacts(),
-        servingQuantity = this.food?.servingQuantity?.inUnitOfTheForm(),
+        servingQuantity = found?.servingQuantity?.inUnitOfTheForm(),
         packageQuantity = packageQuantity?.inUnitOfTheForm(),
         isLiquid = packageQuantity is AbsoluteQuantity.Volume,
     )

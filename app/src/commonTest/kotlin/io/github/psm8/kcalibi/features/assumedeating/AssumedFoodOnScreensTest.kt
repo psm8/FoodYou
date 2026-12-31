@@ -325,11 +325,11 @@ class AssumedFoodOnScreensTest {
     }
 
     @Test
-    fun bigPurchaseAddedWithoutTheUser_isUnplannedUntilTheySayHowLongItLasts() = runScreenTest {
+    fun bigPurchaseAddedWithoutTheUser_isAskedAboutUntilTheySayHowLongItLasts() = runScreenTest {
         dailyGoalService.setGoal(first.id, 1200.kilocalories, Clock.System.now())
         addAssumed(salad(1500))
         val query =
-            UnplannedPurchasesQuery(
+            UnchosenUsePeriodsQuery(
                 stashService,
                 assumedEatingService,
                 accountService,
@@ -344,6 +344,13 @@ class AssumedFoodOnScreensTest {
             ChosenPlan(period = UsePeriod.Days(3)),
             clock.now(),
         )
+        assertEquals(emptySet(), query.observe().first().keys)
+
+        // The corrected food has no choice of its own, but the batch keeps its use plan.
+        val (public, quantity) = salad(1500)
+        val own = (public as TrackedLeafFoodSnapshot).copy(id = FoodSnapshotId.OpenFoodFacts("9"))
+        stashService.replaceFood(batch.id, MeasuredFoodSnapshot(own, quantity)) { emptyList() }
+        assertEquals(own.id, stashService.observeBatches().first().single().snapshot.id)
         assertEquals(emptySet(), query.observe().first().keys)
     }
 

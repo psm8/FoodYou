@@ -49,7 +49,7 @@ internal class BarcodeFoodFinder(
         val id =
             barcodeForms(barcode.code).firstNotNullOfOrNull { ownProductBarcodes.find(it) }
                 ?: return null
-        return findOwn(id)
+        return findOwn(id)?.copy(isByBarcode = true)
     }
 
     suspend fun findOwn(id: UserProductId): ProductMatch.Food? =
@@ -85,6 +85,7 @@ internal class BarcodeFoodFinder(
                             answer.value.toSnapshot(),
                             answer.value.servingQuantity,
                             answer.value.packageQuantity,
+                            isByBarcode = true,
                         )
                     )
 

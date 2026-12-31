@@ -67,7 +67,7 @@ class ShopReceiptsUiStateTest {
                 listOf(StoredReceipt(id, receipt, isNew = true)),
                 ReceiptFood(mapOf(ReceiptLineId(id, 4) to known)),
                 LineOutcome.NotLookedUp.OpenFoodFactsOff,
-                unplanned = emptyMap(),
+                unchosenUsePeriods = emptyMap(),
             )
 
         assertEquals(
@@ -76,7 +76,7 @@ class ShopReceiptsUiStateTest {
                     ReceiptLineId(id, 4),
                     lines[0],
                     added,
-                    food = ProductMatch.Food(food.snapshot, null, null),
+                    found = ProductMatch.Food(food.snapshot, null, null),
                 ),
                 LineUiState(
                     ReceiptLineId(id, 5),

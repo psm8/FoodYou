@@ -1,7 +1,7 @@
 package io.github.psm8.kcalibi.features.shopreceipts
 
 import androidx.compose.runtime.*
-import io.github.psm8.kcalibi.features.assumedeating.UnplannedPurchase
+import io.github.psm8.kcalibi.features.assumedeating.UnchosenUsePeriod
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnection
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaError
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaLogin
@@ -70,30 +70,30 @@ internal data class ReadableReceipt(
 )
 
 /**
- * @property food what was found for it, also when it could not be added.
- * @property laterMatch what the user said later receipts use instead.
- * @property unplanned set until the user says how long this big purchase lasts.
+ * @property found the food that was found for it, also when it could not be added.
+ * @property laterMatch what later receipts use instead, since the user matched the product.
+ * @property unchosenUsePeriod set until the user says how long this big purchase lasts.
  */
 @Immutable
 internal data class LineUiState(
     val id: ReceiptLineId,
     val line: ReceiptLine,
     val outcome: LineOutcome,
-    val food: ProductMatch.Food? = null,
+    val found: ProductMatch.Food? = null,
     val laterMatch: ProductMatch? = null,
-    val unplanned: UnplannedPurchase? = null,
+    val unchosenUsePeriod: UnchosenUsePeriod? = null,
 )
 
 internal fun receiptsUiState(
     stored: List<StoredReceipt>,
     food: ReceiptFood,
     notLookedUp: LineOutcome.NotLookedUp,
-    unplanned: Map<BatchId, UnplannedPurchase>,
+    unchosenUsePeriods: Map<BatchId, UnchosenUsePeriod>,
 ): ReceiptsUiState =
     ReceiptsUiState(
         readable =
             stored
-                .mapNotNull { it.toReadable(food, notLookedUp, unplanned) }
+                .mapNotNull { it.toReadable(food, notLookedUp, unchosenUsePeriods) }
                 .sortedByDescending { it.receipt.date },
         unreadable = stored.count { it.receipt == null },
     )
@@ -101,7 +101,7 @@ internal fun receiptsUiState(
 private fun StoredReceipt.toReadable(
     food: ReceiptFood,
     notLookedUp: LineOutcome.NotLookedUp,
-    unplanned: Map<BatchId, UnplannedPurchase>,
+    unchosenUsePeriods: Map<BatchId, UnchosenUsePeriod>,
 ): ReadableReceipt? {
     val receipt = receipt ?: return null
     val lines =
@@ -111,9 +111,10 @@ private fun StoredReceipt.toReadable(
                 id = ReceiptLineId(id, it.number),
                 line = it,
                 outcome = outcome,
-                food = food.foodOf(this, it),
+                found = food.foodOf(this, it),
                 laterMatch = food.laterMatch(this, it),
-                unplanned = (outcome as? LineOutcome.Added)?.let { unplanned[it.batchId] },
+                unchosenUsePeriod =
+                    (outcome as? LineOutcome.Added)?.let { unchosenUsePeriods[it.batchId] },
             )
         }
     return ReadableReceipt(id, receipt, lines, unmatched = food.unmatchedIn(this))

@@ -54,7 +54,7 @@ import com.maksimowiczm.foodyou.userproduct.domain.UserProduct
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.features.assumedeating.ChangeUsePlanDialog
-import io.github.psm8.kcalibi.features.assumedeating.UnplannedPurchase
+import io.github.psm8.kcalibi.features.assumedeating.UnchosenUsePeriod
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaLogin
 import io.github.psm8.kcalibi.shopreceipts.LineOutcome
 import io.github.psm8.kcalibi.shopreceipts.Money
@@ -132,7 +132,7 @@ fun ShopReceiptsScreen(
             onDismissRequest = closeMatch,
             onEnterPackSize = {
                 closeMatch()
-                matchedLine.food?.let { viewModel.enterPackSize(matchedLine, it) }
+                matchedLine.found?.let { viewModel.enterPackSize(matchedLine, it) }
             },
             onChooseFood = { isSearching = true },
             onOwnProduct = {
@@ -531,7 +531,7 @@ private fun Line(
             style = MaterialTheme.typography.bodyMedium,
         )
         LineOutcomeText(state.outcome)
-        if (state.unplanned != null) UsePeriodQuestion(state.unplanned)
+        if (state.unchosenUsePeriod != null) UsePeriodQuestion(state.unchosenUsePeriod)
         if (state.laterMatch != null) LaterMatchText(state.laterMatch)
         Row(Modifier.align(Alignment.End)) {
             when (state.outcome) {
@@ -558,10 +558,10 @@ private fun Line(
 
 /** Asks on the receipt, because the food was added without the user. */
 @Composable
-private fun UsePeriodQuestion(purchase: UnplannedPurchase) {
+private fun UsePeriodQuestion(unchosen: UnchosenUsePeriod) {
     var isOpen by rememberSaveable { mutableStateOf(false) }
     if (isOpen)
-        ChangeUsePlanDialog(purchase.batch, purchase.usePlan, onDismissRequest = { isOpen = false })
+        ChangeUsePlanDialog(unchosen.batch, unchosen.usePlan, onDismissRequest = { isOpen = false })
 
     Text(
         text = stringResource(Res.string.neutral_counts_in_one_meal),

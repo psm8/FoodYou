@@ -47,11 +47,11 @@ data class ProductMatchedEvent(val product: ShopProduct, val match: ProductMatch
 /**
  * The user corrected the food of a line that was added, before any of it was logged.
  *
- * @property added what the line added instead, in the same batch.
+ * @property food what the batch of the line holds instead.
  */
 @Serializable
 @SerialName("kcalibi.receipt-line-corrected")
-data class ReceiptLineCorrectedEvent(val line: ReceiptLineId, val added: LineOutcome.Added) :
+data class ReceiptLineCorrectedEvent(val line: ReceiptLineId, val food: MeasuredFoodSnapshot) :
     ReceiptFoodEvent {
     override fun toString() = "ReceiptLineCorrectedEvent"
 }

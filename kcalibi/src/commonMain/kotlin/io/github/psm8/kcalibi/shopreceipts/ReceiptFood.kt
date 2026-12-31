@@ -74,7 +74,7 @@ data class ReceiptFood(
         }
     }
 
-    /** What the user said later receipts use, when that is not what the [line] has. */
+    /** What later receipts use since the user matched the product, when the [line] has another. */
     fun laterMatch(receipt: StoredReceipt, line: ReceiptLine): ProductMatch? {
         val known = lines[ReceiptLineId(receipt.id, line.number)] ?: return null
         val match = matches[known.product] ?: return null
@@ -121,7 +121,7 @@ internal sealed interface ReceiptFoodCommand {
 
     data class Match(val product: ShopProduct, val match: ProductMatch) : ReceiptFoodCommand
 
-    data class Correct(val line: ReceiptLineId, val added: LineOutcome.Added) : ReceiptFoodCommand
+    data class Correct(val line: ReceiptLineId, val food: MeasuredFoodSnapshot) : ReceiptFoodCommand
 
     data class MarkNotMine(val line: ReceiptLineId, val left: MeasuredFoodSnapshot?) :
         ReceiptFoodCommand
@@ -147,8 +147,8 @@ private fun ReceiptFood.decide(command: ReceiptFoodCommand): List<ReceiptFoodEve
 
         is ReceiptFoodCommand.Correct -> {
             val outcome = lines[command.line]?.outcome
-            if (outcome !is LineOutcome.Added || outcome == command.added) emptyList()
-            else listOf(ReceiptLineCorrectedEvent(command.line, command.added))
+            if (outcome !is LineOutcome.Added || outcome.food == command.food) emptyList()
+            else listOf(ReceiptLineCorrectedEvent(command.line, command.food))
         }
 
         is ReceiptFoodCommand.MarkNotMine ->
@@ -189,8 +189,9 @@ private fun ReceiptFood.apply(event: ReceiptFoodEvent): ReceiptFood =
         is ProductMatchedEvent -> copy(matches = matches + (event.product to event.match))
 
         is ReceiptLineCorrectedEvent -> {
-            val line = lines.getValue(event.line).copy(outcome = event.added)
-            copy(lines = lines + (event.line to line))
+            val line = lines.getValue(event.line)
+            val corrected = (line.outcome as LineOutcome.Added).copy(food = event.food)
+            copy(lines = lines + (event.line to line.copy(outcome = corrected)))
         }
 
         is ReceiptLineNotMineEvent -> {

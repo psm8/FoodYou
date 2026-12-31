@@ -39,7 +39,6 @@ import io.github.psm8.kcalibi.stash.domain.StashSourceEvent
 import io.github.psm8.kcalibi.stash.domain.TakenFood
 import io.github.psm8.kcalibi.stash.domain.afterSaving
 import io.github.psm8.kcalibi.stash.domain.allocate
-import io.github.psm8.kcalibi.stash.domain.amountIn
 import io.github.psm8.kcalibi.stash.domain.batchDecider
 import io.github.psm8.kcalibi.stash.domain.cook
 import io.github.psm8.kcalibi.stash.domain.dateIn
@@ -177,10 +176,8 @@ class StashService(
                     quantity.servingQuantity,
                     quantity.packageQuantity,
                 )
-            val isUntouched =
-                batch.start == batch.snapshot.quantity.amountIn(batch.snapshot.quantity)
             val correction = BatchCommand.Correct(quantity, StashCorrectionReason.WrongCount)
-            val commands = listOfNotNull(change, correction.takeIf { isUntouched })
+            val commands = listOfNotNull(change, correction.takeUnless { batch.isAmountCorrected })
             handleTogether(
                 listOf(batchDecider.forStream(batchStream(id), commands)) + alongside(true)
             )

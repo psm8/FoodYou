@@ -35,6 +35,8 @@ sealed interface ProductMatch {
     /**
      * @property servingQuantity null when unknown, like [packageQuantity].
      * @property pieceQuantity what one bought piece holds when that is not one package of the food.
+     * @property isByBarcode whether the barcode chose the food, so that an own product with the
+     *   barcode takes its place, also when the user entered its size.
      */
     @Serializable
     @SerialName("food")
@@ -43,6 +45,7 @@ sealed interface ProductMatch {
         val servingQuantity: AbsoluteQuantity?,
         val packageQuantity: AbsoluteQuantity?,
         val pieceQuantity: AbsoluteQuantity? = null,
+        val isByBarcode: Boolean = false,
     ) : ProductMatch {
         /** Whether it is the user's own product or recipe, which can change or be deleted. */
         val isOwn: Boolean
