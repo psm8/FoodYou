@@ -571,8 +571,7 @@
     <string name="neutral_with_discount" description="%1$s is the amount bought, such as 2 pcs, and %2$s the discount, such as 1.50 zł">%1$s, discount %2$s</string>
     <string name="neutral_bottle_deposits" description="Line on a receipt with the money paid or returned for bottles">Bottle deposits</string>
     <string name="question_add_bought_food" description="Title above receipts from before the shop was connected">Add food you already bought?</string>
-    <string name="description_add_recent_receipts">The food of the ticked receipts counts from the day you bought it. The other receipts are never added.</string>
-    <string name="description_add_latest_receipt">You can still add receipts older than 7 days. What you leave out is never added.</string>
+    <string name="description_add_bought_food">Food from the ticked receipts counts from the day you bought it, unless the receipt says otherwise. Unticked receipts are never added.</string>
     <string name="neutral_counted_as_bought_today" description="Under the date of a receipt older than 7 days">Its food counts as bought today</string>
     <string name="action_add_no_receipts" description="Button when no receipt is ticked">Do not add any</string>
     <plurals name="action_add_receipts">

@@ -38,7 +38,7 @@ internal fun OfferedReceiptsCard(
                     text = stringResource(Res.string.question_add_bought_food),
                     style = MaterialTheme.typography.titleLarge,
                 )
-                Text(stringResource(receipts.offerDescription))
+                Text(stringResource(Res.string.description_add_bought_food))
             }
             receipts.offered.forEach { receipt ->
                 HorizontalDivider()

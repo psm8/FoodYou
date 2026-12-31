@@ -1,7 +1,6 @@
 package io.github.psm8.kcalibi.features.shopreceipts
 
 import androidx.compose.runtime.*
-import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnection
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaError
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaLogin
@@ -16,7 +15,6 @@ import io.github.psm8.kcalibi.shopreceipts.ShopProblem
 import io.github.psm8.kcalibi.shopreceipts.StoredReceipt
 import io.github.psm8.kcalibi.shopreceipts.toShopProblem
 import kotlin.time.Instant
-import org.jetbrains.compose.resources.StringResource
 
 /**
  * @property page set while the shop's login page is open.
@@ -63,11 +61,6 @@ internal data class ReceiptsUiState(
 ) {
     val ticked: Int
         get() = offered.count { it.isTicked }
-
-    val offerDescription: StringResource
-        get() =
-            if (offered.all { it.isCountedAsToday }) Res.string.description_add_latest_receipt
-            else Res.string.description_add_recent_receipts
 }
 
 @Immutable
