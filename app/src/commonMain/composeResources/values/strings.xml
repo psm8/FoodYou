@@ -570,6 +570,15 @@
     <string name="neutral_bought_kilograms" description="%1$s is the weight that was bought, such as 0.62">%1$s kg</string>
     <string name="neutral_with_discount" description="%1$s is the amount bought, such as 2 pcs, and %2$s the discount, such as 1.50 zł">%1$s, discount %2$s</string>
     <string name="neutral_bottle_deposits" description="Line on a receipt with the money paid or returned for bottles">Bottle deposits</string>
+    <string name="question_add_bought_food" description="Title above receipts from before the shop was connected">Add food you already bought?</string>
+    <string name="description_add_recent_receipts">The food of the ticked receipts is added to your stash and counts from the day you bought it. The other receipts are never added.</string>
+    <string name="description_add_latest_receipt">There is no receipt from the last 7 days, but you can add your latest one. If you leave it out, it is never added.</string>
+    <string name="neutral_counted_as_bought_today" description="Under the date of a receipt older than 7 days">Its food counts as bought today</string>
+    <string name="action_add_no_receipts" description="Button when no receipt is ticked">Do not add any</string>
+    <plurals name="action_add_receipts">
+        <item quantity="one">Add %1$d receipt</item>
+        <item quantity="other">Add %1$d receipts</item>
+    </plurals>
     <string name="error_biedronka_login_failed">The login did not work. Try again.</string>
     <string name="error_biedronka_login_expired">Biedronka has logged you out</string>
     <string name="error_biedronka_no_connection">Biedronka could not be reached</string>

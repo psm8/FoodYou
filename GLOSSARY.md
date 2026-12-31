@@ -186,6 +186,10 @@ _Avoid_: Bill, transaction, order
 A **Receipt** that the shop listed but did not send. The app asks for it again at each check.
 _Avoid_: Skipped receipt, lost receipt
 
+**Offered receipt**:
+A **Receipt** from before the shop was connected that the app asks the user about: those of the last 7 days, or without any the latest one, whose food then counts as bought on the day of the answer. It stays offered until the user answers, and is offered only once.
+_Avoid_: Suggested receipt, import
+
 **Unreadable receipt**:
 A **Receipt** in a form the app does not know, also when only its date is. It is kept as the shop sent it and read again after an update of the app.
 _Avoid_: Broken receipt, failed receipt

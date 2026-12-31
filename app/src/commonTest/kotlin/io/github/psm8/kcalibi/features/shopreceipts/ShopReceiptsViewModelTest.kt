@@ -16,7 +16,9 @@ import io.github.psm8.kcalibi.shopreceipts.BiedronkaError
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaReceiptService
 import io.github.psm8.kcalibi.shopreceipts.LineOutcome
 import io.github.psm8.kcalibi.shopreceipts.ReceiptDownloadedEvent
+import io.github.psm8.kcalibi.shopreceipts.ReceiptFoodService
 import io.github.psm8.kcalibi.shopreceipts.ReceiptId
+import io.github.psm8.kcalibi.shopreceipts.ReceiptsOfferedEvent
 import io.github.psm8.kcalibi.shopreceipts.Shop
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestPipeline
@@ -168,14 +170,37 @@ class ShopReceiptsViewModelTest {
         val _ = line("2") { it is LineOutcome.Added }
     }
 
-    private suspend fun storeYoghurt(receiptNumber: String) {
+    @Test
+    fun addTicked_addsTheTickedReceiptsAndNeverTheOthers() = runTest {
+        val connectedAt = Instant.parse("2026-01-11T00:00:00Z")
+        for (number in listOf("1", "2", "3")) storeYoghurt(number, connectedAt)
+        val ids = listOf("1", "2").map { ReceiptId(Shop.Biedronka, it) }
+        val offer = ReceiptsOfferedEvent(ids, isCountedAsToday = false)
+        eventStore.publishAll(mapOf("ShopReceipts" to listOf(offer)))
+        val _ = state { it.receipts.offered.size == 2 }
+
+        viewModel.tickOffered(ids[0], false)
+        viewModel.tickOffered(ids[1], false)
+        viewModel.tickOffered(ids[0], true)
+        viewModel.addTicked()
+        val _ = state { it.receipts.offered.isEmpty() }
+        koin.get<ReceiptFoodService>().addFood()
+
+        val _ = line("1") { it is LineOutcome.Added }
+        val _ = line("2") { it is LineOutcome.BoughtBeforeConnecting }
+    }
+
+    private suspend fun storeYoghurt(
+        receiptNumber: String,
+        connectedAt: Instant = Instant.parse("2026-01-01T00:00:00Z"),
+    ) {
         val receipt =
             ReceiptDownloadedEvent(
                 ReceiptId(Shop.Biedronka, receiptNumber),
                 """{"date": "2026-01-10T17:00:00", "total_price": 5.0, "items":
                     [{"name": "Yoghurt", "ean": "${ownYoghurt.barcode?.value}", "quantity": 1,
                     "total_price_without_discount": 5.0}]}""",
-                connectedAt = Instant.parse("2026-01-01T00:00:00Z"),
+                connectedAt,
             )
         eventStore.publishAll(mapOf("ShopReceipts" to listOf(receipt)))
     }

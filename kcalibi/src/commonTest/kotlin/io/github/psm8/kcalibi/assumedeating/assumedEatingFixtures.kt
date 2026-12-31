@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.yield
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
@@ -151,7 +152,12 @@ internal class FakeEventStore : EventStore {
     /** Makes writes fail before anything is stored. */
     var isWriteFailing = false
 
-    override suspend fun load(stream: String): Iterable<DomainEvent> = events.value.ofStream(stream)
+    override suspend fun load(stream: String): Iterable<DomainEvent> {
+        val loaded = events.value.ofStream(stream)
+        // Suspends like the real store, so commands that are not serialized interleave.
+        yield()
+        return loaded
+    }
 
     override fun observe(stream: String): Flow<Iterable<DomainEvent>> = events.map {
         it.ofStream(stream)

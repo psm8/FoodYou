@@ -16,6 +16,7 @@ import io.github.psm8.kcalibi.shopreceipts.ReceiptFood
 import io.github.psm8.kcalibi.shopreceipts.ReceiptId
 import io.github.psm8.kcalibi.shopreceipts.ReceiptLine
 import io.github.psm8.kcalibi.shopreceipts.ReceiptLineId
+import io.github.psm8.kcalibi.shopreceipts.ReceiptOffer
 import io.github.psm8.kcalibi.shopreceipts.Shop
 import io.github.psm8.kcalibi.shopreceipts.ShopProblem
 import io.github.psm8.kcalibi.shopreceipts.StoredReceipt
@@ -52,6 +53,26 @@ class ShopReceiptsUiStateTest {
     }
 
     @Test
+    fun offeredReceipts_areTickedAndNotShownTwice_untilTheUserAnswers() {
+        val open = ReceiptOffer.Open(isCountedAsToday = false)
+        val old = receipt("old", date = LocalDateTime(2026, 1, 2, 9, 0)).copy(offer = open)
+        val new = receipt("new", date = LocalDateTime(2026, 1, 10, 9, 0)).copy(offer = open)
+        val answered =
+            receipt("answered", date = LocalDateTime(2026, 1, 5, 9, 0))
+                .copy(offer = ReceiptOffer.NotChosen)
+        val checked = connection.copy(checkedAt = Instant.parse("2026-01-10T18:00:00Z"))
+
+        val state = state(stored = listOf(old, new, answered), unticked = setOf(old.id))
+
+        assertEquals(
+            listOf("new" to true, "old" to false),
+            state.receipts.offered.map { it.id.number to it.isTicked },
+        )
+        assertEquals(listOf("answered"), state.receipts.readable.map { it.id.number })
+        assertFalse(state(checked, stored = listOf(new)).hasNoReceipts)
+    }
+
+    @Test
     fun lines_sayWhatBecameOfThem() {
         val added = LineOutcome.Added(BatchId(), food)
         val id = ReceiptId(Shop.Biedronka, "1")
@@ -64,6 +85,7 @@ class ShopReceiptsUiStateTest {
                 listOf(StoredReceipt(id, receipt, isNew = true)),
                 ReceiptFood(mapOf(ReceiptLineId(id, 4) to known)),
                 LineOutcome.NotLookedUp.OpenFoodFactsOff,
+                unticked = emptySet(),
             )
 
         assertEquals(
@@ -147,12 +169,18 @@ class ShopReceiptsUiStateTest {
         login: LoginUiState = LoginUiState(),
         isDownloading: Boolean = false,
         stored: List<StoredReceipt> = emptyList(),
+        unticked: Set<ReceiptId> = emptySet(),
     ) =
         shopReceiptsUiState(
             login,
             connection,
             isDownloading,
-            receiptsUiState(stored, ReceiptFood(), LineOutcome.NotLookedUp.BeingLookedUp),
+            receiptsUiState(
+                stored,
+                ReceiptFood(),
+                LineOutcome.NotLookedUp.BeingLookedUp,
+                unticked,
+            ),
         )
 
     private fun receipt(number: String, date: LocalDateTime) =

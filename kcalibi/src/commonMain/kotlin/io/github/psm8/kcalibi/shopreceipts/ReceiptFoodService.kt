@@ -34,8 +34,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toInstant
 
 private const val FOOD_STREAM = "ShopReceiptFood"
 
@@ -126,12 +124,13 @@ internal constructor(
     fun takeBack(line: ReceiptLineId) = change { food ->
         val known = food.lines[line] ?: return@change
         if (known.outcome !is LineOutcome.NotMine) return@change
-        val receipt = loadReceipts().find { it.id == line.receiptId }?.receipt ?: return@change
+        val countsFrom =
+            loadReceipts().find { it.id == line.receiptId }?.countsFrom() ?: return@change
 
         val added = known.left?.let { LineOutcome.Added(BatchId(), it.asItIsNow(known.barcode)) }
         store(
             foods = listOfNotNull(added),
-            addedAt = if (known.wasInStash) clock.now() else receipt.boughtAt(),
+            addedAt = if (known.wasInStash) clock.now() else countsFrom,
             command = ReceiptFoodCommand.TakeBack(line, added),
         )
     }
@@ -167,6 +166,7 @@ internal constructor(
         lookups: MutableMap<Barcode, BarcodeLookup>,
     ) {
         val receipt = stored.receipt ?: return
+        val countsFrom = stored.countsFrom() ?: return
         val found =
             receipt.lines
                 .filter { food.needsLookup(stored, it) }
@@ -189,7 +189,7 @@ internal constructor(
             }
             store(
                 foods = lines.mapNotNull { it.outcome as? LineOutcome.Added },
-                addedAt = receipt.boughtAt(),
+                addedAt = countsFrom,
                 command = ReceiptFoodCommand.Decide(stored.id, lines, clock.now()),
             )
         }
@@ -198,9 +198,6 @@ internal constructor(
     private suspend fun find(barcode: Barcode, isOnline: Boolean): BarcodeLookup =
         finder.findOwn(barcode)?.let(BarcodeLookup::Answered)
             ?: if (isOnline) finder.findPublic(barcode) else BarcodeLookup.NoConnection
-
-    /** The day on the receipt, wherever the phone is. */
-    private fun Receipt.boughtAt(): Instant = date.toInstant(TimeZone.currentSystemDefault())
 
     private suspend fun store(command: ReceiptFoodCommand) =
         handleTogether(
@@ -246,7 +243,7 @@ internal constructor(
     }
 
     private suspend fun loadReceipts(): List<StoredReceipt> =
-        eventStore.load<ReceiptDownloadedEvent>(RECEIPTS_STREAM).map { it.read() }
+        eventStore.load<ReceiptEvent>(RECEIPTS_STREAM).toStoredReceipts()
 
     private fun ReceiptFoodCommand.forStream(): StreamCommand =
         receiptFoodDecider.forStream(FOOD_STREAM, this)

@@ -10,6 +10,7 @@ import io.github.psm8.kcalibi.fakes.failingHttpClient
 import io.ktor.client.HttpClient
 import java.io.IOException
 import java.net.UnknownHostException
+import java.util.TimeZone
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -232,7 +233,7 @@ class BiedronkaReceiptServiceTest {
         service.finishDownload()
 
         assertEquals(1, shop.requests.count { it.path == "/v8/transactions/1/" })
-        assertEquals(1, eventStore.writes.flatten().size)
+        assertEquals(1, eventStore.writes.flatten().count { it is ReceiptDownloadedEvent })
     }
 
     @Test
@@ -273,7 +274,7 @@ class BiedronkaReceiptServiceTest {
             service.checkNow()
 
             assertEquals(ShopProblem.ShopNotWorking, problem())
-            assertEquals(emptyList(), eventStore.writes)
+            assertEquals(emptyList(), eventStore.writes.flatten())
         }
 
         receipts["1"] = MILK
@@ -562,6 +563,225 @@ class BiedronkaReceiptServiceTest {
         service.finishDownload()
         assertEquals(now, repository.observe().first()?.connectedAt)
     }
+
+    @Test
+    fun firstCheck_offersTheLast7DaysButNeitherOlderNorNewReceipts() = runTest {
+        connected()
+        receipts.clear()
+        receipts["1"] = receiptOf("2026-01-02T12:00:00Z")
+        receipts["2"] = receiptOf("2026-01-03T12:00:00Z")
+        receipts["3"] = UNKNOWN
+        receipts["4"] = BREAD
+        receipts["5"] = LATER
+        now = opened + 2.hours
+        repository.update { it?.copy(connectedAt = opened) }
+
+        val service = service()
+        service.openApp()
+
+        val asBought = ReceiptOffer.Open(isCountedAsToday = false)
+        assertEquals(
+            mapOf("1" to null, "2" to asBought, "3" to null, "4" to asBought, "5" to null),
+            service.offers(),
+        )
+        assertEquals(true, service.isNew()["5"])
+    }
+
+    @Test
+    fun nothingBoughtIn7DaysWhereThePhoneIs_countsFromTheAnswer() = runTest {
+        val zoneOfThisComputer = TimeZone.getDefault()
+        try {
+            connected()
+            receipts["1"] = receiptOf("2026-01-03T12:00:00Z")
+            // There it is 11 January already.
+            TimeZone.setDefault(TimeZone.getTimeZone("Pacific/Auckland"))
+            val service = service()
+
+            service.openApp()
+
+            assertEquals(
+                mapOf("1" to ReceiptOffer.Open(isCountedAsToday = true)),
+                service.offers(),
+            )
+
+            now = opened + 24.hours
+            service.choose(chosen = setOf("1"))
+            assertEquals(
+                mapOf<String, ReceiptOffer?>("1" to ReceiptOffer.Chosen(countsFrom = now)),
+                service.offers(),
+            )
+        } finally {
+            TimeZone.setDefault(zoneOfThisComputer)
+        }
+    }
+
+    @Test
+    fun firstCheckThatFailsHalfway_offersNothingUntilOneHasWorked() = runTest {
+        connected()
+        receipts["1"] = receiptOf("2025-12-01T12:00:00Z")
+        receipts["2"] = BREAD
+        val service = service()
+        for (status in listOf(401, 429, 503)) {
+            answer = {
+                if (it.path == "/v8/transactions/2/" || it.path == TOKEN_PATH) Answer(status)
+                else receiptsOfTheShop(it)
+            }
+            service.checkNow()
+            assertEquals(mapOf<String, ReceiptOffer?>("1" to null), service.offers())
+        }
+
+        answer = ::receiptsOfTheShop
+        service.checkNow()
+
+        assertEquals(
+            mapOf("1" to null, "2" to ReceiptOffer.Open(isCountedAsToday = false)),
+            service.offers(),
+        )
+    }
+
+    @Test
+    fun receiptNotSent_doesNotHoldUpTheOfferAndIsOfferedWhenItArrives() = runTest {
+        connected()
+        receipts["2"] = BREAD
+        val service = service()
+        answer = {
+            if (it.path == "/v8/transactions/2/") Answer(500) else receiptsOfTheShop(it)
+        }
+        service.checkNow()
+        val asBought = ReceiptOffer.Open(isCountedAsToday = false)
+        assertEquals(mapOf<String, ReceiptOffer?>("1" to asBought), service.offers())
+        service.choose(notChosen = setOf("1"))
+
+        answer = ::receiptsOfTheShop
+        service.checkNow()
+
+        assertEquals(mapOf("1" to ReceiptOffer.NotChosen, "2" to asBought), service.offers())
+    }
+
+    @Test
+    fun offerWithoutAnAnswer_staysAfterTheAppWasClosed() = runTest {
+        connected()
+        service().openApp()
+
+        now = opened + 24.hours * 20
+        val service = service()
+        service.openApp()
+
+        assertEquals(
+            mapOf("1" to ReceiptOffer.Open(isCountedAsToday = false)),
+            service.offers(),
+        )
+    }
+
+    @Test
+    fun answeredOffer_isNotRepeated_afterARestartANewLoginOrConnectingAgain() = runTest {
+        connected()
+        receipts["2"] = BREAD
+        service().run {
+            openApp()
+            choose(chosen = setOf("1"), notChosen = setOf("2"))
+        }
+        val answered =
+            mapOf("1" to ReceiptOffer.Chosen(countsFrom = null), "2" to ReceiptOffer.NotChosen)
+        answer = {
+            if (it.path == TOKEN_PATH) Answer(200, TOKENS) else receiptsOfTheShop(it)
+        }
+
+        val service = service()
+        service.checkNow()
+        assertEquals(answered, service.offers())
+
+        service.connectAgain()
+        assertEquals(answered, service.offers())
+
+        // Long enough for the receipts to be older than 7 days.
+        now = opened + 24.hours * 20
+        service.disconnect()
+        service.connectAgain()
+        assertEquals(answered, service.offers())
+    }
+
+    @Test
+    fun connectedAgain_offersWhatWasBoughtInBetween() = runTest {
+        connected()
+        val service = service()
+        service.openApp()
+        service.choose(notChosen = setOf("1"))
+        service.disconnect()
+        answer = {
+            if (it.path == TOKEN_PATH) Answer(200, TOKENS) else receiptsOfTheShop(it)
+        }
+        receipts["2"] = LATER
+        now = opened + 24.hours
+
+        service.connectAgain()
+
+        assertEquals(
+            mapOf(
+                "1" to ReceiptOffer.NotChosen,
+                "2" to ReceiptOffer.Open(isCountedAsToday = false),
+            ),
+            service.offers(),
+        )
+    }
+
+    @Test
+    fun choosingTwiceAtOnce_isStoredOnce() = runTest {
+        connected()
+        service().openApp()
+        val service = service(scope = backgroundScope)
+        val receipt = setOf(ReceiptId(Shop.Biedronka, "1"))
+
+        service.chooseOffered(receipt, emptySet())
+        service.chooseOffered(emptySet(), receipt)
+        testScheduler.runCurrent()
+
+        assertEquals(
+            1,
+            eventStore.writes.flatten().count { it is OfferedReceiptsChosenEvent },
+        )
+        assertEquals(
+            mapOf<String, ReceiptOffer?>("1" to ReceiptOffer.Chosen(countsFrom = null)),
+            service.offers(),
+        )
+    }
+
+    @Test
+    fun phoneFull_theAnswerIsLostButTheOfferStays() = runTest {
+        connected()
+        val service = service()
+        service.openApp()
+        eventStore.isWriteFailing = true
+
+        service.choose(chosen = setOf("1"))
+
+        assertEquals(emptyList(), crashes)
+        assertEquals(
+            mapOf<String, ReceiptOffer?>("1" to ReceiptOffer.Open(isCountedAsToday = false)),
+            service.offers(),
+        )
+    }
+
+    private suspend fun BiedronkaReceiptService.offers(): Map<String, ReceiptOffer?> =
+        observeReceipts().first().associate { it.id.number to it.offer }
+
+    private suspend fun BiedronkaReceiptService.choose(
+        chosen: Set<String> = emptySet(),
+        notChosen: Set<String> = emptySet(),
+    ) {
+        fun Set<String>.ids() = map { ReceiptId(Shop.Biedronka, it) }.toSet()
+        chooseOffered(chosen.ids(), notChosen.ids())
+        scope.coroutineContext[Job]!!.children.forEach { it.join() }
+    }
+
+    private suspend fun BiedronkaReceiptService.connectAgain() {
+        assertEquals(Ok(Unit), connect(BiedronkaLogin(), REDIRECT))
+        finishDownload()
+    }
+
+    private fun receiptOf(date: String) =
+        """{"date": "$date", "total_price": 3.0, "items":
+            [{"name": "Milk", "quantity": 1, "total_price_without_discount": 3.0}]}"""
 
     private suspend fun BiedronkaReceiptService.isNew() =
         observeReceipts().first().associate { it.id.number to it.isNew }

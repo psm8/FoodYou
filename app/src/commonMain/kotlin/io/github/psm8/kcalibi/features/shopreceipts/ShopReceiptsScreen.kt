@@ -43,6 +43,7 @@ import io.github.psm8.kcalibi.shopreceipts.BiedronkaLogin
 import io.github.psm8.kcalibi.shopreceipts.LineOutcome
 import io.github.psm8.kcalibi.shopreceipts.Money
 import io.github.psm8.kcalibi.shopreceipts.Receipt
+import io.github.psm8.kcalibi.shopreceipts.ReceiptId
 import io.github.psm8.kcalibi.shopreceipts.ReceiptLineId
 import io.github.psm8.kcalibi.shopreceipts.Shop
 import kotlinx.datetime.TimeZone
@@ -69,6 +70,8 @@ fun ShopReceiptsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             onLogin = viewModel::openLogin,
             onCheck = viewModel::checkForReceipts,
             onDisconnect = viewModel::disconnect,
+            onTickOffered = viewModel::tickOffered,
+            onAddTicked = viewModel::addTicked,
             onNotMine = viewModel::markNotMine,
             onMine = viewModel::takeBack,
             modifier = modifier,
@@ -110,6 +113,8 @@ private fun ShopReceiptsScreen(
     onLogin: () -> Unit,
     onCheck: () -> Unit,
     onDisconnect: () -> Unit,
+    onTickOffered: (ReceiptId, Boolean) -> Unit,
+    onAddTicked: () -> Unit,
     onNotMine: (ReceiptLineId) -> Unit,
     onMine: (ReceiptLineId) -> Unit,
     modifier: Modifier = Modifier,
@@ -130,6 +135,8 @@ private fun ShopReceiptsScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item { ConnectionCard(state, onLogin, onCheck, onDisconnect) }
+            if (state.receipts.offered.isNotEmpty())
+                item { OfferedReceiptsCard(state.receipts.offered, onTickOffered, onAddTicked) }
             if (state.missing > 0)
                 item { ReceiptsNote(Res.plurals.neutral_missing_receipts, state.missing) }
             if (state.receipts.unreadable > 0)
@@ -315,19 +322,7 @@ private fun ReceiptHeader(shop: Shop, receipt: Receipt, isOpen: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(
-                text =
-                    stringResource(
-                        when (shop) {
-                            Shop.Biedronka -> Res.string.headline_biedronka
-                        }
-                    ),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Text(
-                text = LocalDateFormatter.current.formatDateTime(receipt.date),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            ShopAndDate(shop, receipt)
             Text(
                 text = pluralStringResource(Res.plurals.neutral_products_on_receipt, lines, lines),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -344,6 +339,23 @@ private fun ReceiptHeader(shop: Shop, receipt: Receipt, isOpen: Boolean) {
                 ),
         )
     }
+}
+
+@Composable
+internal fun ShopAndDate(shop: Shop, receipt: Receipt) {
+    Text(
+        text =
+            stringResource(
+                when (shop) {
+                    Shop.Biedronka -> Res.string.headline_biedronka
+                }
+            ),
+        style = MaterialTheme.typography.titleMedium,
+    )
+    Text(
+        text = LocalDateFormatter.current.formatDateTime(receipt.date),
+        style = MaterialTheme.typography.bodyMedium,
+    )
 }
 
 @Composable
@@ -402,7 +414,7 @@ private fun NameAndPrice(name: String, price: Money) {
 }
 
 @Composable
-private fun Card(content: @Composable () -> Unit) {
+internal fun Card(content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
