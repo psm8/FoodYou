@@ -419,7 +419,7 @@
     <string name="action_change_match">Zmień</string>
     <string name="question_what_is_product">Co to jest „%1$s”?</string>
     <string name="description_match_line">Pytamy tylko raz. Aplikacja zapamięta to dla tego i kolejnych paragonów.</string>
-    <string name="description_change_match">Inny wybór liczy się od następnego paragonu. To, co dodał ten paragon, zostaje.</string>
+    <string name="description_change_match">Inny wybór obowiązuje od następnego paragonu. To, co dodał ten paragon, zostaje.</string>
     <string name="action_enter_pack_size">Podaj, ile jest w opakowaniu</string>
     <string name="description_choose_food_for_line">Szukaj wśród wszystkich produktów, także własnych</string>
     <string name="description_create_product_for_line">Gdy nie ma go w wyszukiwarce</string>
@@ -432,7 +432,7 @@
     <string name="description_match_piece">„%1$s” to %2$s</string>
     <string name="description_match_weighed">„%1$s” to ten produkt. Waga jest brana z każdego paragonu.</string>
     <string name="error_food_without_calories">%1$s nie ma kalorii. Wybierz inny produkt albo utwórz własny.</string>
-    <string name="neutral_counts_later">%1$s liczy się od następnego paragonu</string>
+    <string name="neutral_counts_later">Od następnego paragonu ten produkt to: %1$s</string>
     <plurals name="neutral_not_counted_yet">
         <item quantity="one">%1$d jeszcze nie liczony</item>
         <item quantity="few">%1$d jeszcze nie liczone</item>
