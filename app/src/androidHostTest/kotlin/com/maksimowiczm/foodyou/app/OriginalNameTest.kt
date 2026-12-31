@@ -6,16 +6,16 @@ import kotlin.test.assertEquals
 
 class OriginalNameTest {
 
-    // docs/docs/privacy-policy.md is left out until #109 rewrites it.
     private val roots = checkNotNull(System.getProperty("checkedTexts")).split(",")
 
-    // Package names of the original stay (ADR-0003), and so does the address of this repository.
+    // Package names of the original stay (ADR-0003).
     private val original =
         Regex(
-            """\bFood.You\b|(?<!psm8/|Theme\.)\bFoodYou\b|(?i:food-you|maksimowicz(?!m\.foodyou))|[/=]com\.maksimowiczm"""
+            """\bFood.You\b|(?<!Theme\.)\bFoodYou\b|(?i:food-you|maksimowicz(?!m\.foodyou))|[/=]com\.maksimowiczm"""
         )
 
-    private val wrappedName = Regex("""\bFood\s*\n\s*You\b""")
+    // Not across an empty line: a heading can end in "Food" and the next text start with "You".
+    private val wrappedName = Regex("""\bFood[ \t\r]*\n[ \t]*You\b""")
 
     private val credit =
         setOf(

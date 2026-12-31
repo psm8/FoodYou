@@ -38,7 +38,7 @@ The system SHALL show nothing about stashes on diary entries and Home until a st
 
 ### Story: Add food as a batch
 As a person back from shopping, I want to add what I bought, so that it can be subtracted when I eat it.
-The system SHALL add each purchase as its own batch with the date it was added, in any unit the food supports. Adding food SHALL NOT change the diary.
+The system SHALL add each purchase as its own batch with the date it was added, in any unit the food supports. Adding food SHALL NOT create diary entries by itself.
 
 #### Scenario: food added in packages
 - **WHEN** the user adds 2 packages of a 500 g bread
@@ -62,19 +62,27 @@ The system SHALL let the user search or scan foods one after another into the sa
 
 ### Story: Add a dish
 As a person who cooked more than one meal, I want to put the dish in a stash, so that I can log it later without entering it again.
-The system SHALL let the user add a recipe as a batch by weight, servings or whole recipe. The ingredients SHALL stay in the stash unchanged.
+The system SHALL let the user add a recipe as a batch by weight, servings or whole recipe. When a stash has its ingredients, the system SHALL offer to take them out, preselected, without logging them as eaten.
 
 #### Scenario: dish added in servings
 - **WHEN** the user adds 3 servings of a recipe with 300 g servings
 - **THEN** the stash holds a 900 g batch of that recipe
 
+#### Scenario: ingredients are taken out
+- **WHEN** the user adds a whole recipe with 500 g of pasta, the stash has 1000 g, and the offer is accepted
+- **THEN** the stash has the dish and 500 g of pasta, and the diary is unchanged
+
 ### Story: See what is left
 As a person deciding what to eat, I want to see what each stash holds, so that I know what I have.
-The system SHALL list the batches that have food left, per stash, with name, amount left and date added. A batch added in packages or servings SHALL be shown in that unit. Archived batches SHALL NOT be listed.
+The system SHALL list the batches that have food left, per stash, with name, amount left and date added. A batch added in packages or servings SHALL be shown in that unit. Food assumed eaten SHALL stay listed and be marked as such. Archived batches SHALL NOT be listed.
 
 #### Scenario: batch is used up
 - **WHEN** the last of a batch is eaten
 - **THEN** it disappears from the list
+
+#### Scenario: food is assumed eaten
+- **WHEN** a salad was assumed for yesterday's lunch and not checked
+- **THEN** the list still shows it, marked as assumed eaten
 
 ### Story: Correct an amount
 As a person whose stash does not match the fridge, I want to enter what is really left, so that the stash is right again.
@@ -90,7 +98,7 @@ The system SHALL let the user set the amount left in a batch. When the amount go
 
 ### Story: Log forgotten food from a correction
 As a person who forgot to log a meal, I want the missing amount logged as eaten, so that one correction fixes both the stash and the diary.
-The system SHALL create one diary entry for the difference when the reason is "eaten", for today and the meal that fits the current time. The user SHALL be able to change the day and the meal before saving. The amount SHALL be taken from the corrected batch only.
+For food without a use plan, the system SHALL create one diary entry for the difference when the reason is "eaten", for today and the meal that fits the current time. The user SHALL be able to change the day and the meal before saving. Food with a use plan SHALL be logged as in a leftover check. Only the corrected batch SHALL change.
 
 #### Scenario: forgotten snack
 - **WHEN** at 13:00 the user lowers cheese from 200 g to 150 g as "eaten"
@@ -141,8 +149,13 @@ The system SHALL show a card with the stashes and the most recent batches, and l
 - The weight of packages and servings always comes from the size the batch has now, so a new size is one event on each open batch and holds only the changed food. A size that becomes unknown turns its packages or servings into grams.
 - A batch added by weight or volume holds and gives only grams, so a new size does not change it.
 - A size change alone never archives a batch. If more was eaten than the new size, the batch has nothing left and is not listed, and it is back when the size is corrected again.
-- A correction stores the amount that is really left, and the reason unless the amount went up. For food that was eaten only a diary entry is created, with the batch as its source: the entry lowers the batch, so the difference is never subtracted twice. A day before the batch was added cannot be chosen, because such an entry would not be subtracted.
+- A correction stores the amount that is really left, and the reason unless the amount went up. When the batch has a use plan, "eaten" and "thrown away" work like a leftover check of that batch, and "wrong count" changes only the amount and keeps the spread. Without a use plan, for food that was eaten only a diary entry is created, with the batch as its source: the entry lowers the batch, so the difference is never subtracted twice. A day before the batch was added cannot be chosen, because such an entry would not be subtracted.
 - The meal for forgotten food is the one whose time window contains the current time, otherwise the nearest one.
+- Every place that adds a newly cooked recipe offers to take its ingredients out: the list of foods to add, the dialog on the recipe's details, the check by hand and a photo. Adding a used-up dish again from a diary entry does not, because it is not cooked again.
+- A dish takes the ingredients that a diary entry of the same recipe and amount would take: from the first stash that has the food, oldest batch first, and a recipe inside the recipe as itself when a stash has it, or else as its ingredients. An earlier batch of the same dish is not an ingredient. It takes what is there and nothing for the rest.
+- The offer follows the amount and the stashes while it is open. Saving works it out again, so it never takes more than there is. When an earlier dish in the list is removed, declined or changed, a later one takes what that frees, and the list shows what each dish takes.
+- The dish, what it takes and the use plans are stored in one write. The batch ID is fixed before saving, so a repeated save adds and takes nothing twice.
+- A dish lowers the coming assumed portions of an ingredient and leaves the meals that were over when it was cooked. What it used is stored with the use plan for this. When it needs more than the coming meals had, the rest comes from the past ones, the latest first, because that food was in the pot and not eaten. Days already in the diary stay.
 - Removing a batch is an event on that batch, used-up batches included. It keeps what entries took, so later edits of those entries take nothing from another batch instead. Deleting a stash removes its batches first and the stash last, so that after an app kill in between deleting it again finishes the work.
 - Batches keep a snapshot of the food for display, updated by the same product and recipe events as the diary.
 - Stash commands run one at a time, because loading, deciding and storing are separate steps.
@@ -157,7 +170,6 @@ The system SHALL show a card with the stashes and the most recent batches, and l
 ## Out of Scope
 
 - Named portions such as slices and cups.
-- A "cooked this recipe" action that turns ingredients into a dish.
 - A separate "return leftovers" action.
 - Import of stash data from FoodYou 3.
 
@@ -166,5 +178,6 @@ The system SHALL show a card with the stashes and the most recent batches, and l
 Accepted limits:
 
 - If the app is killed after added foods are stored and before the list is updated, some never appear. The food can be added again.
+- If the app is killed after a photo list is stored and before the stash list is updated, its new food is missing from the stash until the photo list is opened again.
 - If the app is killed after a food is changed and before the stash reacts, its batches keep the old size and name until the next change or refresh of the food.
 - If the app is killed after a food is deleted and before the stash reacts, its batches stay. Setting the amount left to zero clears them.

@@ -8,18 +8,18 @@ import com.maksimowiczm.foodyou.common.infrastructure.network.NetworkConfig
  * @param versionName The current app version name (e.g. "1.2.3")
  */
 class FoodYouConfig(val versionName: String) : NetworkConfig {
-    val privacyPolicyUri = "https://github.com/psm8/FoodYou/blob/main/docs/docs/privacy-policy.md"
+    val privacyPolicyUri = "https://github.com/psm8/kcalibi/blob/main/docs/docs/privacy-policy.md"
     val openFoodFactsTermsOfUseUri = "https://world.openfoodfacts.org/terms-of-use"
     val openFoodFactsPrivacyPolicyUri = "https://world.openfoodfacts.org/privacy"
     val openFoodFactsRegisterUri = "https://world.openfoodfacts.org/cgi/user.pl"
     val foodDataCentralPrivacyPolicyUri = "https://www.usda.gov/privacy-policy"
     val foodDataCentralObtainApiKeyUri = "https://fdc.nal.usda.gov/api-key-signup"
-    val sourceCodeUri = "https://github.com/psm8/FoodYou"
+    val sourceCodeUri = "https://github.com/psm8/kcalibi"
     val originalAppUri = "https://github.com/maksimowiczm/FoodYou"
     val licenseUri = "https://www.gnu.org/licenses/gpl-3.0.html"
-    val featureRequestUri = "https://github.com/psm8/FoodYou/issues"
-    val bugReportUri = "https://github.com/psm8/FoodYou/issues"
-    val changelogUri = "https://github.com/psm8/FoodYou/releases"
+    val featureRequestUri = "https://github.com/psm8/kcalibi/issues"
+    val bugReportUri = "https://github.com/psm8/kcalibi/issues"
+    val changelogUri = "https://github.com/psm8/kcalibi/releases"
 
     override val userAgent = "Kcalibi/$versionName ($sourceCodeUri)"
 }

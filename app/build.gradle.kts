@@ -126,10 +126,11 @@ compose.resources {
     generateResClass = always
 }
 
-// Read by OriginalNameTest. As inputs, a change in them runs the test again.
+// Read by tests. As inputs, a change in them runs the tests again.
 val checkedTexts =
     listOf(
         "README.md",
+        "docs/docs/privacy-policy.md",
         "metadata",
         "app/src/commonMain",
         "app/src/androidMain",

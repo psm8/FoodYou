@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Issues live in GitHub Issues on `psm8/FoodYou`. Use the `gh` CLI for every operation, always with `--repo psm8/FoodYou`: without it `gh` picks `maksimowiczm/FoodYou`.
+Issues live in GitHub Issues on `psm8/kcalibi`. Use the `gh` CLI for every operation, always with `--repo psm8/kcalibi`: without it `gh` picks `maksimowiczm/FoodYou`.
 
 ## Conventions
 
@@ -32,10 +32,10 @@ An idea is never relabelled `ready-for-agent`. Once the owner decides, `/openspe
 
 ## Publish a ticket
 
-`gh issue create --repo psm8/FoodYou --title "<title>" --body-file <file> --label ready-for-agent`. Create a missing label first with `gh label create`.
+`gh issue create --repo psm8/kcalibi --title "<title>" --body-file <file> --label ready-for-agent`. Create a missing label first with `gh label create`.
 
 ## Fetch a ticket
 
-`gh issue view <N> --repo psm8/FoodYou --comments`.
+`gh issue view <N> --repo psm8/kcalibi --comments`.
 
-Open pull requests with `gh pr create --repo psm8/FoodYou --base main`.
+Open pull requests with `gh pr create --repo psm8/kcalibi --base main`.

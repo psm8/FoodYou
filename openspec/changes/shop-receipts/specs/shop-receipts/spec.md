@@ -117,7 +117,7 @@ The system SHALL say on Home when receipts of a shop cannot be downloaded, and w
 
 ### Requirement: Suggest what a line is
 As a person looking at "JogNatTyp400", I want a good suggestion, so that matching takes one tap.
-When a server is set up, the system SHALL ask it about unmatched lines and preselect its suggestion, own products first. Nothing SHALL be added before the user confirms. Calories SHALL come from a food database or the user's own foods, never from the AI. Without the server the user SHALL be able to search as usual.
+When a server is set up, the system SHALL ask it about unmatched lines and preselect its suggestion, own products first. Nothing SHALL be added before the user confirms. Calories SHALL come from a food database, own foods or a printed label. Calories the AI guesses SHALL be shown as a suggestion and SHALL NOT count until the user accepts them. Without it the user SHALL be able to search.
 
 #### Scenario: suggestion fits
 - **WHEN** the server suggests a natural yoghurt with 400 g and the user confirms
