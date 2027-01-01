@@ -12,6 +12,7 @@ import io.github.psm8.kcalibi.shopreceipts.ReceiptFood
 import io.github.psm8.kcalibi.shopreceipts.ReceiptId
 import io.github.psm8.kcalibi.shopreceipts.ReceiptLine
 import io.github.psm8.kcalibi.shopreceipts.ReceiptLineId
+import io.github.psm8.kcalibi.shopreceipts.ReceiptOffer
 import io.github.psm8.kcalibi.shopreceipts.ShopProblem
 import io.github.psm8.kcalibi.shopreceipts.StoredReceipt
 import io.github.psm8.kcalibi.shopreceipts.toShopProblem
@@ -51,14 +52,30 @@ internal data class ShopReceiptsUiState(
 )
 
 /**
- * @property readable newest first.
+ * @property offered those the user is asked about, newest first.
+ * @property readable the others, newest first.
  * @property unreadable how many more are stored, but in a form the app does not know.
  */
 @Immutable
-internal data class ReceiptsUiState(val readable: List<ReadableReceipt>, val unreadable: Int) {
+internal data class ReceiptsUiState(
+    val offered: List<OfferedReceipt>,
+    val readable: List<ReadableReceipt>,
+    val unreadable: Int,
+) {
+    val ticked: Int
+        get() = offered.count { it.isTicked }
+
     fun find(id: ReceiptLineId): LineUiState? =
         readable.find { it.id == id.receiptId }?.lines?.find { it.id == id }
 }
+
+@Immutable
+internal data class OfferedReceipt(
+    val id: ReceiptId,
+    val receipt: Receipt,
+    val isCountedAsToday: Boolean,
+    val isTicked: Boolean,
+)
 
 /** @property unmatched how many lines wait for the user to say what they are. */
 @Immutable
@@ -87,14 +104,24 @@ internal fun receiptsUiState(
     food: ReceiptFood,
     notLookedUp: LineOutcome.NotLookedUp,
     unchosenUsePeriods: Map<BatchId, UnchosenUsePeriod>,
+    unticked: Set<ReceiptId>,
 ): ReceiptsUiState =
     ReceiptsUiState(
+        offered =
+            stored.mapNotNull { it.toOffered(unticked) }.sortedByDescending { it.receipt.date },
         readable =
             stored
+                .filter { it.offer !is ReceiptOffer.Open }
                 .mapNotNull { it.toReadable(food, notLookedUp, unchosenUsePeriods) }
                 .sortedByDescending { it.receipt.date },
         unreadable = stored.count { it.receipt == null },
     )
+
+private fun StoredReceipt.toOffered(unticked: Set<ReceiptId>): OfferedReceipt? {
+    val receipt = receipt ?: return null
+    val offer = offer as? ReceiptOffer.Open ?: return null
+    return OfferedReceipt(id, receipt, offer.isCountedAsToday, isTicked = id !in unticked)
+}
 
 private fun StoredReceipt.toReadable(
     food: ReceiptFood,
@@ -133,7 +160,8 @@ internal fun shopReceiptsUiState(
         receipts = receipts,
         missing = connection?.missing.orEmpty().size,
         hasNoReceipts =
-            receipts.readable.isEmpty() &&
+            receipts.offered.isEmpty() &&
+                receipts.readable.isEmpty() &&
                 receipts.unreadable == 0 &&
                 !isDownloading &&
                 connection?.checkedAt != null &&

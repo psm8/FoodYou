@@ -18,6 +18,7 @@ import io.github.psm8.kcalibi.shopreceipts.BiedronkaReceiptService
 import io.github.psm8.kcalibi.shopreceipts.LineOutcome
 import io.github.psm8.kcalibi.shopreceipts.ProductMatch
 import io.github.psm8.kcalibi.shopreceipts.ReceiptFoodService
+import io.github.psm8.kcalibi.shopreceipts.ReceiptId
 import io.github.psm8.kcalibi.shopreceipts.ReceiptLineId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -49,6 +50,7 @@ internal class ShopReceiptsViewModel(
     private val loadFood: suspend (FoodSnapshotId.Tracked) -> RemoteData<FoodToAdd>,
 ) : ViewModel() {
     private val login = MutableStateFlow(LoginUiState())
+    private val unticked = MutableStateFlow(emptySet<ReceiptId>())
 
     init {
         // The user can have allowed Open Food Facts since the last lookup.
@@ -62,6 +64,7 @@ internal class ShopReceiptsViewModel(
                 receiptFoodService.observe(),
                 receiptFoodService.notLookedUp,
                 unchosenUsePeriodsQuery.observe(),
+                unticked,
                 ::receiptsUiState,
             )
             .flowOn(Dispatchers.Default)
@@ -107,6 +110,17 @@ internal class ShopReceiptsViewModel(
     fun checkForReceipts() {
         receiptService.download()
         receiptFoodService.addFood()
+    }
+
+    fun tickOffered(receipt: ReceiptId, isTicked: Boolean) = unticked.update {
+        if (isTicked) it - receipt else it + receipt
+    }
+
+    fun addTicked() {
+        val offered = uiState.value?.receipts?.offered.orEmpty().map { it.id }
+        // Not from the state above, which can lag behind the last tap.
+        val (notChosen, chosen) = offered.partition { it in unticked.value }
+        receiptService.chooseOffered(chosen.toSet(), notChosen.toSet())
     }
 
     fun markNotMine(line: ReceiptLineId) = receiptFoodService.markNotMine(line)

@@ -382,6 +382,16 @@
     <string name="neutral_bought_kilograms">%1$s kg</string>
     <string name="neutral_with_discount">%1$s, rabat %2$s</string>
     <string name="neutral_bottle_deposits">Kaucja za butelki</string>
+    <string name="question_add_bought_food">Dodać jedzenie z wcześniejszych zakupów?</string>
+    <string name="description_add_bought_food">Jedzenie z zaznaczonych paragonów będzie liczone od dnia zakupu, chyba że przy paragonie jest napisane inaczej. Niezaznaczone paragony nigdy nie zostaną dodane.</string>
+    <string name="neutral_counted_as_bought_today">Jedzenie będzie liczone jako kupione dziś</string>
+    <string name="action_add_no_receipts">Nie dodawaj żadnego</string>
+    <plurals name="action_add_receipts">
+        <item quantity="one">Dodaj %1$d paragon</item>
+        <item quantity="few">Dodaj %1$d paragony</item>
+        <item quantity="many">Dodaj %1$d paragonów</item>
+        <item quantity="other">Dodaj %1$d paragonu</item>
+    </plurals>
     <string name="error_biedronka_login_failed">Logowanie nie powiodło się. Spróbuj ponownie.</string>
     <string name="error_biedronka_login_expired">Biedronka wylogowała Cię z konta</string>
     <string name="error_biedronka_no_connection">Nie udało się połączyć z Biedronką</string>

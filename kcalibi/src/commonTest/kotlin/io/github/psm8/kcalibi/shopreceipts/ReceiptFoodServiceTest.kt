@@ -348,6 +348,63 @@ class ReceiptFoodServiceTest {
     }
 
     @Test
+    fun chosenReceipt_isAddedOnceForTheDayItWasBought_andTheOthersNever() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        publicProduct(MILK, "Milk", pack = "900 g")
+        now = instant("2026-01-12T09:00")
+        storeReceipt("1", line(YOGHURT), connectedAt = now)
+        storeReceipt("2", line(MILK), connectedAt = now)
+        storeReceipt("3", line(MILK), connectedAt = now)
+        offer("1", "2", isCountedAsToday = false)
+        addFood()
+        assertEquals(emptyMap(), stash())
+        assertEquals(emptyList(), databases.requests)
+
+        choose("1", "2")
+        addFood()
+        reopenApp()
+        addFood()
+
+        val batch = batches().single()
+        assertEquals("Yoghurt", batch.name)
+        assertEquals(instant("2026-01-10T17:00"), batch.addedAt)
+        assertEquals(listOf(YOGHURT), databases.requests)
+        assertEquals(LineOutcome.BoughtBeforeConnecting, outcomes("2").single())
+        assertEquals(LineOutcome.BoughtBeforeConnecting, outcomes("3").single())
+    }
+
+    @Test
+    fun receiptCountedAsToday_countsFromTheDayOfTheAnswer_alsoWhenLookedUpOrTakenBackLater() =
+        runFoodTest {
+            publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+            publicProduct(MILK, "Milk", pack = "900 g")
+            download("1", line(MILK))
+            service.markNotMine(lineId("1", 0))
+            advanceUntilIdle()
+            val answeredAt = instant("2026-02-10T09:00")
+            now = answeredAt
+            storeReceipt("2", line(YOGHURT), line(MILK), connectedAt = now)
+            offer("2", isCountedAsToday = true)
+            choose("2")
+            answer = { NO_CONNECTION }
+            addFood()
+            assertEquals(emptyMap(), stash())
+
+            now = instant("2026-02-12T09:00")
+            answer = ::productOf
+            addFood()
+            // It started as not mine.
+            service.takeBack(lineId("2", 1))
+            advanceUntilIdle()
+
+            assertEquals(
+                mapOf("Yoghurt" to answeredAt, "Milk" to answeredAt),
+                batches().associate { it.name to it.addedAt },
+            )
+            assertEquals(emptyList(), eating.logged())
+        }
+
+    @Test
     fun receiptThatArrives10DaysLate_isLoggedOnItsOwnDaysAtOnce() = runFoodTest {
         publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
         now = instant("2026-01-20T20:00")
@@ -960,6 +1017,25 @@ class ReceiptFoodServiceTest {
     }
 
     @Test
+    fun offeredReceipt_getsMatchesAndWaitsForTheUserOnlyOnceItIsChosen() = runFoodTest {
+        now = instant("2026-01-12T09:00")
+        storeReceipt("1", line(BREAD), line(MILK), connectedAt = now)
+        storeReceipt("2", line(BREAD), connectedAt = now)
+        offer("1", "2", isCountedAsToday = true)
+        download("3", line(BREAD))
+        assertEquals(1, service.unmatchedLines.first())
+
+        match("3", rolls)
+        assertEquals(1, batches().size)
+
+        choose("1", "2")
+        addFood()
+
+        assertEquals(listOf(instant("2026-01-10T17:00"), now), batches().map { it.addedAt })
+        assertEquals(1, service.unmatchedLines.first())
+    }
+
+    @Test
     fun correctedProduct_replacesTheFoodInTheStashAndIsUsedLater() = runFoodTest {
         publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
         download("1", line(YOGHURT, amount = 2.0))
@@ -1450,10 +1526,7 @@ class ReceiptFoodServiceTest {
         val content =
             """{"date": "$date", "total_price": 1.0,
                 "items": [${lines.joinToString()}]}"""
-        val id = ReceiptId(Shop.Biedronka, number)
-        eventStore.publishAll(
-            mapOf(RECEIPTS_STREAM to listOf(ReceiptDownloadedEvent(id, content, connectedAt)))
-        )
+        storeReceiptEvent(ReceiptDownloadedEvent(receiptId(number), content, connectedAt))
     }
 
     private val rolls =
@@ -1478,9 +1551,26 @@ class ReceiptFoodServiceTest {
     private suspend fun stored(number: String) =
         eventStore
             .load(RECEIPTS_STREAM)
-            .filterIsInstance<ReceiptDownloadedEvent>()
-            .map { it.read() }
+            .filterIsInstance<ReceiptEvent>()
+            .toStoredReceipts()
             .single { it.id.number == number }
+
+    private suspend fun offer(vararg numbers: String, isCountedAsToday: Boolean) =
+        storeReceiptEvent(ReceiptsOfferedEvent(numbers.map(::receiptId), isCountedAsToday))
+
+    private suspend fun choose(chosen: String, vararg notChosen: String) =
+        storeReceiptEvent(
+            OfferedReceiptsChosenEvent(
+                listOf(receiptId(chosen)),
+                notChosen.map(::receiptId),
+                chosenAt = now,
+            )
+        )
+
+    private suspend fun storeReceiptEvent(event: ReceiptEvent) =
+        eventStore.publishAll(mapOf(RECEIPTS_STREAM to listOf(event)))
+
+    private fun receiptId(number: String) = ReceiptId(Shop.Biedronka, number)
 
     private fun line(
         barcode: String,
@@ -1492,8 +1582,7 @@ class ReceiptFoodServiceTest {
         """{"name": "$name", "ean": "$barcode", "quantity": $amount, "measure_unit": "$unit",
             "total_price_without_discount": 5.0, "total_discount": $discount, "total_price": 5.0}"""
 
-    private fun lineId(receipt: String, number: Int) =
-        ReceiptLineId(ReceiptId(Shop.Biedronka, receipt), number)
+    private fun lineId(receipt: String, number: Int) = ReceiptLineId(receiptId(receipt), number)
 
     private suspend fun outcomes(number: String): List<LineOutcome> {
         val stored = stored(number)
