@@ -73,8 +73,13 @@ private class LineNetwork(
     @SerialName("total_discount") val discount: JsonPrimitive? = null,
     @SerialName("total_price") val total: JsonPrimitive? = null,
 ) {
+    /** Not a product that only mentions its deposit, such as "Coca-Cola z kaucją". */
     val isDeposit: Boolean
-        get() = name.contains("kaucj", ignoreCase = true)
+        get() =
+            name.contains("kaucj", ignoreCase = true) &&
+                (quantity == null ||
+                    price == null ||
+                    listOf("kaucj", "zwrot").any { name.trim().startsWith(it, ignoreCase = true) })
 
     fun toLine(number: Int) =
         ReceiptLine(
