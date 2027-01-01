@@ -60,6 +60,26 @@ class BiedronkaReceiptReaderTest {
     }
 
     @Test
+    fun read_productWithADepositInItsName_staysAProduct() {
+        fun named(name: String) =
+            """{"name": "$name", "quantity": 1, "total_price_without_discount": 3.0}"""
+        val receipt =
+            read(
+                total = "8.5",
+                named("Coca-Cola z kaucją"),
+                named("WODA BEZ KAUCJI"),
+                named("Sok 1l kaucja"),
+                """{"name": "Zwrot kaucji", "total_price": -0.5}""",
+            )
+
+        assertEquals(
+            listOf("Coca-Cola z kaucją", "WODA BEZ KAUCJI", "Sok 1l kaucja"),
+            receipt?.lines?.map { it.name },
+        )
+        assertEquals(true, receipt.addsUp)
+    }
+
+    @Test
     fun read_depositsOnlyInTheSummary_count() {
         for (returned in listOf("0.4", "-0.4")) {
             val receipt =
