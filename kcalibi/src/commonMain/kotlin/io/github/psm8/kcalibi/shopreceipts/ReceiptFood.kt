@@ -49,7 +49,7 @@ data class ReceiptFood(
     private fun outcomeOrNull(receipt: StoredReceipt, line: ReceiptLine): LineOutcome? =
         lines[ReceiptLineId(receipt.id, line.number)]?.outcome
             ?: when {
-                !receipt.isNew -> LineOutcome.BoughtBeforeConnecting
+                !receipt.isAdded -> LineOutcome.BoughtBeforeConnecting
                 line.amount <= 0 -> LineOutcome.Returned
                 line.isBag -> LineOutcome.NotFood
                 line.barcode == null || line.barcode.isOfShop -> LineOutcome.NoPublicBarcode

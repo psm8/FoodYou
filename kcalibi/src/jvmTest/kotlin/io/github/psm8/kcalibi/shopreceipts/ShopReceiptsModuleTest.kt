@@ -73,26 +73,43 @@ class ShopReceiptsModuleTest {
 
     @Test
     fun downloadedReceipt_addsItsFood() = runBlocking {
-        val receipt =
-            ReceiptDownloadedEvent(
-                ReceiptId(Shop.Biedronka, "1"),
-                """{"date": "2026-01-10T17:00:00", "total_price": 5.0, "items":
-                    [{"name": "Yoghurt", "ean": "5900000000001", "quantity": 1,
-                    "total_price_without_discount": 5.0}]}""",
-                connectedAt = Instant.parse("2026-01-01T00:00:00Z"),
-            )
-        eventStore.publishAll(mapOf(RECEIPTS_STREAM to listOf(receipt)))
+        val receipt = yoghurt(connectedAt = Instant.parse("2026-01-01T00:00:00Z"))
 
+        assertEquals(400.0, gramsAddedAfter(receipt))
+    }
+
+    @Test
+    fun chosenReceipt_addsItsFood() = runBlocking {
+        val receipt = yoghurt(connectedAt = Instant.parse("2026-01-11T00:00:00Z"))
+        val ids = listOf(receipt.receiptId)
+        val offer = ReceiptsOfferedEvent(ids, isCountedAsToday = false)
+        eventStore.publishAll(mapOf(RECEIPTS_STREAM to listOf(receipt, offer)))
+
+        val chosen = OfferedReceiptsChosenEvent(ids, emptyList(), chosenAt = Clock.System.now())
+
+        assertEquals(400.0, gramsAddedAfter(chosen))
+    }
+
+    private fun yoghurt(connectedAt: Instant) =
+        ReceiptDownloadedEvent(
+            ReceiptId(Shop.Biedronka, "1"),
+            """{"date": "2026-01-10T17:00:00", "total_price": 5.0, "items":
+                [{"name": "Yoghurt", "ean": "5900000000001", "quantity": 1,
+                "total_price_without_discount": 5.0}]}""",
+            connectedAt,
+        )
+
+    private suspend fun gramsAddedAfter(event: ReceiptEvent): Double? {
+        eventStore.publishAll(mapOf(RECEIPTS_STREAM to listOf(event)))
         val added =
             withTimeoutOrNull(10.seconds) {
                 // The handler can subscribe after the first one.
                 while (eating.stashService.observeBatches().first().isEmpty()) {
-                    notifier.notify(listOf(receipt))
+                    notifier.notify(listOf(event))
                     delay(50.milliseconds)
                 }
                 eating.stashService.observeBatches().first().single()
             }
-
-        assertEquals(400.0, added?.weightLeft?.grams)
+        return added?.weightLeft?.grams
     }
 }
