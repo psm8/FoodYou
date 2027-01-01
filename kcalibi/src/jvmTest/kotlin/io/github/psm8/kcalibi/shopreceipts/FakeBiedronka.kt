@@ -1,11 +1,39 @@
 package io.github.psm8.kcalibi.shopreceipts
 
+import co.touchlab.kermit.LogWriter
+import co.touchlab.kermit.Logger
+import co.touchlab.kermit.Severity
+import co.touchlab.kermit.StaticConfig
+import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareCrypto
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import io.github.psm8.kcalibi.fakes.ReversingCrypto
+import io.ktor.client.HttpClient
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
+
+/** Where the shop's page sends the user after a login. */
+internal const val REDIRECT = "app://cma20.biedronka.pl?code=made.up"
+
+internal suspend fun BiedronkaConnectionRepository.connect(
+    access: String = "access",
+    refresh: String = "refresh",
+) = update { connection(access, refresh) }
+
+internal fun connection(access: String, refresh: String) =
+    BiedronkaConnection(BiedronkaTokens(access, refresh).encrypt(ReversingCrypto))
+
+/** Keeps what is written to the [logger]. */
+internal class RecordingLogWriter : LogWriter() {
+    val logged = CopyOnWriteArrayList<String>()
+    val logger = Logger(StaticConfig(logWriterList = listOf(this)))
+
+    override fun log(severity: Severity, message: String, tag: String, throwable: Throwable?) {
+        logged += "$message $throwable"
+    }
+}
 
 internal class Answer(
     val status: Int,
@@ -40,6 +68,19 @@ internal class FakeBiedronka(private val answer: (Request) -> Answer) : AutoClos
     /** The other requests. */
     val dataRequests
         get() = requests.filter { it.path != TOKEN_PATH }
+
+    fun connectionService(
+        client: HttpClient,
+        repository: BiedronkaConnectionRepository,
+        crypto: SoftwareCrypto = ReversingCrypto,
+        logger: Logger = Logger,
+    ) =
+        BiedronkaConnectionService(
+            BiedronkaApi(client, address, address),
+            repository,
+            crypto,
+            logger,
+        )
 
     private fun handle(exchange: HttpExchange) {
         val request =
