@@ -9,6 +9,8 @@ import kotlin.time.Instant
 /**
  * The user's login to their account at Biedronka.
  *
+ * @property connectedAt since when the shop is connected. Food bought before is not added by
+ *   itself. Null until the shop is first asked for receipts. Logging in again does not change it.
  * @property checkedAt when the shop was last asked for new receipts. Null when it has not been
  *   asked, or could not be reached.
  * @property problem why receipts were missing then.
@@ -16,6 +18,7 @@ import kotlin.time.Instant
  */
 data class BiedronkaConnection(
     val tokens: EncryptedTokens,
+    val connectedAt: Instant? = null,
     val checkedAt: Instant? = null,
     val problem: ShopProblem? = null,
     val missing: Set<String> = emptySet(),

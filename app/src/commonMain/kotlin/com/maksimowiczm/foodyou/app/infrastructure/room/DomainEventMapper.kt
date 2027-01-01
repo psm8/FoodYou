@@ -16,6 +16,7 @@ import io.github.psm8.kcalibi.assumedeating.UsePlanEvent
 import io.github.psm8.kcalibi.dailygoal.DailyGoalEvent
 import io.github.psm8.kcalibi.packaging.PackagingWeightEvent
 import io.github.psm8.kcalibi.shopreceipts.ReceiptEvent
+import io.github.psm8.kcalibi.shopreceipts.ReceiptFoodEvent
 import io.github.psm8.kcalibi.stash.domain.BatchEvent
 import io.github.psm8.kcalibi.stash.domain.StashListEvent
 import io.github.psm8.kcalibi.stash.domain.StashSourceEvent
@@ -71,6 +72,7 @@ private val roomEventJson = Json {
             subclassesOfSealed<DailyGoalEvent>()
             subclassesOfSealed<PackagingWeightEvent>()
             subclassesOfSealed<ReceiptEvent>()
+            subclassesOfSealed<ReceiptFoodEvent>()
         }
     }
     explicitNulls = false

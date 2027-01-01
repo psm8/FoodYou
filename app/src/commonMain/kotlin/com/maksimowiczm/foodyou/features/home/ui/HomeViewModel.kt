@@ -6,6 +6,7 @@ import com.maksimowiczm.foodyou.account.application.AccountService
 import com.maksimowiczm.foodyou.app.application.AppProfileManager
 import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.extension.observe
+import com.maksimowiczm.foodyou.common.extension.observeDate
 import com.maksimowiczm.foodyou.features.home.integration.HomeEntryEntity
 import com.maksimowiczm.foodyou.features.home.integration.HomeEntryPayload
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
@@ -28,6 +29,7 @@ import io.github.psm8.kcalibi.features.assumedeating.DayFoodQuery
 import io.github.psm8.kcalibi.features.stash.stashCardUiState
 import io.github.psm8.kcalibi.photologging.domain.PhotoServerCredentialsRepository
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnectionRepository
+import io.github.psm8.kcalibi.shopreceipts.ReceiptFoodService
 import io.github.psm8.kcalibi.stash.application.StashService
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -59,6 +61,7 @@ class HomeViewModel(
     preferencesRepository: UserPreferencesRepository,
     photoServerCredentialsRepository: PhotoServerCredentialsRepository,
     biedronkaConnectionRepository: BiedronkaConnectionRepository,
+    receiptFoodService: ReceiptFoodService,
     clock: Clock,
 ) : ViewModel() {
     private val profiles =
@@ -131,6 +134,11 @@ class HomeViewModel(
             ::stashCardUiState,
         )
 
+    private val addedFromReceipts =
+        combine(receiptFoodService.observe(), clock.observeDate(1.minutes)) { food, today ->
+            food.addedOn(today, TimeZone.currentSystemDefault())
+        }
+
     val uiState =
         combine(
                 profiles,
@@ -182,6 +190,7 @@ class HomeViewModel(
             .combine(biedronkaConnectionRepository.observe()) { state, connection ->
                 state.copy(shopProblem = connection?.problem)
             }
+            .combine(addedFromReceipts) { state, foods -> state.copy(addedFromReceipts = foods) }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5.seconds),

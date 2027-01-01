@@ -4,8 +4,12 @@ import androidx.compose.runtime.*
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnection
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaError
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaLogin
+import io.github.psm8.kcalibi.shopreceipts.LineOutcome
 import io.github.psm8.kcalibi.shopreceipts.Receipt
+import io.github.psm8.kcalibi.shopreceipts.ReceiptFood
 import io.github.psm8.kcalibi.shopreceipts.ReceiptId
+import io.github.psm8.kcalibi.shopreceipts.ReceiptLine
+import io.github.psm8.kcalibi.shopreceipts.ReceiptLineId
 import io.github.psm8.kcalibi.shopreceipts.ShopProblem
 import io.github.psm8.kcalibi.shopreceipts.StoredReceipt
 import io.github.psm8.kcalibi.shopreceipts.toShopProblem
@@ -26,9 +30,7 @@ internal data class LoginUiState(
 /**
  * @property problem of the last login when it did not work, otherwise of the last download.
  * @property checkedAt when the shop was last asked.
- * @property receipts newest first.
  * @property missing how many more receipts the shop listed but did not send yet.
- * @property unreadable how many more receipts are stored, but in a form the app does not know.
  * @property hasNoReceipts whether the last check found none. Also true for up to 5 minutes when the
  *   app was killed during the very first check.
  */
@@ -40,19 +42,62 @@ internal data class ShopReceiptsUiState(
     val isBusy: Boolean,
     val problem: ShopProblem?,
     val checkedAt: Instant?,
-    val receipts: List<ReadableReceipt>,
+    val receipts: ReceiptsUiState,
     val missing: Int,
-    val unreadable: Int,
     val hasNoReceipts: Boolean,
 )
 
-@Immutable internal data class ReadableReceipt(val id: ReceiptId, val receipt: Receipt)
+/**
+ * @property readable newest first.
+ * @property unreadable how many more are stored, but in a form the app does not know.
+ */
+@Immutable
+internal data class ReceiptsUiState(val readable: List<ReadableReceipt>, val unreadable: Int)
+
+@Immutable
+internal data class ReadableReceipt(
+    val id: ReceiptId,
+    val receipt: Receipt,
+    val lines: List<LineUiState>,
+)
+
+@Immutable
+internal data class LineUiState(
+    val id: ReceiptLineId,
+    val line: ReceiptLine,
+    val outcome: LineOutcome,
+)
+
+internal fun receiptsUiState(
+    stored: List<StoredReceipt>,
+    food: ReceiptFood,
+    notLookedUp: LineOutcome.NotLookedUp,
+): ReceiptsUiState =
+    ReceiptsUiState(
+        readable =
+            stored
+                .mapNotNull { it.toReadable(food, notLookedUp) }
+                .sortedByDescending { it.receipt.date },
+        unreadable = stored.count { it.receipt == null },
+    )
+
+private fun StoredReceipt.toReadable(
+    food: ReceiptFood,
+    notLookedUp: LineOutcome.NotLookedUp,
+): ReadableReceipt? {
+    val receipt = receipt ?: return null
+    val lines =
+        receipt.lines.map {
+            LineUiState(ReceiptLineId(id, it.number), it, food.outcomeOf(this, it, notLookedUp))
+        }
+    return ReadableReceipt(id, receipt, lines)
+}
 
 internal fun shopReceiptsUiState(
     login: LoginUiState,
     connection: BiedronkaConnection?,
     isDownloading: Boolean,
-    stored: List<StoredReceipt>,
+    receipts: ReceiptsUiState,
 ): ShopReceiptsUiState =
     ShopReceiptsUiState(
         login = login,
@@ -61,14 +106,11 @@ internal fun shopReceiptsUiState(
         isBusy = login.isRunning || isDownloading,
         problem = login.error?.toShopProblem() ?: connection?.problem,
         checkedAt = connection?.checkedAt,
-        receipts =
-            stored
-                .mapNotNull { (id, receipt) -> receipt?.let { ReadableReceipt(id, it) } }
-                .sortedByDescending { it.receipt.date },
+        receipts = receipts,
         missing = connection?.missing.orEmpty().size,
-        unreadable = stored.count { it.receipt == null },
         hasNoReceipts =
-            stored.isEmpty() &&
+            receipts.readable.isEmpty() &&
+                receipts.unreadable == 0 &&
                 !isDownloading &&
                 connection?.checkedAt != null &&
                 connection.problem == null &&

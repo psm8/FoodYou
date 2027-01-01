@@ -17,6 +17,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -247,11 +248,14 @@ class BiedronkaReceiptServiceTest {
 
         val id = ReceiptId(Shop.Biedronka, "1")
         assertEquals(
-            listOf(ReceiptDownloadedEvent(id, UNKNOWN)),
+            listOf(ReceiptDownloadedEvent(id, UNKNOWN, connectedAt = opened)),
             eventStore.writes.flatten(),
         )
         assertEquals(1, shop.requests.count { it.path == "/v8/transactions/1/" })
-        assertEquals(listOf(StoredReceipt(id, null)), service.observeReceipts().first())
+        assertEquals(
+            listOf(StoredReceipt(id, null, isNew = false)),
+            service.observeReceipts().first(),
+        )
 
         receipts["2"] = MILK
         now = opened + 10.minutes
@@ -521,6 +525,47 @@ class BiedronkaReceiptServiceTest {
         assertEquals(listOf("Milk"), service.products())
     }
 
+    @Test
+    fun firstConnection_onlyWhatIsBoughtAfterItIsNew_alsoWhenOlderReceiptsArriveLater() = runTest {
+        connected()
+        receipts["2"] = BREAD
+        val service = service()
+        answer = {
+            if (it.path == "/v8/transactions/1/") Answer(500) else receiptsOfTheShop(it)
+        }
+        service.openApp()
+
+        answer = ::receiptsOfTheShop
+        receipts["3"] = LATER
+        now = opened + 2.hours
+        service.openApp()
+
+        assertEquals(mapOf("2" to false, "1" to false, "3" to true), service.isNew())
+    }
+
+    @Test
+    fun connectedAt_staysWhenLoggingInAgainButNotAfterDisconnecting() = runTest {
+        connected()
+        val service = service()
+        service.openApp()
+        answer = {
+            if (it.path == TOKEN_PATH) Answer(200, TOKENS) else receiptsOfTheShop(it)
+        }
+
+        now = opened + 1.hours
+        assertEquals(Ok(Unit), service.connect(BiedronkaLogin(), REDIRECT))
+        service.finishDownload()
+        assertEquals(opened, repository.observe().first()?.connectedAt)
+
+        service.disconnect()
+        assertEquals(Ok(Unit), service.connect(BiedronkaLogin(), REDIRECT))
+        service.finishDownload()
+        assertEquals(now, repository.observe().first()?.connectedAt)
+    }
+
+    private suspend fun BiedronkaReceiptService.isNew() =
+        observeReceipts().first().associate { it.id.number to it.isNew }
+
     private fun receiptsOfTheShop(request: Request): Answer {
         if (request.path == "/v8/transactions/?page=1") {
             val newestFirst = receipts.keys.reversed().joinToString { """{"id": "$it"}""" }
@@ -579,6 +624,9 @@ class BiedronkaReceiptServiceTest {
         const val MILK =
             """{"date": "2026-01-09T10:00:00Z", "total_price": 3.0, "items":
                 [{"name": "Milk", "quantity": 1, "total_price_without_discount": 3.0}]}"""
+        const val LATER =
+            """{"date": "2026-01-10T19:00:00Z", "total_price": 5.0, "items":
+                [{"name": "Bread", "quantity": 1, "total_price_without_discount": 5.0}]}"""
         const val BREAD =
             """{"date": "2026-01-10T10:00:00Z", "total_price": 5.0, "items":
                 [{"name": "Bread", "quantity": 1, "total_price_without_discount": 5.0}]}"""

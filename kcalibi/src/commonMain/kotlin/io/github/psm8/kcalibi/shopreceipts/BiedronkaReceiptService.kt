@@ -13,6 +13,7 @@ import com.maksimowiczm.foodyou.common.plus
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -25,7 +26,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** One for all shops, because their receipts are shown together. */
-private const val STREAM = "ShopReceipts"
+internal const val RECEIPTS_STREAM = "ShopReceipts"
 
 private val CHECK_INTERVAL = 5.minutes
 
@@ -53,7 +54,7 @@ internal constructor(
 
     /** Read again each time, so an update of the app can read more of them. */
     fun observeReceipts(): Flow<List<StoredReceipt>> =
-        eventStore.observe<ReceiptDownloadedEvent>(STREAM).map { events ->
+        eventStore.observe<ReceiptDownloadedEvent>(RECEIPTS_STREAM).map { events ->
             events.map { it.read() }
         }
 
@@ -111,8 +112,12 @@ internal constructor(
 
     private suspend fun downloadNew(missing: Set<String>) {
         // Before the first request, so that it counts even if the app is killed on the way.
-        connectionRepository.update { it?.copy(checkedAt = clock.now()) }
-        val error = downloadAndStore(missing)
+        val now = clock.now()
+        connectionRepository.update {
+            it?.copy(connectedAt = it.connectedAt ?: now, checkedAt = now)
+        }
+        val connectedAt = connectionRepository.observe().first()?.connectedAt
+        val error = downloadAndStore(missing, connectedAt)
         connectionRepository.update { connection ->
             connection?.copy(
                 // The next opening of the app may try again at once when the shop was not asked.
@@ -122,7 +127,10 @@ internal constructor(
         }
     }
 
-    private suspend fun downloadAndStore(missing: Set<String>): BiedronkaError? =
+    private suspend fun downloadAndStore(
+        missing: Set<String>,
+        connectedAt: Instant?,
+    ): BiedronkaError? =
         try {
             val newest =
                 downloader.downloadNew(
@@ -131,8 +139,8 @@ internal constructor(
                     onReceipt = { id, content ->
                         val _ =
                             commandHandler(
-                                STREAM,
-                                StoreReceipt(ReceiptId(Shop.Biedronka, id), content),
+                                RECEIPTS_STREAM,
+                                StoreReceipt(ReceiptId(Shop.Biedronka, id), content, connectedAt),
                             )
                     },
                     onMissing = { id, error ->
@@ -161,7 +169,7 @@ internal constructor(
     /** By their ids. */
     private suspend fun loadReceipts(): Map<String, ReceiptDownloadedEvent> =
         eventStore
-            .load<ReceiptDownloadedEvent>(STREAM)
+            .load<ReceiptDownloadedEvent>(RECEIPTS_STREAM)
             .filter { it.receiptId.shop == Shop.Biedronka }
             .associateBy { it.receiptId.number }
 

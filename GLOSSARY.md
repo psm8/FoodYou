@@ -194,6 +194,14 @@ _Avoid_: Broken receipt, failed receipt
 One product on a **Receipt**, with its printed name, amount and price. Discounts and bottle deposits are not lines.
 _Avoid_: Item, position
 
+**Line outcome**:
+What became of a **Receipt line**: its food was added, or the reason why not.
+_Avoid_: Line status, result
+
+**Line not looked up**:
+A **Receipt line** whose barcode the app still has to look up: it is doing so, Open Food Facts is not allowed, or it tries again later. It does not need the user, unlike an **Unmatched line**.
+_Avoid_: Waiting line, pending line
+
 **Product match**:
 What the user or a barcode said a shop's product is: a food with its pack size, or not food. The next purchase of the product uses it again.
 _Avoid_: Mapping, link

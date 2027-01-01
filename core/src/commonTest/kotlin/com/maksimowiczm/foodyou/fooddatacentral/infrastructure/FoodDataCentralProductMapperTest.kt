@@ -1,5 +1,7 @@
 package com.maksimowiczm.foodyou.fooddatacentral.infrastructure
 
+import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
+import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.fooddatacentral.infrastructure.network.model.DetailedFood
 import com.maksimowiczm.foodyou.fooddatacentral.infrastructure.network.model.DetailedFoodNutrient
 import com.maksimowiczm.foodyou.fooddatacentral.infrastructure.network.model.DetailedNutrient
@@ -81,5 +83,28 @@ class FoodDataCentralProductMapperTest {
 
         assertEquals(0.0, product.nutrients.proteins)
         assertEquals(0.0, product.nutrients.energy)
+    }
+
+    @Test
+    fun `package size is found only in units that American labels use`() {
+        val sizes =
+            listOf("4.5 oz/128 g", "2,268 kg", "5 LBS/2,268 kg", "1,893 L", "6 x 1 L")
+                .associateWith {
+                    val mapper = FoodDataCentralProductMapper()
+                    val food =
+                        DetailedFood(
+                            fdcId = 1,
+                            description = "Test food",
+                            dataType = "Branded",
+                            packageWeight = it,
+                            foodNutrients = emptyList(),
+                        )
+                    mapper
+                        .foodDataCentralProduct(mapper.foodDataCentralProductEntity(food))
+                        .packageQuantity
+                }
+
+        val expected = sizes.mapValues { null } + ("4.5 oz/128 g" to 128.grams.toAbsoluteQuantity())
+        assertEquals(expected, sizes)
     }
 }

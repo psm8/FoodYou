@@ -40,13 +40,15 @@ import com.maksimowiczm.foodyou.shared.ui.utility.LocalDateFormatter
 import com.maksimowiczm.foodyou.shared.ui.utility.formatCompact
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaLogin
+import io.github.psm8.kcalibi.shopreceipts.LineOutcome
 import io.github.psm8.kcalibi.shopreceipts.Money
 import io.github.psm8.kcalibi.shopreceipts.Receipt
-import io.github.psm8.kcalibi.shopreceipts.ReceiptLine
+import io.github.psm8.kcalibi.shopreceipts.ReceiptLineId
 import io.github.psm8.kcalibi.shopreceipts.Shop
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.PluralStringResource
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -67,6 +69,8 @@ fun ShopReceiptsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             onLogin = viewModel::openLogin,
             onCheck = viewModel::checkForReceipts,
             onDisconnect = viewModel::disconnect,
+            onNotMine = viewModel::markNotMine,
+            onMine = viewModel::takeBack,
             modifier = modifier,
         )
 }
@@ -106,6 +110,8 @@ private fun ShopReceiptsScreen(
     onLogin: () -> Unit,
     onCheck: () -> Unit,
     onDisconnect: () -> Unit,
+    onNotMine: (ReceiptLineId) -> Unit,
+    onMine: (ReceiptLineId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -126,8 +132,13 @@ private fun ShopReceiptsScreen(
             item { ConnectionCard(state, onLogin, onCheck, onDisconnect) }
             if (state.missing > 0)
                 item { ReceiptsNote(Res.plurals.neutral_missing_receipts, state.missing) }
-            if (state.unreadable > 0)
-                item { ReceiptsNote(Res.plurals.neutral_unreadable_receipts, state.unreadable) }
+            if (state.receipts.unreadable > 0)
+                item {
+                    ReceiptsNote(
+                        Res.plurals.neutral_unreadable_receipts,
+                        state.receipts.unreadable,
+                    )
+                }
             if (state.hasNoReceipts)
                 item {
                     Text(
@@ -135,8 +146,10 @@ private fun ShopReceiptsScreen(
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
-            itemsIndexed(state.receipts, key = { _, it -> it.id.toString() }) { index, receipt ->
-                ReceiptCard(receipt, isNewest = index == 0)
+            itemsIndexed(state.receipts.readable, key = { _, it -> it.id.toString() }) {
+                index,
+                receipt ->
+                ReceiptCard(receipt, isNewest = index == 0, onNotMine, onMine)
             }
         }
     }
@@ -257,8 +270,13 @@ private fun DisconnectDialog(onDismissRequest: () -> Unit, onDisconnect: () -> U
 
 /** Shows the lines of the newest receipt at once, and those of the others when tapped. */
 @Composable
-private fun ReceiptCard(readableReceipt: ReadableReceipt, isNewest: Boolean) {
-    val (id, receipt) = readableReceipt
+private fun ReceiptCard(
+    readableReceipt: ReadableReceipt,
+    isNewest: Boolean,
+    onNotMine: (ReceiptLineId) -> Unit,
+    onMine: (ReceiptLineId) -> Unit,
+) {
+    val (id, receipt, lines) = readableReceipt
     var isOpen by rememberSaveable { mutableStateOf(isNewest) }
 
     Card {
@@ -275,7 +293,7 @@ private fun ReceiptCard(readableReceipt: ReadableReceipt, isNewest: Boolean) {
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    receipt.lines.forEach { Line(it) }
+                    lines.forEach { Line(it, onNotMine, onMine) }
                     if (receipt.deposits.grosze != 0L)
                         NameAndPrice(
                             name = stringResource(Res.string.neutral_bottle_deposits),
@@ -329,7 +347,12 @@ private fun ReceiptHeader(shop: Shop, receipt: Receipt, isOpen: Boolean) {
 }
 
 @Composable
-private fun Line(line: ReceiptLine) {
+private fun Line(
+    state: LineUiState,
+    onNotMine: (ReceiptLineId) -> Unit,
+    onMine: (ReceiptLineId) -> Unit,
+) {
+    val line = state.line
     val amount =
         stringResource(
             if (line.isWeighed) Res.string.neutral_bought_kilograms
@@ -351,6 +374,22 @@ private fun Line(line: ReceiptLine) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
         )
+        LineOutcomeText(state.outcome)
+        val end = Modifier.align(Alignment.End)
+        when (state.outcome) {
+            is LineOutcome.Added,
+            is LineOutcome.NothingLeft ->
+                LineButton(Res.string.action_not_mine, end) { onNotMine(state.id) }
+            is LineOutcome.NotMine -> LineButton(Res.string.action_mine, end) { onMine(state.id) }
+            else -> Unit
+        }
+    }
+}
+
+@Composable
+private fun LineButton(text: StringResource, modifier: Modifier, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = modifier, shapes = ButtonDefaults.shapes()) {
+        Text(stringResource(text))
     }
 }
 

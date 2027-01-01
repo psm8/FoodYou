@@ -14,12 +14,34 @@ import kotlinx.serialization.json.Json
 class ReceiptEventMappingTest {
     @Test
     fun receiptDownloaded_keepsStoredFormatAndTheContentUnchanged() {
-        val event =
-            ReceiptDownloadedEvent(
-                ReceiptId(Shop.Biedronka, "7"),
-                "{\"a\":  \"ś\\n\",\n \"b\": 1.50}",
-            )
+        val id = ReceiptId(Shop.Biedronka, "7")
+        val content = "{\"a\":  \"ś\\n\",\n \"b\": 1.50}"
 
+        assertStored(
+            """
+            {
+                "type": "kcalibi.receipt-downloaded",
+                "receiptId": {"shop": "biedronka", "number": "7"},
+                "content": "{\"a\":  \"ś\\n\",\n \"b\": 1.50}",
+                "connectedAt": {"epochSeconds": 1768068000}
+            }
+            """,
+            ReceiptDownloadedEvent(id, content, Instant.parse("2026-01-10T18:00:00Z")),
+        )
+        // A stored receipt can be without it.
+        assertStored(
+            """
+            {
+                "type": "kcalibi.receipt-downloaded",
+                "receiptId": {"shop": "biedronka", "number": "7"},
+                "content": "{\"a\":  \"ś\\n\",\n \"b\": 1.50}"
+            }
+            """,
+            ReceiptDownloadedEvent(id, content),
+        )
+    }
+
+    private fun assertStored(json: String, event: ReceiptDownloadedEvent) {
         val entity =
             DomainEventMapper.toRoomStoredEventEntity(
                 event = event,
@@ -29,15 +51,7 @@ class ReceiptEventMappingTest {
             )
 
         assertEquals(
-            Json.parseToJsonElement(
-                """
-                {
-                    "type": "kcalibi.receipt-downloaded",
-                    "receiptId": {"shop": "biedronka", "number": "7"},
-                    "content": "{\"a\":  \"ś\\n\",\n \"b\": 1.50}"
-                }
-                """
-            ),
+            Json.parseToJsonElement(json),
             Json.parseToJsonElement(entity.payloadJson),
         )
         assertEquals(event, DomainEventMapper.toDomainEvent(entity))

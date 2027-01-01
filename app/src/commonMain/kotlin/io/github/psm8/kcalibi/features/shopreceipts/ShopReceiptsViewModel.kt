@@ -6,6 +6,8 @@ import com.maksimowiczm.foodyou.common.Result
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnectionRepository
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaLogin
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaReceiptService
+import io.github.psm8.kcalibi.shopreceipts.ReceiptFoodService
+import io.github.psm8.kcalibi.shopreceipts.ReceiptLineId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,8 +21,24 @@ import kotlinx.coroutines.launch
 internal class ShopReceiptsViewModel(
     private val receiptService: BiedronkaReceiptService,
     connectionRepository: BiedronkaConnectionRepository,
+    private val receiptFoodService: ReceiptFoodService,
 ) : ViewModel() {
     private val login = MutableStateFlow(LoginUiState())
+
+    init {
+        // The user can have allowed Open Food Facts since the last lookup.
+        receiptFoodService.addFood()
+    }
+
+    // All receipts are read each time, which would hold up the screen.
+    private val receipts =
+        combine(
+                receiptService.observeReceipts(),
+                receiptFoodService.observe(),
+                receiptFoodService.notLookedUp,
+                ::receiptsUiState,
+            )
+            .flowOn(Dispatchers.Default)
 
     /** Null until it is loaded. */
     val uiState: StateFlow<ShopReceiptsUiState?> =
@@ -28,8 +46,7 @@ internal class ShopReceiptsViewModel(
                 login,
                 connectionRepository.observe(),
                 receiptService.isDownloading,
-                // All receipts are read each time, which would hold up the screen.
-                receiptService.observeReceipts().flowOn(Dispatchers.Default),
+                receipts,
                 ::shopReceiptsUiState,
             )
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -53,5 +70,12 @@ internal class ShopReceiptsViewModel(
         viewModelScope.launch { receiptService.disconnect() }
     }
 
-    fun checkForReceipts() = receiptService.download()
+    fun checkForReceipts() {
+        receiptService.download()
+        receiptFoodService.addFood()
+    }
+
+    fun markNotMine(line: ReceiptLineId) = receiptFoodService.markNotMine(line)
+
+    fun takeBack(line: ReceiptLineId) = receiptFoodService.takeBack(line)
 }

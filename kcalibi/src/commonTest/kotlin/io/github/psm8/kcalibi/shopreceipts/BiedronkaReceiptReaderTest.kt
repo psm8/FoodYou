@@ -20,6 +20,7 @@ class BiedronkaReceiptReaderTest {
         assertEquals(
             listOf(
                 ReceiptLine(
+                    number = 0,
                     "Milk",
                     Barcode("5900000000001"),
                     2.0,
@@ -28,6 +29,7 @@ class BiedronkaReceiptReaderTest {
                     discount = Money(100),
                 ),
                 ReceiptLine(
+                    number = 1,
                     "Apples",
                     null,
                     0.5,
@@ -45,14 +47,38 @@ class BiedronkaReceiptReaderTest {
     fun read_depositLines_areNoLinesButCount() {
         val receipt =
             read(
-                total = "3.2",
+                total = "3.3",
+                """{"name": "Kaucja za butelkę", "quantity": 1, "total_price": 0.5,
+                    "total_price_without_discount": 0.5}""",
                 line(price = "3.0"),
-                """{"name": "Kaucja za butelkę", "total_price": 0.5}""",
                 """{"name": "KAUCJA zwrot", "total_price": -0.3}""",
+                """{"name": "Butelka kaucja", "total_price": 0.1}""",
             )
 
-        assertEquals(listOf("Bread"), receipt?.lines?.map { it.name })
-        assertEquals(Money(20), receipt?.deposits)
+        // The number is its place among all that the shop sent.
+        assertEquals(listOf("Bread" to 1), receipt?.lines?.map { it.name to it.number })
+        assertEquals(Money(30), receipt?.deposits)
+        assertEquals(true, receipt.addsUp)
+    }
+
+    @Test
+    fun read_productWithADepositInItsName_staysAProduct() {
+        fun named(name: String) =
+            """{"name": "$name", "quantity": 1, "total_price_without_discount": 3.0}"""
+        val receipt =
+            read(
+                total = "8.5",
+                named("Coca-Cola z kaucją"),
+                named("WODA BEZ KAUCJI"),
+                named("Sok 1l kaucja"),
+                """{"name": "Zwrot kaucji", "quantity": 1, "total_price": -0.5,
+                    "total_price_without_discount": -0.5}""",
+            )
+
+        assertEquals(
+            listOf("Coca-Cola z kaucją", "WODA BEZ KAUCJI", "Sok 1l kaucja"),
+            receipt?.lines?.map { it.name },
+        )
         assertEquals(true, receipt.addsUp)
     }
 

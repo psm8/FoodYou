@@ -98,9 +98,11 @@ class BiedronkaConnectionServiceTest {
     @Test
     fun connect_overAnExpiredLogin_replacesTokensAndForgetsTheProblemButNotMissingReceipts() =
         runTest {
+            val connectedAt = Instant.parse("2026-01-01T10:00:00Z")
             repository.update {
                 connection("old", "old-refresh")
                     .copy(
+                        connectedAt = connectedAt,
                         checkedAt = Clock.System.now(),
                         problem = ShopProblem.LoginExpired,
                         missing = setOf("1"),
@@ -111,7 +113,8 @@ class BiedronkaConnectionServiceTest {
             assertEquals(Ok(Unit), service().connect(BiedronkaLogin(), REDIRECT))
 
             assertEquals(
-                connection("new", "new-refresh").copy(missing = setOf("1")),
+                connection("new", "new-refresh")
+                    .copy(connectedAt = connectedAt, missing = setOf("1")),
                 repository.observe().first(),
             )
         }
