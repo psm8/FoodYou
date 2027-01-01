@@ -25,12 +25,8 @@ private enum class ReceiptList(val address: String, val details: String) {
 private val ERRORS_OF_ONE_RECEIPT =
     listOf(400, 404, 410, 500).map(BiedronkaError::HttpStatus) + BiedronkaError.NoReceipt
 
-/**
- * How many receipts to start with when none is stored yet. Older ones are never asked for, so it
- * covers a week of a big household that shares a card, without asking the shop for too much at
- * once.
- */
-private const val FIRST_RECEIPTS = 20
+/** How many receipts to start with when none is stored yet. */
+private const val FIRST_RECEIPTS = 10
 
 internal class BiedronkaReceiptDownloader(private val connection: BiedronkaConnectionService) {
     /**
