@@ -427,7 +427,7 @@
 
     <string name="headline_photo_server" description="A server that reads the food and weight from photos">Photo server</string>
     <string name="description_photo_server">Reads the food and weight from photos of food on a scale. The server keeps the photos and passes them to an AI provider.</string>
-    <string name="description_photo_server_receipts">It also suggests what the products on your shop receipts are. For products the app does not know, it gets only the shop, printed name, product number or barcode, amount, price and date. If you match a product, it also gets the food, with its ID or barcode, and the time. To choose from, it gets the names, brands, pack sizes and IDs or barcodes of your own products and other foods you use. All of this goes to an AI provider, and the server keeps what it gets about products you match.</string>
+    <string name="description_photo_server_receipts">It also suggests what the products on your shop receipts are. For products the app does not know or you match, it gets only the shop, printed name, product number or barcode, amount, price and date. If you match a product, it also gets the food, with its ID or barcode, or that it is not food, and the time. To choose from, it gets the names, brands, pack sizes and IDs or barcodes of your own products and other foods you use. All of this goes to an AI provider, and the server keeps what it gets about products you match.</string>
     <string name="description_photo_server_credentials">The address and key are encrypted and stored only on your device.</string>
     <string name="headline_server_address">Server address</string>
     <string name="neutral_server_address">Starts with https://</string>

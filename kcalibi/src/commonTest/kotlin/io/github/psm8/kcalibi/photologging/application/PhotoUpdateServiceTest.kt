@@ -254,8 +254,35 @@ class PhotoUpdateServiceTest {
 
         service().add(listOf(skyr, later, ham))
 
-        assertEquals(listOf<PhotoUpdate>(skyr, later), waiting())
+        assertEquals(listOf<PhotoUpdate>(later, skyr), waiting())
         assertEquals(listOf(skyr, ham), server.updates)
+    }
+
+    @Test
+    fun matchThatAlwaysFails_doesNotKeepTheOthersFromTheNextRun() = runTest {
+        server.answer = { if (it == skyr) Err(PhotoServerError.ServerFailed) else Ok() }
+        val later = skyr.copy(matchedAt = skyr.matchedAt + 1.minutes)
+
+        service().add(listOf(skyr, later))
+        testScheduler.advanceTimeBy(1.minutes + 1.seconds)
+
+        assertEquals(listOf<PhotoUpdate>(skyr, later, skyr), server.updates)
+        assertEquals(listOf<PhotoUpdate>(skyr), waiting())
+    }
+
+    @Test
+    fun matchThatFailsWhileItsDeletionIsAdded_isNotSentAgain() = runTest {
+        server.gate = CompletableDeferred()
+        server.answer = { if (it == skyr) Err(PhotoServerError.ServerFailed) else Ok() }
+        val service = service()
+        service.add(listOf(skyr))
+        testScheduler.runCurrent()
+
+        service.add(listOf(DeleteLineMatches))
+        server.gate.complete(Unit)
+
+        assertEquals(emptyList(), waiting())
+        assertEquals(listOf(skyr, DeleteLineMatches), server.updates)
     }
 
     @Test

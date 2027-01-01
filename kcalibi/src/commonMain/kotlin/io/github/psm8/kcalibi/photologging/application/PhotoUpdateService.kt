@@ -93,7 +93,10 @@ class PhotoUpdateService(
                     when (result.error) {
                         PhotoServerError.Refused -> remove(update)
                         // Can concern this update alone, which must not hold back a deletion.
-                        PhotoServerError.ServerFailed -> failed += update
+                        PhotoServerError.ServerFailed -> {
+                            failed += update
+                            if (update is PhotoUpdate.RememberLineMatch) moveToEnd(update)
+                        }
                         PhotoServerError.NoConnection -> return true
                         PhotoServerError.NotSetUp,
                         PhotoServerError.WrongKey,
@@ -111,6 +114,14 @@ class PhotoUpdateService(
     private fun PhotoUpdate.holdsUp(next: PhotoUpdate): Boolean =
         deletesAllOf(next) ||
             this is PhotoUpdate.RememberLineMatch && next is PhotoUpdate.RememberLineMatch
+
+    /**
+     * So that a match that always fails is not the first of every run. Not when a deletion has
+     * dropped it in the meantime.
+     */
+    private suspend fun moveToEnd(match: PhotoUpdate.RememberLineMatch) = repository.update {
+        if (match in it) it - match + match else it
+    }
 
     private suspend fun remove(update: PhotoUpdate) = repository.update { it - update }
 }

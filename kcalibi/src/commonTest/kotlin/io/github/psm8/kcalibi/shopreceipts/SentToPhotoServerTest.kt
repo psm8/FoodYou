@@ -110,6 +110,7 @@ class SentToPhotoServerTest {
         val foods =
             foodsToSuggest(
                 own = listOf(oldOwn, usedOwn),
+                recipes = emptySet(),
                 used =
                     listOf(
                         used(public("old"), day = 1),
@@ -139,12 +140,35 @@ class SentToPhotoServerTest {
         )
     }
 
+    /** The diary keeps them, and a copy in it knows which food it was. */
+    @Test
+    fun foods_deletedOnes_areLeftOut() {
+        val recipe = FoodSnapshotId.UserRecipe(Uuid.random())
+        val deleted =
+            listOf(
+                FoodSnapshotId.UserProduct(Uuid.random()),
+                FoodSnapshotId.UserRecipe(Uuid.random()),
+            )
+        val used =
+            (deleted + recipe).flatMap { listOf(it, FoodSnapshotId.Anonymous(trackedId = it)) }
+
+        val foods =
+            foodsToSuggest(
+                own = emptyList(),
+                recipes = setOf(recipe),
+                used = used.map { used(it, day = 1) },
+                favorites = emptyList(),
+            )
+
+        assertEquals(listOf<FoodSnapshotId>(recipe), foods.map { it.id })
+    }
+
     @Test
     fun foods_moreThan1000_dropsTheOthersUsedLongestAgo() {
         val own = List(998) { ListedFood(FoodSnapshotId.UserProduct(Uuid.random()), "Own") }
         val used = (1..5).map { used(public("$it"), day = it) }
 
-        val foods = foodsToSuggest(own, used, favorites = emptyList())
+        val foods = foodsToSuggest(own, emptySet(), used, favorites = emptyList())
 
         assertEquals(own.map { it.id } + public("5") + public("4"), foods.map { it.id })
     }

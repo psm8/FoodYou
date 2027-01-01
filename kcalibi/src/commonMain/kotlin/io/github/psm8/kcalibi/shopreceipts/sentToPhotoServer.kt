@@ -143,10 +143,12 @@ data class UsedFood(val food: MeasuredFoodSnapshot, val at: Instant)
  * What the photo server can suggest: all [own] products and then the other foods, each once and
  * those last used first. Too many of them are left out from the end.
  *
+ * @param recipes those that were not deleted, which the diary does not know.
  * @param favorites come last, because nobody knows when they were used.
  */
 fun foodsToSuggest(
     own: List<ListedFood>,
+    recipes: Set<FoodSnapshotId.UserRecipe>,
     used: List<UsedFood>,
     favorites: List<MeasuredFoodSnapshot>,
 ): List<ListedFood> {
@@ -154,6 +156,13 @@ fun foodsToSuggest(
         used
             .sortedByDescending { it.at }
             .mapNotNull { it.food.toListedFoodOrNull() }
+            .filter { (id) ->
+                when (id) {
+                    is FoodSnapshotId.UserProduct -> own.any { it.id == id }
+                    is FoodSnapshotId.UserRecipe -> id in recipes
+                    else -> true
+                }
+            }
             .distinctBy { it.id }
     val ranks = lastUsed.withIndex().associate { (rank, it) -> it.id to rank }
     return (own.sortedBy { ranks[it.id] ?: Int.MAX_VALUE } +

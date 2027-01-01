@@ -43,6 +43,7 @@ internal class FoodsToSuggestLoader(
                 .filter { it !is FoodSnapshotId.UserProduct && it !in usedIds }
         return foodsToSuggest(
             loadOwn(),
+            searchDao.loadRecipeIds().map(FoodSnapshotId::UserRecipe).toSet(),
             used,
             foodLoader.loadAvailable(favorites).map { it.snapshot },
         )
