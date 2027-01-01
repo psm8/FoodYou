@@ -2,27 +2,52 @@ package io.github.psm8.kcalibi.features.shopreceipts
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.Result
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
+import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.common.getOrNull
+import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
+import io.github.psm8.kcalibi.capabilities.foodtoadd.FoodToAdd
+import io.github.psm8.kcalibi.capabilities.foodtoadd.foodToAdd
+import io.github.psm8.kcalibi.features.assumedeating.UnchosenUsePeriodsQuery
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnectionRepository
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaLogin
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaReceiptService
+import io.github.psm8.kcalibi.shopreceipts.LineOutcome
+import io.github.psm8.kcalibi.shopreceipts.ProductMatch
 import io.github.psm8.kcalibi.shopreceipts.ReceiptFoodService
 import io.github.psm8.kcalibi.shopreceipts.ReceiptId
 import io.github.psm8.kcalibi.shopreceipts.ReceiptLineId
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+internal sealed interface MatchUiEvent {
+    data object FoodUnavailable : MatchUiEvent
+
+    data class NoCalories(val food: FoodSnapshot) : MatchUiEvent
+
+    /** The line itself keeps what became of it. */
+    data class CountsLater(val food: FoodSnapshot) : MatchUiEvent
+}
 
 internal class ShopReceiptsViewModel(
     private val receiptService: BiedronkaReceiptService,
     connectionRepository: BiedronkaConnectionRepository,
     private val receiptFoodService: ReceiptFoodService,
+    unchosenUsePeriodsQuery: UnchosenUsePeriodsQuery,
+    private val loadFood: suspend (FoodSnapshotId.Tracked) -> RemoteData<FoodToAdd>,
 ) : ViewModel() {
     private val login = MutableStateFlow(LoginUiState())
     private val unticked = MutableStateFlow(emptySet<ReceiptId>())
@@ -38,6 +63,7 @@ internal class ShopReceiptsViewModel(
                 receiptService.observeReceipts(),
                 receiptFoodService.observe(),
                 receiptFoodService.notLookedUp,
+                unchosenUsePeriodsQuery.observe(),
                 unticked,
                 ::receiptsUiState,
             )
@@ -53,6 +79,14 @@ internal class ShopReceiptsViewModel(
                 ::shopReceiptsUiState,
             )
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val chosenFood: StateFlow<ChosenFood?>
+        field = MutableStateFlow<ChosenFood?>(null)
+
+    private val eventChannel = Channel<MatchUiEvent>()
+    val uiEvents = eventChannel.receiveAsFlow()
+
+    private var loadJob: Job? = null
 
     fun openLogin() = login.update { LoginUiState(page = BiedronkaLogin()) }
 
@@ -92,4 +126,46 @@ internal class ShopReceiptsViewModel(
     fun markNotMine(line: ReceiptLineId) = receiptFoodService.markNotMine(line)
 
     fun takeBack(line: ReceiptLineId) = receiptFoodService.takeBack(line)
+
+    /** Loads the food, for the user to say what one piece of the [line] holds. */
+    fun chooseFood(line: LineUiState, id: FoodSnapshotId.Tracked) {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            val food = loadFood(id).getOrNull()
+            val snapshot = food?.snapshot?.snapshot
+            when {
+                snapshot == null -> eventChannel.send(MatchUiEvent.FoodUnavailable)
+                snapshot.nutritionFacts.energy.value == null ->
+                    eventChannel.send(MatchUiEvent.NoCalories(snapshot))
+                else -> chosenFood.value = ChosenFood(line, food)
+            }
+        }
+    }
+
+    /** Asks for the missing size of the food that was [found] for the [line]. */
+    fun enterPackSize(line: LineUiState, found: ProductMatch.Food) {
+        loadJob?.cancel()
+        val food =
+            foodToAdd(found.food, found.servingQuantity, packageQuantity = null, isLiquid = false)
+        chosenFood.value = ChosenFood(line, food, found.isByBarcode)
+    }
+
+    fun closeChosenFood() {
+        chosenFood.value = null
+    }
+
+    /** @param piece what one piece of the line holds. */
+    fun matchChosenFood(piece: MeasuredFoodSnapshot) {
+        val chosen = chosenFood.value ?: return
+        val match = piece.toProductMatch(chosen.line.line.isWeighed)
+        receiptFoodService.match(chosen.line.id, match.copy(isByBarcode = chosen.isByBarcode))
+        closeChosenFood()
+        if (chosen.line.outcome !is LineOutcome.Unmatched)
+            viewModelScope.launch { eventChannel.send(MatchUiEvent.CountsLater(match.food)) }
+    }
+
+    fun matchToNotFood(line: ReceiptLineId) = receiptFoodService.match(line, ProductMatch.NotFood)
+
+    fun correct(line: ReceiptLineId, product: UserProductId) =
+        receiptFoodService.correct(line, product)
 }

@@ -21,7 +21,7 @@ import kotlinx.serialization.builtins.InstantComponentSerializer
 @Serializable
 data class DecidedLine(
     val number: Int,
-    val barcode: Barcode,
+    val product: ShopProduct,
     val outcome: LineOutcome.Decided,
 )
 
@@ -36,16 +36,40 @@ data class ReceiptLinesDecidedEvent(
     override fun toString() = "ReceiptLinesDecidedEvent(lines=${lines.size})"
 }
 
+/** The user said what a product is. Its unmatched lines are decided right after. */
+@Serializable
+@SerialName("kcalibi.product-matched")
+data class ProductMatchedEvent(val product: ShopProduct, val match: ProductMatch) :
+    ReceiptFoodEvent {
+    override fun toString() = "ProductMatchedEvent"
+}
+
+/**
+ * The user corrected the food of a line that was added, before any of it was logged.
+ *
+ * @property food what the batch of the line holds instead.
+ */
+@Serializable
+@SerialName("kcalibi.receipt-line-corrected")
+data class ReceiptLineCorrectedEvent(val line: ReceiptLineId, val food: MeasuredFoodSnapshot) :
+    ReceiptFoodEvent {
+    override fun toString() = "ReceiptLineCorrectedEvent"
+}
+
 /**
  * The user said that a line is not theirs, which was added or had nothing left to add. Later lines
  * of the product start the same way.
  *
  * @property left what was taken out of the stash, or null when nothing was left there.
+ * @property isAmountChanged whether some was eaten or its amount was changed by hand before.
  */
 @Serializable
 @SerialName("kcalibi.receipt-line-not-mine")
-data class ReceiptLineNotMineEvent(val line: ReceiptLineId, val left: MeasuredFoodSnapshot?) :
-    ReceiptFoodEvent {
+data class ReceiptLineNotMineEvent(
+    val line: ReceiptLineId,
+    val left: MeasuredFoodSnapshot?,
+    val isAmountChanged: Boolean = false,
+) : ReceiptFoodEvent {
     override fun toString() = "ReceiptLineNotMineEvent"
 }
 

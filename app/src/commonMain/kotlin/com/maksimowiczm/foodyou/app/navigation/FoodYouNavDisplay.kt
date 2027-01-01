@@ -92,6 +92,7 @@ import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsProductId
 import com.maksimowiczm.foodyou.shared.ui.saveable.jsonSaver
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.SwissFoodCompositionProductId
+import com.maksimowiczm.foodyou.userproduct.domain.UserProduct
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import io.github.psm8.kcalibi.features.leftovercheck.LeftoverCheckScreen
@@ -109,8 +110,8 @@ import kotlinx.serialization.modules.polymorphic
 @Composable
 fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modifier) {
     val dialogStrategy = remember { DialogSceneStrategy<NavKey>() }
-    // Hands a product created while adding foods to a stash back to that screen.
-    var createdStashProductId by
+    // Hands a created product back to the screen that opened the form for it.
+    var createdProductId by
         rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf<UserProductId?>(null) }
     // Hands a recipe created for a scale photo back to that screen.
     var createdPhotoRecipeId by
@@ -159,11 +160,13 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                 entry<CreateProduct> { route ->
                     CreateProductScreen(
                         onBack = { backStack.removeLastIf<CreateProduct>() },
+                        prefilled = route.prefilled,
                         onCreate = { id ->
                             backStack.removeLastIf<CreateProduct>()
                             val mealId = route.mealId
-                            if (backStack.lastOrNull() is StashFoodSearch) {
-                                createdStashProductId = id
+                            val opener = backStack.lastOrNull()
+                            if (opener is StashFoodSearch || opener is ShopReceipts) {
+                                createdProductId = id
                             } else if (mealId != null) {
                                 backStack.add(
                                     UserProductAddDiaryEntry(
@@ -342,7 +345,12 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                     )
                 }
                 entry<ShopReceipts> {
-                    ShopReceiptsScreen(onBack = { backStack.removeLastIf<ShopReceipts>() })
+                    ShopReceiptsScreen(
+                        onBack = { backStack.removeLastIf<ShopReceipts>() },
+                        onCreateProduct = { backStack.add(CreateProduct(prefilled = it)) },
+                        createdProductId = createdProductId,
+                        onCreatedProductUsed = { createdProductId = null },
+                    )
                 }
                 entry<StashList> {
                     StashListScreen(
@@ -358,8 +366,8 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                     AddFoodsScreen(
                         onBack = { backStack.removeLastIf<StashFoodSearch>() },
                         onCreateProduct = { backStack.add(CreateProduct()) },
-                        createdProductId = createdStashProductId,
-                        onCreatedProductOpened = { createdStashProductId = null },
+                        createdProductId = createdProductId,
+                        onCreatedProductOpened = { createdProductId = null },
                     )
                 }
                 entry<ScalePhoto> {
@@ -688,8 +696,11 @@ sealed interface FoodYouNavHostRoute : NavKey {
     @Serializable data object Colors : FoodYouNavHostRoute
 
     @Serializable
-    data class CreateProduct(val mealId: MealId? = null, val date: LocalDate? = null) :
-        FoodYouNavHostRoute
+    data class CreateProduct(
+        val mealId: MealId? = null,
+        val date: LocalDate? = null,
+        val prefilled: UserProduct? = null,
+    ) : FoodYouNavHostRoute
 
     @Serializable data object CreateProfile : FoodYouNavHostRoute
 

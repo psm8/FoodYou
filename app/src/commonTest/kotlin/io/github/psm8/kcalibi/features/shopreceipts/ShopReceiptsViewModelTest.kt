@@ -7,7 +7,20 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.lifecycle.viewModelScope
+import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.di.applicationCoroutineScope
+import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
+import com.maksimowiczm.foodyou.common.domain.food.forceWeight
+import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
+import com.maksimowiczm.foodyou.common.domain.grams
+import com.maksimowiczm.foodyou.userproduct.application.UserProductService
+import com.maksimowiczm.foodyou.userproduct.domain.UserProductCommand
+import com.maksimowiczm.foodyou.userproduct.domain.toSnapshot
+import io.github.psm8.kcalibi.capabilities.foodtoadd.FoodToAdd
+import io.github.psm8.kcalibi.capabilities.foodtoadd.foodToAdd
+import io.github.psm8.kcalibi.capabilities.foodtoadd.withQuantityOrNull
+import io.github.psm8.kcalibi.dailygoal.DailyGoalService
+import io.github.psm8.kcalibi.features.assumedeating.assumedEating
 import io.github.psm8.kcalibi.features.photologging.InMemoryPreferences
 import io.github.psm8.kcalibi.features.stash.FakeEventStore
 import io.github.psm8.kcalibi.kcalibiModule
@@ -15,6 +28,7 @@ import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnectionRepository
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaError
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaReceiptService
 import io.github.psm8.kcalibi.shopreceipts.LineOutcome
+import io.github.psm8.kcalibi.shopreceipts.ProductMatch
 import io.github.psm8.kcalibi.shopreceipts.ReceiptDownloadedEvent
 import io.github.psm8.kcalibi.shopreceipts.ReceiptFoodService
 import io.github.psm8.kcalibi.shopreceipts.ReceiptId
@@ -76,16 +90,29 @@ class ShopReceiptsViewModelTest {
                         single(named("BiedronkaHttpClient")) { client }
                         single<DataStore<Preferences>> { preferences }
                         single<Clock> { Clock.System }
+                        single { DailyGoalService(get(), get()) }
+                        assumedEating()
                         applicationCoroutineScope { CoroutineScope(Dispatchers.Default + Job()) }
                     },
                 )
             }
             .koin
     private lateinit var service: BiedronkaReceiptService
+    private val yoghurt = ownYoghurt.toSnapshot()
+
+    /** What every food the user picks turns out to be. */
+    private var chosenFood: RemoteData<FoodToAdd> = RemoteData.NotFound
 
     /** The screen opens when a test first uses it. */
     private val viewModel by lazy {
-        ShopReceiptsViewModel(service, koin.get<BiedronkaConnectionRepository>(), koin.get())
+        ShopReceiptsViewModel(
+            service,
+            koin.get<BiedronkaConnectionRepository>(),
+            koin.get(),
+            koin.get(),
+        ) {
+            chosenFood
+        }
     }
 
     @BeforeTest
@@ -159,6 +186,98 @@ class ShopReceiptsViewModelTest {
     }
 
     @Test
+    fun matchToNotFood_changesALineThatWaits() = runTest {
+        storeLine("1", name = "Soap", barcode = null)
+
+        viewModel.matchToNotFood(line("1") { it is LineOutcome.Unmatched }.id)
+
+        val _ = line("1") { it == LineOutcome.NotFood }
+    }
+
+    @Test
+    fun chosenFood_isAddedInTheAmountOfOnePiece() = runTest {
+        koin.get<UserProductService>().handle(ownYoghurt.id, UserProductCommand.Create(ownYoghurt))
+        storeLine("1", name = "Rolls", barcode = null, amount = 2)
+        val line = line("1") { it is LineOutcome.Unmatched }
+        chosenFood = RemoteData.Success(foodToAdd(yoghurt, null, null, isLiquid = false))
+
+        viewModel.chooseFood(line, yoghurt.id)
+        val chosen = assertNotNull(viewModel.chosenFood.value)
+        viewModel.matchChosenFood(
+            assertNotNull(chosen.food.snapshot.withQuantityOrNull(150.grams.toAbsoluteQuantity()))
+        )
+
+        assertNull(viewModel.chosenFood.value)
+        val added = line("1") { it is LineOutcome.Added }.outcome as LineOutcome.Added
+        assertEquals(300.0, added.food.quantity.absoluteQuantity.forceWeight().grams)
+    }
+
+    @Test
+    fun chosenFood_thatCannotBeCounted_isSaidAndMatchesNothing() = runTest {
+        storeLine("1", name = "Rolls", barcode = null)
+        val line = line("1") { it is LineOutcome.Unmatched }
+
+        viewModel.chooseFood(line, yoghurt.id)
+        assertEquals(MatchUiEvent.FoodUnavailable, viewModel.uiEvents.first())
+
+        val withoutCalories = yoghurt.copy(nutritionFacts = NutritionFacts())
+        chosenFood = RemoteData.Success(foodToAdd(withoutCalories, null, null, isLiquid = false))
+        viewModel.chooseFood(line, yoghurt.id)
+        assertEquals(MatchUiEvent.NoCalories(withoutCalories), viewModel.uiEvents.first())
+        assertNull(viewModel.chosenFood.value)
+    }
+
+    @Test
+    fun chosenFood_isSaidToCountLater_whenTheLineWasAddedBefore() = runTest {
+        koin.get<UserProductService>().handle(ownYoghurt.id, UserProductCommand.Create(ownYoghurt))
+        storeLine("1", name = "Rolls", barcode = null)
+        val piece = foodToAdd(yoghurt, null, 150.grams.toAbsoluteQuantity(), isLiquid = false)
+        chosenFood = RemoteData.Success(piece)
+        suspend fun messageAfterMatching(line: LineUiState): MatchUiEvent? {
+            viewModel.chooseFood(line, yoghurt.id)
+            viewModel.matchChosenFood(piece.snapshot)
+            return withTimeoutOrNull(1.seconds) { viewModel.uiEvents.first() }
+        }
+
+        assertNull(messageAfterMatching(line("1") { it is LineOutcome.Unmatched }))
+        assertEquals(
+            MatchUiEvent.CountsLater(yoghurt),
+            messageAfterMatching(line("1") { it is LineOutcome.Added }),
+        )
+    }
+
+    @Test
+    fun enterPackSize_asksForTheSizeOfTheFoodThatWasFound() = runTest {
+        storeLine("1", name = "Rolls", barcode = null)
+        val line = line("1") { it is LineOutcome.Unmatched }
+
+        // Remote products can have a size of zero.
+        val size = 0.grams.toAbsoluteQuantity()
+        viewModel.enterPackSize(line, ProductMatch.Food(yoghurt, null, size))
+
+        val chosen = assertNotNull(viewModel.chosenFood.value)
+        assertEquals(yoghurt, chosen.food.snapshot.snapshot)
+        assertNull(chosen.food.snapshot.quantity.packageQuantity)
+    }
+
+    @Test
+    fun enteredPackSize_keepsThatTheBarcodeChoseTheFood_unlikeAFoodTheUserChose() = runTest {
+        koin.get<UserProductService>().handle(ownYoghurt.id, UserProductCommand.Create(ownYoghurt))
+        storeLine("1", name = "Rolls", barcode = null)
+        val line = line("1") { it is LineOutcome.Unmatched }
+        val piece = foodToAdd(yoghurt, null, 150.grams.toAbsoluteQuantity(), isLiquid = false)
+        chosenFood = RemoteData.Success(piece)
+
+        viewModel.enterPackSize(line, ProductMatch.Food(yoghurt, null, null, isByBarcode = true))
+        viewModel.matchChosenFood(piece.snapshot)
+        assertEquals(true, line("1") { it is LineOutcome.Added }.found?.isByBarcode)
+
+        viewModel.chooseFood(line, yoghurt.id)
+        viewModel.matchChosenFood(piece.snapshot)
+        val _ = lineWhen("1") { it.found?.isByBarcode == false }
+    }
+
+    @Test
     fun checkForReceipts_alsoLooksUpTheLines() = runTest {
         // The lookup from opening the screen has read all receipts before it adds the first.
         storeYoghurt("1")
@@ -193,12 +312,26 @@ class ShopReceiptsViewModelTest {
     private suspend fun storeYoghurt(
         receiptNumber: String,
         connectedAt: Instant = Instant.parse("2026-01-01T00:00:00Z"),
+    ) =
+        storeLine(
+            receiptNumber,
+            name = "Yoghurt",
+            barcode = ownYoghurt.barcode?.value,
+            connectedAt = connectedAt,
+        )
+
+    private suspend fun storeLine(
+        receiptNumber: String,
+        name: String,
+        barcode: String?,
+        amount: Int = 1,
+        connectedAt: Instant = Instant.parse("2026-01-01T00:00:00Z"),
     ) {
         val receipt =
             ReceiptDownloadedEvent(
                 ReceiptId(Shop.Biedronka, receiptNumber),
                 """{"date": "2026-01-10T17:00:00", "total_price": 5.0, "items":
-                    [{"name": "Yoghurt", "ean": "${ownYoghurt.barcode?.value}", "quantity": 1,
+                    [{"name": "$name", "ean": "${barcode.orEmpty()}", "quantity": $amount,
                     "total_price_without_discount": 5.0}]}""",
                 connectedAt,
             )
@@ -206,19 +339,22 @@ class ShopReceiptsViewModelTest {
     }
 
     /** The line of the receipt, when it has become this. In real time, like the work before. */
-    private suspend fun line(
+    private suspend fun line(receiptNumber: String, condition: (LineOutcome) -> Boolean) =
+        lineWhen(receiptNumber) { condition(it.outcome) }
+
+    private suspend fun lineWhen(
         receiptNumber: String,
-        condition: (LineOutcome) -> Boolean,
+        condition: (LineUiState) -> Boolean,
     ): LineUiState {
         fun ShopReceiptsUiState.line() =
             receipts.readable.find { it.id.number == receiptNumber }?.lines?.single()
         val state =
             withContext(Dispatchers.Default) {
                 withTimeoutOrNull(5.seconds) {
-                    state { state -> state.line()?.let { condition(it.outcome) } == true }
+                    state { state -> state.line()?.let(condition) == true }
                 }
             }
-        return assertNotNull(state?.line(), "It stays ${viewModel.uiState.value?.line()?.outcome}")
+        return assertNotNull(state?.line(), "It stays ${viewModel.uiState.value?.line()}")
     }
 
     private suspend fun state(condition: (ShopReceiptsUiState) -> Boolean) =

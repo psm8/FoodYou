@@ -43,6 +43,22 @@ internal fun Batch.changeFood(command: BatchCommand.ChangeFood): List<BatchEvent
     return if (changed == snapshot) emptyList() else listOf(BatchFoodChangedEvent(id, changed))
 }
 
+internal fun Batch.replaceFood(food: MeasuredFoodSnapshot): List<BatchEvent> {
+    val (snapshot, quantity) = food
+    return when {
+        isAmountCorrected ->
+            changeFood(
+                BatchCommand.ChangeFood(
+                    snapshot,
+                    quantity.servingQuantity,
+                    quantity.packageQuantity,
+                )
+            )
+        food == this.snapshot -> emptyList()
+        else -> listOf(BatchFoodChangedEvent(id, food))
+    }
+}
+
 /**
  * The same number of packages or servings of the edited [food]. It keeps its weight when it was
  * added by weight or the size is not known any more.

@@ -119,6 +119,7 @@ import io.github.psm8.kcalibi.features.assumedeating.rememberSkipWithUndo
 import io.github.psm8.kcalibi.features.dailygoal.GoalCard
 import io.github.psm8.kcalibi.features.shopreceipts.AddedFromReceiptsCard
 import io.github.psm8.kcalibi.features.shopreceipts.ShopProblemCard
+import io.github.psm8.kcalibi.features.shopreceipts.UnmatchedLinesCard
 import io.github.psm8.kcalibi.features.stash.StashCard
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
@@ -556,6 +557,7 @@ fun HomeScreenContent(
                             uiState.homeCardsOrder,
                             uiState.stashCard == null,
                             uiState.shopProblem == null,
+                            uiState.unmatchedLines == 0,
                             uiState.addedFromReceipts.isEmpty(),
                         ) {
                             if (
@@ -595,6 +597,14 @@ fun HomeScreenContent(
                                     )
                                 }
                             }
+                            if (uiState.unmatchedLines > 0)
+                                item(key = "UnmatchedLines") {
+                                    UnmatchedLinesCard(
+                                        lines = uiState.unmatchedLines,
+                                        contentPadding = PaddingValues(horizontal = 16.dp),
+                                        onOpen = onShopReceipts,
+                                    )
+                                }
                             if (uiState.addedFromReceipts.isNotEmpty())
                                 item(key = "AddedFromReceipts") {
                                     AddedFromReceiptsCard(

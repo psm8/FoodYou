@@ -3,6 +3,7 @@ package io.github.psm8.kcalibi.stash.application
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
+import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.TrackedFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.event.EventNotifier
@@ -88,7 +89,11 @@ class StashService(
         withContext(NonCancellable) {
             mutex.withLock {
                 if (!isReadModelChecked) refreshOpenBatches()
+                // Again after a command that failed, because its events may be stored but missing
+                // in the read model.
+                isReadModelChecked = false
                 command()
+                isReadModelChecked = true
             }
         }
 
@@ -96,10 +101,8 @@ class StashService(
      * Repairs open batches that missed later events because the app was killed before the read
      * model was updated. A new batch that never reached the read model is not found.
      */
-    private suspend fun refreshOpenBatches() {
+    private suspend fun refreshOpenBatches() =
         batchRepository.observeOpen().first().forEach { projection.refresh(batchStream(it.id)) }
-        isReadModelChecked = true
-    }
 
     /** Deleting a stash removes its batches too, the used-up ones included. */
     suspend fun handle(command: StashListCommand) {
@@ -149,6 +152,27 @@ class StashService(
                     )
                 }
             )
+        }
+    }
+
+    /**
+     * Makes the batch hold [food] as if that had been added, unless it is closed or some of it is
+     * logged. When its amount was changed since, that change stays.
+     *
+     * [alongside] gets whether the food is replaced. Its commands are stored in the same write.
+     */
+    suspend fun replaceFood(
+        id: BatchId,
+        food: MeasuredFoodSnapshot,
+        alongside: (isReplaced: Boolean) -> List<StreamCommand>,
+    ) {
+        runCommand {
+            val batch = eventStore.load<BatchEvent>(batchStream(id)).toBatch()
+            if (batch == null || batch.isClosed || batch.isLogged)
+                return@runCommand handleTogether(alongside(false))
+
+            val change = batchDecider.forStream(batchStream(id), BatchCommand.ReplaceFood(food))
+            handleTogether(listOf(change) + alongside(true))
         }
     }
 

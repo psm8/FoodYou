@@ -50,6 +50,7 @@ class ShopReceiptsModuleTest {
                 single { eating.service }
                 single { eating.stashService }
                 single { databases.userProductService }
+                single { databases.userRecipeService }
                 single { databases.openFoodFactsService }
                 single<OpenFoodFactsSettingsRepository> { databases.settings }
                 single { OwnProductBarcodes { null } }

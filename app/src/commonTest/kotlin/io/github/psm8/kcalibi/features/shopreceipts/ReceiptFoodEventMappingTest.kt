@@ -1,6 +1,7 @@
 package io.github.psm8.kcalibi.features.shopreceipts
 
 import com.maksimowiczm.foodyou.app.infrastructure.room.DomainEventMapper
+import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
@@ -8,17 +9,22 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
+import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
 import io.github.psm8.kcalibi.shopreceipts.Barcode
 import io.github.psm8.kcalibi.shopreceipts.DecidedLine
 import io.github.psm8.kcalibi.shopreceipts.LineOutcome
+import io.github.psm8.kcalibi.shopreceipts.ProductMatch
+import io.github.psm8.kcalibi.shopreceipts.ProductMatchedEvent
 import io.github.psm8.kcalibi.shopreceipts.ReceiptFoodEvent
 import io.github.psm8.kcalibi.shopreceipts.ReceiptId
+import io.github.psm8.kcalibi.shopreceipts.ReceiptLineCorrectedEvent
 import io.github.psm8.kcalibi.shopreceipts.ReceiptLineId
 import io.github.psm8.kcalibi.shopreceipts.ReceiptLineMineEvent
 import io.github.psm8.kcalibi.shopreceipts.ReceiptLineNotMineEvent
 import io.github.psm8.kcalibi.shopreceipts.ReceiptLinesDecidedEvent
 import io.github.psm8.kcalibi.shopreceipts.Shop
+import io.github.psm8.kcalibi.shopreceipts.ShopProduct
 import io.github.psm8.kcalibi.stash.domain.BatchId
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,6 +38,7 @@ class ReceiptFoodEventMappingTest {
     private val json = Json { explicitNulls = false }
     private val receiptId = ReceiptId(Shop.Biedronka, "7")
     private val line = ReceiptLineId(receiptId, 3)
+    private val lineJson = """{"receiptId": {"shop": "biedronka", "number": "7"}, "number": 3}"""
     private val batchId = BatchId(Uuid.parse("22222222-2222-2222-2222-222222222222"))
     private val snapshot =
         TrackedLeafFoodSnapshot(
@@ -41,6 +48,7 @@ class ReceiptFoodEventMappingTest {
             image = null,
             nutritionFacts = NutritionFacts(),
         )
+    private val found = ProductMatch.Food(snapshot, null, null)
     private val food =
         MeasuredFoodSnapshot(snapshot, FoodSnapshotQuantity.Weight(400.grams, null, null))
 
@@ -51,9 +59,11 @@ class ReceiptFoodEventMappingTest {
     @Test
     fun linesDecided_keepStoredFormat() {
         fun decided(number: Int, outcome: LineOutcome.Decided) =
-            DecidedLine(number, Barcode("590000000000$number"), outcome)
+            DecidedLine(number, ShopProduct.Public(Barcode("590000000000$number")), outcome)
         fun json(number: Int, outcome: String) =
-            """{"number": $number, "barcode": "590000000000$number", "outcome": {$outcome}}"""
+            """{"number": $number,
+                "product": {"type": "barcode", "barcode": "590000000000$number"},
+                "outcome": {$outcome}}"""
 
         assertStored(
             """
@@ -65,8 +75,10 @@ class ReceiptFoodEventMappingTest {
                         "food": $foodJson""",)},
                     ${json(1, """"type": "not-mine", "food": $foodJson""")},
                     ${json(2, """"type": "no-food"""")},
-                    ${json(3, """"type": "no-calories", "food": $snapshotJson""")},
-                    ${json(4, """"type": "no-pack-size", "food": $snapshotJson""")}
+                    ${json(3, """"type": "no-calories", "found": {"food": $snapshotJson}""")},
+                    ${json(4, """"type": "no-pack-size", "found": {"food": $snapshotJson}""")},
+                    ${json(5, """"type": "not-food"""")},
+                    ${json(6, """"type": "no-public-barcode"""")}
                 ],
                 "decidedAt": {"epochSeconds": 1768068000}
             }
@@ -77,8 +89,10 @@ class ReceiptFoodEventMappingTest {
                     decided(0, LineOutcome.Added(batchId, food)),
                     decided(1, LineOutcome.NotMine(food)),
                     decided(2, LineOutcome.NoFood),
-                    decided(3, LineOutcome.NoCalories(snapshot)),
-                    decided(4, LineOutcome.NoPackSize(snapshot)),
+                    decided(3, LineOutcome.NoCalories(found)),
+                    decided(4, LineOutcome.NoPackSize(found)),
+                    decided(5, LineOutcome.NotFood),
+                    decided(6, LineOutcome.NoPublicBarcode),
                 ),
                 Instant.parse("2026-01-10T18:00:00Z"),
             ),
@@ -86,12 +100,46 @@ class ReceiptFoodEventMappingTest {
     }
 
     @Test
-    fun lineNotMineAndMine_keepStoredFormat() {
-        val lineJson = """{"receiptId": {"shop": "biedronka", "number": "7"}, "number": 3}"""
+    fun productMatched_keepsStoredFormat() {
+        val grams = 500.grams.toAbsoluteQuantity()
+        val gramsJson = json.encodeToString<AbsoluteQuantity>(grams)
 
         assertStored(
-            """{"type": "kcalibi.receipt-line-not-mine", "line": $lineJson, "left": $foodJson}""",
-            ReceiptLineNotMineEvent(line, food),
+            """{"type": "kcalibi.product-matched",
+                "product": {"type": "shop-number", "shop": "biedronka", "number": "1234567"},
+                "match": {"type": "food", "food": $snapshotJson, "servingQuantity": $gramsJson,
+                    "packageQuantity": $gramsJson, "pieceQuantity": $gramsJson,
+                    "isByBarcode": true}}""",
+            ProductMatchedEvent(
+                ShopProduct.Numbered(Shop.Biedronka, "1234567"),
+                ProductMatch.Food(snapshot, grams, grams, grams, isByBarcode = true),
+            ),
+        )
+        assertStored(
+            """{"type": "kcalibi.product-matched",
+                "product": {"type": "printed-name", "shop": "biedronka", "name": "Yoghurt"},
+                "match": {"type": "not-food"}}""",
+            ProductMatchedEvent(
+                ShopProduct.Named(Shop.Biedronka, "Yoghurt"),
+                ProductMatch.NotFood,
+            ),
+        )
+    }
+
+    @Test
+    fun lineCorrected_keepsStoredFormat() =
+        assertStored(
+            """{"type": "kcalibi.receipt-line-corrected", "line": $lineJson,
+                "food": $foodJson}""",
+            ReceiptLineCorrectedEvent(line, food),
+        )
+
+    @Test
+    fun lineNotMineAndMine_keepStoredFormat() {
+        assertStored(
+            """{"type": "kcalibi.receipt-line-not-mine", "line": $lineJson, "left": $foodJson,
+                "isAmountChanged": true}""",
+            ReceiptLineNotMineEvent(line, food, isAmountChanged = true),
         )
         assertStored(
             """{"type": "kcalibi.receipt-line-not-mine", "line": $lineJson}""",
