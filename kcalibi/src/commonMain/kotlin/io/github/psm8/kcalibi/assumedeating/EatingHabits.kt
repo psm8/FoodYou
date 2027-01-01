@@ -10,6 +10,7 @@ import com.maksimowiczm.foodyou.common.domain.kilocalories
 import com.maksimowiczm.foodyou.mealplan.domain.Meal
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.mealplan.domain.MealPlan
+import io.github.psm8.kcalibi.stash.domain.Batch
 import io.github.psm8.kcalibi.tracked
 import kotlinx.serialization.Serializable
 
@@ -58,6 +59,18 @@ fun MeasuredFoodSnapshot.needsUsePeriod(remembered: ChosenPlan, dailyGoal: Energ
     val energy = measuredNutritionFacts.energy.value ?: return false
     return remembered.period == null && energy > (dailyGoal ?: energyWorthAsking)
 }
+
+/**
+ * As for a purchase, but for what is left. A batch whose [usePlan] has a last day keeps it, also
+ * when its food was corrected to one without a remembered choice.
+ */
+fun Batch.needsUsePeriod(
+    usePlan: UsePlan?,
+    remembered: ChosenPlan,
+    dailyGoal: Energy?,
+): Boolean =
+    usePlan?.lastDay == null &&
+        snapshot.copy(quantity = amountLeft).needsUsePeriod(remembered, dailyGoal)
 
 sealed interface EatingHabitsCommand {
     /** Choices in the order they were made. */

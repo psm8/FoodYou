@@ -36,12 +36,13 @@ private fun LineOutcome.text(): String =
         is LineOutcome.NothingLeft ->
             stringResource(Res.string.neutral_line_nothing_left, food.snapshot.name())
         is LineOutcome.NoCalories ->
-            stringResource(Res.string.neutral_line_no_calories, food.name())
+            stringResource(Res.string.neutral_line_no_calories, found.food.name())
         is LineOutcome.NoPackSize ->
-            stringResource(Res.string.neutral_line_no_pack_size, food.name())
+            stringResource(Res.string.neutral_line_no_pack_size, found.food.name())
         LineOutcome.NoFood -> stringResource(Res.string.neutral_line_no_food)
         LineOutcome.NoPublicBarcode -> stringResource(Res.string.neutral_line_no_barcode)
         LineOutcome.NotFood -> stringResource(Res.string.neutral_line_not_food)
+        LineOutcome.Bag -> stringResource(Res.string.neutral_line_bag)
         LineOutcome.Returned -> stringResource(Res.string.neutral_line_returned)
         LineOutcome.BoughtBeforeConnecting ->
             stringResource(Res.string.neutral_line_before_connecting)

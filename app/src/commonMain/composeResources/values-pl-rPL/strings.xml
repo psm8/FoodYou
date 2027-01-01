@@ -420,11 +420,11 @@
     <string name="neutral_line_added">Dodano do zapasów: %1$s</string>
     <string name="neutral_line_not_mine">Nie Twoje, więc nie ma w zapasach: %1$s</string>
     <string name="neutral_line_nothing_left">Nie dodano, bo nic nie zostało: %1$s</string>
-    <string name="neutral_line_no_calories">Nie dodano: brak kalorii dla %1$s</string>
-    <string name="neutral_line_no_pack_size">Nie dodano: brak wielkości opakowania dla %1$s</string>
-    <string name="neutral_line_no_food">Nie dodano: nie znaleziono produktu o tym kodzie</string>
-    <string name="neutral_line_no_barcode">Nie dodano: na paragonie nie ma kodu albo zna go tylko sklep</string>
-    <string name="neutral_line_not_food">Nie dodano: to nie jedzenie</string>
+    <string name="neutral_line_no_calories">Jeszcze nie liczone: znaleziono %1$s, ale brakuje kalorii</string>
+    <string name="neutral_line_no_pack_size">Jeszcze nie liczone: znaleziono %1$s, ale nie wiadomo, ile jest w opakowaniu</string>
+    <string name="neutral_line_no_food">Jeszcze nie liczone: nie znaleziono produktu o tym kodzie</string>
+    <string name="neutral_line_no_barcode">Jeszcze nie liczone: na paragonie nie ma kodu albo zna go tylko sklep</string>
+    <string name="neutral_line_not_food">To nie jedzenie, więc nie jest liczone</string>
     <string name="neutral_line_returned">Nie dodano: zwrócono do sklepu</string>
     <string name="neutral_line_before_connecting">Nie dodano: kupione przed połączeniem sklepu</string>
     <string name="neutral_line_being_looked_up">Szukanie produktu…</string>
@@ -437,6 +437,41 @@
         <item quantity="few">Dziś dodano z paragonów %1$d produkty</item>
         <item quantity="many">Dziś dodano z paragonów %1$d produktów</item>
         <item quantity="other">Dziś dodano z paragonów %1$d produktu</item>
+    </plurals>
+    <string name="error_food_not_loaded">Nie udało się wczytać produktu</string>
+    <string name="action_choose_food">Wybierz produkt</string>
+    <string name="action_choose_another_food">Wybierz inny produkt</string>
+    <string name="neutral_line_bag">Nie dodano: torba</string>
+    <string name="neutral_counts_in_one_meal">Liczy się w jednym posiłku, dopóki nie powiesz, na jak długo wystarczy.</string>
+    <string name="action_say_what_it_is">Powiedz, co to jest</string>
+    <string name="action_change_match">Zmień</string>
+    <string name="question_what_is_product">Co to jest „%1$s”?</string>
+    <string name="description_match_line">Pytamy tylko raz. Aplikacja zapamięta to dla tego i kolejnych paragonów.</string>
+    <string name="description_change_match">Inny wybór obowiązuje od następnego paragonu. To, co dodał ten paragon, zostaje.</string>
+    <string name="action_enter_pack_size">Podaj, ile jest w opakowaniu</string>
+    <string name="description_choose_food_for_line">Szukaj wśród wszystkich produktów, także własnych</string>
+    <string name="description_create_product_for_line">Gdy nie ma go w wyszukiwarce</string>
+    <string name="action_correct_values">Popraw wartości</string>
+    <string name="description_correct_values">Tworzy Twój własny produkt na podstawie %1$s, dla tego i kolejnych paragonów</string>
+    <string name="description_correct_added_values">Tworzy Twój własny produkt na podstawie %1$s. Ten paragon też go użyje, o ile nic z tego jedzenia nie ma jeszcze w dzienniku.</string>
+    <string name="action_not_food">To nie jedzenie</string>
+    <string name="description_not_food">Aplikacja więcej o to nie zapyta</string>
+    <string name="question_how_much_in_one_piece">Ile jest w jednej sztuce?</string>
+    <string name="description_match_piece">„%1$s” to %2$s</string>
+    <string name="description_match_weighed">„%1$s” to ten produkt. Waga jest brana z każdego paragonu.</string>
+    <string name="error_food_without_calories">%1$s nie ma kalorii. Wybierz inny produkt albo utwórz własny.</string>
+    <string name="neutral_counts_later">Od następnego paragonu ten produkt to: %1$s</string>
+    <plurals name="neutral_not_counted_yet">
+        <item quantity="one">%1$d jeszcze nie liczony</item>
+        <item quantity="few">%1$d jeszcze nie liczone</item>
+        <item quantity="many">%1$d jeszcze nie liczonych</item>
+        <item quantity="other">%1$d jeszcze nie liczonego</item>
+    </plurals>
+    <plurals name="neutral_unmatched_lines">
+        <item quantity="one">%1$d produkt z paragonów nie jest jeszcze liczony. Powiedz, co to jest.</item>
+        <item quantity="few">%1$d produkty z paragonów nie są jeszcze liczone. Powiedz, co to jest.</item>
+        <item quantity="many">%1$d produktów z paragonów nie jest jeszcze liczonych. Powiedz, co to jest.</item>
+        <item quantity="other">%1$d produktu z paragonów nie jest jeszcze liczone. Powiedz, co to jest.</item>
     </plurals>
 
 </resources>

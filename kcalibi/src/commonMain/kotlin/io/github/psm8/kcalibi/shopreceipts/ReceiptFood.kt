@@ -17,13 +17,16 @@ import okio.ByteString.Companion.encodeUtf8
  *   and logged before, and null when all was. Also null for other outcomes.
  * @property wasInStash whether it was in the stash before it was marked as not mine. The days since
  *   the receipt can be logged or changed then, so taking it back counts from that moment.
+ * @property isAmountChanged whether some was eaten or its amount was changed by hand before it was
+ *   marked as not mine. Then taking it back does not add what was bought.
  */
 data class KnownLine(
-    val barcode: Barcode,
+    val product: ShopProduct,
     val outcome: LineOutcome,
     val decidedAt: Instant,
     val left: MeasuredFoodSnapshot? = null,
     val wasInStash: Boolean = false,
+    val isAmountChanged: Boolean = false,
 )
 
 /**
@@ -31,10 +34,14 @@ data class KnownLine(
  *
  * @property notMine the products that were not the user's in their last answer. One line is enough
  *   when they confirmed several at once.
+ * @property matches what the user said that products are, or only what size the food has that a
+ *   barcode found. Other matches made by a barcode are not kept, because an own product can take
+ *   their place at any time.
  */
 data class ReceiptFood(
     val lines: Map<ReceiptLineId, KnownLine> = emptyMap(),
-    val notMine: Set<Barcode> = emptySet(),
+    val notMine: Set<ShopProduct> = emptySet(),
+    val matches: Map<ShopProduct, ProductMatch> = emptyMap(),
 ) {
     /** @param notLookedUp the outcome of a line that still has to be looked up. */
     fun outcomeOf(
@@ -43,17 +50,50 @@ data class ReceiptFood(
         notLookedUp: LineOutcome.NotLookedUp,
     ): LineOutcome = outcomeOrNull(receipt, line) ?: notLookedUp
 
-    /** Whether the barcode still has to be looked up. */
+    /**
+     * Whether the barcode has to be looked up when the product has no match: it was not yet, or the
+     * line waits with an own product that is not its match any more.
+     */
     internal fun needsLookup(receipt: StoredReceipt, line: ReceiptLine): Boolean =
-        outcomeOrNull(receipt, line) == null
+        when (val outcome = outcomeOrNull(receipt, line)) {
+            null -> true
+            is LineOutcome.NoCalories -> outcome.found.isOwn
+            is LineOutcome.NoPackSize -> outcome.found.isOwn
+            is LineOutcome.Unconfirmed -> outcome.food.snapshot.isOwn
+            else -> false
+        }
+
+    /** Whether a product match still decides what becomes of the line. */
+    internal fun isOpen(receipt: StoredReceipt, line: ReceiptLine): Boolean =
+        outcomeOrNull(receipt, line).isOpen
+
+    /** How many lines wait for the user to say what they are. */
+    fun unmatchedIn(receipt: StoredReceipt): Int =
+        receipt.receipt?.lines.orEmpty().count {
+            outcomeOrNull(receipt, it) is LineOutcome.Unmatched
+        }
+
+    /** The food that was found for the line, with the sizes it was found or matched with. */
+    fun foodOf(receipt: StoredReceipt, line: ReceiptLine): ProductMatch.Food? {
+        val known = lines[ReceiptLineId(receipt.id, line.number)] ?: return null
+        return when (val outcome = known.outcome) {
+            is LineOutcome.NoCalories -> outcome.found
+            is LineOutcome.NoPackSize -> outcome.found
+            else -> {
+                val (food, quantity) = outcome.foodOfUser ?: return null
+                (matches[known.product] as? ProductMatch.Food)?.takeIf { it.food.id == food.id }
+                    ?: ProductMatch.Food(food, quantity.servingQuantity, quantity.packageQuantity)
+            }
+        }
+    }
 
     private fun outcomeOrNull(receipt: StoredReceipt, line: ReceiptLine): LineOutcome? =
         lines[ReceiptLineId(receipt.id, line.number)]?.outcome
             ?: when {
                 !receipt.isAdded -> LineOutcome.BoughtBeforeConnecting
                 line.amount <= 0 -> LineOutcome.Returned
-                line.isBag -> LineOutcome.NotFood
-                line.barcode == null || line.barcode.isOfShop -> LineOutcome.NoPublicBarcode
+                line.isBag -> LineOutcome.Bag
+                line.publicBarcode == null -> LineOutcome.NoPublicBarcode
                 else -> null
             }
 
@@ -74,7 +114,7 @@ data class ReceiptFood(
 }
 
 internal sealed interface ReceiptFoodCommand {
-    /** Leaves out lines that are decided already. */
+    /** Leaves out lines that are decided already, except those that wait for the user. */
     data class Decide(
         val receiptId: ReceiptId,
         val lines: List<DecidedLine>,
@@ -88,8 +128,15 @@ internal sealed interface ReceiptFoodCommand {
         val at: Instant,
     ) : ReceiptFoodCommand
 
-    data class MarkNotMine(val line: ReceiptLineId, val left: MeasuredFoodSnapshot?) :
-        ReceiptFoodCommand
+    data class Match(val product: ShopProduct, val match: ProductMatch) : ReceiptFoodCommand
+
+    data class Correct(val line: ReceiptLineId, val food: MeasuredFoodSnapshot) : ReceiptFoodCommand
+
+    data class MarkNotMine(
+        val line: ReceiptLineId,
+        val left: MeasuredFoodSnapshot?,
+        val isAmountChanged: Boolean = false,
+    ) : ReceiptFoodCommand
 
     data class TakeBack(val line: ReceiptLineId, val added: LineOutcome.Added?) : ReceiptFoodCommand
 }
@@ -97,9 +144,23 @@ internal sealed interface ReceiptFoodCommand {
 private fun ReceiptFood.decide(command: ReceiptFoodCommand): List<ReceiptFoodEvent> =
     when (command) {
         is ReceiptFoodCommand.Decide -> {
-            val new = command.lines.filter { ReceiptLineId(command.receiptId, it.number) !in lines }
-            if (new.isEmpty()) emptyList()
-            else listOf(ReceiptLinesDecidedEvent(command.receiptId, new, command.at))
+            val open =
+                command.lines.filter {
+                    val outcome = lines[ReceiptLineId(command.receiptId, it.number)]?.outcome
+                    outcome.isOpen && outcome != it.outcome
+                }
+            if (open.isEmpty()) emptyList()
+            else listOf(ReceiptLinesDecidedEvent(command.receiptId, open, command.at))
+        }
+
+        is ReceiptFoodCommand.Match ->
+            if (matches[command.product] == command.match) emptyList()
+            else listOf(ProductMatchedEvent(command.product, command.match))
+
+        is ReceiptFoodCommand.Correct -> {
+            val outcome = lines[command.line]?.outcome
+            if (outcome !is LineOutcome.Added || outcome.food == command.food) emptyList()
+            else listOf(ReceiptLineCorrectedEvent(command.line, command.food))
         }
 
         is ReceiptFoodCommand.Confirm -> {
@@ -114,12 +175,17 @@ private fun ReceiptFood.decide(command: ReceiptFoodCommand): List<ReceiptFoodEve
 
         is ReceiptFoodCommand.MarkNotMine ->
             if (lines[command.line]?.outcome?.foodOfUser == null) emptyList()
-            else listOf(ReceiptLineNotMineEvent(command.line, command.left))
+            else
+                listOf(ReceiptLineNotMineEvent(command.line, command.left, command.isAmountChanged))
 
         is ReceiptFoodCommand.TakeBack ->
             if (lines[command.line]?.outcome !is LineOutcome.NotMine) emptyList()
             else listOf(ReceiptLineMineEvent(command.line, command.added))
     }
+
+/** Whether nothing was added or refused yet, so that the line follows what its product is. */
+private val LineOutcome?.isOpen: Boolean
+    get() = this == null || this is LineOutcome.Unmatched || this is LineOutcome.Unconfirmed
 
 /** The food of a line that can be marked as not mine. */
 private val LineOutcome.foodOfUser: MeasuredFoodSnapshot?
@@ -140,9 +206,17 @@ private fun ReceiptFood.apply(event: ReceiptFoodEvent): ReceiptFood =
                 lines = lines + event.lines.known(event.receiptId, event.confirmedAt),
                 notMine =
                     // One line that is not theirs is enough, wherever the shop printed it.
-                    notMine - event.lines.barcodes() +
-                        event.lines.filter { it.outcome is LineOutcome.NotMine }.barcodes(),
+                    notMine - event.lines.products() +
+                        event.lines.filter { it.outcome is LineOutcome.NotMine }.products(),
             )
+
+        is ProductMatchedEvent -> copy(matches = matches + (event.product to event.match))
+
+        is ReceiptLineCorrectedEvent -> {
+            val line = lines.getValue(event.line)
+            val corrected = (line.outcome as LineOutcome.Added).copy(food = event.food)
+            copy(lines = lines + (event.line to line.copy(outcome = corrected)))
+        }
 
         is ReceiptLineNotMineEvent -> {
             val line = lines.getValue(event.line)
@@ -152,8 +226,10 @@ private fun ReceiptFood.apply(event: ReceiptFoodEvent): ReceiptFood =
                     outcome = LineOutcome.NotMine(food),
                     left = event.left,
                     wasInStash = true,
+                    // What was taken back before can be less than was bought.
+                    isAmountChanged = line.isAmountChanged || event.isAmountChanged,
                 )
-            ReceiptFood(lines + (event.line to notMineLine), notMine + line.barcode)
+            copy(lines + (event.line to notMineLine), notMine + line.product)
         }
 
         is ReceiptLineMineEvent -> {
@@ -161,16 +237,16 @@ private fun ReceiptFood.apply(event: ReceiptFoodEvent): ReceiptFood =
             val food = (line.outcome as LineOutcome.NotMine).food
             val outcome = event.added ?: LineOutcome.NothingLeft(food)
             val mineLine = line.copy(outcome = outcome, left = null)
-            ReceiptFood(lines + (event.line to mineLine), notMine - line.barcode)
+            copy(lines + (event.line to mineLine), notMine - line.product)
         }
     }
 
-private fun List<DecidedLine>.barcodes() = map { it.barcode }.toSet()
+private fun List<DecidedLine>.products() = map { it.product }.toSet()
 
 private fun List<DecidedLine>.known(receiptId: ReceiptId, at: Instant) = associate {
     ReceiptLineId(receiptId, it.number) to
         KnownLine(
-            it.barcode,
+            it.product,
             it.outcome,
             at,
             left = (it.outcome as? LineOutcome.NotMine)?.food,
@@ -187,17 +263,17 @@ internal val receiptFoodDecider =
         initialState = ReceiptFood(),
     )
 
-/** The batches of the last write that added any. */
-internal fun Iterable<ReceiptFoodEvent>.lastAddedBatches(): List<BatchId> = map { event ->
-    when (event) {
+/** The batches that the last write added. */
+internal fun Iterable<ReceiptFoodEvent>.lastAddedBatches(): List<BatchId> =
+    when (val event = lastOrNull()) {
         is ReceiptLinesDecidedEvent -> event.lines.addedBatches()
         is ReceiptLinesConfirmedEvent -> event.lines.addedBatches()
         is ReceiptLineMineEvent -> listOfNotNull(event.added?.batchId)
-        is ReceiptLineNotMineEvent -> emptyList()
+        is ProductMatchedEvent,
+        is ReceiptLineCorrectedEvent,
+        is ReceiptLineNotMineEvent,
+        null -> emptyList()
     }
-}
-    .lastOrNull { it.isNotEmpty() }
-    .orEmpty()
 
 private fun List<DecidedLine>.addedBatches() = mapNotNull {
     (it.outcome as? LineOutcome.Added)?.batchId

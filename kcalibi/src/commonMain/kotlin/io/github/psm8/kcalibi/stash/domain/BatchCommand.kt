@@ -1,9 +1,9 @@
 package io.github.psm8.kcalibi.stash.domain
 
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
-import com.maksimowiczm.foodyou.common.domain.food.TrackedFoodSnapshot
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import kotlin.time.Instant
 
@@ -26,10 +26,13 @@ sealed interface BatchCommand {
 
     /** Follows an edited [food]. A size that is null or zero is unknown. */
     data class ChangeFood(
-        val food: TrackedFoodSnapshot,
+        val food: FoodSnapshot,
         val servingQuantity: AbsoluteQuantity?,
         val packageQuantity: AbsoluteQuantity?,
     ) : BatchCommand
+
+    /** Holds [food] as if that had been added. An amount that was corrected stays. */
+    data class ReplaceFood(val food: MeasuredFoodSnapshot) : BatchCommand
 
     data class Move(val stashId: StashId) : BatchCommand
 

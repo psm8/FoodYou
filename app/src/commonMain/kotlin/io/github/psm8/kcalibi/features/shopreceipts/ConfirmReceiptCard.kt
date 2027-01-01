@@ -50,7 +50,7 @@ internal fun AskBeforeAddingCard(isOn: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
-/** Asks which lines of a receipt to add. Those that cannot be added have no tick. */
+/** Asks which lines of a receipt to add. Those that have nothing to confirm have no tick. */
 @Composable
 internal fun ConfirmReceiptCard(
     receipt: ReadableReceipt,
@@ -58,6 +58,7 @@ internal fun ConfirmReceiptCard(
     onConfirm: () -> Unit,
     onNotMine: (ReceiptLineId) -> Unit,
     onMine: (ReceiptLineId) -> Unit,
+    onMatch: (ReceiptLineId) -> Unit,
 ) {
     val ticked = receipt.ticked
 
@@ -79,8 +80,8 @@ internal fun ConfirmReceiptCard(
             Text(stringResource(Res.string.description_add_food_from_receipt))
             HorizontalDivider()
             receipt.lines.forEach { line ->
-                if (line.isTicked == null) Line(line, onNotMine, onMine)
-                else TickedLine(line, line.isTicked, onTick, onNotMine, onMine)
+                if (line.isTicked == null) Line(line, onNotMine, onMine, onMatch)
+                else TickedLine(line, line.isTicked, onTick, onNotMine, onMine, onMatch)
             }
             Deposits(receipt.receipt)
             Button(
@@ -104,6 +105,7 @@ private fun TickedLine(
     onTick: (ReceiptLineId, Boolean) -> Unit,
     onNotMine: (ReceiptLineId) -> Unit,
     onMine: (ReceiptLineId) -> Unit,
+    onMatch: (ReceiptLineId) -> Unit,
 ) {
     Row(
         modifier =
@@ -115,6 +117,6 @@ private fun TickedLine(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Checkbox(checked = isTicked, onCheckedChange = null)
-        Box(Modifier.weight(1f)) { Line(line, onNotMine, onMine) }
+        Box(Modifier.weight(1f)) { Line(line, onNotMine, onMine, onMatch) }
     }
 }

@@ -43,6 +43,7 @@ internal fun FoodAmountDialog(
     onDismissRequest: () -> Unit,
     onConfirm: (MeasuredFoodSnapshot) -> Unit,
     initialQuantity: Quantity = food.quantity.toQuantity(),
+    startsEmpty: Boolean = false,
     canConfirm: (MeasuredFoodSnapshot) -> Boolean = { true },
     moreInput: @Composable (MeasuredFoodSnapshot?) -> Unit = {},
 ) {
@@ -70,6 +71,7 @@ internal fun FoodAmountDialog(
         initialQuantity = initialQuantity,
         onDismissRequest = onDismissRequest,
         onConfirm = onConfirm,
+        startsEmpty = startsEmpty,
         canConfirm = canConfirm,
         moreInput = moreInput,
     )
@@ -78,6 +80,8 @@ internal fun FoodAmountDialog(
 /**
  * Asks for the amount of [food]. [onConfirm] gets the food only with an amount that can be used.
  *
+ * @param startsEmpty whether only the unit of [initialQuantity] is used, because its amount would
+ *   be a guess that is easily confirmed by mistake.
  * @param canConfirm whether [moreInput] is complete for the food with that amount.
  * @param moreInput shown below the amount. Gets the food as [onConfirm] would, or null.
  */
@@ -93,6 +97,7 @@ internal fun FoodAmountDialog(
     initialQuantity: Quantity,
     onDismissRequest: () -> Unit,
     onConfirm: (MeasuredFoodSnapshot) -> Unit,
+    startsEmpty: Boolean = false,
     canConfirm: (MeasuredFoodSnapshot) -> Boolean = { true },
     moreInput: @Composable (MeasuredFoodSnapshot?) -> Unit = {},
 ) {
@@ -102,7 +107,10 @@ internal fun FoodAmountDialog(
     var type by rememberSaveable { mutableStateOf(startQuantity.type) }
     val formField =
         rememberQuantityFormField(
-            defaultValue = rememberSaveable { startQuantity.amount.formatCompact() }
+            defaultValue =
+                rememberSaveable {
+                    if (startsEmpty) "" else startQuantity.amount.formatCompact()
+                }
         )
     val snapshot =
         measuredFoodOrNull(

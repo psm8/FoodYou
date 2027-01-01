@@ -1,10 +1,12 @@
 package io.github.psm8.kcalibi.features.shopreceipts
 
 import androidx.compose.runtime.*
+import io.github.psm8.kcalibi.features.assumedeating.UnchosenUsePeriod
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnection
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaError
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaLogin
 import io.github.psm8.kcalibi.shopreceipts.LineOutcome
+import io.github.psm8.kcalibi.shopreceipts.ProductMatch
 import io.github.psm8.kcalibi.shopreceipts.Receipt
 import io.github.psm8.kcalibi.shopreceipts.ReceiptFood
 import io.github.psm8.kcalibi.shopreceipts.ReceiptId
@@ -14,6 +16,7 @@ import io.github.psm8.kcalibi.shopreceipts.ReceiptOffer
 import io.github.psm8.kcalibi.shopreceipts.ShopProblem
 import io.github.psm8.kcalibi.shopreceipts.StoredReceipt
 import io.github.psm8.kcalibi.shopreceipts.toShopProblem
+import io.github.psm8.kcalibi.stash.domain.BatchId
 import kotlin.time.Instant
 
 /**
@@ -66,6 +69,9 @@ internal data class ReceiptsUiState(
     /** The newest one that is not a question. Its lines are shown at once. */
     val opened: ReceiptId?
         get() = readable.find { !it.isUnconfirmed }?.id
+
+    fun find(id: ReceiptLineId): LineUiState? =
+        readable.find { it.id == id.receiptId }?.lines?.find { it.id == id }
 }
 
 @Immutable
@@ -76,11 +82,13 @@ internal data class OfferedReceipt(
     val isTicked: Boolean,
 )
 
+/** @property unmatched how many lines wait for the user to say what they are. */
 @Immutable
 internal data class ReadableReceipt(
     val id: ReceiptId,
     val receipt: Receipt,
     val lines: List<LineUiState>,
+    val unmatched: Int,
 ) {
     /** What the user says by confirming: whether each unconfirmed line is theirs. */
     val ticks: Map<Int, Boolean>
@@ -93,12 +101,18 @@ internal data class ReadableReceipt(
         get() = ticks.count { it.value }
 }
 
-/** @property isTicked null when the user does not have to confirm the line. */
+/**
+ * @property found the food that was found for it, also when it could not be added.
+ * @property unchosenUsePeriod set until the user says how long this big purchase lasts.
+ * @property isTicked null when the user does not have to confirm the line.
+ */
 @Immutable
 internal data class LineUiState(
     val id: ReceiptLineId,
     val line: ReceiptLine,
     val outcome: LineOutcome,
+    val found: ProductMatch.Food? = null,
+    val unchosenUsePeriod: UnchosenUsePeriod? = null,
     val isTicked: Boolean? = null,
 )
 
@@ -107,6 +121,7 @@ internal fun receiptsUiState(
     stored: List<StoredReceipt>,
     food: ReceiptFood,
     notLookedUp: LineOutcome.NotLookedUp,
+    unchosenUsePeriods: Map<BatchId, UnchosenUsePeriod>,
     unticked: Set<ReceiptId>,
     lineTicks: Map<ReceiptLineId, Boolean>,
 ): ReceiptsUiState =
@@ -116,7 +131,7 @@ internal fun receiptsUiState(
         readable =
             stored
                 .filter { it.offer !is ReceiptOffer.Open }
-                .mapNotNull { it.toReadable(food, notLookedUp, lineTicks) }
+                .mapNotNull { it.toReadable(food, notLookedUp, unchosenUsePeriods, lineTicks) }
                 .sortedWith(
                     compareByDescending<ReadableReceipt> { it.isUnconfirmed }
                         .thenByDescending { it.receipt.date }
@@ -133,6 +148,7 @@ private fun StoredReceipt.toOffered(unticked: Set<ReceiptId>): OfferedReceipt? {
 private fun StoredReceipt.toReadable(
     food: ReceiptFood,
     notLookedUp: LineOutcome.NotLookedUp,
+    unchosenUsePeriods: Map<BatchId, UnchosenUsePeriod>,
     lineTicks: Map<ReceiptLineId, Boolean>,
 ): ReadableReceipt? {
     val receipt = receipt ?: return null
@@ -140,13 +156,20 @@ private fun StoredReceipt.toReadable(
         receipt.lines.map {
             val lineId = ReceiptLineId(id, it.number)
             val outcome = food.outcomeOf(this, it, notLookedUp)
-            val isTicked =
-                if (outcome is LineOutcome.Unconfirmed)
-                    lineTicks[lineId] ?: (it.barcode !in food.notMine)
-                else null
-            LineUiState(lineId, it, outcome, isTicked)
+            LineUiState(
+                id = lineId,
+                line = it,
+                outcome = outcome,
+                found = food.foodOf(this, it),
+                unchosenUsePeriod =
+                    (outcome as? LineOutcome.Added)?.let { unchosenUsePeriods[it.batchId] },
+                isTicked =
+                    if (outcome is LineOutcome.Unconfirmed)
+                        lineTicks[lineId] ?: (food.lines.getValue(lineId).product !in food.notMine)
+                    else null,
+            )
         }
-    return ReadableReceipt(id, receipt, lines)
+    return ReadableReceipt(id, receipt, lines, unmatched = food.unmatchedIn(this))
 }
 
 internal fun shopReceiptsUiState(

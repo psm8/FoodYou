@@ -20,7 +20,9 @@ import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.assumedeating.UsePeriod
 import io.github.psm8.kcalibi.assumedeating.UsePlan
+import io.github.psm8.kcalibi.assumedeating.needsUsePeriod
 import io.github.psm8.kcalibi.stash.domain.Batch
+import kotlin.time.Clock
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -33,9 +35,13 @@ fun ChangeUsePlanDialog(batch: Batch, usePlan: UsePlan?, onDismissRequest: () ->
 
     val last = state.habits.choiceFor(batch.snapshot.id)
     val lastDay = usePlan?.lastDay
+    // A big purchase from a receipt has a use plan, whose period nobody chose.
+    val needsUsePeriod =
+        batch.needsUsePeriod(usePlan, last, state.dailyGoals.goalAt(Clock.System.now()))
     // A plan with a last day keeps it unless a new period is chosen, so none is preselected.
     val lastPeriod =
         when {
+            needsUsePeriod -> null
             usePlan == null -> last.period
             lastDay == null -> UsePeriod.OneMeal
             else -> null
@@ -52,7 +58,9 @@ fun ChangeUsePlanDialog(batch: Batch, usePlan: UsePlan?, onDismissRequest: () ->
                 },
                 shapes = ButtonDefaults.shapes(),
                 enabled =
-                    form.isComplete(mustChoosePeriod = usePlan == null && last.period == null),
+                    form.isComplete(
+                        mustChoosePeriod = needsUsePeriod || usePlan == null && last.period == null
+                    ),
             ) {
                 Text(stringResource(Res.string.action_save))
             }

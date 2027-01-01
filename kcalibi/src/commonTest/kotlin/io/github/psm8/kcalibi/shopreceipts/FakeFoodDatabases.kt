@@ -5,6 +5,7 @@ import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.domain.DeleteStrategy
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.NutrientValue.Companion.toNutrientValue
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.kilocalories
@@ -23,6 +24,9 @@ import com.maksimowiczm.foodyou.userproduct.domain.UserProduct
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductBarcode
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductCommand
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
+import com.maksimowiczm.foodyou.userrecipe.application.UserRecipeService
+import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeCompositionRepository
+import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import io.github.psm8.kcalibi.fakes.ReversingCrypto
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -70,9 +74,23 @@ internal class FakeFoodDatabases(
             Logger,
         )
 
-    val finder = BarcodeFoodFinder(ownIds::get, userProductService, openFoodFactsService, settings)
+    val userRecipeService = UserRecipeService(eventStore, InMemoryEventNotifier(), NoRecipeParts)
 
-    suspend fun addOwn(barcode: String, name: String, pack: String?) {
+    val finder =
+        BarcodeFoodFinder(
+            ownIds::get,
+            userProductService,
+            userRecipeService,
+            openFoodFactsService,
+            settings,
+        )
+
+    suspend fun addOwn(
+        barcode: String,
+        name: String,
+        pack: String?,
+        kcal: Double? = 50.0,
+    ): UserProductId {
         val id = UserProductId()
         val product =
             UserProduct(
@@ -82,13 +100,14 @@ internal class FakeFoodDatabases(
                 barcode = UserProductBarcode(barcode),
                 note = null,
                 image = null,
-                nutritionFacts = energy(50.0),
+                nutritionFacts = energy(kcal),
                 servingQuantity = null,
                 packageQuantity = pack?.let(AbsoluteQuantity::parseOrNull),
                 isLiquid = false,
             )
         userProductService.handle(id, UserProductCommand.Create(product))
         ownIds[barcode] = id
+        return id
     }
 
     suspend fun correctOwn(barcode: String, pack: String?, kcal: Double? = 50.0) =
@@ -107,6 +126,19 @@ internal class FakeFoodDatabases(
             ownIds.getValue(barcode),
             UserProductCommand.Remove(DeleteStrategy.Unlink),
         )
+}
+
+private object NoRecipeParts : UserRecipeCompositionRepository {
+    override suspend fun findRecipesUsing(id: FoodSnapshotId.Tracked) = error("Not used")
+
+    override fun observeAncestors(id: UserRecipeId) = error("Not used")
+
+    override suspend fun saveReferences(
+        id: UserRecipeId,
+        trackedIds: Set<FoodSnapshotId.Tracked>,
+    ) = error("Not used")
+
+    override suspend fun removeReferences(id: UserRecipeId) = error("Not used")
 }
 
 internal class FakeOpenFoodFactsSettings : OpenFoodFactsSettingsRepository {

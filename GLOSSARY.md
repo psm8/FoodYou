@@ -210,8 +210,12 @@ _Avoid_: Line status, result
 A **Receipt line** whose barcode the app still has to look up: it is doing so, Open Food Facts is not allowed, or it tries again later. It does not need the user, unlike an **Unmatched line**.
 _Avoid_: Waiting line, pending line
 
+**Shop product**:
+What a **Receipt line** is a purchase of, told by its barcode. Without a public barcode it is told by the shop and the shop's own number for it, or else by the shop and the printed name.
+_Avoid_: Item, SKU
+
 **Product match**:
-What the user or a barcode said a shop's product is: a food with its pack size, or not food. The next purchase of the product uses it again.
+What the user or a barcode said a **Shop product** is: a food with its pack size, or not food. The next purchase of the product uses it again.
 _Avoid_: Mapping, link
 
 **Unmatched line**:

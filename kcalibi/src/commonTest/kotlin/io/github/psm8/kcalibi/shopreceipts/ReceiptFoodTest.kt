@@ -9,7 +9,7 @@ import kotlin.time.Instant
 
 class ReceiptFoodTest {
     private val at = Instant.parse("2026-01-10T18:00:00Z")
-    private val yoghurt = Barcode("5900000000001")
+    private val yoghurt = ShopProduct.Public(Barcode("5900000000001"))
     private val pack = food("Yoghurt", grams(400.0))
     private val rest = food("Yoghurt", grams(150.0))
     private val added = LineOutcome.Added(BatchId(), pack)
@@ -42,6 +42,16 @@ class ReceiptFoodTest {
         val confirmed = confirm(0, 1, 3).single() as ReceiptLinesConfirmedEvent
         assertEquals(listOf(0), confirmed.lines.map { it.number })
         assertEquals(emptyList(), confirm(1, 3))
+    }
+
+    @Test
+    fun sameMatchAgain_storesNothing() {
+        val notFood = ReceiptFoodCommand.Match(yoghurt, ProductMatch.NotFood)
+
+        val stored = emptyList<ReceiptFoodEvent>().handle(notFood)
+
+        assertEquals(1, stored.size)
+        assertEquals(emptyList(), stored.handle(notFood))
     }
 
     @Test

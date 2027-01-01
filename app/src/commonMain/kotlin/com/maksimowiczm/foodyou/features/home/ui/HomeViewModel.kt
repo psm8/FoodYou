@@ -34,6 +34,7 @@ import io.github.psm8.kcalibi.stash.application.StashService
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.WhileSubscribed
@@ -41,7 +42,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -139,6 +142,10 @@ class HomeViewModel(
             food.addedOn(today, TimeZone.currentSystemDefault()) to food.unconfirmedReceipts
         }
 
+    // All receipts are read for it, which would hold up the screen.
+    private val unmatchedLines =
+        receiptFoodService.unmatchedLines.flowOn(Dispatchers.Default).onStart { emit(0) }
+
     val uiState =
         combine(
                 profiles,
@@ -193,6 +200,7 @@ class HomeViewModel(
             .combine(addedAndUnconfirmed) { state, (added, unconfirmed) ->
                 state.copy(addedFromReceipts = added, unconfirmedReceipts = unconfirmed)
             }
+            .combine(unmatchedLines) { state, lines -> state.copy(unmatchedLines = lines) }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5.seconds),

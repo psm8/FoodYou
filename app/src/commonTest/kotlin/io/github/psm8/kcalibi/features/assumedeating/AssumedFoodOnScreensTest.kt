@@ -45,6 +45,7 @@ import com.maksimowiczm.foodyou.preferences.domain.UserPreferencesRepository
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.Purchase
+import io.github.psm8.kcalibi.assumedeating.UsePeriod
 import io.github.psm8.kcalibi.dailygoal.DailyGoalService
 import io.github.psm8.kcalibi.features.dailygoal.GoalCardUiState
 import io.github.psm8.kcalibi.features.dailygoal.goalCard
@@ -63,12 +64,15 @@ import io.github.psm8.kcalibi.shopreceipts.Barcode
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnectionRepository
 import io.github.psm8.kcalibi.shopreceipts.DecidedLine
 import io.github.psm8.kcalibi.shopreceipts.LineOutcome
+import io.github.psm8.kcalibi.shopreceipts.ReceiptDownloadedEvent
 import io.github.psm8.kcalibi.shopreceipts.ReceiptId
 import io.github.psm8.kcalibi.shopreceipts.ReceiptLinesDecidedEvent
 import io.github.psm8.kcalibi.shopreceipts.Shop
 import io.github.psm8.kcalibi.shopreceipts.ShopProblem
+import io.github.psm8.kcalibi.shopreceipts.ShopProduct
 import io.github.psm8.kcalibi.stash.application.StashService
 import io.github.psm8.kcalibi.stash.domain.BatchId
+import io.github.psm8.kcalibi.stash.domain.StashCorrectionReason
 import io.github.psm8.kcalibi.stash.domain.StashId
 import io.github.psm8.kcalibi.stash.domain.StashListCommand
 import kotlin.test.AfterTest
@@ -80,17 +84,20 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -99,6 +106,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -317,6 +326,67 @@ class AssumedFoodOnScreensTest {
     }
 
     @Test
+    fun bigPurchaseAddedWithoutTheUser_isAskedAboutUntilTheySayHowLongItLasts() = runScreenTest {
+        dailyGoalService.setGoal(first.id, 1200.kilocalories, Clock.System.now())
+        addAssumed(salad(1500))
+        val query = unchosenUsePeriodsQuery()
+        val batch = stashService.observeBatches().first().single()
+        assertEquals(setOf(batch.id), query.observe().first().keys)
+
+        assumedEatingService.changeUsePlan(
+            batch.id,
+            ChosenPlan(period = UsePeriod.Days(3)),
+            clock.now(),
+        )
+        assertEquals(emptySet(), query.observe().first().keys)
+
+        // The corrected food has no choice of its own, but the batch keeps its use plan.
+        val (public, quantity) = salad(1500)
+        val own = (public as TrackedLeafFoodSnapshot).copy(id = FoodSnapshotId.OpenFoodFacts("9"))
+        stashService.replaceFood(batch.id, MeasuredFoodSnapshot(own, quantity)) { emptyList() }
+        assertEquals(own.id, stashService.observeBatches().first().single().snapshot.id)
+        assertEquals(emptySet(), query.observe().first().keys)
+    }
+
+    @Test
+    fun useOfABigPurchase_isAskedAboutForTheAmountThatIsInTheBatch() = runScreenTest {
+        dailyGoalService.setGoal(first.id, 1200.kilocalories, Clock.System.now())
+        addAssumed(salad(40))
+        val id = stashService.observeBatches().first().single().id
+
+        stashService.replaceFood(id, salad(4000)) { emptyList() }
+        assertEquals(setOf(id), unchosenUsePeriodsQuery().observe().first().keys)
+
+        stashService.correctAmount(id, salad(50).quantity, StashCorrectionReason.WrongCount)
+        assertEquals(emptySet(), unchosenUsePeriodsQuery().observe().first().keys)
+    }
+
+    @Test
+    fun home_saysHowManyReceiptLinesAreNotCounted() = runScreenTest {
+        val receipt =
+            ReceiptDownloadedEvent(
+                ReceiptId(Shop.Biedronka, "1"),
+                """{"date": "2026-01-10T17:00:00", "total_price": 5.0, "items": [
+                    {"name": "Rolls", "ean": "1234567", "quantity": 1,
+                    "total_price_without_discount": 5.0},
+                    {"name": "Bread", "quantity": 1, "total_price_without_discount": 5.0}]}""",
+                connectedAt = Instant.parse("2026-01-01T00:00:00Z"),
+            )
+        eventStore.publishAll(mapOf("ShopReceipts" to listOf(receipt)))
+
+        val viewModel = homeViewModel(first)
+        val lines =
+            withContext(Dispatchers.Default) {
+                withTimeoutOrNull(5.seconds) {
+                    viewModel.uiState.first { it.unmatchedLines > 0 }.unmatchedLines
+                }
+            }
+        viewModel.close()
+
+        assertEquals(2, lines)
+    }
+
+    @Test
     fun stashList_marksOnlyFoodWithAUsePlanInItsOwnStash() = runScreenTest {
         val work = StashId()
         stashService.addFoods(listOf(salad(100)), stashId = null, Clock.System.now())
@@ -347,7 +417,7 @@ class AssumedFoodOnScreensTest {
         advanceTimeBy(10.minutes)
 
         assertEquals(1, homeDao.reads)
-        viewModel.viewModelScope.cancel()
+        viewModel.close()
     }
 
     @Test
@@ -372,8 +442,12 @@ class AssumedFoodOnScreensTest {
             ReceiptLinesDecidedEvent(
                 ReceiptId(Shop.Biedronka, "1"),
                 listOf(
-                    DecidedLine(0, Barcode("1"), LineOutcome.Added(BatchId(), salad(300))),
-                    DecidedLine(1, Barcode("2"), LineOutcome.NoFood),
+                    DecidedLine(
+                        0,
+                        ShopProduct.Public(Barcode("1")),
+                        LineOutcome.Added(BatchId(), salad(300)),
+                    ),
+                    DecidedLine(1, ShopProduct.Public(Barcode("2")), LineOutcome.NoFood),
                 ),
                 decidedAt = clock.now(),
             )
@@ -392,7 +466,7 @@ class AssumedFoodOnScreensTest {
         now += 1.days
         advanceTimeBy(2.minutes)
         assertEquals(emptyList(), viewModel.uiState.value.addedFromReceipts)
-        viewModel.viewModelScope.cancel()
+        viewModel.close()
     }
 
     @Test
@@ -401,8 +475,8 @@ class AssumedFoodOnScreensTest {
             val unconfirmed = LineOutcome.Unconfirmed(salad(300))
             val lines =
                 listOf(
-                    DecidedLine(0, Barcode("1"), unconfirmed),
-                    DecidedLine(1, Barcode("2"), unconfirmed),
+                    DecidedLine(0, ShopProduct.Public(Barcode("1")), unconfirmed),
+                    DecidedLine(1, ShopProduct.Public(Barcode("2")), unconfirmed),
                 )
             val decided =
                 ReceiptLinesDecidedEvent(ReceiptId(Shop.Biedronka, number), lines, clock.now())
@@ -446,12 +520,15 @@ class AssumedFoodOnScreensTest {
             clock = clock,
         )
 
+    /** Ends before the main dispatcher is gone, which the reading of the receipts returns to. */
+    private suspend fun HomeViewModel.close() = viewModelScope.coroutineContext.job.cancelAndJoin()
+
     private suspend fun home(profile: Profile, date: LocalDate? = null): HomeUiState {
         val viewModel = homeViewModel(profile)
         if (date != null) viewModel.selectDate(date)
         val state = viewModel.uiState.first { it.meals.isNotEmpty() }
         // Its clock would keep the test running.
-        viewModel.viewModelScope.cancel()
+        viewModel.close()
         return state
     }
 
@@ -488,6 +565,15 @@ class AssumedFoodOnScreensTest {
             date = clock.now().toLocalDateTime(TimeZone.currentSystemDefault()).date,
             time = LocalTime(12, 0),
             payload = HomeEntryPayload.FoodDiaryEntry(food),
+        )
+
+    private fun unchosenUsePeriodsQuery() =
+        UnchosenUsePeriodsQuery(
+            stashService,
+            assumedEatingService,
+            accountService,
+            dailyGoalService,
+            clock,
         )
 
     /** One kilocalorie per gram. */

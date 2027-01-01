@@ -70,6 +70,14 @@ data class Batch(
     val hasNothingLeft: Boolean
         get() = weightLeft <= negligibleWeight
 
+    /** Whether a diary entry took some of it and did not give it back. */
+    val isLogged: Boolean
+        get() = weightOf(takenInTotal) > negligibleWeight
+
+    /** Whether a correction showed that it started with another amount than was added. */
+    internal val isAmountCorrected: Boolean
+        get() = start != snapshot.quantity.amountIn(snapshot.quantity)
+
     /** What is left, plus what the entry already took. */
     fun availableTo(diaryEntryId: FoodDiaryEntryId): Weight = weightLeft + takenBy(diaryEntryId)
 
@@ -81,7 +89,9 @@ data class Batch(
         fun BatchAmount.resized() = resized(before = snapshot.quantity, after = changed.quantity)
         return copy(
             snapshot = changed,
-            start = start.resized(),
+            start =
+                if (isAmountCorrected) start.resized()
+                else changed.quantity.amountIn(changed.quantity),
             taken = taken.mapValues { (_, food) -> food.copy(amount = food.amount.resized()) },
         )
     }
@@ -148,6 +158,9 @@ fun Batch?.decide(command: BatchCommand): List<BatchEvent> =
 
         is BatchCommand.ChangeFood ->
             if (this == null || isClosed) emptyList() else changeFood(command)
+
+        is BatchCommand.ReplaceFood ->
+            if (this == null || isClosed) emptyList() else replaceFood(command.food)
 
         is BatchCommand.Move ->
             if (this == null || isClosed || stashId == command.stashId) emptyList()

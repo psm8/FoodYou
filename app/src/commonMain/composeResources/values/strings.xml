@@ -602,11 +602,11 @@
     <string name="neutral_line_added" description="Under a receipt line. %1$s is the food, amount and calories, such as Skyr, 800 g, 520 kcal">Added to the stash: %1$s</string>
     <string name="neutral_line_not_mine" description="Under a receipt line. %1$s is the food, amount and calories, such as Skyr, 800 g, 520 kcal">Not yours, so it is not in the stash: %1$s</string>
     <string name="neutral_line_nothing_left" description="Under a receipt line that is the user's again. %1$s is the food that was found">Not added, because nothing was left: %1$s</string>
-    <string name="neutral_line_no_calories" description="Under a receipt line. %1$s is the food that was found">Not added: the calories of %1$s are missing</string>
-    <string name="neutral_line_no_pack_size" description="Under a receipt line. %1$s is the food that was found">Not added: the pack size of %1$s is missing</string>
-    <string name="neutral_line_no_food">Not added: no food found for the barcode</string>
-    <string name="neutral_line_no_barcode">Not added: the receipt has no barcode for it, or one that only the shop knows</string>
-    <string name="neutral_line_not_food">Not added: not food</string>
+    <string name="neutral_line_no_calories" description="Under a receipt line. %1$s is the food that was found">Not counted yet: %1$s was found, but its calories are missing</string>
+    <string name="neutral_line_no_pack_size" description="Under a receipt line. %1$s is the food that was found">Not counted yet: %1$s was found, but not how much is in a pack</string>
+    <string name="neutral_line_no_food">Not counted yet: no food was found for the barcode</string>
+    <string name="neutral_line_no_barcode">Not counted yet: the receipt has no barcode for it, or one that only the shop knows</string>
+    <string name="neutral_line_not_food">Not food, so it is not counted</string>
     <string name="neutral_line_returned">Not added: returned to the shop</string>
     <string name="neutral_line_before_connecting">Not added: bought before the shop was connected</string>
     <string name="neutral_line_being_looked_up">Looking up the food…</string>
@@ -617,5 +617,33 @@
     <plurals name="neutral_added_from_receipts_today">
         <item quantity="one">%1$d food added from receipts today</item>
         <item quantity="other">%1$d foods added from receipts today</item>
+    </plurals>
+    <string name="neutral_line_bag" description="Under a receipt line for a shopping bag">Not added: a bag</string>
+    <string name="neutral_counts_in_one_meal" description="Under a big purchase on a receipt">Counts in one meal until you say how long it lasts.</string>
+    <string name="action_say_what_it_is" description="Button on a receipt line that the app does not know">Say what it is</string>
+    <string name="action_change_match" description="Button on a receipt line that changes which food the product is">Change</string>
+    <string name="question_what_is_product" description="%1$s is the name printed on the receipt">What is “%1$s”?</string>
+    <string name="description_match_line">You are asked only once. The app remembers it for this and later receipts.</string>
+    <string name="description_change_match">Another choice is used from the next receipt on. What this receipt added stays.</string>
+    <string name="action_enter_pack_size">Enter how much is in a pack</string>
+    <string name="description_choose_food_for_line">Search all foods and your own products</string>
+    <string name="description_create_product_for_line">For food that the search does not find</string>
+    <string name="action_correct_values" description="Opens the form for an own product, filled in with the values of the food">Correct its values</string>
+    <string name="description_correct_values">Makes your own product from %1$s, for this and later receipts</string>
+    <string name="description_correct_added_values">Makes your own product from %1$s. This receipt uses it too, as long as none of the food is in the diary.</string>
+    <string name="action_not_food">It is not food</string>
+    <string name="description_not_food">The app never asks about it again</string>
+    <string name="question_how_much_in_one_piece" description="Asks for the content of one bought piece, such as 400 g">How much is in one piece?</string>
+    <string name="description_match_piece" description="%1$s is the name printed on the receipt, %2$s the food the user chose">“%1$s” is %2$s</string>
+    <string name="description_match_weighed" description="%1$s is the name printed on the receipt">“%1$s” is this food. The weight is taken from each receipt.</string>
+    <string name="error_food_without_calories">%1$s has no calories. Choose another food or create your own product.</string>
+    <string name="neutral_counts_later" description="Message after the user changed which food a product on a receipt is">From the next receipt on, this product is: %1$s</string>
+    <plurals name="neutral_not_counted_yet" description="On a receipt with products that the user has to match">
+        <item quantity="one">%1$d not counted yet</item>
+        <item quantity="other">%1$d not counted yet</item>
+    </plurals>
+    <plurals name="neutral_unmatched_lines" description="On Home. Opens the receipts">
+        <item quantity="one">%1$d product on your receipts is not counted yet. Say what it is.</item>
+        <item quantity="other">%1$d products on your receipts are not counted yet. Say what they are.</item>
     </plurals>
 </resources>

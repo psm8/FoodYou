@@ -10,7 +10,6 @@ import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import io.github.psm8.kcalibi.assumedeating.ChosenPlan
 import io.github.psm8.kcalibi.assumedeating.EatingHabits
-import io.github.psm8.kcalibi.assumedeating.observeAssumedFoodProfile
 import io.github.psm8.kcalibi.dailygoal.DailyGoalService
 import io.github.psm8.kcalibi.dailygoal.DailyGoals
 import io.github.psm8.kcalibi.stash.domain.BatchId
@@ -20,8 +19,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -43,17 +40,11 @@ class UsePlanViewModel(
     accountService: AccountService,
     dailyGoalService: DailyGoalService,
 ) : ViewModel() {
-    private val dailyGoals =
-        accountService.observeAssumedFoodProfile().flatMapLatest { profileId ->
-            if (profileId == null) flowOf(DailyGoals())
-            else dailyGoalService.observeGoals(profileId)
-        }
-
     val uiState =
         combine(
                 mealPlanService.observe().filterNotNull(),
                 assumedEatingService.observeHabits(),
-                dailyGoals,
+                dailyGoalService.observeAssumedFoodGoals(accountService),
             ) { mealPlan, habits, dailyGoals ->
                 UsePlanUiState(
                     mealPlan.meals,

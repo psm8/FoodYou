@@ -1,5 +1,6 @@
 package io.github.psm8.kcalibi.shopreceipts
 
+import com.maksimowiczm.foodyou.common.domain.food.barcodeForms
 import kotlin.jvm.JvmInline
 import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.Serializable
@@ -36,6 +37,10 @@ data class ReceiptLine(
     val paid: Money
         get() = Money(price.grosze - discount.grosze)
 
+    /** Null also for a code that only the shop knows. */
+    val publicBarcode: Barcode?
+        get() = barcode?.takeUnless { it.isOfShop }
+
     /** The shop does not mark bags, so they are told by the first word of their name. */
     internal val isBag: Boolean
         get() = BAGS.any { name.startsWith(it, ignoreCase = true) }
@@ -50,6 +55,10 @@ data class ReceiptLine(
 @Serializable
 @JvmInline
 value class Barcode(val code: String) {
+    /** The same for both ways to write the barcode of a product. */
+    internal val longestForm: Barcode
+        get() = Barcode(barcodeForms(code).maxBy { it.length })
+
     /** Whether it is a number of the shop, which means nothing in a public database. */
     internal val isOfShop: Boolean
         get() =

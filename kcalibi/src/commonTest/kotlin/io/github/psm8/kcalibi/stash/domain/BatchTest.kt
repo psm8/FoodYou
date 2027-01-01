@@ -1,6 +1,7 @@
 package io.github.psm8.kcalibi.stash.domain
 
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
+import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.PackageQuantity
 import com.maksimowiczm.foodyou.common.domain.food.QuantityType
 import com.maksimowiczm.foodyou.common.domain.food.amount
@@ -282,6 +283,37 @@ class BatchTest {
         assertEquals(emptyList(), batch.decide(sizes(packageGrams = 500)))
         assertEquals(emptyList(), usedUp.decide(sizes(packageGrams = 400)))
     }
+
+    @Test
+    fun replaceFood_untouchedBatch_holdsTheNewFoodInItsAmount() {
+        val batch = breadBatch(packages(2.0))
+
+        val replaced = batch.handle(BatchCommand.ReplaceFood(rolls))
+
+        assertEquals(rolls, replaced.snapshot)
+        assertEquals(300.0, replaced.gramsLeft)
+    }
+
+    @Test
+    fun replaceFood_amountCorrectedByHand_changesOnlyTheFood() {
+        val batch = breadBatch(500.0).handle(correct(grams = 200.0))
+
+        val replaced = batch.handle(BatchCommand.ReplaceFood(rolls))
+
+        assertEquals(rolls.copy(quantity = weight(500.0)), replaced.snapshot)
+        assertEquals(200.0, replaced.gramsLeft)
+    }
+
+    @Test
+    fun replaceFood_sameFoodOrClosed_producesNoEvents() {
+        val batch = breadBatch(500.0)
+        val usedUp = batch.handle(take(500.0))
+
+        assertEquals(emptyList(), batch.decide(BatchCommand.ReplaceFood(batch.snapshot)))
+        assertEquals(emptyList(), usedUp.decide(BatchCommand.ReplaceFood(rolls)))
+    }
+
+    private val rolls = MeasuredFoodSnapshot(breadFood.copy(brand = "Rolls"), weight(300.0))
 
     @Test
     fun setTaken_mixCappedByWhatIsLeft_scalesPackagesAndGramsAlike() {
