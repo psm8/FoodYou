@@ -137,9 +137,9 @@ class HomeViewModel(
             ::stashCardUiState,
         )
 
-    private val addedFromReceipts =
+    private val addedAndUnconfirmed =
         combine(receiptFoodService.observe(), clock.observeDate(1.minutes)) { food, today ->
-            food.addedOn(today, TimeZone.currentSystemDefault())
+            food.addedOn(today, TimeZone.currentSystemDefault()) to food.unconfirmedReceipts
         }
 
     // All receipts are read for it, which would hold up the screen.
@@ -197,7 +197,9 @@ class HomeViewModel(
             .combine(biedronkaConnectionRepository.observe()) { state, connection ->
                 state.copy(shopProblem = connection?.problem)
             }
-            .combine(addedFromReceipts) { state, foods -> state.copy(addedFromReceipts = foods) }
+            .combine(addedAndUnconfirmed) { state, (added, unconfirmed) ->
+                state.copy(addedFromReceipts = added, unconfirmedReceipts = unconfirmed)
+            }
             .combine(unmatchedLines) { state, lines -> state.copy(unmatchedLines = lines) }
             .stateIn(
                 scope = viewModelScope,

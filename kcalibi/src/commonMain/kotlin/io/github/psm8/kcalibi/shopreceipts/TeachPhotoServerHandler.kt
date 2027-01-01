@@ -14,7 +14,7 @@ class TeachPhotoServerHandler(
     override suspend fun handle(event: ProductMatchedEvent) {
         val matchedAt = event.matchedAt ?: return
         val lineId = event.line ?: return
-        val receipts = eventStore.load<ReceiptDownloadedEvent>(RECEIPTS_STREAM).map { it.read() }
+        val receipts = eventStore.load<ReceiptEvent>(RECEIPTS_STREAM).toStoredReceipts()
         val (stored, line) = receipts.findLine(lineId) ?: return
         val date = stored.receipt?.date?.date ?: return
         // Without them the server would refuse the match.

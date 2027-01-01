@@ -24,6 +24,7 @@ import io.github.psm8.kcalibi.shopreceipts.ReceiptLineCorrectedEvent
 import io.github.psm8.kcalibi.shopreceipts.ReceiptLineId
 import io.github.psm8.kcalibi.shopreceipts.ReceiptLineMineEvent
 import io.github.psm8.kcalibi.shopreceipts.ReceiptLineNotMineEvent
+import io.github.psm8.kcalibi.shopreceipts.ReceiptLinesConfirmedEvent
 import io.github.psm8.kcalibi.shopreceipts.ReceiptLinesDecidedEvent
 import io.github.psm8.kcalibi.shopreceipts.Shop
 import io.github.psm8.kcalibi.shopreceipts.ShopProduct
@@ -81,7 +82,8 @@ class ReceiptFoodEventMappingTest {
                     ${json(3, """"type": "no-calories", "found": {"food": $snapshotJson}""")},
                     ${json(4, """"type": "no-pack-size", "found": {"food": $snapshotJson}""")},
                     ${json(5, """"type": "not-food"""")},
-                    ${json(6, """"type": "no-public-barcode"""")}
+                    ${json(6, """"type": "no-public-barcode"""")},
+                    ${json(7, """"type": "unconfirmed", "food": $foodJson""")}
                 ],
                 "decidedAt": {"epochSeconds": 1768068000}
             }
@@ -96,11 +98,40 @@ class ReceiptFoodEventMappingTest {
                     decided(4, LineOutcome.NoPackSize(found)),
                     decided(5, LineOutcome.NotFood),
                     decided(6, LineOutcome.NoPublicBarcode),
+                    decided(7, LineOutcome.Unconfirmed(food)),
                 ),
                 Instant.parse("2026-01-10T18:00:00Z"),
             ),
         )
     }
+
+    @Test
+    fun linesConfirmed_keepStoredFormat() =
+        assertStored(
+            """
+            {
+                "type": "kcalibi.receipt-lines-confirmed",
+                "receiptId": {"shop": "biedronka", "number": "7"},
+                "lines": [
+                    {"number": 3,
+                        "product": {"type": "barcode", "barcode": "5900000000001"},
+                        "outcome": {"type": "not-mine", "food": $foodJson}}
+                ],
+                "confirmedAt": {"epochSeconds": 1768068000}
+            }
+            """,
+            ReceiptLinesConfirmedEvent(
+                receiptId,
+                listOf(
+                    DecidedLine(
+                        3,
+                        ShopProduct.Public(Barcode("5900000000001")),
+                        LineOutcome.NotMine(food),
+                    )
+                ),
+                Instant.parse("2026-01-10T18:00:00Z"),
+            ),
+        )
 
     @Test
     fun productMatched_keepsStoredFormat() {

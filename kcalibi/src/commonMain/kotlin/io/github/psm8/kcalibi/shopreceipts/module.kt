@@ -12,6 +12,7 @@ private val httpClientQualifier = named("BiedronkaHttpClient")
 internal fun Module.shopReceipts() {
     single(httpClientQualifier) { biedronkaHttpClient() }.onClose { it?.close() }
     factoryOf(::BiedronkaConnectionRepository)
+    factoryOf(::ReceiptSettingsRepository)
     // Not a factory: its lock and the app version the shop named live in the instance.
     single {
         BiedronkaConnectionService(BiedronkaApi(get(httpClientQualifier)), get(), get(), get())
@@ -20,6 +21,7 @@ internal fun Module.shopReceipts() {
     // Not a factory: the running download lives in the instance.
     single {
         BiedronkaReceiptService(
+            get(),
             get(),
             get(),
             get(),

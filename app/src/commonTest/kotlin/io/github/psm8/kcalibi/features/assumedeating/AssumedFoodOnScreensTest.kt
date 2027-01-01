@@ -469,6 +469,26 @@ class AssumedFoodOnScreensTest {
         viewModel.close()
     }
 
+    @Test
+    fun home_countsUnconfirmedReceiptsNotTheirLines() = runScreenTest {
+        for (number in listOf("1", "2")) {
+            val unconfirmed = LineOutcome.Unconfirmed(salad(300))
+            val lines =
+                listOf(
+                    DecidedLine(0, ShopProduct.Public(Barcode("1")), unconfirmed),
+                    DecidedLine(1, ShopProduct.Public(Barcode("2")), unconfirmed),
+                )
+            val decided =
+                ReceiptLinesDecidedEvent(ReceiptId(Shop.Biedronka, number), lines, clock.now())
+            eventStore.publishAll(mapOf("ShopReceiptFood" to listOf(decided)))
+        }
+
+        val home = home(first)
+
+        assertEquals(2, home.unconfirmedReceipts)
+        assertEquals(emptyList(), home.addedFromReceipts)
+    }
+
     private suspend fun addAssumed(food: MeasuredFoodSnapshot, stashId: StashId? = null) =
         assumedEatingService.addFoods(
             listOf(Purchase(food, lastChoice = ChosenPlan())),

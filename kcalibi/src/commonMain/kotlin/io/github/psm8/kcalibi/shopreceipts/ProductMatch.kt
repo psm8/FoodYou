@@ -49,8 +49,11 @@ sealed interface ProductMatch {
     ) : ProductMatch {
         /** Whether it is the user's own product or recipe, which can change or be deleted. */
         val isOwn: Boolean
-            get() = food.id is FoodSnapshotId.UserProduct || food.id is FoodSnapshotId.UserRecipe
+            get() = food.isOwn
     }
 
     @Serializable @SerialName("not-food") data object NotFood : ProductMatch
 }
+
+internal val FoodSnapshot.isOwn: Boolean
+    get() = id is FoodSnapshotId.UserProduct || id is FoodSnapshotId.UserRecipe

@@ -82,6 +82,7 @@ class ReceiptFoodServiceTest {
 
     // The evening of the receipts.
     private var now = instant("2026-01-10T20:00")
+    private var asksBeforeAdding = false
 
     private val products = mutableMapOf<String, OpenFoodFactsProduct>()
     private var answer: suspend (String) -> RemoteData<OpenFoodFactsProduct> = ::productOf
@@ -362,6 +363,290 @@ class ReceiptFoodServiceTest {
         assertEquals(emptyList(), databases.requests)
         assertEquals(LineOutcome.BoughtBeforeConnecting, outcomes("1").single())
         assertEquals(LineOutcome.BoughtBeforeConnecting, outcomes("2").single())
+    }
+
+    @Test
+    fun chosenReceipt_isAddedOnceForTheDayItWasBought_andTheOthersNever() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        publicProduct(MILK, "Milk", pack = "900 g")
+        now = instant("2026-01-12T09:00")
+        storeReceipt("1", line(YOGHURT), connectedAt = now)
+        storeReceipt("2", line(MILK), connectedAt = now)
+        storeReceipt("3", line(MILK), connectedAt = now)
+        offer("1", "2", isCountedAsToday = false)
+        addFood()
+        assertEquals(emptyMap(), stash())
+        assertEquals(emptyList(), databases.requests)
+
+        choose("1", "2")
+        addFood()
+        reopenApp()
+        addFood()
+
+        val batch = batches().single()
+        assertEquals("Yoghurt", batch.name)
+        assertEquals(instant("2026-01-10T17:00"), batch.addedAt)
+        assertEquals(listOf(YOGHURT), databases.requests)
+        assertEquals(LineOutcome.BoughtBeforeConnecting, outcomes("2").single())
+        assertEquals(LineOutcome.BoughtBeforeConnecting, outcomes("3").single())
+    }
+
+    @Test
+    fun receiptCountedAsToday_countsFromTheDayOfTheAnswer_alsoWhenLookedUpOrTakenBackLater() =
+        runFoodTest {
+            publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+            publicProduct(MILK, "Milk", pack = "900 g")
+            download("1", line(MILK))
+            service.markNotMine(lineId("1", 0))
+            advanceUntilIdle()
+            val answeredAt = instant("2026-02-10T09:00")
+            now = answeredAt
+            storeReceipt("2", line(YOGHURT), line(MILK), connectedAt = now)
+            offer("2", isCountedAsToday = true)
+            choose("2")
+            answer = { NO_CONNECTION }
+            addFood()
+            assertEquals(emptyMap(), stash())
+
+            now = instant("2026-02-12T09:00")
+            answer = ::productOf
+            addFood()
+            // It started as not mine.
+            service.takeBack(lineId("2", 1))
+            advanceUntilIdle()
+
+            assertEquals(
+                mapOf("Yoghurt" to answeredAt, "Milk" to answeredAt),
+                batches().associate { it.name to it.addedAt },
+            )
+            assertEquals(emptyList(), eating.logged())
+        }
+
+    @Test
+    fun askBeforeAdding_countsNothingUntilTheUserConfirms_thenFromTheDayItWasBought() =
+        runFoodTest {
+            publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+            publicProduct(MILK, "Milk", pack = "900 g")
+            asksBeforeAdding = true
+            download("1", line(YOGHURT), line(MILK), line(BREAD))
+            assertIs<LineOutcome.Unconfirmed>(outcomes("1")[0])
+            assertIs<LineOutcome.Unconfirmed>(outcomes("1")[1])
+            assertEquals(LineOutcome.NoFood, outcomes("1")[2])
+
+            asksBeforeAdding = false
+            addFood()
+            reopenApp()
+            // Long enough for food that counts to be logged.
+            now = instant("2026-01-20T20:00")
+            addFood()
+            assertEquals(emptyMap(), stash())
+            assertEquals(emptyList(), eating.portions())
+            assertEquals(emptyList(), eating.logged())
+
+            now = instant("2026-01-11T09:00")
+            val writes = eventStore.writes.size
+            confirm("1", 0 to true, 1 to false)
+
+            assertEquals(mapOf("Yoghurt" to 400.0), stash())
+            assertEquals(instant("2026-01-10T17:00"), batches().single().addedAt)
+            assertIs<LineOutcome.NotMine>(outcomes("1")[1])
+            val stored = eventStore.writes.drop(writes).filter { it.isNotEmpty() }
+            assertEquals(1, stored.size)
+            assertEquals(1, stored.first().count { it is BatchAddedEvent })
+            assertEquals(1, stored.first().count { it is ReceiptLinesConfirmedEvent })
+            // Home says what was added today.
+            val food = service.observe().first()
+            assertEquals(1, food.addedOn(LocalDate(2026, 1, 11), TimeZone.UTC).size)
+        }
+
+    @Test
+    fun confirming_decidesHowLaterLinesOfTheProductStart() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        publicProduct(MILK, "Milk", pack = "900 g")
+        asksBeforeAdding = true
+        download("1", line(YOGHURT), line(MILK))
+        confirm("1", 0 to false, 1 to false)
+        download("2", line(MILK))
+        confirm("2", 0 to true)
+        asksBeforeAdding = false
+
+        download("3", line(YOGHURT), line(MILK, amount = 2.0))
+
+        assertIs<LineOutcome.NotMine>(outcomes("3")[0])
+        assertEquals(listOf(900.0, 1800.0), batches().map { it.weightLeft.grams }.sorted())
+    }
+
+    @Test
+    fun productTwiceOnAReceipt_oneUntickedLineIsEnoughToLeaveItOutNextTime() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        publicProduct(MILK, "Milk", pack = "900 g")
+        asksBeforeAdding = true
+        download("1", line(YOGHURT), line(YOGHURT), line(MILK), line(MILK))
+
+        confirm("1", 0 to false, 1 to true, 2 to true, 3 to false)
+
+        assertEquals(
+            setOf<ShopProduct>(
+                ShopProduct.Public(Barcode(YOGHURT)),
+                ShopProduct.Public(Barcode(MILK).longestForm),
+            ),
+            service.observe().first().notMine,
+        )
+    }
+
+    @Test
+    fun confirmingTwice_keepsTheFirstAnswer() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        asksBeforeAdding = true
+        download("1", line(YOGHURT))
+
+        confirm("1", 0 to false)
+        confirm("1", 0 to true)
+
+        assertEquals(emptyMap(), stash())
+        assertIs<LineOutcome.NotMine>(outcomes("1").single())
+    }
+
+    @Test
+    fun lineThatIsLookedUpAfterTheOthersWereConfirmed_isNotAddedUnseen() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        publicProduct(MILK, "Milk", pack = "900 g")
+        asksBeforeAdding = true
+        answer = { if (it == MILK) SERVER_ERROR else productOf(it) }
+        download("1", line(YOGHURT), line(MILK))
+        confirm("1", 0 to true)
+        asksBeforeAdding = false
+
+        answer = ::productOf
+        addFood()
+        // Answers for the lines the user saw, tapped twice.
+        confirm("1", 0 to true)
+
+        assertEquals(mapOf("Yoghurt" to 400.0), stash())
+        assertIs<LineOutcome.Added>(outcomes("1")[0])
+        assertIs<LineOutcome.Unconfirmed>(outcomes("1")[1])
+        assertEquals(1, service.observe().first().unconfirmedReceipts)
+
+        confirm("1", 1 to true)
+        assertEquals(mapOf("Yoghurt" to 400.0, "Milk" to 900.0), stash())
+        assertEquals(0, service.observe().first().unconfirmedReceipts)
+    }
+
+    @Test
+    fun killedRightAfterConfirming_addsNothingTwiceAndLosesNothing() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        asksBeforeAdding = true
+        download("1", line(YOGHURT))
+
+        eventStore.isKilledAfterWrite = true
+        confirm("1", 0 to true)
+        assertEquals(emptyMap(), stash())
+        reopenApp()
+        addFood()
+        confirm("1", 0 to true)
+
+        assertEquals(mapOf("Yoghurt" to 400.0), stash())
+        assertEquals(1, eventStore.writes.flatten().count { it is BatchAddedEvent })
+    }
+
+    @Test
+    fun askBeforeAdding_doesNotAskAgainAboutAnOfferedReceipt() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        asksBeforeAdding = true
+        storeReceipt("1", line(YOGHURT), connectedAt = now)
+        storeReceipt("2", line(YOGHURT), connectedAt = now)
+        offer("1", "2", isCountedAsToday = false)
+        addFood()
+        assertEquals(LineOutcome.BoughtBeforeConnecting, outcomes("1").single())
+
+        choose("1", "2")
+        addFood()
+
+        assertEquals(mapOf("Yoghurt" to 400.0), stash())
+        assertEquals(LineOutcome.BoughtBeforeConnecting, outcomes("2").single())
+    }
+
+    @Test
+    fun confirming_addsAnOwnProductWithTheCorrectionsMadeMeanwhile() = runFoodTest {
+        databases.addOwn(MILK, "Own milk", pack = "900 g")
+        asksBeforeAdding = true
+        download("1", line(MILK, amount = 2.0))
+
+        databases.correctOwn(MILK, pack = "500 g")
+        confirm("1", 0 to true)
+
+        assertEquals(mapOf("Own milk" to 1000.0), stash())
+    }
+
+    @Test
+    fun matchOnAnUnconfirmedReceipt_changesTheQuestionAndAddsNothingUntilItIsConfirmed() =
+        runFoodTest {
+            publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+            publicProduct(MILK, "Milk", pack = "900 g")
+            asksBeforeAdding = true
+            download("1", line(YOGHURT), line(MILK), line(BREAD))
+
+            service.match(lineId("1", 0), rolls)
+            service.match(lineId("1", 1), ProductMatch.NotFood)
+            service.match(lineId("1", 2), rolls)
+            advanceUntilIdle()
+
+            val (changed, notFood, matched) = outcomes("1")
+            assertEquals(
+                "Rolls",
+                assertIs<LineOutcome.Unconfirmed>(changed).food.snapshot.name.fallback,
+            )
+            assertEquals(LineOutcome.NotFood, notFood)
+            assertIs<LineOutcome.Unconfirmed>(matched)
+            assertEquals(emptyMap(), stash())
+
+            confirm("1", 0 to true, 1 to true, 2 to false)
+            assertEquals(mapOf("Rolls" to 500.0), stash())
+        }
+
+    @Test
+    fun unconfirmedOwnProduct_thatIsDeleted_isNoLongerOffered() = runFoodTest {
+        databases.addOwn(MILK, "Own milk", pack = "900 g")
+        asksBeforeAdding = true
+        download("1", line(MILK))
+        assertIs<LineOutcome.Unconfirmed>(outcomes("1").single())
+
+        databases.deleteOwn(MILK)
+        addFood()
+        confirm("1", 0 to true)
+
+        assertEquals(LineOutcome.NoFood, outcomes("1").single())
+        assertEquals(emptyMap(), stash())
+    }
+
+    @Test
+    fun untickedLine_isNotMine_alsoWhenItsProductLostItsSizeMeanwhile() = runFoodTest {
+        databases.addOwn(MILK, "Own milk", pack = "900 g")
+        asksBeforeAdding = true
+        download("1", line(MILK))
+
+        databases.correctOwn(MILK, pack = null)
+        confirm("1", 0 to false)
+
+        assertIs<LineOutcome.NotMine>(outcomes("1").single())
+        assertEquals(1, service.observe().first().notMine.size)
+    }
+
+    @Test
+    fun confirmingAProductThatIsNotFoodSince_addsNothing() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        asksBeforeAdding = true
+        download("1", line(YOGHURT))
+        // So that the match is stored, but the line not decided yet.
+        eventStore.isKilledAfterWrite = true
+        match("1", ProductMatch.NotFood)
+        reopenApp()
+        assertIs<LineOutcome.Unconfirmed>(outcomes("1").single())
+
+        confirm("1", 0 to true)
+
+        assertEquals(LineOutcome.NotFood, outcomes("1").single())
+        assertEquals(emptyMap(), stash())
     }
 
     @Test
@@ -983,6 +1268,25 @@ class ReceiptFoodServiceTest {
     }
 
     @Test
+    fun offeredReceipt_getsMatchesAndWaitsForTheUserOnlyOnceItIsChosen() = runFoodTest {
+        now = instant("2026-01-12T09:00")
+        storeReceipt("1", line(BREAD), line("1234567"), connectedAt = now)
+        storeReceipt("2", line(BREAD), connectedAt = now)
+        offer("1", "2", isCountedAsToday = true)
+        download("3", line(BREAD))
+        assertEquals(1, service.unmatchedLines.first())
+
+        match("3", rolls)
+        assertEquals(1, batches().size)
+
+        choose("1", "2")
+        addFood()
+
+        assertEquals(listOf(instant("2026-01-10T17:00"), now), batches().map { it.addedAt })
+        assertEquals(1, service.unmatchedLines.first())
+    }
+
+    @Test
     fun correctedProduct_replacesTheFoodInTheStashAndIsUsedLater() = runFoodTest {
         publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
         download("1", line(YOGHURT, amount = 2.0))
@@ -1394,6 +1698,21 @@ class ReceiptFoodServiceTest {
     }
 
     @Test
+    fun offeredReceipt_isSentOnlyOnceItIsChosen() = runSuggestionTest {
+        photoServer.suggest = { lines -> Ok(lines.map { NameSuggestion.NotFood(false) }) }
+        storeReceipt("1", line(BREAD, name = "Chosen"), connectedAt = now)
+        storeReceipt("2", line("", name = "Not chosen"), connectedAt = now)
+        offer("1", "2", isCountedAsToday = false)
+        addFood()
+        assertEquals(emptyList(), askedNames())
+
+        choose("1", "2")
+        addFood()
+
+        assertEquals(listOf(listOf("Chosen")), askedNames())
+    }
+
+    @Test
     fun suggestedLines_areNotAskedAgain_butNewProductsAre() = runSuggestionTest {
         photoServer.suggest = { lines -> Ok(lines.map { NameSuggestion.NotFood(false) }) }
         download("1", line("", name = "Soap"))
@@ -1620,9 +1939,8 @@ class ReceiptFoodServiceTest {
         val content =
             """{"date": "$date", "total_price": 1.0,
                 "items": [${lines.joinToString()}]}"""
-        val id = ReceiptId(Shop.Biedronka, number)
-        eventStore.publishAll(
-            mapOf(RECEIPTS_STREAM to listOf(ReceiptDownloadedEvent(id, content, connectedAt)))
+        storeReceiptEvent(
+            ReceiptDownloadedEvent(receiptId(number), content, connectedAt, asksBeforeAdding)
         )
     }
 
@@ -1648,9 +1966,31 @@ class ReceiptFoodServiceTest {
     private suspend fun stored(number: String) =
         eventStore
             .load(RECEIPTS_STREAM)
-            .filterIsInstance<ReceiptDownloadedEvent>()
-            .map { it.read() }
+            .filterIsInstance<ReceiptEvent>()
+            .toStoredReceipts()
             .single { it.id.number == number }
+
+    private suspend fun offer(vararg numbers: String, isCountedAsToday: Boolean) =
+        storeReceiptEvent(ReceiptsOfferedEvent(numbers.map(::receiptId), isCountedAsToday))
+
+    private suspend fun choose(chosen: String, vararg notChosen: String) =
+        storeReceiptEvent(
+            OfferedReceiptsChosenEvent(
+                listOf(receiptId(chosen)),
+                notChosen.map(::receiptId),
+                chosenAt = now,
+            )
+        )
+
+    private fun TestScope.confirm(receipt: String, vararg isMine: Pair<Int, Boolean>) {
+        service.confirm(receiptId(receipt), isMine.toMap())
+        advanceUntilIdle()
+    }
+
+    private suspend fun storeReceiptEvent(event: ReceiptEvent) =
+        eventStore.publishAll(mapOf(RECEIPTS_STREAM to listOf(event)))
+
+    private fun receiptId(number: String) = ReceiptId(Shop.Biedronka, number)
 
     private fun line(
         barcode: String,
@@ -1662,8 +2002,7 @@ class ReceiptFoodServiceTest {
         """{"name": "$name", "ean": "$barcode", "quantity": $amount, "measure_unit": "$unit",
             "total_price_without_discount": 5.0, "total_discount": $discount, "total_price": 5.0}"""
 
-    private fun lineId(receipt: String, number: Int) =
-        ReceiptLineId(ReceiptId(Shop.Biedronka, receipt), number)
+    private fun lineId(receipt: String, number: Int) = ReceiptLineId(receiptId(receipt), number)
 
     private suspend fun outcomes(number: String): List<LineOutcome> {
         val stored = stored(number)

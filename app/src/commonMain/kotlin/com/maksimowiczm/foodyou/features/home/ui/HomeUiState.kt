@@ -24,6 +24,7 @@ import kotlinx.serialization.Serializable
  * @property shopProblem why receipts of the connected shop are missing.
  * @property unmatchedLines how many receipt lines wait for the user to say what they are.
  * @property addedFromReceipts the food that receipts added to the stash today.
+ * @property unconfirmedReceipts how many receipts wait for the user to confirm their food.
  */
 @Immutable
 data class HomeUiState(
@@ -40,6 +41,7 @@ data class HomeUiState(
     val shopProblem: ShopProblem? = null,
     val unmatchedLines: Int = 0,
     val addedFromReceipts: List<MeasuredFoodSnapshot> = emptyList(),
+    val unconfirmedReceipts: Int = 0,
 ) {
     val selectedProfile = profiles.singleOrNull { it.id == selectedProfileId }
     val activeMeal =

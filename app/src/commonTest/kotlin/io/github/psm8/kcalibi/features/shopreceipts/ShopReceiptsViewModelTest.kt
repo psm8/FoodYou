@@ -35,6 +35,7 @@ import io.github.psm8.kcalibi.shopreceipts.ProductMatch
 import io.github.psm8.kcalibi.shopreceipts.ReceiptDownloadedEvent
 import io.github.psm8.kcalibi.shopreceipts.ReceiptFoodService
 import io.github.psm8.kcalibi.shopreceipts.ReceiptId
+import io.github.psm8.kcalibi.shopreceipts.ReceiptsOfferedEvent
 import io.github.psm8.kcalibi.shopreceipts.Shop
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestPipeline
@@ -397,8 +398,63 @@ class ShopReceiptsViewModelTest {
         val _ = viewModel.suggestedFood.first { it?.isLoading == false }
     }
 
-    private suspend fun storeYoghurt(receiptNumber: String) =
-        storeLine(receiptNumber, name = "Yoghurt", barcode = ownYoghurt.barcode?.value)
+    @Test
+    fun addTicked_addsTheTickedReceiptsAndNeverTheOthers() = runTest {
+        val connectedAt = Instant.parse("2026-01-11T00:00:00Z")
+        for (number in listOf("1", "2", "3")) storeYoghurt(number, connectedAt)
+        val ids = listOf("1", "2").map { ReceiptId(Shop.Biedronka, it) }
+        val offer = ReceiptsOfferedEvent(ids, isCountedAsToday = false)
+        eventStore.publishAll(mapOf("ShopReceipts" to listOf(offer)))
+        val _ = state { it.receipts.offered.size == 2 }
+
+        viewModel.tickOffered(ids[0], false)
+        viewModel.tickOffered(ids[1], false)
+        viewModel.tickOffered(ids[0], true)
+        viewModel.addTicked()
+        val _ = state { it.receipts.offered.isEmpty() }
+        koin.get<ReceiptFoodService>().addFood()
+
+        val _ = line("1") { it is LineOutcome.Added }
+        val _ = line("2") { it is LineOutcome.BoughtBeforeConnecting }
+    }
+
+    @Test
+    fun setAskBeforeAdding_turnsTheSwitchOn() = runTest {
+        viewModel.setAskBeforeAdding(true)
+        val asking =
+            withContext(Dispatchers.Default) {
+                withTimeoutOrNull(5.seconds) { state { it.asksBeforeAdding } }
+            }
+        assertNotNull(asking, "The setting stays off")
+    }
+
+    @Test
+    fun confirm_addsTheTickedLinesAndMarksTheOthersAsNotMine() = runTest {
+        storeYoghurt("1", needsConfirmation = true)
+        storeYoghurt("2", needsConfirmation = true)
+        viewModel.checkForReceipts()
+        val _ = line("1") { it is LineOutcome.Unconfirmed }
+        val unticked = line("2") { it is LineOutcome.Unconfirmed }
+
+        viewModel.tickLine(unticked.id, false)
+        for (receipt in viewModel.uiState.value!!.receipts.readable) viewModel.confirm(receipt)
+
+        val _ = line("1") { it is LineOutcome.Added }
+        val _ = line("2") { it is LineOutcome.NotMine }
+    }
+
+    private suspend fun storeYoghurt(
+        receiptNumber: String,
+        connectedAt: Instant = Instant.parse("2026-01-01T00:00:00Z"),
+        needsConfirmation: Boolean = false,
+    ) =
+        storeLine(
+            receiptNumber,
+            name = "Yoghurt",
+            barcode = ownYoghurt.barcode?.value,
+            connectedAt = connectedAt,
+            needsConfirmation = needsConfirmation,
+        )
 
     private suspend fun storeLine(
         receiptNumber: String,
@@ -406,6 +462,8 @@ class ShopReceiptsViewModelTest {
         barcode: String?,
         amount: Int = 1,
         unit: String = "SZT",
+        connectedAt: Instant = Instant.parse("2026-01-01T00:00:00Z"),
+        needsConfirmation: Boolean = false,
     ) {
         val receipt =
             ReceiptDownloadedEvent(
@@ -413,7 +471,8 @@ class ShopReceiptsViewModelTest {
                 """{"date": "2026-01-10T17:00:00", "total_price": 5.0, "items":
                     [{"name": "$name", "ean": "${barcode.orEmpty()}", "quantity": $amount,
                     "measure_unit": "$unit", "total_price_without_discount": 5.0}]}""",
-                connectedAt = Instant.parse("2026-01-01T00:00:00Z"),
+                connectedAt,
+                needsConfirmation,
             )
         eventStore.publishAll(mapOf("ShopReceipts" to listOf(receipt)))
     }

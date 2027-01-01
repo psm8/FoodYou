@@ -20,6 +20,7 @@ import io.github.psm8.kcalibi.shopreceipts.BiedronkaReceiptService
 import io.github.psm8.kcalibi.shopreceipts.LineOutcome
 import io.github.psm8.kcalibi.shopreceipts.ProductMatch
 import io.github.psm8.kcalibi.shopreceipts.ReceiptFoodService
+import io.github.psm8.kcalibi.shopreceipts.ReceiptId
 import io.github.psm8.kcalibi.shopreceipts.ReceiptLineId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -52,6 +53,8 @@ internal class ShopReceiptsViewModel(
     private val findUserProduct: suspend (barcode: String) -> FoodSnapshotId.UserProduct?,
 ) : ViewModel() {
     private val login = MutableStateFlow(LoginUiState())
+    private val unticked = MutableStateFlow(emptySet<ReceiptId>())
+    private val lineTicks = MutableStateFlow(emptyMap<ReceiptLineId, Boolean>())
 
     init {
         // The user can have allowed Open Food Facts since the last lookup.
@@ -65,8 +68,17 @@ internal class ShopReceiptsViewModel(
                 receiptFoodService.observe(),
                 receiptFoodService.notLookedUp,
                 unchosenUsePeriodsQuery.observe(),
-                ::receiptsUiState,
-            )
+                combine(unticked, lineTicks, ::Pair),
+            ) { stored, food, notLookedUp, unchosenUsePeriods, (unticked, lineTicks) ->
+                receiptsUiState(
+                    stored,
+                    food,
+                    notLookedUp,
+                    unchosenUsePeriods,
+                    unticked,
+                    lineTicks,
+                )
+            }
             .flowOn(Dispatchers.Default)
 
     /** Null until it is loaded. */
@@ -76,6 +88,7 @@ internal class ShopReceiptsViewModel(
                 connectionRepository.observe(),
                 receiptService.isDownloading,
                 receipts,
+                receiptService.observeAskBeforeAdding(),
                 ::shopReceiptsUiState,
             )
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -114,6 +127,34 @@ internal class ShopReceiptsViewModel(
     fun checkForReceipts() {
         receiptService.download()
         receiptFoodService.addFood()
+    }
+
+    fun setAskBeforeAdding(isOn: Boolean) = receiptService.setAskBeforeAdding(isOn)
+
+    fun tickOffered(receipt: ReceiptId, isTicked: Boolean) = unticked.update {
+        if (isTicked) it - receipt else it + receipt
+    }
+
+    fun addTicked() {
+        val offered = uiState.value?.receipts?.offered.orEmpty().map { it.id }
+        // Not from the state above, which can lag behind the last tap.
+        val (notChosen, chosen) = offered.partition { it in unticked.value }
+        receiptService.chooseOffered(chosen.toSet(), notChosen.toSet())
+    }
+
+    fun tickLine(line: ReceiptLineId, isTicked: Boolean) = lineTicks.update {
+        it + (line to isTicked)
+    }
+
+    /** Only for the lines that are shown, because others can have been looked up since. */
+    fun confirm(receipt: ReadableReceipt) {
+        // The ticks shown can lag behind the last tap.
+        val tapped = lineTicks.value
+        val isMine =
+            receipt.ticks.mapValues { (number, isTicked) ->
+                tapped[ReceiptLineId(receipt.id, number)] ?: isTicked
+            }
+        receiptFoodService.confirm(receipt.id, isMine)
     }
 
     fun markNotMine(line: ReceiptLineId) = receiptFoodService.markNotMine(line)

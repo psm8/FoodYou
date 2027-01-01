@@ -36,8 +36,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toInstant
 
 private const val FOOD_STREAM = "ShopReceiptFood"
 
@@ -52,8 +50,9 @@ private class FoundLine(
 )
 
 /**
- * Adds the food of new receipts to the first stash in the background. Only one instance may exist,
- * because it holds the lock and the running lookups.
+ * Adds the food of new and of chosen receipts to the first stash in the background, or asks the
+ * user about each line before, when the receipt needs it. Only one instance may exist, because it
+ * holds the lock and the running lookups.
  */
 class ReceiptFoodService
 internal constructor(
@@ -100,9 +99,7 @@ internal constructor(
     /** How many lines wait for the user to say what they are. */
     val unmatchedLines: Flow<Int> =
         combine(
-                eventStore.observe<ReceiptDownloadedEvent>(RECEIPTS_STREAM).map { events ->
-                    events.map { it.read() }
-                },
+                eventStore.observe<ReceiptEvent>(RECEIPTS_STREAM).map { it.toStoredReceipts() },
                 observe(),
             ) { receipts, food ->
                 receipts.sumOf(food::unmatchedIn)
@@ -125,8 +122,9 @@ internal constructor(
     }
 
     /**
-     * Says what the product of the [line] is. All unmatched lines of it are decided at once, each
-     * from the day of its receipt, and so are later ones. Food already added stays as it is.
+     * Says what the product of the [line] is. All its lines that wait for the user are decided at
+     * once, each from the day its receipt counts, and so are later ones. Food already added stays
+     * as it is.
      */
     fun match(line: ReceiptLineId, match: ProductMatch) = inBackground {
         val (receipt, matched) = loadReceipts().findLine(line) ?: return@inBackground
@@ -196,6 +194,42 @@ internal constructor(
         }
     }
 
+    /**
+     * Adds the unconfirmed lines of a receipt, or marks them as not mine, all in one write.
+     *
+     * @param isMine by the number of the line. Lines that are not in it stay unconfirmed.
+     */
+    fun confirm(receiptId: ReceiptId, isMine: Map<Int, Boolean>) = change { food ->
+        val stored = loadReceipts().find { it.id == receiptId }
+        val receipt = stored?.receipt ?: return@change
+
+        val lines = isMine.mapNotNull { (number, isTicked) ->
+            val id = ReceiptLineId(receiptId, number)
+            val known = food.lines[id] ?: return@mapNotNull null
+            val unconfirmed = known.outcome as? LineOutcome.Unconfirmed ?: return@mapNotNull null
+            val line = receipt.lines.find { it.number == number } ?: return@mapNotNull null
+            val match = food.matchOf(known.product)
+            val outcome =
+                when {
+                    !isTicked -> LineOutcome.NotMine(unconfirmed.food)
+                    match != null ->
+                        line.decide(
+                            match,
+                            isNotMine = false,
+                            needsConfirmation = false,
+                            id.firstBatchId(),
+                        )
+                    else -> LineOutcome.Added(id.firstBatchId(), unconfirmed.food)
+                }
+            DecidedLine(number, known.product, outcome)
+        }
+        store(
+            foods = lines.mapNotNull { it.outcome as? LineOutcome.Added },
+            addedAt = stored.countsFrom(receipt),
+            command = ReceiptFoodCommand.Confirm(receiptId, lines, clock.now()),
+        )
+    }
+
     private fun notMineCommand(line: ReceiptLineId, batch: Batch?) =
         ReceiptFoodCommand.MarkNotMine(
             line,
@@ -227,7 +261,7 @@ internal constructor(
             }
         store(
             foods = listOfNotNull(added),
-            addedAt = if (known.wasInStash) clock.now() else receipt.boughtAt(),
+            addedAt = if (known.wasInStash) clock.now() else stored.countsFrom(receipt),
             command = ReceiptFoodCommand.TakeBack(line, added),
         )
     }
@@ -343,19 +377,17 @@ internal constructor(
                             current.matchOf(it.product)
                                 ?: (it.public ?: return@mapNotNull null).food
                         val isNotMine = it.product in current.notMine
-                        val outcome = it.line.decide(match, isNotMine, batchId)
+                        val outcome =
+                            it.line.decide(match, isNotMine, stored.needsConfirmation, batchId)
                         DecidedLine(it.line.number, it.product, outcome)
                     }
             store(
                 foods = lines.mapNotNull { it.outcome as? LineOutcome.Added },
-                addedAt = receipt.boughtAt(),
+                addedAt = stored.countsFrom(receipt),
                 command = ReceiptFoodCommand.Decide(stored.id, lines, clock.now()),
             )
         }
     }
-
-    /** The day on the receipt, wherever the phone is. */
-    private fun Receipt.boughtAt(): Instant = date.toInstant(TimeZone.currentSystemDefault())
 
     private suspend fun store(command: ReceiptFoodCommand) =
         handleTogether(
@@ -401,7 +433,7 @@ internal constructor(
     }
 
     private suspend fun loadReceipts(): List<StoredReceipt> =
-        eventStore.load<ReceiptDownloadedEvent>(RECEIPTS_STREAM).map { it.read() }
+        eventStore.load<ReceiptEvent>(RECEIPTS_STREAM).toStoredReceipts()
 
     private fun ReceiptFoodCommand.forStream(): StreamCommand =
         receiptFoodDecider.forStream(FOOD_STREAM, this)

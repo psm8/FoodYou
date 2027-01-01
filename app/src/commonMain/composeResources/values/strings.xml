@@ -575,6 +575,28 @@
     <string name="neutral_bought_kilograms" description="%1$s is the weight that was bought, such as 0.62">%1$s kg</string>
     <string name="neutral_with_discount" description="%1$s is the amount bought, such as 2 pcs, and %2$s the discount, such as 1.50 zł">%1$s, discount %2$s</string>
     <string name="neutral_bottle_deposits" description="Line on a receipt with the money paid or returned for bottles">Bottle deposits</string>
+    <string name="question_add_bought_food" description="Title above receipts from before the shop was connected">Add food you already bought?</string>
+    <string name="description_add_bought_food">Food from the ticked receipts counts from the day you bought it, unless the receipt says otherwise. Unticked receipts are never added.</string>
+    <string name="neutral_counted_as_bought_today" description="Under the date of a receipt older than 7 days">Its food counts as bought today</string>
+    <string name="action_add_no_receipts" description="Button when no receipt is ticked">Do not add any</string>
+    <plurals name="action_add_receipts">
+        <item quantity="one">Add %1$d receipt</item>
+        <item quantity="other">Add %1$d receipts</item>
+    </plurals>
+    <string name="headline_ask_before_adding" description="Setting that lets the user check each receipt first">Ask before adding</string>
+    <string name="description_ask_before_adding">When this is on, you confirm the food on each new receipt before it counts. Receipts that already wait for you stay when you turn it off.</string>
+    <string name="question_add_food_from_receipt" description="Title above the lines of a receipt that waits for the user">Add food from this receipt?</string>
+    <string name="description_add_food_from_receipt">Untick what is not yours. It is left out next time too, until you say otherwise.</string>
+    <string name="action_add_no_products" description="Button when no product is ticked">Do not add any</string>
+    <plurals name="action_add_products">
+        <item quantity="one">Add %1$d product</item>
+        <item quantity="other">Add %1$d products</item>
+    </plurals>
+    <plurals name="neutral_unconfirmed_receipts" description="Card on Home that opens the receipts">
+        <item quantity="one">%1$d receipt waits for you to confirm its food</item>
+        <item quantity="other">%1$d receipts wait for you to confirm their food</item>
+    </plurals>
+    <string name="neutral_line_unconfirmed" description="Under a receipt line. %1$s is the food, amount and calories, such as Skyr, 800 g, 520 kcal">Not added yet: %1$s</string>
     <string name="error_biedronka_login_failed">The login did not work. Try again.</string>
     <string name="error_biedronka_login_expired">Biedronka has logged you out</string>
     <string name="error_biedronka_no_connection">Biedronka could not be reached</string>
@@ -620,7 +642,7 @@
     <string name="description_choose_food_for_line">Search all foods and your own products</string>
     <string name="description_create_product_for_line">For food that the search does not find</string>
     <string name="action_correct_values" description="Opens the form for an own product, filled in with the values of the food">Correct its values</string>
-    <string name="description_correct_values">Makes your own product from %1$s and adds it</string>
+    <string name="description_correct_values">Makes your own product from %1$s, for this and later receipts</string>
     <string name="description_correct_added_values">Makes your own product from %1$s. This receipt uses it too, as long as none of the food is in the diary.</string>
     <string name="action_not_food">It is not food</string>
     <string name="description_not_food">The app never asks about it again</string>

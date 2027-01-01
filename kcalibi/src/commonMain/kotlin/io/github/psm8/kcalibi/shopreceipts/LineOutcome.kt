@@ -49,6 +49,15 @@ sealed interface LineOutcome {
     @SerialName("not-mine")
     data class NotMine(val food: MeasuredFoodSnapshot) : Decided
 
+    /**
+     * Not added, because the user has not confirmed the line yet.
+     *
+     * @property food as it was found.
+     */
+    @Serializable
+    @SerialName("unconfirmed")
+    data class Unconfirmed(val food: MeasuredFoodSnapshot) : Decided
+
     /** The user said that the product is not food. */
     @Serializable @SerialName("not-food") data object NotFood : Decided
 
@@ -69,11 +78,13 @@ sealed interface LineOutcome {
 /**
  * What the line becomes with this [match], which is null when nothing was found for it.
  *
+ * @param needsConfirmation whether the user decides instead of [isNotMine].
  * @param batchId for the food when it is added.
  */
 internal fun ReceiptLine.decide(
     match: ProductMatch?,
     isNotMine: Boolean,
+    needsConfirmation: Boolean,
     batchId: BatchId,
 ): LineOutcome.Decided {
     val found =
@@ -87,7 +98,11 @@ internal fun ReceiptLine.decide(
     if (found.food.nutritionFacts.energy.value == null) return LineOutcome.NoCalories(found)
 
     val food = foodOf(found) ?: return LineOutcome.NoPackSize(found)
-    return if (isNotMine) LineOutcome.NotMine(food) else LineOutcome.Added(batchId, food)
+    return when {
+        needsConfirmation -> LineOutcome.Unconfirmed(food)
+        isNotMine -> LineOutcome.NotMine(food)
+        else -> LineOutcome.Added(batchId, food)
+    }
 }
 
 /** The whole amount bought, or null when nobody knows what one piece holds. */
