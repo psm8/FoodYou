@@ -11,7 +11,7 @@ import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
-import io.github.psm8.kcalibi.photologging.domain.NameSuggestion
+import io.github.psm8.kcalibi.receiptmatching.NameSuggestion
 import io.github.psm8.kcalibi.shopreceipts.Barcode
 import io.github.psm8.kcalibi.shopreceipts.DecidedLine
 import io.github.psm8.kcalibi.shopreceipts.LineOutcome
@@ -135,6 +135,21 @@ class ReceiptFoodEventMappingTest {
         )
     }
 
+    /** Stored before matches were sent to the photo server. */
+    @Test
+    fun productMatched_withoutLineAndTime_isStillRead() {
+        val product = ShopProduct.Named(Shop.Biedronka, "Yoghurt")
+        val old =
+            """{"type": "kcalibi.product-matched",
+                "product": {"type": "printed-name", "shop": "biedronka", "name": "Yoghurt"},
+                "match": {"type": "not-food"}}"""
+        val stored = entity(NamesSuggestedEvent(emptyList())).copy(payloadJson = old)
+
+        val event = DomainEventMapper.toDomainEvent(stored) as ProductMatchedEvent
+
+        assertEquals(product to ProductMatch.NotFood, event.product to event.match)
+    }
+
     @Test
     fun namesSuggested_keepStoredFormat() {
         fun product(name: String) = ShopProduct.Named(Shop.Biedronka, name)
@@ -199,14 +214,16 @@ class ReceiptFoodEventMappingTest {
         )
     }
 
+    private fun entity(event: ReceiptFoodEvent) =
+        DomainEventMapper.toRoomStoredEventEntity(
+            event = event,
+            stream = "stream",
+            dbId = Uuid.random(),
+            persistedAtTimestamp = Instant.fromEpochMilliseconds(0),
+        )
+
     private fun assertStored(json: String, event: ReceiptFoodEvent) {
-        val entity =
-            DomainEventMapper.toRoomStoredEventEntity(
-                event = event,
-                stream = "stream",
-                dbId = Uuid.random(),
-                persistedAtTimestamp = Instant.fromEpochMilliseconds(0),
-            )
+        val entity = entity(event)
         assertEquals(Json.parseToJsonElement(json), Json.parseToJsonElement(entity.payloadJson))
         assertEquals(event, DomainEventMapper.toDomainEvent(entity))
         // Debug builds log every event.

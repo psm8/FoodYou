@@ -1,6 +1,8 @@
 package io.github.psm8.kcalibi.photologging.domain
 
 import com.maksimowiczm.foodyou.common.Result
+import io.github.psm8.kcalibi.receiptmatching.NameSuggestion
+import io.github.psm8.kcalibi.receiptmatching.SentLine
 
 /**
  * Reads the food and the weight from scale photos, and keeps the confirmed ones. Also suggests what

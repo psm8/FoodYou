@@ -1,19 +1,13 @@
 package io.github.psm8.kcalibi.features.photologging
 
 import com.maksimowiczm.foodyou.app.application.AppProfileManager
-import com.maksimowiczm.foodyou.common.getOrNull
 import com.maksimowiczm.foodyou.features.home.integration.HomeDao
 import com.maksimowiczm.foodyou.features.home.integration.HomeEntryPayload
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import io.github.psm8.kcalibi.capabilities.foodtoadd.FoodToAdd
 import io.github.psm8.kcalibi.capabilities.foodtoadd.FoodToAddLoader
 import io.github.psm8.kcalibi.photologging.domain.listedFoodIds
-import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** Loads the listed foods, likeliest first. */
 internal class ListedFoodsLoader(
@@ -22,7 +16,7 @@ internal class ListedFoodsLoader(
     private val homeDao: HomeDao,
     private val foodLoader: FoodToAddLoader,
 ) {
-    suspend fun load(): List<FoodToAdd> = coroutineScope {
+    suspend fun load(): List<FoodToAdd> {
         val profile = appProfileManager.observeAppProfile().first()
         val ids =
             listedFoodIds(
@@ -35,18 +29,12 @@ internal class ListedFoodsLoader(
                         .filterIsInstance<HomeEntryPayload.FoodDiaryEntry>()
                         .map { it.snapshot.id },
             )
-        // Left out are deleted foods and those whose download fails or takes too long: without the
-        // food nothing could be logged. The user can still pick it by hand.
-        ids.map { async { withTimeoutOrNull(LOAD_TIMEOUT) { foodLoader.load(it).getOrNull() } } }
-            .awaitAll()
-            .filterNotNull()
+        // Without the food nothing could be logged. The user can still pick one left out by hand.
+        return foodLoader.loadAvailable(ids)
     }
 
     private companion object {
         /** The same foods are logged again and again, so many entries hold few foods. */
         const val LATEST_ENTRIES = 200
-
-        /** A food missing on the phone is downloaded, which must not hold back the photo. */
-        val LOAD_TIMEOUT = 5.seconds
     }
 }

@@ -6,7 +6,7 @@ import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.userproduct.domain.toSnapshot
 import io.github.psm8.kcalibi.features.assumedeating.UnchosenUsePeriod
-import io.github.psm8.kcalibi.photologging.domain.NameSuggestion
+import io.github.psm8.kcalibi.receiptmatching.NameSuggestion
 import io.github.psm8.kcalibi.shopreceipts.Barcode
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnection
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaError

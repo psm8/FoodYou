@@ -1,4 +1,4 @@
-package io.github.psm8.kcalibi.photologging.domain
+package io.github.psm8.kcalibi.receiptmatching
 
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import kotlinx.serialization.SerialName

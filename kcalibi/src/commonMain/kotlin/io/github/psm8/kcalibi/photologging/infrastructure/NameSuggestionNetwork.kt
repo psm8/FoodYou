@@ -1,6 +1,6 @@
 package io.github.psm8.kcalibi.photologging.infrastructure
 
-import io.github.psm8.kcalibi.photologging.domain.SentLine
+import io.github.psm8.kcalibi.receiptmatching.SentLine
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

@@ -3,6 +3,8 @@ package io.github.psm8.kcalibi.photologging.domain
 import com.maksimowiczm.foodyou.common.domain.Weight
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
+import io.github.psm8.kcalibi.receiptmatching.LineAnswer
+import io.github.psm8.kcalibi.receiptmatching.SentLine
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.serialization.SerialName
@@ -51,13 +53,9 @@ sealed interface PhotoUpdate {
     /** Deletes all that the server knows about receipts. The photos stay. */
     @Serializable @SerialName("delete_line_matches") data object DeleteLineMatches : PhotoUpdate
 
-    /** Whether it deletes everything of its kind, photos or receipts. */
-    val isDeletionOfAll: Boolean
-        get() = this == DeleteAll || this == DeleteLineMatches
-
-    /** Whether it has to arrive before the [later] one, which it would delete otherwise. */
-    fun holdsBack(later: PhotoUpdate): Boolean =
-        isDeletionOfAll && isAboutReceipts == later.isAboutReceipts
+    /** Whether it deletes all that the server knows of what the [other] one is about. */
+    fun deletesAllOf(other: PhotoUpdate): Boolean =
+        (this == DeleteAll || this == DeleteLineMatches) && isAboutReceipts == other.isAboutReceipts
 
     private val isAboutReceipts: Boolean
         get() = this is RememberLineMatch || this == DeleteLineMatches
@@ -71,5 +69,5 @@ fun List<PhotoUpdate>.adding(update: PhotoUpdate): List<PhotoUpdate> =
         is PhotoUpdate.DeletePhotosOf ->
             filterNot { it is PhotoUpdate.Confirm && it.foodId == update.foodId } + update
         PhotoUpdate.DeleteAll,
-        PhotoUpdate.DeleteLineMatches -> filterNot { update.holdsBack(it) } + update
+        PhotoUpdate.DeleteLineMatches -> filterNot { update.deletesAllOf(it) } + update
     }

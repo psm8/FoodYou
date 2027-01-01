@@ -5,8 +5,16 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.TrackedFoodSnapshot
 import io.github.psm8.kcalibi.stash.domain.food
 
-/** A food sent with a scale photo or receipt lines, which the photo server can answer with. */
-data class ListedFood(val id: FoodSnapshotId.Tracked, val name: String)
+/**
+ * A food sent with a scale photo or receipt lines, which the photo server can answer with.
+ *
+ * @property plainName without the brand and pack size, to search for.
+ */
+data class ListedFood(
+    val id: FoodSnapshotId.Tracked,
+    val name: String,
+    val plainName: String = name,
+)
 
 fun TrackedFoodSnapshot.toListedFood(): ListedFood {
     val name = name.english ?: name.fallback

@@ -11,8 +11,9 @@ import com.maksimowiczm.foodyou.common.getOrNull
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import io.github.psm8.kcalibi.capabilities.foodtoadd.FoodToAdd
 import io.github.psm8.kcalibi.capabilities.foodtoadd.foodToAdd
+import io.github.psm8.kcalibi.capabilities.foodtoadd.scannedFoodId
 import io.github.psm8.kcalibi.features.assumedeating.UnchosenUsePeriodsQuery
-import io.github.psm8.kcalibi.photologging.domain.NameSuggestion
+import io.github.psm8.kcalibi.receiptmatching.NameSuggestion
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnectionRepository
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaLogin
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaReceiptService
@@ -48,6 +49,7 @@ internal class ShopReceiptsViewModel(
     private val receiptFoodService: ReceiptFoodService,
     unchosenUsePeriodsQuery: UnchosenUsePeriodsQuery,
     private val loadFood: suspend (FoodSnapshotId.Tracked) -> RemoteData<FoodToAdd>,
+    private val findUserProduct: suspend (barcode: String) -> FoodSnapshotId.UserProduct?,
 ) : ViewModel() {
     private val login = MutableStateFlow(LoginUiState())
 
@@ -133,13 +135,20 @@ internal class ShopReceiptsViewModel(
         }
     }
 
-    /** Loads the food with its calories, which the photo server does not know. */
+    /**
+     * Loads the food with its calories, which the photo server does not know. An own product with
+     * the same barcode replaces it, which the server does not know either.
+     */
     fun loadSuggestedFood(suggestion: NameSuggestion.Food) {
         suggestionJob?.cancel()
         suggestedFood.value = SuggestedFood(suggestion, isLoading = true)
         suggestionJob = viewModelScope.launch {
+            val id = suggestion.id
+            val ownOrSuggested =
+                if (id is FoodSnapshotId.OpenFoodFacts) scannedFoodId(id.barcode, findUserProduct)
+                else id
             val food =
-                loadFood(suggestion.id).getOrNull()?.takeIf {
+                loadFood(ownOrSuggested).getOrNull()?.takeIf {
                     it.snapshot.nutritionFacts.energy.value != null
                 }
             suggestedFood.value = SuggestedFood(suggestion, food = food)

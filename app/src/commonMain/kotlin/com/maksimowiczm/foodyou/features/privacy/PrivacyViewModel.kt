@@ -7,10 +7,8 @@ import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsSettingsReposi
 import io.github.psm8.kcalibi.photologging.application.PhotoUpdateService
 import io.github.psm8.kcalibi.photologging.domain.PhotoServerCredentialsRepository
 import io.github.psm8.kcalibi.photologging.domain.PhotoUpdate
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -24,29 +22,20 @@ class PrivacyViewModel(
     private val photoServer: PhotoServerCredentialsRepository,
     private val photoUpdates: PhotoUpdateService,
 ) : ViewModel() {
-    private val hasDeletedReceipts = MutableStateFlow(false)
-    private var deletion: Job? = null
-
     private val _foodSearchPreferences =
         combine(
             foodDataCentral.observe(),
             openFoodFacts.observe(),
             photoServer.observe(),
             photoUpdates.observeWaiting(),
-            hasDeletedReceipts,
-        ) { usda, off, photoServer, waiting, hasDeletedReceipts ->
+        ) { usda, off, photoServer, waiting ->
             PrivacyPreferences(
                 allowOpenFoodFacts = off.remoteEnabled,
                 allowFoodDataCentralUSDA = usda.remoteEnabled,
                 isOpenFoodFactsSignedIn = off.credentials != null,
                 isPhotoServerSetUp = photoServer != null,
                 isDeletingPhotos = PhotoUpdate.DeleteAll in waiting,
-                receiptsDeletion =
-                    when {
-                        PhotoUpdate.DeleteLineMatches in waiting -> ReceiptsDeletion.Waiting
-                        hasDeletedReceipts -> ReceiptsDeletion.Done
-                        else -> null
-                    },
+                isDeletingReceipts = PhotoUpdate.DeleteLineMatches in waiting,
             )
         }
 
@@ -87,9 +76,6 @@ class PrivacyViewModel(
     }
 
     fun removePhotoServer() {
-        // What waited is dropped with the server, which does not mean that it was deleted.
-        deletion?.cancel()
-        hasDeletedReceipts.value = false
         viewModelScope.launch { photoUpdates.removeServer() }
     }
 
@@ -98,13 +84,6 @@ class PrivacyViewModel(
     }
 
     fun deleteReceipts() {
-        deletion?.cancel()
-        hasDeletedReceipts.value = false
-        deletion = viewModelScope.launch {
-            photoUpdates.add(listOf(PhotoUpdate.DeleteLineMatches))
-            // It waits until the server has done it.
-            val _ = photoUpdates.observeWaiting().first { PhotoUpdate.DeleteLineMatches !in it }
-            hasDeletedReceipts.value = true
-        }
+        viewModelScope.launch { photoUpdates.add(listOf(PhotoUpdate.DeleteLineMatches)) }
     }
 }

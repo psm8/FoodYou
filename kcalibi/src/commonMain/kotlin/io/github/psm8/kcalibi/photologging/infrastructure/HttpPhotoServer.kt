@@ -8,8 +8,6 @@ import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.infrastructure.network.NetworkConfig
 import com.maksimowiczm.foodyou.common.infrastructure.room.FoodSnapshotIdConverter
 import io.github.psm8.kcalibi.photologging.domain.ListedFood
-import io.github.psm8.kcalibi.photologging.domain.NameSuggestion
-import io.github.psm8.kcalibi.photologging.domain.OPEN_FOOD_FACTS
 import io.github.psm8.kcalibi.photologging.domain.PhotoPurpose
 import io.github.psm8.kcalibi.photologging.domain.PhotoServer
 import io.github.psm8.kcalibi.photologging.domain.PhotoServerCredentials
@@ -17,8 +15,10 @@ import io.github.psm8.kcalibi.photologging.domain.PhotoServerError
 import io.github.psm8.kcalibi.photologging.domain.PhotoUpdate
 import io.github.psm8.kcalibi.photologging.domain.RecognisedFood
 import io.github.psm8.kcalibi.photologging.domain.Recognition
-import io.github.psm8.kcalibi.photologging.domain.SWISS_DATABASE
-import io.github.psm8.kcalibi.photologging.domain.SentLine
+import io.github.psm8.kcalibi.receiptmatching.NameSuggestion
+import io.github.psm8.kcalibi.receiptmatching.OPEN_FOOD_FACTS
+import io.github.psm8.kcalibi.receiptmatching.SWISS_DATABASE
+import io.github.psm8.kcalibi.receiptmatching.SentLine
 import io.ktor.client.HttpClient
 import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
@@ -262,7 +262,7 @@ internal class HttpPhotoServer(
         when (answer) {
             is SuggestedAnswerNetwork.Listed -> {
                 val food = requireNotNull(foodsById[answer.id]) { "Not among the foods sent" }
-                NameSuggestion.Food(food.id, food.name, unsure)
+                NameSuggestion.Food(food.id, food.plainName, unsure)
             }
             is SuggestedAnswerNetwork.Public ->
                 NameSuggestion.Food(answer.toFoodId(), answer.name, unsure)

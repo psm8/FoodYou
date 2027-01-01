@@ -38,10 +38,10 @@ import io.github.psm8.kcalibi.fakes.ReversingCrypto
 import io.github.psm8.kcalibi.photologging.FakeCredentials
 import io.github.psm8.kcalibi.photologging.FakePhotoServer
 import io.github.psm8.kcalibi.photologging.domain.ListedFood
-import io.github.psm8.kcalibi.photologging.domain.NameSuggestion
 import io.github.psm8.kcalibi.photologging.domain.PhotoServerCredentials
 import io.github.psm8.kcalibi.photologging.domain.PhotoServerError
 import io.github.psm8.kcalibi.photologging.testCredentials
+import io.github.psm8.kcalibi.receiptmatching.NameSuggestion
 import io.github.psm8.kcalibi.stash.application.BatchChecksToStore
 import io.github.psm8.kcalibi.stash.application.StashProductSynchronizer
 import io.github.psm8.kcalibi.stash.domain.Batch
@@ -1482,22 +1482,6 @@ class ReceiptFoodServiceTest {
         assertEquals(mapOf("Yoghurt" to 400.0, "Rolls" to 500.0), stash())
     }
 
-    @Test
-    fun suggestedPublicFood_givesWayToAnOwnProductWithItsBarcode() = runSuggestionTest {
-        val own = databases.addOwn(MILK, "Own milk", pack = "900 g")
-        photoServer.suggest = {
-            Ok(listOf(NameSuggestion.Food(FoodSnapshotId.OpenFoodFacts(MILK), "Milk", true)))
-        }
-
-        download("1", line("", name = "Mleko"))
-
-        val id = FoodSnapshotId.UserProduct(own.value)
-        assertEquals(
-            listOf<NameSuggestion?>(NameSuggestion.Food(id, "Milk", true)),
-            suggestions("1"),
-        )
-    }
-
     private fun askedNames() = photoServer.askedLines.map { lines -> lines.map { it.name } }
 
     private suspend fun suggestions(number: String): List<NameSuggestion?> {
@@ -1569,7 +1553,6 @@ class ReceiptFoodServiceTest {
                 FakeCredentials(photoServerCredentials),
                 ReversingCrypto,
                 { suggestableFoods },
-                databases.finder,
                 testClock { now },
                 logger,
             ),

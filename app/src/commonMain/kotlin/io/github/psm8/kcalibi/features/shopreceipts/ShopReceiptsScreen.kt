@@ -55,7 +55,7 @@ import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.features.assumedeating.ChangeUsePlanDialog
 import io.github.psm8.kcalibi.features.assumedeating.UnchosenUsePeriod
-import io.github.psm8.kcalibi.photologging.domain.NameSuggestion
+import io.github.psm8.kcalibi.receiptmatching.NameSuggestion
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaLogin
 import io.github.psm8.kcalibi.shopreceipts.LineOutcome
 import io.github.psm8.kcalibi.shopreceipts.Money

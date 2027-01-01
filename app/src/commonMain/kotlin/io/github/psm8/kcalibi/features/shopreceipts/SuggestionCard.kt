@@ -25,7 +25,7 @@ import com.maksimowiczm.foodyou.common.domain.grams
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.capabilities.foodtoadd.FoodToAdd
 import io.github.psm8.kcalibi.capabilities.foodtoadd.withQuantityOrNull
-import io.github.psm8.kcalibi.photologging.domain.NameSuggestion
+import io.github.psm8.kcalibi.receiptmatching.NameSuggestion
 import io.github.psm8.kcalibi.shopreceipts.ReceiptLine
 import org.jetbrains.compose.resources.stringResource
 
@@ -59,9 +59,8 @@ internal fun SuggestionCard(
                     NameToSearch(
                         stringResource(Res.string.neutral_suggested_name),
                         suggestion.name,
-                    ) {
-                        onSearch()
-                    }
+                        onSearch,
+                    )
                 is NameSuggestion.NotFood -> {
                     SuggestedText(stringResource(Res.string.action_not_food))
                     ConfirmButton(isUnsure, onNotFood)
@@ -76,9 +75,8 @@ internal fun SuggestionCard(
                             NameToSearch(
                                 stringResource(Res.string.error_suggestion_not_loaded),
                                 suggestion.name,
-                            ) {
-                                onSearch()
-                            }
+                                onSearch,
+                            )
                         else -> {
                             FoodOfLine(line, suggested.food)
                             ConfirmButton(isUnsure) { onConfirmFood(suggested.food) }

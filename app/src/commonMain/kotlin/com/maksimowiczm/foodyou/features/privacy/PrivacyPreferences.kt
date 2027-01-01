@@ -4,7 +4,7 @@ import androidx.compose.runtime.*
 
 /**
  * @property isDeletingPhotos whether the photo server still has to delete all photos.
- * @property receiptsDeletion null when the user did not just ask for it.
+ * @property isDeletingReceipts whether it still has to delete all that it knows about receipts.
  */
 @Immutable
 data class PrivacyPreferences(
@@ -13,11 +13,5 @@ data class PrivacyPreferences(
     val isOpenFoodFactsSignedIn: Boolean,
     val isPhotoServerSetUp: Boolean,
     val isDeletingPhotos: Boolean,
-    val receiptsDeletion: ReceiptsDeletion?,
+    val isDeletingReceipts: Boolean,
 )
-
-/** What became of deleting everything that the photo server knows about receipts. */
-enum class ReceiptsDeletion {
-    Waiting,
-    Done,
-}

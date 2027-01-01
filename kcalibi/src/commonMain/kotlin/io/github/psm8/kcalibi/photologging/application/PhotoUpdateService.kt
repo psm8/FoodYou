@@ -84,16 +84,14 @@ class PhotoUpdateService(
             val credentials = credentialsRepository.loadDecrypted(crypto, logger) ?: return false
             val update =
                 repository.observe().first().firstOrNull { next ->
-                    next !in failed && failed.none { it.holdsBack(next) }
+                    next !in failed && failed.none { it.holdsUp(next) }
                 } ?: return failed.isNotEmpty()
             when (val result = server.send(credentials, update)) {
                 is Result.Success -> remove(update)
                 is Result.Error -> {
                     logger.w { "The photo server did not take $update: ${result.error}" }
                     when (result.error) {
-                        // While a deletion of everything waits, the user is told that it does.
-                        PhotoServerError.Refused ->
-                            if (update.isDeletionOfAll) failed += update else remove(update)
+                        PhotoServerError.Refused -> remove(update)
                         // Can concern this update alone, which must not hold back a deletion.
                         PhotoServerError.ServerFailed -> failed += update
                         PhotoServerError.NoConnection -> return true
@@ -105,6 +103,14 @@ class PhotoUpdateService(
             }
         }
     }
+
+    /**
+     * What arrives before a deletion is deleted with the rest. And a server that fails at one
+     * match, such as one that cannot store any yet, would most likely fail at all of them.
+     */
+    private fun PhotoUpdate.holdsUp(next: PhotoUpdate): Boolean =
+        deletesAllOf(next) ||
+            this is PhotoUpdate.RememberLineMatch && next is PhotoUpdate.RememberLineMatch
 
     private suspend fun remove(update: PhotoUpdate) = repository.update { it - update }
 }

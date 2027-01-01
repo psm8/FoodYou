@@ -5,11 +5,12 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.infrastructure.room.FoodSnapshotIdConverter
-import io.github.psm8.kcalibi.photologging.domain.LineAnswer
 import io.github.psm8.kcalibi.photologging.domain.ListedFood
-import io.github.psm8.kcalibi.photologging.domain.OPEN_FOOD_FACTS
-import io.github.psm8.kcalibi.photologging.domain.SWISS_DATABASE
-import io.github.psm8.kcalibi.photologging.domain.SentLine
+import io.github.psm8.kcalibi.receiptmatching.LineAnswer
+import io.github.psm8.kcalibi.receiptmatching.OPEN_FOOD_FACTS
+import io.github.psm8.kcalibi.receiptmatching.SWISS_DATABASE
+import io.github.psm8.kcalibi.receiptmatching.SentLine
+import io.github.psm8.kcalibi.stash.domain.food
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 
@@ -52,7 +53,11 @@ internal fun ReceiptLine.toSentLine(shop: Shop, date: LocalDate): SentLine? {
     val unitPrice = price.grosze / 100.0 / amount
     if (unitPrice !in PRICES) return null
 
-    val sentBarcode = publicBarcode?.longestForm?.code?.takeIf { it.length <= LONGEST_BARCODE }
+    val sentBarcode =
+        publicBarcode?.longestForm?.code?.takeIf {
+            // The server tells numbers of a shop without the zeros in front.
+            it.length <= LONGEST_BARCODE && !Barcode(it.trimStart('0')).isOfShop
+        }
     return SentLine(
         shop =
             when (shop) {
@@ -110,9 +115,14 @@ fun listedFoodOrNull(
 ): ListedFood? {
     val nameAndBrand = if (brand == null) name.onReceipts else "${name.onReceipts} ($brand)"
     return listOfNotNull(nameAndBrand, packSize?.text).joinToString().readable(MAX_FOOD_TEXT)?.let {
-        ListedFood(id, it)
+        ListedFood(id, it, plainName = name.onReceipts)
     }
 }
+
+private fun MeasuredFoodSnapshot.toListedFoodOrNull(): ListedFood? =
+    (id.food as? FoodSnapshotId.Tracked)?.let {
+        listedFoodOrNull(it, name, snapshot.brand, quantity.packageQuantity)
+    }
 
 /** The shops are Polish. */
 private val FoodName.onReceipts: String
@@ -138,24 +148,17 @@ data class UsedFood(val food: MeasuredFoodSnapshot, val at: Instant)
 fun foodsToSuggest(
     own: List<ListedFood>,
     used: List<UsedFood>,
-    favorites: List<ListedFood>,
+    favorites: List<MeasuredFoodSnapshot>,
 ): List<ListedFood> {
     val lastUsed =
         used
             .sortedByDescending { it.at }
-            .mapNotNull { (food, _) ->
-                (food.id as? FoodSnapshotId.Tracked)?.let {
-                    listedFoodOrNull(
-                        it,
-                        food.name,
-                        food.snapshot.brand,
-                        food.quantity.packageQuantity,
-                    )
-                }
-            }
+            .mapNotNull { it.food.toListedFoodOrNull() }
             .distinctBy { it.id }
     val ranks = lastUsed.withIndex().associate { (rank, it) -> it.id to rank }
-    return (own.sortedBy { ranks[it.id] ?: Int.MAX_VALUE } + lastUsed + favorites)
+    return (own.sortedBy { ranks[it.id] ?: Int.MAX_VALUE } +
+            lastUsed +
+            favorites.mapNotNull { it.toListedFoodOrNull() })
         .distinctBy { it.id }
         .take(MAX_FOODS)
 }

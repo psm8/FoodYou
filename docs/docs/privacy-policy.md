@@ -62,10 +62,12 @@ nothing described here is sent.
 For products the Application does not know, it sends the server only the shop, the printed name, the
 product number or barcode, the amount, the price and the date. With them it sends the names, brands, pack
 sizes and identifiers of up to 1000 foods: your own products and the foods and recipes from your stashes,
-your favorites and your diary. It does this by itself when a receipt arrives or you open the receipts.
+your favorites and your diary. The identifier of a food can be its barcode. It does this by itself when a
+receipt arrives, when the Application is opened or comes back to the screen, when you open the receipts and
+after you match a product.
 
 When you say what a product is, or that it is not food, the Application sends that choice and its time with
-the same data about the product. The server keeps the choices to suggest better. It passes what it gets to
+the same data about the product. For a food that is its name, brand, pack size and identifier. The server keeps the choices to suggest better. It passes what it gets to
 an artificial intelligence (AI) provider.
 
 You can ask the server to delete everything it stored about your receipts in the privacy settings of the

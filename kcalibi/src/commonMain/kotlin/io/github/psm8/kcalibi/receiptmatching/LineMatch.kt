@@ -1,4 +1,4 @@
-package io.github.psm8.kcalibi.photologging.domain
+package io.github.psm8.kcalibi.receiptmatching
 
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.SerialName

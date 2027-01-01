@@ -456,7 +456,7 @@
 
     <string name="headline_photo_server">Serwer zdjęć</string>
     <string name="description_photo_server">Odczytuje jedzenie i wagę ze zdjęć jedzenia na wadze. Serwer przechowuje zdjęcia i przekazuje je dostawcy AI.</string>
-    <string name="description_photo_server_receipts">Podpowiada też, czym są produkty z Twoich paragonów. O produktach, których aplikacja nie zna, i o tych, które dopasujesz, dostaje tylko: sklep, nazwę z paragonu, numer produktu lub kod kreskowy, ilość, cenę i datę oraz to, czym według Ciebie jest produkt. Do wyboru dostaje nazwy, marki i wielkości opakowań Twoich własnych produktów i innych, których używasz. Przekazuje to wszystko dostawcy AI i przechowuje to, co dostaje o dopasowanych produktach.</string>
+    <string name="description_photo_server_receipts">Podpowiada też, czym są produkty z Twoich paragonów. O produktach, których aplikacja nie zna, dostaje tylko: sklep, nazwę z paragonu, numer produktu lub kod kreskowy, ilość, cenę i datę. Gdy dopasujesz produkt, dostaje też wybrane jedzenie z jego identyfikatorem lub kodem kreskowym oraz czas wyboru. Do wyboru dostaje nazwy, marki, wielkości opakowań i identyfikatory lub kody kreskowe Twoich własnych produktów i innych, których używasz. Wszystko to trafia do dostawcy AI, a serwer przechowuje to, co dostaje o dopasowanych produktach.</string>
     <string name="description_photo_server_credentials">Adres i klucz są zaszyfrowane i przechowywane tylko na Twoim urządzeniu.</string>
     <string name="headline_server_address">Adres serwera</string>
     <string name="neutral_server_address">Zaczyna się od https://</string>
@@ -471,5 +471,4 @@
     <string name="question_delete_receipts">Usunąć wszystkie dane z paragonów?</string>
     <string name="description_delete_receipts">Serwer zdjęć usunie wszystko, co wie o Twoich paragonach, więc jego propozycje mogą być gorsze. To, co jeszcze czeka na wysłanie, nie zostanie wysłane. Paragony i produkty w aplikacji zostaną. Produkty, które dopasujesz później, znów będą wysyłane.</string>
     <string name="neutral_receipts_not_deleted_yet">Dane z paragonów nie są jeszcze usunięte z serwera zdjęć. Aplikacja próbuje dalej. Usunięcie serwera z aplikacji to anuluje.</string>
-    <string name="neutral_receipts_deleted">Serwer zdjęć usunął dane z Twoich paragonów</string>
 </resources>

@@ -43,6 +43,11 @@ data class ReceiptDownloadedEvent(
  */
 data class StoredReceipt(val id: ReceiptId, val receipt: Receipt?, val isNew: Boolean)
 
+internal fun List<StoredReceipt>.findLine(id: ReceiptLineId): Pair<StoredReceipt, ReceiptLine>? {
+    val stored = find { it.id == id.receiptId } ?: return null
+    return stored.receipt?.lines?.find { it.number == id.number }?.let { stored to it }
+}
+
 internal class StoreReceipt(val id: ReceiptId, val content: String, val connectedAt: Instant?)
 
 /** Stores each receipt once. */

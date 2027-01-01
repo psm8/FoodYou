@@ -12,7 +12,15 @@ import org.koin.dsl.bind
 
 internal fun Module.shopReceipts() {
     viewModel {
-        ShopReceiptsViewModel(get(), get(), get(), get(), get<FoodToAddLoader>()::load)
+        val loader = get<FoodToAddLoader>()
+        ShopReceiptsViewModel(
+            get(),
+            get(),
+            get(),
+            get(),
+            loader::load,
+            loader::findUserProduct,
+        )
     }
     factoryOf(::FoodsToSuggestLoader).bind<FoodsToSuggest>()
     factory {

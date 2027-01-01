@@ -3,14 +3,13 @@ package io.github.psm8.kcalibi.shopreceipts
 import co.touchlab.kermit.Logger
 import com.maksimowiczm.foodyou.common.Result
 import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareCrypto
-import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import io.github.psm8.kcalibi.photologging.application.loadDecrypted
 import io.github.psm8.kcalibi.photologging.domain.ListedFood
-import io.github.psm8.kcalibi.photologging.domain.NameSuggestion
 import io.github.psm8.kcalibi.photologging.domain.PhotoServer
 import io.github.psm8.kcalibi.photologging.domain.PhotoServerCredentialsRepository
 import io.github.psm8.kcalibi.photologging.domain.PhotoServerError
-import io.github.psm8.kcalibi.photologging.domain.SentLine
+import io.github.psm8.kcalibi.receiptmatching.NameSuggestion
+import io.github.psm8.kcalibi.receiptmatching.SentLine
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -26,7 +25,6 @@ internal class NameSuggester(
     private val credentialsRepository: PhotoServerCredentialsRepository,
     private val crypto: SoftwareCrypto,
     private val foods: FoodsToSuggest,
-    private val finder: BarcodeFoodFinder,
     private val clock: Clock,
     private val logger: Logger,
 ) {
@@ -37,7 +35,7 @@ internal class NameSuggester(
         if (clock.now() < pausedUntil) return null
         val credentials = credentialsRepository.loadDecrypted(crypto, logger) ?: return null
         return when (val result = server.suggest(credentials, lines, foods.load())) {
-            is Result.Success -> result.data.map { it.withOwnProduct() }
+            is Result.Success -> result.data
             is Result.Error -> {
                 logger.w { "The photo server suggested nothing: ${result.error}" }
                 pauseAfter(result.error)
@@ -57,13 +55,6 @@ internal class NameSuggester(
             PhotoServerError.WrongKey,
             PhotoServerError.NotSetUp -> Unit
         }
-    }
-
-    /** The server does not know the barcodes of own products, which replace public ones. */
-    private suspend fun NameSuggestion.withOwnProduct(): NameSuggestion {
-        val id = (this as? NameSuggestion.Food)?.id as? FoodSnapshotId.OpenFoodFacts
-        val own = id?.let { finder.findOwn(Barcode(it.barcode)) } ?: return this
-        return NameSuggestion.Food(own.food.id as FoodSnapshotId.Tracked, name, isUnsure)
     }
 
     private companion object {

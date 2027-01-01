@@ -19,7 +19,6 @@ import io.github.psm8.kcalibi.fakes.InMemoryPreferences
 import io.github.psm8.kcalibi.fakes.ReversingCrypto
 import io.github.psm8.kcalibi.photologging.FakeCredentials
 import io.github.psm8.kcalibi.photologging.FakePhotoServer
-import io.github.psm8.kcalibi.photologging.domain.LineAnswer
 import io.github.psm8.kcalibi.photologging.domain.PhotoPurpose
 import io.github.psm8.kcalibi.photologging.domain.PhotoServerCredentials
 import io.github.psm8.kcalibi.photologging.domain.PhotoServerError
@@ -27,9 +26,10 @@ import io.github.psm8.kcalibi.photologging.domain.PhotoUpdate
 import io.github.psm8.kcalibi.photologging.domain.PhotoUpdate.DeleteAll
 import io.github.psm8.kcalibi.photologging.domain.PhotoUpdate.DeleteLineMatches
 import io.github.psm8.kcalibi.photologging.domain.PhotoUpdate.DeletePhotosOf
-import io.github.psm8.kcalibi.photologging.domain.SentLine
 import io.github.psm8.kcalibi.photologging.infrastructure.PhotoUpdateRepositoryImpl
 import io.github.psm8.kcalibi.photologging.testCredentials
+import io.github.psm8.kcalibi.receiptmatching.LineAnswer
+import io.github.psm8.kcalibi.receiptmatching.SentLine
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.minutes
@@ -237,13 +237,25 @@ class PhotoUpdateServiceTest {
     }
 
     @Test
-    fun refusedMatch_isDropped_butARefusedDeletionIsNotTakenForDone() = runTest {
+    fun refusedUpdates_areDropped() = runTest {
         server.answer = { if (it == bread) Ok() else Err(PhotoServerError.Refused) }
 
-        service().add(listOf(skyr, DeleteLineMatches, bread))
+        service().add(listOf(DeleteAll, DeleteLineMatches, skyr, bread))
 
-        assertEquals(listOf<PhotoUpdate>(DeleteLineMatches), waiting())
-        assertEquals(bread, server.updates.last())
+        assertEquals(emptyList(), waiting())
+        assertEquals(listOf(DeleteAll, DeleteLineMatches, skyr, bread), server.updates)
+    }
+
+    /** As with a server that cannot store matches yet. */
+    @Test
+    fun matchThatFails_holdsBackTheOthersOfTheRun_butNoPhotos() = runTest {
+        server.answer = { if (it == ham) Ok() else Err(PhotoServerError.ServerFailed) }
+        val later = skyr.copy(matchedAt = skyr.matchedAt + 1.minutes)
+
+        service().add(listOf(skyr, later, ham))
+
+        assertEquals(listOf<PhotoUpdate>(skyr, later), waiting())
+        assertEquals(listOf(skyr, ham), server.updates)
     }
 
     @Test
@@ -275,13 +287,15 @@ class PhotoUpdateServiceTest {
     @Test
     fun waitingMatch_keepsStoredFormat() = runTest {
         server.answer = { Err(PhotoServerError.NoConnection) }
+        val answer = LineAnswer.Public("swiss", "7", "Skyr", brands = "A, B", packSize = "150 g")
         service().add(listOf(skyr, DeleteLineMatches))
-        service().add(listOf(skyr))
+        service().add(listOf(skyr.copy(answer = answer)))
 
         assertEquals(
             """[{"type":"delete_line_matches"},{"type":"remember_line_match","line":""" +
                 """{"shop":"biedronka","name":"SkyrNat150","amount":1.0,"perKilogram":false,""" +
-                """"price":2.5,"date":"2026-01-10"},"answer":{"type":"not_food"},""" +
+                """"price":2.5,"date":"2026-01-10"},"answer":{"type":"public",""" +
+                """"database":"swiss","id":"7","name":"Skyr","brands":"A, B","packSize":"150 g"},""" +
                 """"matchedAt":"2026-01-10T18:00:00Z"}]""",
             preferences.data.value.asMap().values.single(),
         )

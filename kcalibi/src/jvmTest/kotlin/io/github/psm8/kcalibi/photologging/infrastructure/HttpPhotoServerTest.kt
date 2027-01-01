@@ -7,16 +7,16 @@ import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.sun.net.httpserver.HttpServer
 import io.github.psm8.kcalibi.fakes.failingHttpClient
-import io.github.psm8.kcalibi.photologging.domain.LineAnswer
 import io.github.psm8.kcalibi.photologging.domain.ListedFood
-import io.github.psm8.kcalibi.photologging.domain.NameSuggestion
 import io.github.psm8.kcalibi.photologging.domain.PhotoPurpose
 import io.github.psm8.kcalibi.photologging.domain.PhotoServerCredentials
 import io.github.psm8.kcalibi.photologging.domain.PhotoServerError
 import io.github.psm8.kcalibi.photologging.domain.PhotoUpdate
 import io.github.psm8.kcalibi.photologging.domain.RecognisedFood
 import io.github.psm8.kcalibi.photologging.domain.Recognition
-import io.github.psm8.kcalibi.photologging.domain.SentLine
+import io.github.psm8.kcalibi.receiptmatching.LineAnswer
+import io.github.psm8.kcalibi.receiptmatching.NameSuggestion
+import io.github.psm8.kcalibi.receiptmatching.SentLine
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import java.io.IOException
@@ -32,7 +32,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 
 class HttpPhotoServerTest {
-    private val ham = ListedFood(FoodSnapshotId.OpenFoodFacts("590"), "Ham")
+    private val ham =
+        ListedFood(FoodSnapshotId.OpenFoodFacts("590"), "Ham", plainName = "Plain ham")
     private val bread = ListedFood(FoodSnapshotId.OpenFoodFacts("591"), "Bread")
     private val photo = "a photo".encodeToByteArray()
 
@@ -336,7 +337,7 @@ class HttpPhotoServerTest {
         assertEquals(
             Ok(
                 listOf(
-                    NameSuggestion.Food(ham.id, "Ham", isUnsure = false),
+                    NameSuggestion.Food(ham.id, "Plain ham", isUnsure = false),
                     NameSuggestion.Food(FoodSnapshotId.OpenFoodFacts("592"), "Skyr", true),
                     NameSuggestion.Food(FoodSnapshotId.SwissFoodComposition(7), "Apple", false),
                     NameSuggestion.NameOnly("Curd snack", isUnsure = true),

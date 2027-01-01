@@ -16,13 +16,13 @@ import io.github.psm8.kcalibi.fakes.InMemoryPreferences
 import io.github.psm8.kcalibi.fakes.ReversingCrypto
 import io.github.psm8.kcalibi.photologging.FakeCredentials
 import io.github.psm8.kcalibi.photologging.FakePhotoServer
-import io.github.psm8.kcalibi.photologging.domain.LineAnswer
 import io.github.psm8.kcalibi.photologging.domain.PhotoServer
 import io.github.psm8.kcalibi.photologging.domain.PhotoServerCredentialsRepository
 import io.github.psm8.kcalibi.photologging.domain.PhotoUpdate
-import io.github.psm8.kcalibi.photologging.domain.SentLine
 import io.github.psm8.kcalibi.photologging.photoLogging
 import io.github.psm8.kcalibi.photologging.testCredentials
+import io.github.psm8.kcalibi.receiptmatching.LineAnswer
+import io.github.psm8.kcalibi.receiptmatching.SentLine
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

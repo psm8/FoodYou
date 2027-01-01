@@ -129,7 +129,7 @@ internal constructor(
      * from the day of its receipt, and so are later ones. Food already added stays as it is.
      */
     fun match(line: ReceiptLineId, match: ProductMatch) = inBackground {
-        val (receipt, matched) = findLine(line) ?: return@inBackground
+        val (receipt, matched) = loadReceipts().findLine(line) ?: return@inBackground
         val product = matched.productIn(receipt.id.shop)
         withFood { store(ReceiptFoodCommand.Match(product, match, line, clock.now())) }
         decideOpenLinesOf(product)
@@ -142,7 +142,7 @@ internal constructor(
      * is corrected too, as long as nothing of it is logged and the calories are known.
      */
     fun correct(line: ReceiptLineId, id: UserProductId) = inBackground {
-        val (receipt, corrected) = findLine(line) ?: return@inBackground
+        val (receipt, corrected) = loadReceipts().findLine(line) ?: return@inBackground
         val own = finder.findOwn(id) ?: return@inBackground
         val product = corrected.productIn(receipt.id.shop)
         withFood { food ->
@@ -173,11 +173,6 @@ internal constructor(
                     .map { FoundLine(it, product) }
             decide(stored, found)
         }
-    }
-
-    private suspend fun findLine(line: ReceiptLineId): Pair<StoredReceipt, ReceiptLine>? {
-        val stored = loadReceipts().find { it.id == line.receiptId } ?: return null
-        return stored.receipt?.lines?.find { it.number == line.number }?.let { stored to it }
     }
 
     private fun StoredReceipt.openLines(food: ReceiptFood): List<ReceiptLine> =
@@ -215,7 +210,7 @@ internal constructor(
     fun takeBack(line: ReceiptLineId) = change { food ->
         val known = food.lines[line] ?: return@change
         if (known.outcome !is LineOutcome.NotMine) return@change
-        val (stored, takenBack) = findLine(line) ?: return@change
+        val (stored, takenBack) = loadReceipts().findLine(line) ?: return@change
         val receipt = stored.receipt ?: return@change
 
         // Without calories it would count as nothing.

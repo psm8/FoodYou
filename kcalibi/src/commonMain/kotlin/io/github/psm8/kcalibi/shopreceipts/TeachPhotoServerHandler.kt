@@ -12,17 +12,14 @@ class TeachPhotoServerHandler(
     private val photoUpdates: PhotoUpdateService,
 ) : EventHandler<ProductMatchedEvent> {
     override suspend fun handle(event: ProductMatchedEvent) {
-        val (id, number) = event.line
-        val receipt =
-            eventStore
-                .load<ReceiptDownloadedEvent>(RECEIPTS_STREAM)
-                .find { it.receiptId == id }
-                ?.read()
-                ?.receipt ?: return
-        val line = receipt.lines.find { it.number == number } ?: return
+        val matchedAt = event.matchedAt ?: return
+        val lineId = event.line ?: return
+        val receipts = eventStore.load<ReceiptDownloadedEvent>(RECEIPTS_STREAM).map { it.read() }
+        val (stored, line) = receipts.findLine(lineId) ?: return
+        val date = stored.receipt?.date?.date ?: return
         // Without them the server would refuse the match.
-        val sentLine = line.toSentLine(id.shop, receipt.date.date) ?: return
+        val sentLine = line.toSentLine(stored.id.shop, date) ?: return
         val answer = event.match.toLineAnswer() ?: return
-        photoUpdates.add(listOf(PhotoUpdate.RememberLineMatch(sentLine, answer, event.matchedAt)))
+        photoUpdates.add(listOf(PhotoUpdate.RememberLineMatch(sentLine, answer, matchedAt)))
     }
 }

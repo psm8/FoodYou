@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import com.maksimowiczm.foodyou.features.privacy.PrivacyCard
 import com.maksimowiczm.foodyou.features.privacy.PrivacyCardDefaults
 import com.maksimowiczm.foodyou.features.privacy.PrivacyCardScope
-import com.maksimowiczm.foodyou.features.privacy.ReceiptsDeletion
 import foodyou.app.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -41,7 +40,7 @@ fun PhotoServerPrivacyCard(
     onSetUp: () -> Unit,
     onRemove: () -> Unit,
     onDeletePhotos: () -> Unit,
-    receiptsDeletion: ReceiptsDeletion?,
+    isDeletingReceipts: Boolean,
     onDeleteReceipts: () -> Unit,
     shape: Shape,
     modifier: Modifier = Modifier,
@@ -104,16 +103,9 @@ fun PhotoServerPrivacyCard(
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(Res.string.neutral_photos_not_deleted_yet))
             }
-            if (isSetUp && receiptsDeletion != null) {
+            if (isDeletingReceipts) {
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    stringResource(
-                        when (receiptsDeletion) {
-                            ReceiptsDeletion.Waiting -> Res.string.neutral_receipts_not_deleted_yet
-                            ReceiptsDeletion.Done -> Res.string.neutral_receipts_deleted
-                        }
-                    )
-                )
+                Text(stringResource(Res.string.neutral_receipts_not_deleted_yet))
             }
             Spacer(Modifier.height(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -133,7 +125,7 @@ fun PhotoServerPrivacyCard(
                         onClick = { showDeleteDialog = true },
                         label = { Text(stringResource(Res.string.action_delete_all_photos)) },
                     )
-                if (isSetUp && receiptsDeletion != ReceiptsDeletion.Waiting)
+                if (isSetUp && !isDeletingReceipts)
                     Chip(
                         onClick = { showDeleteReceiptsDialog = true },
                         label = { Text(stringResource(Res.string.action_delete_receipts)) },

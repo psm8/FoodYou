@@ -4,8 +4,8 @@ package io.github.psm8.kcalibi.shopreceipts
 
 import com.maksimowiczm.foodyou.common.Decider
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
-import io.github.psm8.kcalibi.photologging.domain.NameSuggestion
-import io.github.psm8.kcalibi.photologging.domain.SentLine
+import io.github.psm8.kcalibi.receiptmatching.NameSuggestion
+import io.github.psm8.kcalibi.receiptmatching.SentLine
 import io.github.psm8.kcalibi.stash.domain.BatchId
 import kotlin.time.Instant
 import kotlin.uuid.Uuid

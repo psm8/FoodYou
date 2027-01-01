@@ -2,7 +2,7 @@ package io.github.psm8.kcalibi.features.shopreceipts
 
 import androidx.compose.runtime.*
 import io.github.psm8.kcalibi.features.assumedeating.UnchosenUsePeriod
-import io.github.psm8.kcalibi.photologging.domain.NameSuggestion
+import io.github.psm8.kcalibi.receiptmatching.NameSuggestion
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnection
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaError
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaLogin

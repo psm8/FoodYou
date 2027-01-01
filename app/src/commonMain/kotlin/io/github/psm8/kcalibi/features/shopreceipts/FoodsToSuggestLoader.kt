@@ -3,7 +3,6 @@ package io.github.psm8.kcalibi.features.shopreceipts
 import com.maksimowiczm.foodyou.app.application.AppProfileManager
 import com.maksimowiczm.foodyou.capabilities.foodbrowsing.userfood.SearchDao
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
-import com.maksimowiczm.foodyou.common.getOrNull
 import com.maksimowiczm.foodyou.common.infrastructure.room.FoodNameMapper
 import com.maksimowiczm.foodyou.common.infrastructure.room.QuantityMapper
 import com.maksimowiczm.foodyou.features.home.integration.HomeDao
@@ -16,13 +15,9 @@ import io.github.psm8.kcalibi.shopreceipts.UsedFood
 import io.github.psm8.kcalibi.shopreceipts.foodsToSuggest
 import io.github.psm8.kcalibi.shopreceipts.listedFoodOrNull
 import io.github.psm8.kcalibi.stash.application.StashService
-import kotlin.time.Duration.Companion.seconds
+import io.github.psm8.kcalibi.stash.domain.food
 import kotlin.uuid.Uuid
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
@@ -40,13 +35,17 @@ internal class FoodsToSuggestLoader(
         val inStash =
             stashService.observeBatches().first().map { UsedFood(it.snapshot, it.addedAt) }
         val used = inStash + loadLogged(profile.id.value)
-        val usedIds = used.map { it.food.id }.toSet()
+        val usedIds = used.map { it.food.id.food }.toSet()
         // Own products are all listed anyway.
         val favorites =
             profile.favoriteFoods
                 .map { it.toFoodSnapshotId() }
                 .filter { it !is FoodSnapshotId.UserProduct && it !in usedIds }
-        return foodsToSuggest(loadOwn(), used, loadFavorites(favorites))
+        return foodsToSuggest(
+            loadOwn(),
+            used,
+            foodLoader.loadAvailable(favorites).map { it.snapshot },
+        )
     }
 
     private suspend fun loadOwn(): List<ListedFood> =
@@ -67,30 +66,8 @@ internal class FoodsToSuggestLoader(
             }
         }
 
-    /** Only their IDs are stored. Left out are those whose download fails or takes too long. */
-    private suspend fun loadFavorites(ids: List<FoodSnapshotId.Tracked>): List<ListedFood> =
-        coroutineScope {
-            ids.map {
-                    async { withTimeoutOrNull(LOAD_TIMEOUT) { foodLoader.load(it).getOrNull() } }
-                }
-                .awaitAll()
-                .zip(ids) { food, id ->
-                    food?.snapshot?.let {
-                        listedFoodOrNull(
-                            id,
-                            it.name,
-                            it.snapshot.brand,
-                            it.quantity.packageQuantity,
-                        )
-                    }
-                }
-                .filterNotNull()
-        }
-
     private companion object {
         /** The same foods are logged again and again, so many entries hold few foods. */
         const val LATEST_ENTRIES = 1000
-
-        val LOAD_TIMEOUT = 5.seconds
     }
 }

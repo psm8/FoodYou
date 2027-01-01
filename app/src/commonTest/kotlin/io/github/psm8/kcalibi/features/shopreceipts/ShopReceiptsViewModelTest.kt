@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.di.applicationCoroutineScope
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.forceWeight
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
@@ -25,7 +26,7 @@ import io.github.psm8.kcalibi.features.assumedeating.assumedEating
 import io.github.psm8.kcalibi.features.photologging.InMemoryPreferences
 import io.github.psm8.kcalibi.features.stash.FakeEventStore
 import io.github.psm8.kcalibi.kcalibiModule
-import io.github.psm8.kcalibi.photologging.domain.NameSuggestion
+import io.github.psm8.kcalibi.receiptmatching.NameSuggestion
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnectionRepository
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaError
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaReceiptService
@@ -104,6 +105,9 @@ class ShopReceiptsViewModelTest {
     /** What every food the user picks turns out to be. */
     private var chosenFood: RemoteData<FoodToAdd> = RemoteData.NotFound
 
+    private val loadedIds = mutableListOf<FoodSnapshotId.Tracked>()
+    private val ownProducts = mutableMapOf<String, FoodSnapshotId.UserProduct>()
+
     /** The screen opens when a test first uses it. */
     private val viewModel by lazy {
         ShopReceiptsViewModel(
@@ -111,9 +115,12 @@ class ShopReceiptsViewModelTest {
             koin.get<BiedronkaConnectionRepository>(),
             koin.get(),
             koin.get(),
-        ) {
-            chosenFood
-        }
+            loadFood = {
+                loadedIds += it
+                chosenFood
+            },
+            findUserProduct = ownProducts::get,
+        )
     }
 
     @BeforeTest
@@ -318,6 +325,21 @@ class ShopReceiptsViewModelTest {
         // The size of a pack is not the weight that the food starts with.
         val match = koin.get<ReceiptFoodService>().observe().first().matches.values.single()
         assertNull((match as ProductMatch.Food).pieceQuantity)
+    }
+
+    @Test
+    fun suggestedPublicFood_givesWayToAnOwnProductMadeLater() = runTest {
+        val suggestion =
+            NameSuggestion.Food(FoodSnapshotId.OpenFoodFacts("012345678905"), "Yoghurt", false)
+        viewModel.loadSuggestedFood(suggestion)
+        // Written the other way, as some scanners do.
+        ownProducts["0012345678905"] = FoodSnapshotId.UserProduct(ownYoghurt.id.value)
+        viewModel.loadSuggestedFood(suggestion)
+
+        assertEquals(
+            listOf(suggestion.id, FoodSnapshotId.UserProduct(ownYoghurt.id.value)),
+            loadedIds,
+        )
     }
 
     @Test

@@ -2,7 +2,7 @@ package io.github.psm8.kcalibi.shopreceipts
 
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.event.DomainEvent
-import io.github.psm8.kcalibi.photologging.domain.NameSuggestion
+import io.github.psm8.kcalibi.receiptmatching.NameSuggestion
 import kotlin.time.Instant
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -40,15 +40,16 @@ data class ReceiptLinesDecidedEvent(
 /**
  * The user said what a product is. Its unmatched lines are decided right after.
  *
- * @property line the one they said it on.
+ * @property line the one they said it on. Null, like [matchedAt], when it was stored before matches
+ *   were sent to the photo server.
  */
 @Serializable
 @SerialName("kcalibi.product-matched")
 data class ProductMatchedEvent(
     val product: ShopProduct,
     val match: ProductMatch,
-    val line: ReceiptLineId,
-    @Serializable(with = InstantComponentSerializer::class) val matchedAt: Instant,
+    val line: ReceiptLineId? = null,
+    @Serializable(with = InstantComponentSerializer::class) val matchedAt: Instant? = null,
 ) : ReceiptFoodEvent {
     override fun toString() = "ProductMatchedEvent"
 }

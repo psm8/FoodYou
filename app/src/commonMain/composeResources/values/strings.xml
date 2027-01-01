@@ -427,7 +427,7 @@
 
     <string name="headline_photo_server" description="A server that reads the food and weight from photos">Photo server</string>
     <string name="description_photo_server">Reads the food and weight from photos of food on a scale. The server keeps the photos and passes them to an AI provider.</string>
-    <string name="description_photo_server_receipts">It also suggests what the products on your shop receipts are. For products the app does not know, and for those you match yourself, it gets only the shop, printed name, product number or barcode, amount, price and date, and what you say the product is. To choose from, it gets the names, brands and pack sizes of your own products and of other foods you use. It passes all of this to an AI provider, and keeps what it gets about the products you match.</string>
+    <string name="description_photo_server_receipts">It also suggests what the products on your shop receipts are. For products the app does not know, it gets only the shop, printed name, product number or barcode, amount, price and date. If you match a product, it also gets the food, with its ID or barcode, and the time. To choose from, it gets the names, brands, pack sizes and IDs or barcodes of your own products and other foods you use. All of this goes to an AI provider, and the server keeps what it gets about products you match.</string>
     <string name="description_photo_server_credentials">The address and key are encrypted and stored only on your device.</string>
     <string name="headline_server_address">Server address</string>
     <string name="neutral_server_address">Starts with https://</string>
@@ -466,7 +466,6 @@
     <string name="question_delete_receipts">Delete all receipt data?</string>
     <string name="description_delete_receipts">The photo server will delete everything it knows about your receipts, and its suggestions may get worse. What is still waiting to be sent is dropped. The receipts and foods in the app stay. Products you match later are sent again.</string>
     <string name="neutral_receipts_not_deleted_yet">Your receipt data is not deleted on the photo server yet. The app keeps trying. Removing the server cancels this.</string>
-    <string name="neutral_receipts_deleted">The photo server has deleted your receipt data</string>
     <string name="neutral_assumed_eaten" description="Marks food that counts as eaten although the user has not logged it">Assumed eaten</string>
     <string name="neutral_use_period" description="%1$s is how long food lasts, such as 3 months or one meal">Lasts: %1$s</string>
     <string name="neutral_suited_meals" description="%1$s is a list of meals, or all of them">Meals: %1$s</string>

@@ -19,8 +19,13 @@ import com.maksimowiczm.foodyou.userproduct.domain.toSnapshot
 import com.maksimowiczm.foodyou.userproduct.domain.toUserProductId
 import com.maksimowiczm.foodyou.userrecipe.application.UserRecipeService
 import com.maksimowiczm.foodyou.userrecipe.domain.toUserRecipeId
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The user's own product with this [barcode], or else the one in Open Food Facts. */
 internal suspend fun scannedFoodId(
@@ -76,6 +81,13 @@ internal class FoodToAddLoader(
                 )
         }
 
+    /** Leaves out deleted foods and those whose download fails or takes too long. */
+    suspend fun loadAvailable(ids: List<FoodSnapshotId.Tracked>): List<FoodToAdd> = coroutineScope {
+        ids.map { async { withTimeoutOrNull(LOAD_TIMEOUT) { load(it).getOrNull() } } }
+            .awaitAll()
+            .filterNotNull()
+    }
+
     suspend fun findUserProduct(barcode: String): FoodSnapshotId.UserProduct? =
         searchDao.findProductIdByBarcode(barcode)?.let(FoodSnapshotId::UserProduct)
 
@@ -88,5 +100,10 @@ internal class FoodToAddLoader(
             null -> RemoteData.NotFound
             else -> RemoteData.Success(transform(food))
         }
+    }
+
+    private companion object {
+        /** A food missing on the phone is downloaded, which must not hold back the photo server. */
+        val LOAD_TIMEOUT = 5.seconds
     }
 }

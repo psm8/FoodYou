@@ -9,13 +9,14 @@ import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.domain.milliliters
-import io.github.psm8.kcalibi.photologging.domain.LineAnswer
 import io.github.psm8.kcalibi.photologging.domain.ListedFood
-import io.github.psm8.kcalibi.photologging.domain.SentLine
+import io.github.psm8.kcalibi.receiptmatching.LineAnswer
+import io.github.psm8.kcalibi.receiptmatching.SentLine
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.datetime.LocalDate
@@ -41,6 +42,9 @@ class SentToPhotoServerTest {
         assertEquals("59000001" to null, codes("59000001"))
         assertEquals(null to "2400000000001", codes("2400000000001"))
         assertEquals(null to "1234567", codes("1234567"))
+        // For the server the zeros in front make no difference.
+        assertEquals(null to "0240000000001", codes("0240000000001"))
+        assertEquals(null to "0001234567", codes("0001234567"))
         assertEquals(null to "590000000000001", codes("590000000000001"))
         assertEquals(null to null, codes(null))
     }
@@ -100,7 +104,8 @@ class SentToPhotoServerTest {
     fun foods_ownProductsComeFirst_eachOnceAndLastUsedFirst() {
         val (oldOwn, usedOwn) =
             List(2) { ListedFood(FoodSnapshotId.UserProduct(Uuid.random()), "Own") }
-        val favorite = ListedFood(FoodSnapshotId.OpenFoodFacts("favorite"), "Favorite")
+        fun listed(barcode: String) =
+            ListedFood(public(barcode), "Jogurt (Made up), 330 ml", plainName = "Jogurt")
 
         val foods =
             foodsToSuggest(
@@ -111,17 +116,24 @@ class SentToPhotoServerTest {
                         used(usedOwn.id, day = 2),
                         used(public("new"), day = 3),
                         used(public("old"), day = 0),
+                        used(
+                            FoodSnapshotId.Anonymous(trackedId = public("copied")),
+                            day = 1,
+                            hour = 1,
+                        ),
+                        used(FoodSnapshotId.Anonymous(), day = 4),
                     ),
-                favorites = listOf(favorite, ListedFood(public("new"), "Loaded")),
+                favorites = listOf(measured(public("favorite")), measured(public("new"))),
             )
 
         assertEquals(
             listOf(
                 usedOwn,
                 oldOwn,
-                ListedFood(public("new"), "Jogurt (Made up), 330 ml"),
-                ListedFood(public("old"), "Jogurt (Made up), 330 ml"),
-                favorite,
+                listed("new"),
+                listed("copied"),
+                listed("old"),
+                listed("favorite"),
             ),
             foods,
         )
@@ -139,13 +151,16 @@ class SentToPhotoServerTest {
 
     private fun public(barcode: String) = FoodSnapshotId.OpenFoodFacts(barcode)
 
-    private fun used(id: FoodSnapshotId.Tracked, day: Int) =
-        UsedFood(
-            MeasuredFoodSnapshot(
-                snapshot(id),
-                FoodSnapshotQuantity.Package(1.0, null, 330.milliliters.toAbsoluteQuantity()),
-            ),
-            Instant.parse("2026-01-01T00:00:00Z") + day.days,
+    private fun used(id: FoodSnapshotId, day: Int, hour: Int = 0) =
+        UsedFood(measured(id), Instant.parse("2026-01-01T00:00:00Z") + day.days + hour.hours)
+
+    private fun measured(id: FoodSnapshotId) =
+        MeasuredFoodSnapshot(
+            when (id) {
+                is FoodSnapshotId.Tracked -> snapshot(id)
+                is FoodSnapshotId.Anonymous -> snapshot(public("any")).anonymize().copy(id = id)
+            },
+            FoodSnapshotQuantity.Package(1.0, null, 330.milliliters.toAbsoluteQuantity()),
         )
 
     private fun snapshot(id: FoodSnapshotId.Tracked) =
