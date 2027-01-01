@@ -1370,7 +1370,7 @@ class ReceiptFoodServiceTest {
         publicProduct(MILK, "Milk", pack = null)
         val suggestions =
             listOf(
-                NameSuggestion.NotFood(isUnsure = true),
+                NameSuggestion.NotFood(isUnsure = false),
                 NameSuggestion.NameOnly("Rye bread", isUnsure = false),
             )
         photoServer.suggest = { Ok(suggestions) }
@@ -1447,14 +1447,19 @@ class ReceiptFoodServiceTest {
     }
 
     @Test
-    fun noConnection_isAskedAgainTheNextTime() = runSuggestionTest {
-        photoServer.suggest = { Err(PhotoServerError.NoConnection) }
-        download("1", line("", name = "Soap"))
+    fun noConnectionOrAWrongKey_isAskedAgainTheNextTime() = runSuggestionTest {
+        listOf(PhotoServerError.NoConnection, PhotoServerError.WrongKey).forEach { error ->
+            photoServer.suggest = { Err(error) }
+            download("$error", line("", name = "$error"))
 
-        photoServer.suggest = { Ok(listOf(NameSuggestion.NotFood(false))) }
-        addFood()
+            photoServer.suggest = { Ok(listOf(NameSuggestion.NotFood(false))) }
+            addFood()
 
-        assertEquals(listOf<NameSuggestion?>(NameSuggestion.NotFood(false)), suggestions("1"))
+            assertEquals(
+                listOf<NameSuggestion?>(NameSuggestion.NotFood(false)),
+                suggestions("$error"),
+            )
+        }
     }
 
     @Test

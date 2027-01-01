@@ -18,7 +18,7 @@ data class ListedFood(
 
 fun TrackedFoodSnapshot.toListedFood(): ListedFood {
     val name = name.english ?: name.fallback
-    return ListedFood(id, if (brand == null) name else "$name ($brand)", plainName = name)
+    return ListedFood(id, if (brand.isNullOrBlank()) name else "$name ($brand)", plainName = name)
 }
 
 private const val MAX_LISTED_FOODS = 50

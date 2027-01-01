@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import foodyou.app.generated.resources.*
-import io.github.psm8.kcalibi.capabilities.foodtoadd.FoodToAdd
 import io.github.psm8.kcalibi.receiptmatching.NameSuggestion
 import io.github.psm8.kcalibi.shopreceipts.LineOutcome
 import org.jetbrains.compose.resources.stringResource
@@ -35,7 +34,7 @@ internal fun MatchLineSheet(
     state: LineUiState,
     suggestedFood: SuggestedFood?,
     onDismissRequest: () -> Unit,
-    onConfirmSuggestedFood: (FoodToAdd) -> Unit,
+    onConfirmSuggestedFood: () -> Unit,
     onEnterPackSize: () -> Unit,
     onChooseFood: () -> Unit,
     onOwnProduct: () -> Unit,

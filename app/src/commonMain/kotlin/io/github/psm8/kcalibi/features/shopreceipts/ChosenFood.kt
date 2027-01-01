@@ -45,6 +45,11 @@ internal data class SuggestedFood(
     val food: FoodToAdd? = null,
 )
 
+/** Null for another [line], because the food of the line before stays until this one is loading. */
+internal fun SuggestedFood.takeIfFor(line: LineUiState?): SuggestedFood? = takeIf {
+    it.suggestion == line?.suggestion
+}
+
 /** Whether the food can be added for the [line] without asking what one piece holds. */
 internal fun FoodToAdd.isSizeKnownFor(line: ReceiptLine): Boolean =
     line.isWeighed || (snapshot.quantity.packageQuantity != null && snapshot.quantity.isAddable)

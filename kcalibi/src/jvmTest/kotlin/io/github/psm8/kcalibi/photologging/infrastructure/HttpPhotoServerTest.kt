@@ -330,9 +330,10 @@ class HttpPhotoServerTest {
              {"answer": {"type": "public", "database": "swiss", "id": "7", "name": "Apple",
               "brands": "", "packSize": ""}, "unsure": false},
              {"answer": {"type": "name_only", "name": "Curd snack"}, "unsure": true},
-             {"answer": {"type": "not_food"}, "unsure": false}]}
+             {"answer": {"type": "not_food"}, "unsure": false},
+             {"answer": {"type": "listed", "id": "OPEN_FOOD_FACTS:591"}, "unsure": true}]}
             """
-        val lines = listOf(skyrLine, cheeseLine, skyrLine, skyrLine, skyrLine)
+        val lines = listOf(skyrLine, cheeseLine, skyrLine, skyrLine, skyrLine, skyrLine)
 
         assertEquals(
             Ok(
@@ -342,6 +343,7 @@ class HttpPhotoServerTest {
                     NameSuggestion.Food(FoodSnapshotId.SwissFoodComposition(7), "Apple", false),
                     NameSuggestion.NameOnly("Curd snack", isUnsure = true),
                     NameSuggestion.NotFood(isUnsure = false),
+                    NameSuggestion.Food(bread.id, "Bread", isUnsure = true),
                 )
             ),
             suggest(lines),
@@ -351,7 +353,7 @@ class HttpPhotoServerTest {
         assertEquals("Bearer secret", request.authorization)
         assertEquals("application/json", request.contentType)
         assertEquals(
-            """{"lines":[$SKYR_JSON,$CHEESE_JSON,$SKYR_JSON,$SKYR_JSON,$SKYR_JSON],""" +
+            """{"lines":[$SKYR_JSON,$CHEESE_JSON,$SKYR_JSON,$SKYR_JSON,$SKYR_JSON,$SKYR_JSON],""" +
                 """"foods":[{"id":"OPEN_FOOD_FACTS:590","name":"Ham"},""" +
                 """{"id":"OPEN_FOOD_FACTS:591","name":"Bread"}]}""",
             request.body,

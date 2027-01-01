@@ -114,11 +114,8 @@ fun ShopReceiptsScreen(
     }
 
     val suggestion = matchedLine?.suggestion
-    // Only for this line, because the one of the line before stays until this one is loading.
     val suggestedFood =
-        viewModel.suggestedFood.collectAsStateWithLifecycle().value?.takeIf {
-            it.suggestion == suggestion
-        }
+        viewModel.suggestedFood.collectAsStateWithLifecycle().value?.takeIfFor(matchedLine)
     LaunchedEffect(suggestion) {
         if (suggestion is NameSuggestion.Food) viewModel.loadSuggestedFood(suggestion)
     }
@@ -145,7 +142,7 @@ fun ShopReceiptsScreen(
             onDismissRequest = closeMatch,
             onConfirmSuggestedFood = {
                 closeMatch()
-                viewModel.confirmSuggestedFood(matchedLine, it)
+                viewModel.confirmSuggestedFood(matchedLine)
             },
             onEnterPackSize = {
                 closeMatch()

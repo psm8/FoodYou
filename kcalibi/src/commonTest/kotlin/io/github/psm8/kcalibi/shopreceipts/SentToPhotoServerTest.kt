@@ -97,6 +97,11 @@ class SentToPhotoServerTest {
             LineAnswer.Public("swiss", "7", "Jogurt", "Made up", null),
             answer(FoodSnapshotId.SwissFoodComposition(7)) { this },
         )
+        val withoutBrand = snapshot(FoodSnapshotId.UserProduct(id)).copy(brand = " ")
+        assertEquals(
+            LineAnswer.Listed("USER_PRODUCT:$id", "Jogurt"),
+            ProductMatch.Food(withoutBrand, null, null).toLineAnswer(),
+        )
         assertEquals(LineAnswer.NotFood, ProductMatch.NotFood.toLineAnswer())
     }
 

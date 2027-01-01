@@ -9,6 +9,7 @@ import com.maksimowiczm.foodyou.account.domain.Profile
 import com.maksimowiczm.foodyou.app.application.AppProfileManager
 import com.maksimowiczm.foodyou.app.runKoin
 import com.maksimowiczm.foodyou.capabilities.foodbrowsing.userfood.SearchDao
+import com.maksimowiczm.foodyou.common.domain.DeleteStrategy
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
@@ -143,7 +144,10 @@ class ReceiptFoodIntegrationTest {
         }
     }
 
-    /** One is an own product never used, one in the stash, one eaten and one a favorite. */
+    /**
+     * One is an own product never used, one in the stash, two are eaten and one is a favorite. A
+     * deleted recipe in the diary is left out.
+     */
     @Test
     fun all_foods_of_the_user_can_be_suggested() = runTest {
         // The real preferences can be opened only once in a process.
@@ -174,21 +178,34 @@ class ReceiptFoodIntegrationTest {
             get<UserProductService>().handle(ownYoghurt.id, UserProductCommand.Create(ownYoghurt))
             val barcode = checkNotNull(ownYoghurt.barcode).value
             val _ = get<SearchDao>().observeCountByBarcode(barcode, emptySet()).first { it > 0 }
-            get<UserRecipeService>().handle(recipe.id, UserRecipeCommand.Create(recipe))
+            val cooked = recipe.copy(id = UserRecipeId())
+            val deleted = recipe.copy(id = UserRecipeId())
+            val recipeService = get<UserRecipeService>()
+            listOf(recipe, cooked, deleted).forEach {
+                recipeService.handle(it.id, UserRecipeCommand.Create(it))
+            }
+            val recipeCount = get<SearchDao>().observeCountByQuery("Dressing", emptySet())
+            val _ = recipeCount.first { it == 3 }
+            recipeService.handle(deleted.id, UserRecipeCommand.Remove(DeleteStrategy.Unlink))
+            val _ = recipeCount.first { it == 2 }
             val inStash = FoodSnapshotId.OpenFoodFacts("5900000000002")
             get<StashService>().addFoods(listOf(food(inStash)), stashId = null, Clock.System.now())
             val _ = get<StashService>().observeBatches().first { it.isNotEmpty() }
             val eaten = FoodSnapshotId.SwissFoodComposition(7)
-            val entry =
-                HomeEntryEntity(
-                    entryId = Uuid.random(),
-                    profileId = profile.id.value,
-                    mealId = null,
-                    date = LocalDate(2026, 1, 1),
-                    time = LocalTime(12, 0),
-                    payload = HomeEntryPayload.FoodDiaryEntry(food(eaten)),
-                )
-            get<HomeDao>().replaceEntries(entry.entryId, listOf(entry))
+            val eatenRecipe = FoodSnapshotId.UserRecipe(cooked.id.value)
+            listOf(FoodSnapshotId.UserRecipe(deleted.id.value), eatenRecipe, eaten)
+                .forEachIndexed { hour, id ->
+                    val entry =
+                        HomeEntryEntity(
+                            entryId = Uuid.random(),
+                            profileId = profile.id.value,
+                            mealId = null,
+                            date = LocalDate(2026, 1, 1),
+                            time = LocalTime(hour, 0),
+                            payload = HomeEntryPayload.FoodDiaryEntry(food(id)),
+                        )
+                    get<HomeDao>().replaceEntries(entry.entryId, listOf(entry))
+                }
 
             // In real time, because loading a favorite can time out.
             val foods = withContext(Dispatchers.Default) { get<FoodsToSuggest>().load() }
@@ -198,6 +215,7 @@ class ReceiptFoodIntegrationTest {
                     FoodSnapshotId.UserProduct(ownYoghurt.id.value) to "Yoghurt, 400 g",
                     inStash to "Yoghurt",
                     eaten to "Yoghurt",
+                    eatenRecipe to "Yoghurt",
                     FoodSnapshotId.UserRecipe(recipe.id.value) to "Dressing, 100 g",
                 ),
                 foods.map { it.id to it.name },

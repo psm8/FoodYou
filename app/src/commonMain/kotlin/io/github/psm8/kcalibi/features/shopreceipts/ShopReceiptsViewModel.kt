@@ -156,7 +156,8 @@ internal class ShopReceiptsViewModel(
     }
 
     /** Matches the [line] to the suggested food, or asks first what one piece holds. */
-    fun confirmSuggestedFood(line: LineUiState, food: FoodToAdd) {
+    fun confirmSuggestedFood(line: LineUiState) {
+        val food = suggestedFood.value?.takeIfFor(line)?.food ?: return
         if (food.isSizeKnownFor(line.line))
             receiptFoodService.match(line.id, food.snapshot.toProductMatch(line.line.isWeighed))
         else chosenFood.value = ChosenFood(line, food)

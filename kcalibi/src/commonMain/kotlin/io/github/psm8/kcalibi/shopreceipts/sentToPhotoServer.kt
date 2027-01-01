@@ -113,7 +113,7 @@ fun listedFoodOrNull(
     brand: String?,
     packSize: AbsoluteQuantity?,
 ): ListedFood? {
-    val nameAndBrand = if (brand == null) name.onReceipts else "${name.onReceipts} ($brand)"
+    val nameAndBrand = if (brand.isNullOrBlank()) name.onReceipts else "${name.onReceipts} ($brand)"
     return listOfNotNull(nameAndBrand, packSize?.text).joinToString().readable(MAX_FOOD_TEXT)?.let {
         ListedFood(id, it, plainName = name.onReceipts)
     }

@@ -289,22 +289,22 @@ class ShopReceiptsViewModelTest {
     fun suggestedFood_isMatchedInOneStep_orAskedForItsSize() = runTest {
         koin.get<UserProductService>().handle(ownYoghurt.id, UserProductCommand.Create(ownYoghurt))
         storeLine("1", name = "Rolls", barcode = null, amount = 2)
-        val line = line("1") { it is LineOutcome.Unmatched }
         val suggestion = NameSuggestion.Food(yoghurt.id, "Rolls", isUnsure = false)
-        suspend fun loaded(size: AbsoluteQuantity?): FoodToAdd {
+        val line = line("1") { it is LineOutcome.Unmatched }.copy(suggestion = suggestion)
+        suspend fun confirmWith(size: AbsoluteQuantity?) {
             chosenFood = RemoteData.Success(foodToAdd(yoghurt, null, size, isLiquid = false))
-            viewModel.loadSuggestedFood(suggestion)
-            return assertNotNull(viewModel.suggestedFood.first { it?.isLoading == false }?.food)
+            loadSuggested(suggestion)
+            viewModel.confirmSuggestedFood(line)
         }
 
         // Remote products can have a size of zero.
         listOf(null, 0.grams.toAbsoluteQuantity()).forEach {
-            viewModel.confirmSuggestedFood(line, loaded(it))
+            confirmWith(it)
             assertNotNull(viewModel.chosenFood.value, "$it")
             viewModel.closeChosenFood()
         }
 
-        viewModel.confirmSuggestedFood(line, loaded(ownYoghurt.packageQuantity))
+        confirmWith(ownYoghurt.packageQuantity)
         assertNull(viewModel.chosenFood.value)
         val added = line("1") { it is LineOutcome.Added }.outcome as LineOutcome.Added
         assertEquals(800.0, added.food.quantity.absoluteQuantity.forceWeight().grams)
@@ -315,16 +315,35 @@ class ShopReceiptsViewModelTest {
         koin.get<UserProductService>().handle(ownYoghurt.id, UserProductCommand.Create(ownYoghurt))
         storeLine("1", name = "Cheese", barcode = null, amount = 2, unit = "KG")
 
-        viewModel.confirmSuggestedFood(
-            line("1") { it is LineOutcome.Unmatched },
-            foodToAdd(yoghurt, null, null, isLiquid = false),
-        )
+        val suggestion = NameSuggestion.Food(yoghurt.id, "Cheese", isUnsure = false)
+        val line = line("1") { it is LineOutcome.Unmatched }.copy(suggestion = suggestion)
+        chosenFood = RemoteData.Success(foodToAdd(yoghurt, null, null, isLiquid = false))
+        loadSuggested(suggestion)
+
+        viewModel.confirmSuggestedFood(line)
 
         val added = line("1") { it is LineOutcome.Added }.outcome as LineOutcome.Added
         assertEquals(2000.0, added.food.quantity.absoluteQuantity.forceWeight().grams)
         // The size of a pack is not the weight that the food starts with.
         val match = koin.get<ReceiptFoodService>().observe().first().matches.values.single()
         assertNull((match as ProductMatch.Food).pieceQuantity)
+    }
+
+    @Test
+    fun suggestedFoodOfTheLineBefore_isNotConfirmedForAnotherLine() = runTest {
+        storeLine("1", name = "Rolls", barcode = null)
+        val before = NameSuggestion.Food(yoghurt.id, "Yoghurt", isUnsure = false)
+        val rolls = before.copy(id = FoodSnapshotId.OpenFoodFacts("590"))
+        val line = line("1") { it is LineOutcome.Unmatched }.copy(suggestion = rolls)
+        chosenFood = RemoteData.Success(foodToAdd(yoghurt, null, null, isLiquid = false))
+
+        loadSuggested(before)
+        viewModel.confirmSuggestedFood(line)
+        assertNull(viewModel.chosenFood.value)
+
+        loadSuggested(rolls)
+        viewModel.confirmSuggestedFood(line)
+        assertNotNull(viewModel.chosenFood.value)
     }
 
     @Test
@@ -371,6 +390,11 @@ class ShopReceiptsViewModelTest {
         viewModel.checkForReceipts()
 
         val _ = line("2") { it is LineOutcome.Added }
+    }
+
+    private suspend fun loadSuggested(suggestion: NameSuggestion.Food) {
+        viewModel.loadSuggestedFood(suggestion)
+        val _ = viewModel.suggestedFood.first { it?.isLoading == false }
     }
 
     private suspend fun storeYoghurt(receiptNumber: String) =

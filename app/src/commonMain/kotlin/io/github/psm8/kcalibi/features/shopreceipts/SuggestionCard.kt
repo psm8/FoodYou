@@ -39,7 +39,7 @@ internal fun SuggestionCard(
     line: ReceiptLine,
     suggestion: NameSuggestion,
     suggested: SuggestedFood?,
-    onConfirmFood: (FoodToAdd) -> Unit,
+    onConfirmFood: () -> Unit,
     onSearch: () -> Unit,
     onNotFood: () -> Unit,
     modifier: Modifier = Modifier,
@@ -79,7 +79,7 @@ internal fun SuggestionCard(
                             )
                         else -> {
                             FoodOfLine(line, suggested.food)
-                            ConfirmButton(isUnsure) { onConfirmFood(suggested.food) }
+                            ConfirmButton(isUnsure, onConfirmFood)
                         }
                     }
             }
