@@ -19,6 +19,7 @@ import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import io.github.psm8.kcalibi.capabilities.foodtoadd.FoodToAdd
 import io.github.psm8.kcalibi.capabilities.foodtoadd.toFoodToAdd
 import io.github.psm8.kcalibi.photologging.domain.ListedFood
+import io.github.psm8.kcalibi.photologging.domain.NameSuggestion
 import io.github.psm8.kcalibi.photologging.domain.PhotoServer
 import io.github.psm8.kcalibi.photologging.domain.PhotoServerCredentials
 import io.github.psm8.kcalibi.photologging.domain.PhotoServerCredentialsRepository
@@ -27,6 +28,7 @@ import io.github.psm8.kcalibi.photologging.domain.PhotoUpdate
 import io.github.psm8.kcalibi.photologging.domain.PhotoUpdateRepository
 import io.github.psm8.kcalibi.photologging.domain.Recognition
 import io.github.psm8.kcalibi.photologging.domain.ScalePhotoStorage
+import io.github.psm8.kcalibi.photologging.domain.SentLine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -43,6 +45,9 @@ internal class FakePhotoServer(var answer: Result<Recognition, PhotoServerError>
     val updates = mutableListOf<PhotoUpdate>()
     var acceptsUpdates = true
 
+    /** The answer to receipt lines, or null while the server cannot be reached. */
+    var suggestions: List<NameSuggestion>? = null
+
     override suspend fun checkKey(credentials: PhotoServerCredentials.Decrypted) =
         if (credentials.key == KEY) Ok() else Err(PhotoServerError.WrongKey)
 
@@ -56,6 +61,12 @@ internal class FakePhotoServer(var answer: Result<Recognition, PhotoServerError>
         gate.await()
         return answer
     }
+
+    override suspend fun suggest(
+        credentials: PhotoServerCredentials.Decrypted,
+        lines: List<SentLine>,
+        foods: List<ListedFood>,
+    ) = suggestions?.let { Ok(it) } ?: Err(PhotoServerError.NoConnection)
 
     override suspend fun send(
         credentials: PhotoServerCredentials.Decrypted,

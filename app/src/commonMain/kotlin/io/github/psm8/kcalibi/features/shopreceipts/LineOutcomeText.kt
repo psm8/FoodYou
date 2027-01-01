@@ -54,7 +54,7 @@ private fun LineOutcome.text(): String =
 
 /** Such as "Skyr (Piatnica), 2 x package (800 g), 520 kcal". */
 @Composable
-private fun MeasuredFoodSnapshot.text(): String {
+internal fun MeasuredFoodSnapshot.text(): String {
     val name = snapshot.name()
     val amount = quantity.stringResource()
     val energy =
@@ -62,4 +62,4 @@ private fun MeasuredFoodSnapshot.text(): String {
     return listOfNotNull(name, amount, energy).joinToString()
 }
 
-@Composable private fun FoodSnapshot.name(): String = headline(LocalFoodNameSelector.current)
+@Composable internal fun FoodSnapshot.name(): String = headline(LocalFoodNameSelector.current)

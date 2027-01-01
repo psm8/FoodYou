@@ -83,18 +83,19 @@ class PhotoUpdateService(
             // have dropped the next update.
             val credentials = credentialsRepository.loadDecrypted(crypto, logger) ?: return false
             val update =
-                repository.observe().first().firstOrNull { it !in failed }
-                    ?: return failed.isNotEmpty()
+                repository.observe().first().firstOrNull { next ->
+                    next !in failed && failed.none { it.holdsBack(next) }
+                } ?: return failed.isNotEmpty()
             when (val result = server.send(credentials, update)) {
                 is Result.Success -> remove(update)
                 is Result.Error -> {
                     logger.w { "The photo server did not take $update: ${result.error}" }
                     when (result.error) {
-                        PhotoServerError.Refused -> remove(update)
-                        // Can concern this update alone, which must not hold back a deletion. But
-                        // nothing older than a deletion of all photos may be confirmed before it.
-                        PhotoServerError.ServerFailed ->
-                            if (update == PhotoUpdate.DeleteAll) return true else failed += update
+                        // While a deletion of everything waits, the user is told that it does.
+                        PhotoServerError.Refused ->
+                            if (update.isDeletionOfAll) failed += update else remove(update)
+                        // Can concern this update alone, which must not hold back a deletion.
+                        PhotoServerError.ServerFailed -> failed += update
                         PhotoServerError.NoConnection -> return true
                         PhotoServerError.NotSetUp,
                         PhotoServerError.WrongKey,

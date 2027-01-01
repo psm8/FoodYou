@@ -55,6 +55,7 @@ import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.features.assumedeating.ChangeUsePlanDialog
 import io.github.psm8.kcalibi.features.assumedeating.UnchosenUsePeriod
+import io.github.psm8.kcalibi.photologging.domain.NameSuggestion
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaLogin
 import io.github.psm8.kcalibi.shopreceipts.LineOutcome
 import io.github.psm8.kcalibi.shopreceipts.Money
@@ -112,6 +113,16 @@ fun ShopReceiptsScreen(
         isSearching = false
     }
 
+    val suggestion = matchedLine?.suggestion
+    // Only for this line, because the one of the line before stays until this one is loading.
+    val suggestedFood =
+        viewModel.suggestedFood.collectAsStateWithLifecycle().value?.takeIf {
+            it.suggestion == suggestion
+        }
+    LaunchedEffect(suggestion) {
+        if (suggestion is NameSuggestion.Food) viewModel.loadSuggestedFood(suggestion)
+    }
+
     // So that the user is back at the same line after the search.
     val receiptsState = rememberSaveableStateHolder()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -119,6 +130,7 @@ fun ShopReceiptsScreen(
 
     if (matchedLine != null && isSearching)
         return LineFoodPicker(
+            initialSearch = suggestion?.nameToSearch(suggestedFood),
             onPick = {
                 closeMatch()
                 viewModel.chooseFood(matchedLine, it)
@@ -129,7 +141,12 @@ fun ShopReceiptsScreen(
     if (matchedLine != null)
         MatchLineSheet(
             state = matchedLine,
+            suggestedFood = suggestedFood,
             onDismissRequest = closeMatch,
+            onConfirmSuggestedFood = {
+                closeMatch()
+                viewModel.confirmSuggestedFood(matchedLine, it)
+            },
             onEnterPackSize = {
                 closeMatch()
                 matchedLine.found?.let { viewModel.enterPackSize(matchedLine, it) }
@@ -195,21 +212,33 @@ private fun MatchMessages(events: Flow<MatchUiEvent>, snackbarHostState: Snackba
     }
 }
 
+/** Null for a suggestion that the user can confirm, because then they look for something else. */
+private fun NameSuggestion.nameToSearch(suggested: SuggestedFood?): String? =
+    when (this) {
+        is NameSuggestion.NameOnly -> name
+        is NameSuggestion.Food ->
+            name.takeIf {
+                suggested != null && !suggested.isLoading && suggested.food == null
+            }
+        is NameSuggestion.NotFood -> null
+    }
+
 @Composable
 private fun LineFoodPicker(
+    initialSearch: String?,
     onPick: (FoodSnapshotId.Tracked) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val searchViewModel: SearchViewModel = koinViewModel { parametersOf(null) }
     // The view model outlives this screen, and with it the search for the line before.
-    LaunchedEffect(Unit) { searchViewModel.search(null) }
+    LaunchedEffect(Unit) { searchViewModel.search(initialSearch) }
     NavigationBackHandler(
         state = rememberNavigationEventState(NavigationEventInfo.None),
         onBackCompleted = onBack,
     )
     FoodPicker(
-        textFieldState = rememberTextFieldState(),
+        textFieldState = rememberTextFieldState(initialSearch.orEmpty()),
         onPick = onPick,
         onBack = onBack,
         searchViewModel = searchViewModel,

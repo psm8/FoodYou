@@ -12,6 +12,7 @@ import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import io.github.psm8.kcalibi.capabilities.foodtoadd.FoodToAdd
 import io.github.psm8.kcalibi.capabilities.foodtoadd.foodToAdd
 import io.github.psm8.kcalibi.features.assumedeating.UnchosenUsePeriodsQuery
+import io.github.psm8.kcalibi.photologging.domain.NameSuggestion
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnectionRepository
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaLogin
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaReceiptService
@@ -80,10 +81,14 @@ internal class ShopReceiptsViewModel(
     val chosenFood: StateFlow<ChosenFood?>
         field = MutableStateFlow<ChosenFood?>(null)
 
+    val suggestedFood: StateFlow<SuggestedFood?>
+        field = MutableStateFlow<SuggestedFood?>(null)
+
     private val eventChannel = Channel<MatchUiEvent>()
     val uiEvents = eventChannel.receiveAsFlow()
 
     private var loadJob: Job? = null
+    private var suggestionJob: Job? = null
 
     fun openLogin() = login.update { LoginUiState(page = BiedronkaLogin()) }
 
@@ -126,6 +131,26 @@ internal class ShopReceiptsViewModel(
                 else -> chosenFood.value = ChosenFood(line, food)
             }
         }
+    }
+
+    /** Loads the food with its calories, which the photo server does not know. */
+    fun loadSuggestedFood(suggestion: NameSuggestion.Food) {
+        suggestionJob?.cancel()
+        suggestedFood.value = SuggestedFood(suggestion, isLoading = true)
+        suggestionJob = viewModelScope.launch {
+            val food =
+                loadFood(suggestion.id).getOrNull()?.takeIf {
+                    it.snapshot.nutritionFacts.energy.value != null
+                }
+            suggestedFood.value = SuggestedFood(suggestion, food = food)
+        }
+    }
+
+    /** Matches the [line] to the suggested food, or asks first what one piece holds. */
+    fun confirmSuggestedFood(line: LineUiState, food: FoodToAdd) {
+        if (food.isSizeKnownFor(line.line))
+            receiptFoodService.match(line.id, food.snapshot.toProductMatch(line.line.isWeighed))
+        else chosenFood.value = ChosenFood(line, food)
     }
 
     /** Asks for the missing size of the food that was [found] for the [line]. */

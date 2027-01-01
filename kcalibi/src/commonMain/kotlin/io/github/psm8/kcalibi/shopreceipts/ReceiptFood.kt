@@ -4,6 +4,8 @@ package io.github.psm8.kcalibi.shopreceipts
 
 import com.maksimowiczm.foodyou.common.Decider
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import io.github.psm8.kcalibi.photologging.domain.NameSuggestion
+import io.github.psm8.kcalibi.photologging.domain.SentLine
 import io.github.psm8.kcalibi.stash.domain.BatchId
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
@@ -36,11 +38,13 @@ data class KnownLine(
  * @property matches what the user said that products are, or only what size the food has that a
  *   barcode found. Other matches made by a barcode are not kept, because an own product can take
  *   their place at any time.
+ * @property suggestions what the photo server answered when it was asked about products.
  */
 data class ReceiptFood(
     val lines: Map<ReceiptLineId, KnownLine> = emptyMap(),
     val notMine: Set<ShopProduct> = emptySet(),
     val matches: Map<ShopProduct, ProductMatch> = emptyMap(),
+    val suggestions: Map<ShopProduct, NameSuggestion> = emptyMap(),
 ) {
     /** @param notLookedUp the outcome of a line that still has to be looked up. */
     fun outcomeOf(
@@ -85,6 +89,27 @@ data class ReceiptFood(
         }
     }
 
+    /** What the photo server thinks the line is, as long as the user has to say it. */
+    fun suggestionFor(receipt: StoredReceipt, line: ReceiptLine): NameSuggestion? =
+        if (isNameUnknown(receipt, line)) suggestions[line.productIn(receipt.id.shop)] else null
+
+    /** The products of a receipt that the photo server was not asked about yet. */
+    internal fun unaskedIn(stored: StoredReceipt): List<Pair<ShopProduct, SentLine>> {
+        val receipt = stored.receipt ?: return emptyList()
+        val shop = stored.id.shop
+        return receipt.lines
+            .filter { isNameUnknown(stored, it) && it.productIn(shop) !in suggestions }
+            .mapNotNull { line ->
+                line.toSentLine(shop, receipt.date.date)?.let { line.productIn(shop) to it }
+            }
+    }
+
+    /** Not when only the size of a pack is missing, because the barcode has said what it is. */
+    private fun isNameUnknown(receipt: StoredReceipt, line: ReceiptLine): Boolean =
+        outcomeOrNull(receipt, line).let {
+            it is LineOutcome.Unmatched && it !is LineOutcome.NoPackSize
+        }
+
     private fun outcomeOrNull(receipt: StoredReceipt, line: ReceiptLine): LineOutcome? =
         lines[ReceiptLineId(receipt.id, line.number)]?.outcome
             ?: when {
@@ -110,7 +135,14 @@ internal sealed interface ReceiptFoodCommand {
         val at: Instant,
     ) : ReceiptFoodCommand
 
-    data class Match(val product: ShopProduct, val match: ProductMatch) : ReceiptFoodCommand
+    data class Match(
+        val product: ShopProduct,
+        val match: ProductMatch,
+        val line: ReceiptLineId,
+        val at: Instant,
+    ) : ReceiptFoodCommand
+
+    data class Suggest(val names: List<SuggestedName>) : ReceiptFoodCommand
 
     data class Correct(val line: ReceiptLineId, val food: MeasuredFoodSnapshot) : ReceiptFoodCommand
 
@@ -137,7 +169,12 @@ private fun ReceiptFood.decide(command: ReceiptFoodCommand): List<ReceiptFoodEve
 
         is ReceiptFoodCommand.Match ->
             if (matches[command.product] == command.match) emptyList()
-            else listOf(ProductMatchedEvent(command.product, command.match))
+            else
+                listOf(
+                    ProductMatchedEvent(command.product, command.match, command.line, command.at)
+                )
+
+        is ReceiptFoodCommand.Suggest -> listOf(NamesSuggestedEvent(command.names))
 
         is ReceiptFoodCommand.Correct -> {
             val outcome = lines[command.line]?.outcome
@@ -182,6 +219,9 @@ private fun ReceiptFood.apply(event: ReceiptFoodEvent): ReceiptFood =
             )
 
         is ProductMatchedEvent -> copy(matches = matches + (event.product to event.match))
+
+        is NamesSuggestedEvent ->
+            copy(suggestions = suggestions + event.names.associate { it.product to it.suggestion })
 
         is ReceiptLineCorrectedEvent -> {
             val line = lines.getValue(event.line)
@@ -229,6 +269,7 @@ internal fun Iterable<ReceiptFoodEvent>.lastAddedBatches(): List<BatchId> =
             event.lines.mapNotNull { (it.outcome as? LineOutcome.Added)?.batchId }
         is ReceiptLineMineEvent -> listOfNotNull(event.added?.batchId)
         is ProductMatchedEvent,
+        is NamesSuggestedEvent,
         is ReceiptLineCorrectedEvent,
         is ReceiptLineNotMineEvent,
         null -> emptyList()

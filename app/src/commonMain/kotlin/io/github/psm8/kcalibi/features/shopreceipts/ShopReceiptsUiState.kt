@@ -2,6 +2,7 @@ package io.github.psm8.kcalibi.features.shopreceipts
 
 import androidx.compose.runtime.*
 import io.github.psm8.kcalibi.features.assumedeating.UnchosenUsePeriod
+import io.github.psm8.kcalibi.photologging.domain.NameSuggestion
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnection
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaError
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaLogin
@@ -71,6 +72,7 @@ internal data class ReadableReceipt(
 
 /**
  * @property found the food that was found for it, also when it could not be added.
+ * @property suggestion what the photo server thinks it is, as long as the user has to say it.
  * @property unchosenUsePeriod set until the user says how long this big purchase lasts.
  */
 @Immutable
@@ -79,6 +81,7 @@ internal data class LineUiState(
     val line: ReceiptLine,
     val outcome: LineOutcome,
     val found: ProductMatch.Food? = null,
+    val suggestion: NameSuggestion? = null,
     val unchosenUsePeriod: UnchosenUsePeriod? = null,
 )
 
@@ -110,6 +113,7 @@ private fun StoredReceipt.toReadable(
                 line = it,
                 outcome = outcome,
                 found = food.foodOf(this, it),
+                suggestion = food.suggestionFor(this, it),
                 unchosenUsePeriod =
                     (outcome as? LineOutcome.Added)?.let { unchosenUsePeriods[it.batchId] },
             )

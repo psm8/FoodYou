@@ -14,10 +14,20 @@ import io.github.psm8.kcalibi.assumedeating.EatingFixture
 import io.github.psm8.kcalibi.assumedeating.FakeEventStore
 import io.github.psm8.kcalibi.fakes.InMemoryPreferences
 import io.github.psm8.kcalibi.fakes.ReversingCrypto
+import io.github.psm8.kcalibi.photologging.FakeCredentials
+import io.github.psm8.kcalibi.photologging.FakePhotoServer
+import io.github.psm8.kcalibi.photologging.domain.LineAnswer
+import io.github.psm8.kcalibi.photologging.domain.PhotoServer
+import io.github.psm8.kcalibi.photologging.domain.PhotoServerCredentialsRepository
+import io.github.psm8.kcalibi.photologging.domain.PhotoUpdate
+import io.github.psm8.kcalibi.photologging.domain.SentLine
+import io.github.psm8.kcalibi.photologging.photoLogging
+import io.github.psm8.kcalibi.photologging.testCredentials
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -29,6 +39,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.datetime.LocalDate
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 
@@ -40,10 +51,15 @@ class ShopReceiptsModuleTest {
         FakeFoodDatabases(eventStore) {
             RemoteData.Success(publicProduct(it, "Yoghurt", kcal = 60.0, pack = "400 g"))
         }
+    private val photoServer = FakePhotoServer()
     private val koin = koinApplication {
         modules(
             module {
+                photoLogging()
+                single<PhotoServer> { photoServer }
+                single<PhotoServerCredentialsRepository> { FakeCredentials(testCredentials) }
                 shopReceipts()
+                single { FoodsToSuggest { emptyList() } }
                 single<DataStore<Preferences>> { InMemoryPreferences() }
                 single<EventStore> { eventStore }
                 single<EventNotifier> { notifier }
@@ -70,6 +86,47 @@ class ShopReceiptsModuleTest {
         assertSame(koin.get<BiedronkaReceiptService>(), koin.get<BiedronkaReceiptService>())
         assertSame(koin.get<BiedronkaConnectionService>(), koin.get<BiedronkaConnectionService>())
         assertSame(koin.get<ReceiptFoodService>(), koin.get<ReceiptFoodService>())
+    }
+
+    @Test
+    fun matchesOfTheUser_areSentToThePhotoServer_whenTheyWereMade() = runBlocking {
+        val receipt =
+            ReceiptDownloadedEvent(
+                ReceiptId(Shop.Biedronka, "1"),
+                """{"date": "2026-01-10T17:00:00", "total_price": 5.0, "items": [
+                    {"name": "Bag", "ean": "1", "quantity": 1,
+                    "total_price_without_discount": 1.0},
+                    {"name": "SerGouda", "ean": "1234567", "quantity": 2,
+                    "total_price_without_discount": 5.0}]}""",
+                connectedAt = Instant.parse("2026-01-01T00:00:00Z"),
+            )
+        eventStore.publishAll(mapOf(RECEIPTS_STREAM to listOf(receipt)))
+        val before = Clock.System.now()
+        // The handler can subscribe after the first event.
+        delay(200.milliseconds)
+
+        koin
+            .get<ReceiptFoodService>()
+            .match(ReceiptLineId(receipt.receiptId, 1), ProductMatch.NotFood)
+
+        val sent =
+            withTimeoutOrNull(10.seconds) {
+                while (photoServer.updates.isEmpty()) delay(20.milliseconds)
+                photoServer.updates.single() as PhotoUpdate.RememberLineMatch
+            }
+        assertEquals(
+            SentLine(
+                "biedronka",
+                "SerGouda",
+                productNumber = "1234567",
+                amount = 2.0,
+                perKilogram = false,
+                price = 2.5,
+                date = LocalDate(2026, 1, 10),
+            ) to LineAnswer.NotFood,
+            sent?.let { it.line to it.answer },
+        )
+        assertTrue(sent!!.matchedAt in before..Clock.System.now())
     }
 
     @Test
