@@ -205,15 +205,15 @@ internal constructor(
             val match = food.matchOf(known.product)
             val outcome =
                 when {
+                    !isTicked -> LineOutcome.NotMine(unconfirmed.food)
                     match != null ->
                         line.decide(
                             match,
-                            isNotMine = !isTicked,
+                            isNotMine = false,
                             needsConfirmation = false,
                             id.firstBatchId(),
                         )
-                    isTicked -> LineOutcome.Added(id.firstBatchId(), unconfirmed.food)
-                    else -> LineOutcome.NotMine(unconfirmed.food)
+                    else -> LineOutcome.Added(id.firstBatchId(), unconfirmed.food)
                 }
             DecidedLine(number, known.product, outcome)
         }

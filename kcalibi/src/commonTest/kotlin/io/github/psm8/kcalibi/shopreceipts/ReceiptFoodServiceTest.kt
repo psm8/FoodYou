@@ -603,6 +603,19 @@ class ReceiptFoodServiceTest {
     }
 
     @Test
+    fun untickedLine_isNotMine_alsoWhenItsProductLostItsSizeMeanwhile() = runFoodTest {
+        databases.addOwn(MILK, "Own milk", pack = "900 g")
+        asksBeforeAdding = true
+        download("1", line(MILK))
+
+        databases.correctOwn(MILK, pack = null)
+        confirm("1", 0 to false)
+
+        assertIs<LineOutcome.NotMine>(outcomes("1").single())
+        assertEquals(1, service.observe().first().notMine.size)
+    }
+
+    @Test
     fun confirmingAProductThatIsNotFoodSince_addsNothing() = runFoodTest {
         publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
         asksBeforeAdding = true
