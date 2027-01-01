@@ -1019,7 +1019,7 @@ class ReceiptFoodServiceTest {
     @Test
     fun offeredReceipt_getsMatchesAndWaitsForTheUserOnlyOnceItIsChosen() = runFoodTest {
         now = instant("2026-01-12T09:00")
-        storeReceipt("1", line(BREAD), line(MILK), connectedAt = now)
+        storeReceipt("1", line(BREAD), line("1234567"), connectedAt = now)
         storeReceipt("2", line(BREAD), connectedAt = now)
         offer("1", "2", isCountedAsToday = true)
         download("3", line(BREAD))
