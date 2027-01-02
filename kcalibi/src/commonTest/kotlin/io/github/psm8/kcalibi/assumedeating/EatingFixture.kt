@@ -31,11 +31,11 @@ internal class EatingFixture(
     private vararg val meals: Meal,
     val eventStore: FakeEventStore = FakeEventStore(),
     private val batches: FakeBatchRepository = FakeBatchRepository(),
+    private val notifier: InMemoryEventNotifier = InMemoryEventNotifier(),
 ) {
     val first = profile("First")
     val second = profile("Second")
 
-    private val notifier = InMemoryEventNotifier()
     val stashService = StashService(eventStore, notifier, batches)
     val mealPlanService = MealPlanService(eventStore, notifier)
     private val accountService = AccountService(eventStore, notifier)

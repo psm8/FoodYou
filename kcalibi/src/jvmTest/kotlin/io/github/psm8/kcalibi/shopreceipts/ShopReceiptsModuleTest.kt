@@ -46,7 +46,7 @@ import org.koin.dsl.module
 class ShopReceiptsModuleTest {
     private val eventStore = FakeEventStore()
     private val notifier = InMemoryEventNotifier()
-    private val eating = EatingFixture(eventStore = eventStore)
+    private val eating = EatingFixture(eventStore = eventStore, notifier = notifier)
     private val databases =
         FakeFoodDatabases(eventStore) {
             RemoteData.Success(publicProduct(it, "Yoghurt", kcal = 60.0, pack = "400 g"))
@@ -109,11 +109,7 @@ class ShopReceiptsModuleTest {
             .get<ReceiptFoodService>()
             .match(ReceiptLineId(receipt.receiptId, 1), ProductMatch.NotFood)
 
-        val sent =
-            withTimeoutOrNull(10.seconds) {
-                while (photoServer.updates.isEmpty()) delay(20.milliseconds)
-                photoServer.updates.single() as PhotoUpdate.RememberLineMatch
-            }
+        val sent = sentMatch()
         assertEquals(
             SentLine(
                 "biedronka",
@@ -127,6 +123,34 @@ class ShopReceiptsModuleTest {
             sent?.let { it.line to it.answer },
         )
         assertTrue(sent!!.matchedAt in before..Clock.System.now())
+    }
+
+    @Test
+    fun matchOnAChosenReceipt_isSentToThePhotoServer() = runBlocking {
+        val receipt = yoghurt(connectedAt = Instant.parse("2026-01-11T00:00:00Z"))
+        val ids = listOf(receipt.receiptId)
+        val offer = ReceiptsOfferedEvent(ids, isCountedAsToday = false)
+        eventStore.publishAll(mapOf(RECEIPTS_STREAM to listOf(receipt, offer)))
+        val chosen = OfferedReceiptsChosenEvent(ids, emptyList(), chosenAt = Clock.System.now())
+        assertEquals(400.0, gramsAddedAfter(chosen))
+
+        koin
+            .get<ReceiptFoodService>()
+            .match(ReceiptLineId(receipt.receiptId, 0), ProductMatch.NotFood)
+
+        assertEquals(LineAnswer.NotFood, sentMatch()?.answer)
+    }
+
+    @Test
+    fun correctionOfAddedFood_isSentToThePhotoServer() = runBlocking {
+        val receipt = yoghurt(connectedAt = Instant.parse("2026-01-01T00:00:00Z"))
+        assertEquals(400.0, gramsAddedAfter(receipt))
+        val own = databases.addOwn("5900000000001", "Own yoghurt", pack = "350 g")
+
+        koin.get<ReceiptFoodService>().correct(ReceiptLineId(receipt.receiptId, 0), own)
+
+        assertEquals("Yoghurt", sentMatch()?.line?.name)
+        assertEquals(350.0, eating.stashService.observeBatches().first().single().weightLeft.grams)
     }
 
     @Test
@@ -147,6 +171,13 @@ class ShopReceiptsModuleTest {
 
         assertEquals(400.0, gramsAddedAfter(chosen))
     }
+
+    /** Null when none arrives. */
+    private suspend fun sentMatch(): PhotoUpdate.RememberLineMatch? =
+        withTimeoutOrNull(10.seconds) {
+            while (photoServer.updates.isEmpty()) delay(20.milliseconds)
+            photoServer.updates.single() as PhotoUpdate.RememberLineMatch
+        }
 
     private fun yoghurt(connectedAt: Instant) =
         ReceiptDownloadedEvent(

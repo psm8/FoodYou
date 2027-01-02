@@ -717,6 +717,21 @@ class ReceiptFoodServiceTest {
     }
 
     @Test
+    fun notMine_countsForAnOfferedReceiptThatIsChosenLater() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        download("1", line(YOGHURT))
+        service.markNotMine(lineId("1", 0))
+        advanceUntilIdle()
+        storeReceipt("2", line(YOGHURT), connectedAt = now)
+        offer("2", isCountedAsToday = false)
+
+        choose("2")
+        addFood()
+
+        assertIs<LineOutcome.NotMine>(outcomes("2").single())
+    }
+
+    @Test
     fun notMine_saidWhileALaterReceiptIsLookedUp_countsForItToo() = runFoodTest {
         publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
         download("1", line(YOGHURT))
@@ -1710,6 +1725,18 @@ class ReceiptFoodServiceTest {
         addFood()
 
         assertEquals(listOf(listOf("Chosen")), askedNames())
+    }
+
+    @Test
+    fun askBeforeAdding_stillCountsUnmatchedLinesAndGetsSuggestions() = runSuggestionTest {
+        val suggestion = NameSuggestion.NameOnly("Rye bread", isUnsure = false)
+        photoServer.suggest = { lines -> Ok(lines.map { suggestion }) }
+        asksBeforeAdding = true
+
+        download("1", line(BREAD))
+
+        assertEquals(1, service.unmatchedLines.first())
+        assertEquals(listOf<NameSuggestion?>(suggestion), suggestions("1"))
     }
 
     @Test
