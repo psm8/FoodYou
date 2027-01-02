@@ -146,6 +146,8 @@ export const correctOnePack = {
     await phone.setAmount(150)
     await phone.tap('Eaten')
     await phone.see('50 g will be added to your diary, to the meals since the last check')
+    // No meal to choose.
+    await phone.gone('Lunch')
     await phone.tap('Save')
     await phone.see('150 g')
     await backToHome(phone)

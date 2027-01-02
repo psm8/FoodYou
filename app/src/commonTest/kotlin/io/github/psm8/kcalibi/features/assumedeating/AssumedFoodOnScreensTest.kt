@@ -349,6 +349,19 @@ class AssumedFoodOnScreensTest {
     }
 
     @Test
+    fun bigPurchaseOfFoodWithARememberedUsePeriod_isNotAskedAbout() = runScreenTest {
+        addAssumed(salad(1500))
+        addAssumed(salad(1500))
+        dailyGoalService.setGoal(first.id, 1200.kilocalories, Clock.System.now())
+        val newest = stashService.observeBatches().first().last()
+
+        val threeDays = ChosenPlan(period = UsePeriod.Days(3))
+        assumedEatingService.changeUsePlan(newest.id, threeDays, clock.now())
+
+        assertEquals(emptySet(), unchosenUsePeriodsQuery().observe().first().keys)
+    }
+
+    @Test
     fun useOfABigPurchase_isAskedAboutForTheAmountThatIsInTheBatch() = runScreenTest {
         dailyGoalService.setGoal(first.id, 1200.kilocalories, Clock.System.now())
         addAssumed(salad(40))

@@ -123,6 +123,9 @@ class AssumedEatingService(
      * Gives food without a use plan one that starts at [at]: what was last chosen for the food, or
      * else a week. The week is not remembered, because the user did not choose it. Can be repeated.
      *
+     * Each check of the user does this first. Otherwise a plan made later would not know which meal
+     * the check logged food for, and that meal would get more.
+     *
      * Does nothing while there is no profile or meal plan, because no food is assumed then.
      */
     suspend fun planFoodWithoutUsePlan(at: Instant) = keepRunning {
@@ -138,7 +141,7 @@ class AssumedEatingService(
                             habits.choiceFor(it.snapshot.id).or(ChosenPlan(unplannedUsePeriod))
                         setPlan(it.id, it.addedAt, at, choice)
                     }
-            store(*plans.toTypedArray())
+            if (plans.isNotEmpty()) store(*plans.toTypedArray())
         }
     }
 
@@ -180,7 +183,8 @@ class AssumedEatingService(
         at: Instant,
         isTracked: Boolean,
         newFoods: List<NewFood> = emptyList(),
-    ) =
+    ) = keepRunning {
+        planFoodWithoutUsePlan(at)
         saveChecks(at, isTracked, newFoods = newFoods) { batches, meals, now ->
             checks.flatMap { (stashId, food, left, isThrownAway) ->
                 val ofFood = batches.filter {
@@ -189,6 +193,7 @@ class AssumedEatingService(
                 checkLeftovers(ofFood, left, isThrownAway, meals, now)
             }
         }
+    }
 
     /**
      * Saves a leftover check of one batch, whatever other batches of its food there are. What is
@@ -200,11 +205,13 @@ class AssumedEatingService(
         isThrownAway: Boolean,
         at: Instant,
         isTracked: Boolean,
-    ) =
+    ) = keepRunning {
+        planFoodWithoutUsePlan(at)
         saveChecks(at, isTracked) { batches, meals, now ->
             val batch = batches.filter { it.batch.id == id }
             checkLeftovers(batch, FoodLeft.Amount(left), isThrownAway, meals, now)
         }
+    }
 
     /**
      * Saves scale photos in any order. New dishes take their ingredients out of the stash first and
@@ -223,7 +230,8 @@ class AssumedEatingService(
     ) = keepRunning {
         val saved = savedPhotos(photos.map { it.id })
         val unsaved = photos.filterNot { it.id in saved }
-        if (unsaved.isNotEmpty())
+        if (unsaved.isNotEmpty()) {
+            planFoodWithoutUsePlan(at)
             saveChecks(
                 at,
                 isTracked,
@@ -237,6 +245,7 @@ class AssumedEatingService(
             ) { batches, meals, now ->
                 checkPhotos(unsaved, batches, meals, now, TimeZone.currentSystemDefault())
             }
+        }
     }
 
     /** The batch that new food on the photo with this [id] becomes. */

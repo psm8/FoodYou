@@ -28,17 +28,16 @@ internal class Shelf(val meals: AssumedMeals) {
 
     fun mealOf(id: MealId): Meal = meals.mealPlan.meals.single { it.id == id }
 
-    /** Without a [period] the batch gets no use plan. */
     fun add(
         quantity: FoodSnapshotQuantity,
         at: String,
-        period: UsePeriod? = UsePeriod.OneMeal,
+        period: UsePeriod = UsePeriod.OneMeal,
         vararg suited: Meal,
     ) {
         val batch = Batch(BatchId(), stashId, food("Food", quantity), addedAt = instant(at))
         batches += AssumedBatch(batch, usePlans = emptyList(), skips = emptySet())
         val choice = ChosenPlan(period, suited.map { it.id }.toSet())
-        if (period != null) changePlan(at, choice, batches.lastIndex)
+        changePlan(at, choice, batches.lastIndex)
     }
 
     fun changePlan(at: String, choice: ChosenPlan, batch: Int = 0) =

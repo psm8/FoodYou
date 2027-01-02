@@ -9,6 +9,7 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 
 class PlanFoodAndLogSettledDaysOnAppLaunchHandlerTest {
     private val lunch = meal("Lunch", from = 12, until = 14)
@@ -64,6 +65,20 @@ class PlanFoodAndLogSettledDaysOnAppLaunchHandlerTest {
         launchApp()
 
         assertEquals((12..18).toList(), fixture.portions().map { it.date.day })
+    }
+
+    @Test
+    fun profileCreatedAfterTheLaunch_foodIsAssumedFromTheNextDay() = runTest {
+        fixture.addMeals()
+        fixture.stashService.addFoods(listOf(food("Rice", grams(700.0))), null, mondayAt12)
+        launchApp()
+        fixture.addProfiles()
+
+        time += 1.days
+        testScheduler.advanceTimeBy(1.minutes)
+        testScheduler.runCurrent()
+
+        assertEquals((13..19).toList(), fixture.portions().map { it.date.day })
     }
 
     @Test

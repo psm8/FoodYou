@@ -170,6 +170,18 @@ class BatchDialogViewModelTest {
     }
 
     @Test
+    fun save_foodForAWeekOfLunchesRaised_staysSpreadFromThePurchase() = runTest {
+        val viewModel = openCheese()
+        viewModel.close()
+        viewModel.openToCorrect(addCheeseForAWeekOfLunches())
+        testScheduler.runCurrent()
+
+        viewModel.save(grams(420), isTracked = true)
+
+        assertEquals((5..11).map { it to 60 }, portions())
+    }
+
+    @Test
     fun save_foodForAWeekOfLunchesAfterLunchHasEnded_countsThatLunchToo() = runTest {
         val viewModel = openCheese()
         viewModel.close()

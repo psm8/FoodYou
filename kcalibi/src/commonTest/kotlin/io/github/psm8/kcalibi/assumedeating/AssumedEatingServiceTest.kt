@@ -263,6 +263,30 @@ class AssumedEatingServiceTest {
     }
 
     @Test
+    fun twoFoodsAndTwoBatchesOfOneWithoutAUsePlan_allGetOne() = runEatingTest {
+        listOf(rice, rice, pasta).forEach { addWithoutUsePlan(it) }
+
+        service.planFoodWithoutUsePlan(mondayAt17)
+
+        assertEquals(
+            stashService.observeBatches().first().map { it.id }.toSet(),
+            service.observeUsePlans().first().keys,
+        )
+    }
+
+    @Test
+    fun useOfABatchThatWasUsedUpMeanwhileChanged_storesNothing() = runEatingTest {
+        add(purchase(rice, threeMonths))
+        val usedUp = onlyBatch()
+        stashService.correctAmount(usedUp, grams(0.0), StashCorrectionReason.ThrownAway)
+        eventStore.writes.clear()
+
+        service.changeUsePlan(usedUp, ChosenPlan(UsePeriod.Days(3)), mondayAt17)
+
+        assertEquals(emptyList(), eventStore.writes.flatten())
+    }
+
+    @Test
     fun appStartedAgainTheNextDay_keepsAllUsePlans() = runEatingTest {
         addWithoutUsePlan(rice)
         add(purchase(pasta, threeMonths))
