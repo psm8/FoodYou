@@ -286,7 +286,6 @@
     </plurals>
     <string name="action_other_number_of_days">Inna liczba dni</string>
     <string name="headline_number_of_days">Liczba dni</string>
-    <string name="action_set_use_plan">Ustaw, na jak długo wystarczy</string>
     <string name="action_change_use_plan">Zmień, na jak długo wystarczy</string>
     <string name="description_change_use_plan">Minione dni się nie zmienią. Na kolejne posiłki rozłoży się tylko to, co nie zostało jeszcze policzone.</string>
     <string name="neutral_lasts_until">Wystarczy do %1$s</string>

@@ -35,7 +35,7 @@ A weighed amount of a recipe. Logged as whole servings when it is close enough t
 _Avoid_: Portion size, helping
 
 **Listed food**:
-One of up to 50 foods and recipes sent with a **Scale photo**, because the photo most likely shows one of them. Taken from the **Stashes**, food with **Assumed portions** first, then favorites, then the diary. With **Receipt lines** up to 1000 are sent, the user's own products first.
+One of up to 50 foods and recipes sent with a **Scale photo**, because the photo most likely shows one of them. Taken from the **Stashes** first, then favorites, then the diary. With **Receipt lines** up to 1000 are sent, the user's own products first.
 _Avoid_: Known food, candidate
 
 **Loose food**:

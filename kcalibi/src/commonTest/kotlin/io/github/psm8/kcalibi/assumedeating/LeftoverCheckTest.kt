@@ -222,17 +222,6 @@ class LeftoverCheckTest {
     }
 
     @Test
-    fun foodWithoutAUsePlan_isLoggedForTheMealOfThatTime() {
-        shelf.add(grams(200.0), "2026-01-01T08:00", period = null)
-
-        shelf.check("2026-01-07T13:00", grams(150.0))
-
-        assertEquals(listOf(7 to lunch to 50), shelf.logged())
-        assertEquals(listOf(150), shelf.left())
-        assertEquals(emptyList(), shelf.assumed())
-    }
-
-    @Test
     fun suitedMealsChangedInBetween_logsForTheMealsThatSuitedThen() {
         shelf.add(grams(900.0), "2026-01-05T06:00", UsePeriod.Days(9), breakfast)
         shelf.changePlan("2026-01-06T11:00", ChosenPlan(suitedMeals = setOf(dinner.id)))
@@ -339,7 +328,7 @@ class LeftoverCheckTest {
                     0 -> {
                         val suited = shelf.meals.mealPlan.meals.filter { random.nextBoolean() }
                         val choice = ChosenPlan(random.period(), suited.map { it.id }.toSet())
-                        if (batch.usePlans.isNotEmpty()) shelf.changePlan("$now", choice, index)
+                        shelf.changePlan("$now", choice, index)
                     }
                     1 -> {
                         val portions = shelf.portionsOf(batch)
@@ -423,9 +412,8 @@ class LeftoverCheckTest {
                     0.01,
                     "seed $seed",
                 )
-                val planned = shelf.batches.filter { it.usePlans.isNotEmpty() }
                 assertEquals(
-                    planned.sumOf { it.batch.leftGrams },
+                    left(),
                     shelf.portions().sumOf { it.food.grams },
                     0.01,
                     "seed $seed",
@@ -452,13 +440,13 @@ class LeftoverCheckTest {
             day < at.date || day == at.date && meal.end < at.time.toSecondOfDay()
 
         val current = meals.mealPlan.mealAt(now.time)
-        val suitedNow = plans.lastOrNull()?.let(::suited).orEmpty()
+        val suitedNow = suited(plans.last())
         val currentMeal =
             suitedNow.find { it == current }
                 ?: suitedNow.filter { it.lastsAt(now) }.minByOrNull { it.end }
                 ?: current
         val fallback = setOf(now.date to currentMeal.id)
-        val start = plans.firstOrNull()?.start ?: return fallback
+        val start = plans.first().start
 
         val ended = buildSet {
             var day = maxOf(start.date, now.date.minus(7, DateTimeUnit.DAY))
@@ -519,7 +507,7 @@ class LeftoverCheckTest {
             date > now.date || date == now.date && mealOf(mealId).end >= now.time.toSecondOfDay()
 
         val portions = portionsOf(batches[index])
-        val plan = batches[index].usePlans.lastOrNull() ?: return
+        val plan = batches[index].usePlans.last()
         portions.forEach {
             assertTrue(isComing(it.date, it.mealId), message)
             assertTrue(Skip(it.date, it.mealId) !in skipped + full, message)

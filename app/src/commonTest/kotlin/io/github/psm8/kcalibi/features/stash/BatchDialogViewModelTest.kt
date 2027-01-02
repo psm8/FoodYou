@@ -41,8 +41,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -61,6 +61,7 @@ import kotlinx.datetime.toInstant
 
 class BatchDialogViewModelTest {
     private val monday = LocalDateTime(2026, 1, 5, 18, 0)
+    private val fridayAt1230 = LocalDateTime(2026, 1, 9, 12, 30)
     private val fridayAt13 = LocalDateTime(2026, 1, 9, 13, 0)
     private var now = fridayAt13
     private val profile =
@@ -93,8 +94,8 @@ class BatchDialogViewModelTest {
     @AfterTest fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun save_200gTo150gEatenAt13_logs50gForLunchTodayAndLeaves150g() = runTest {
-        val viewModel = openCheese()
+    fun save_200gAddedAt1230To150gEatenAt13_logs50gForLunchTodayAndLeaves150g() = runTest {
+        val viewModel = openCheese(addedAt = fridayAt1230)
 
         viewModel.save(grams(150), isTracked = true)
 
@@ -104,17 +105,18 @@ class BatchDialogViewModelTest {
         assertEquals(lunch.id, entry.mealId)
         assertEquals(fridayAt13.instant(), entry.entryTimestamp)
         assertEquals(grams(150), left())
-        assertEquals(emptyList(), corrections())
     }
 
     @Test
-    fun save_otherDayAndMealChosen_logsTheFoodThere() = runTest {
+    fun eat_otherDayAndMealChosen_logsTheFoodThere() = runTest {
         val viewModel = openCheese()
         val wednesday = LocalDateTime(2026, 1, 7, 13, 0)
+        viewModel.openToEat(batch()!!.id)
 
         viewModel.selectMeal(breakfast.id)
         viewModel.selectDateTime(wednesday)
-        viewModel.save(grams(150), isTracked = true)
+        testScheduler.runCurrent()
+        viewModel.eat(cheese(50), isTracked = true)
 
         val entry = loggedEntries().single()
         assertEquals(breakfast.id, entry.mealId)
@@ -123,13 +125,12 @@ class BatchDialogViewModelTest {
     }
 
     @Test
-    fun save_eatenFromFoodWithAUsePlan_logsItOverPastMealsAndLeavesTheOtherBatch() = runTest {
+    fun save_eatenFromFoodForAWeekOfLunches_logsItOverPastMealsAndLeavesTheOtherBatch() = runTest {
         val viewModel = openCheese()
         viewModel.close()
-        val planned = addPlannedCheese()
-        viewModel.openToCorrect(planned)
+        val forAWeek = addCheeseForAWeekOfLunches()
+        viewModel.openToCorrect(forAWeek)
         testScheduler.runCurrent()
-        assertTrue(viewModel.uiState.value!!.isAssumed)
 
         viewModel.save(grams(220), isTracked = true)
 
@@ -140,10 +141,10 @@ class BatchDialogViewModelTest {
     }
 
     @Test
-    fun save_foodWithAUsePlanThrownAway_logsNothingAndSpreadsTheRestFromToday() = runTest {
+    fun save_foodForAWeekOfLunchesThrownAway_logsNothingAndSpreadsTheRestFromToday() = runTest {
         val viewModel = openCheese()
         viewModel.close()
-        viewModel.openToCorrect(addPlannedCheese())
+        viewModel.openToCorrect(addCheeseForAWeekOfLunches())
         testScheduler.runCurrent()
 
         viewModel.selectReason(CorrectionReason.ThrownAway)
@@ -156,10 +157,10 @@ class BatchDialogViewModelTest {
     }
 
     @Test
-    fun save_foodWithAUsePlanCountedWrong_staysSpreadFromThePurchase() = runTest {
+    fun save_foodForAWeekOfLunchesCountedWrong_staysSpreadFromThePurchase() = runTest {
         val viewModel = openCheese()
         viewModel.close()
-        viewModel.openToCorrect(addPlannedCheese())
+        viewModel.openToCorrect(addCheeseForAWeekOfLunches())
         testScheduler.runCurrent()
 
         viewModel.selectReason(CorrectionReason.WrongCount)
@@ -169,10 +170,22 @@ class BatchDialogViewModelTest {
     }
 
     @Test
-    fun save_foodWithAUsePlanAfterLunchHasEnded_countsThatLunchToo() = runTest {
+    fun save_foodForAWeekOfLunchesRaised_staysSpreadFromThePurchase() = runTest {
         val viewModel = openCheese()
         viewModel.close()
-        viewModel.openToCorrect(addPlannedCheese())
+        viewModel.openToCorrect(addCheeseForAWeekOfLunches())
+        testScheduler.runCurrent()
+
+        viewModel.save(grams(420), isTracked = true)
+
+        assertEquals((5..11).map { it to 60 }, portions())
+    }
+
+    @Test
+    fun save_foodForAWeekOfLunchesAfterLunchHasEnded_countsThatLunchToo() = runTest {
+        val viewModel = openCheese()
+        viewModel.close()
+        viewModel.openToCorrect(addCheeseForAWeekOfLunches())
         testScheduler.runCurrent()
 
         now = LocalDateTime(2026, 1, 9, 15, 0)
@@ -215,7 +228,7 @@ class BatchDialogViewModelTest {
 
     @Test
     fun save_tappedTwice_logsTheFoodOnce() = runTest {
-        val viewModel = openCheese()
+        val viewModel = openCheese(addedAt = fridayAt1230)
         eventStore.gate = CompletableDeferred()
 
         viewModel.save(grams(150), isTracked = true)
@@ -229,7 +242,7 @@ class BatchDialogViewModelTest {
 
     @Test
     fun save_screenLeftWhileSaving_stillLogsTheFood() = runTest {
-        val viewModel = openCheese()
+        val viewModel = openCheese(addedAt = fridayAt1230)
         eventStore.gate = CompletableDeferred()
 
         viewModel.save(grams(150), isTracked = true)
@@ -351,7 +364,7 @@ class BatchDialogViewModelTest {
 
     @Test
     fun save_eatenAndNotTracked_logsAnUntrackedCopyThatStillLowersTheBatch() = runTest {
-        val viewModel = openCheese()
+        val viewModel = openCheese(addedAt = fridayAt1230)
 
         viewModel.save(grams(150), isTracked = false)
 
@@ -380,30 +393,34 @@ class BatchDialogViewModelTest {
     }
 
     /** 300 g for lunch, added on Monday just after the other one. */
-    private suspend fun TestScope.addPlannedCheese(): BatchId {
-        accountService.handle(AccountCommand.AddProfile(profile))
-        assumedEatingService.addFoods(
-            listOf(
-                Purchase(
-                    cheese(300),
-                    ChosenPlan(UsePeriod.Days(7), setOf(lunch.id)),
-                    lastChoice = ChosenPlan(),
-                )
-            ),
-            stashId = null,
-            addedAt = monday.instant() + 1.minutes,
-        )
+    private suspend fun TestScope.addCheeseForAWeekOfLunches(): BatchId {
+        val aWeekOfLunches = ChosenPlan(UsePeriod.Days(7), setOf(lunch.id))
+        add(cheese(300), aWeekOfLunches, monday.instant() + 1.minutes)
         testScheduler.runCurrent()
         return stashService.observeBatches().first().last().id
     }
 
-    /** What is assumed on each day of January 2026, in grams. */
+    private suspend fun add(
+        food: MeasuredFoodSnapshot,
+        choice: ChosenPlan,
+        addedAt: Instant,
+    ) =
+        assumedEatingService.addFoods(
+            listOf(Purchase(food, choice, lastChoice = ChosenPlan())),
+            stashId = null,
+            addedAt = addedAt,
+        )
+
+    /** What is assumed of the newest batch on each day of January 2026, in grams. */
     private suspend fun TestScope.portions(): List<Pair<Int, Int>> {
         testScheduler.runCurrent()
+        val newest = stashService.observeBatches().first().last().id
         return (1..31).flatMap { day ->
-            assumedEatingService.observePortions(profile.id, LocalDate(2026, 1, day)).first().map {
-                day to it.food.quantity.absoluteQuantity.forceWeight().grams.roundToInt()
-            }
+            assumedEatingService
+                .observePortions(profile.id, LocalDate(2026, 1, day))
+                .first()
+                .filter { it.batchId == newest }
+                .map { day to it.food.quantity.absoluteQuantity.forceWeight().grams.roundToInt() }
         }
     }
 
@@ -412,9 +429,10 @@ class BatchDialogViewModelTest {
         return stashService.observeBatches().first().map { it.amountLeft }
     }
 
-    /** Cheese added on Monday, opened on Friday at 13:00. */
+    /** Cheese for one meal, added on Monday and opened on Friday at 13:00. */
     private suspend fun TestScope.openCheese(
-        added: MeasuredFoodSnapshot = cheese(200)
+        added: MeasuredFoodSnapshot = cheese(200),
+        addedAt: LocalDateTime = monday,
     ): BatchDialogViewModel {
         val _ =
             notifier.subscribe(
@@ -422,7 +440,8 @@ class BatchDialogViewModelTest {
                 StashFoodDiarySynchronizer(stashService, diaryService),
             )
         testScheduler.runCurrent()
-        stashService.addFoods(listOf(added), stashId = null, addedAt = monday.instant())
+        accountService.handle(AccountCommand.AddProfile(profile))
+        add(added, ChosenPlan(), addedAt.instant())
 
         val viewModel =
             BatchDialogViewModel(

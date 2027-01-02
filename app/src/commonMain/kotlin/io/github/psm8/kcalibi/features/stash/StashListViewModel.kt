@@ -13,18 +13,13 @@ import io.github.psm8.kcalibi.stash.domain.StashId
 import io.github.psm8.kcalibi.stash.domain.StashListCommand
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-@Immutable
-data class StashUiState(
-    val stash: Stash,
-    val batches: List<Batch>,
-    /** Batches without one are not assumed eaten. */
-    val usePlans: Map<BatchId, UsePlan>,
-)
+@Immutable data class StashUiState(val stash: Stash, val batches: List<Batch>)
 
 class StashListViewModel(
     private val stashService: StashService,
@@ -34,23 +29,23 @@ class StashListViewModel(
         combine(
                 stashService.observeStashes(),
                 stashService.observeBatches(),
-                assumedEatingService.observeUsePlans(),
-            ) { stashes, batches, usePlans ->
+            ) { stashes, batches ->
                 val batchesByStash = batches.groupBy { it.stashId }
-                stashes.map { stash ->
-                    val stashBatches = batchesByStash[stash.id].orEmpty()
-                    val batchIds = stashBatches.map { it.id }.toSet()
-                    StashUiState(
-                        stash = stash,
-                        batches = stashBatches,
-                        usePlans = usePlans.filterKeys { it in batchIds },
-                    )
-                }
+                stashes.map { StashUiState(it, batchesByStash[it.id].orEmpty()) }
             }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5.seconds),
                 initialValue = null,
+            )
+
+    val usePlans: StateFlow<Map<BatchId, UsePlan>> =
+        assumedEatingService
+            .observeUsePlans()
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5.seconds),
+                initialValue = emptyMap(),
             )
 
     fun create(name: String) = handle(StashListCommand.Create(id = StashId(), name = name))

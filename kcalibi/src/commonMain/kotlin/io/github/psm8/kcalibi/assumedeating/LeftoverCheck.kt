@@ -107,12 +107,13 @@ internal fun logSettledDays(
 }
 
 /**
- * Compares [left] with what the [batches] of one food in one stash hold, oldest first. What is gone
- * comes from the oldest batches. What is more than expected is added to the newest one.
+ * Compares [left] with what the [batches] of one food in one stash hold, oldest first. Each of them
+ * has a use plan. What is gone comes from the oldest batches. What is more than expected is added
+ * to the newest one.
  *
  * What is gone is spread evenly over the suited meals that ended since the last check, without the
  * skipped ones, because the user said that nothing was eaten there. When no such meal is left, it
- * was eaten in the current one. Food without a use plan always counts there.
+ * was eaten in the current one.
  *
  * The portions of settled days are logged where they counted, whatever is left.
  */
@@ -167,6 +168,7 @@ private fun AssumedBatch.portionsBefore(
     day: LocalDate,
     meals: AssumedMeals,
 ): List<EatenPortion> {
+    // Settled days are logged also when planning food without a use plan has failed.
     val start = usePlans.firstOrNull()?.start ?: return emptyList()
     val days = start.date..day.minus(1, DateTimeUnit.DAY)
     return assumedPortions(this, meals, days).map { portion ->
@@ -181,7 +183,7 @@ private fun AssumedBatch.mealsToLog(
     now: LocalDateTime,
 ): List<MealOnDay> {
     // After travelling west a settled day can be a recent one again.
-    val firstDayToLog = maxOf(firstDay, usePlans.firstOrNull()?.loggedBefore ?: firstDay)
+    val firstDayToLog = maxOf(firstDay, usePlans.first().loggedBefore ?: firstDay)
     return meals.endedMeals(usePlans, firstDayToLog, now).filterNot {
         Skip(it.date, it.meal.id) in skips
     }

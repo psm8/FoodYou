@@ -26,27 +26,20 @@ import kotlin.time.Clock
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
-/** Changes the use plan of a batch. [usePlan] is null when it has none yet. */
+/** Changes the [usePlan] of a batch. */
 @Composable
-fun ChangeUsePlanDialog(batch: Batch, usePlan: UsePlan?, onDismissRequest: () -> Unit) {
+fun ChangeUsePlanDialog(batch: Batch, usePlan: UsePlan, onDismissRequest: () -> Unit) {
     val viewModel: UsePlanViewModel = koinViewModel()
     val state = viewModel.uiState.collectAsStateWithLifecycle().value ?: return
     var form by rememberSaveable(stateSaver = usePlanFormSaver) { mutableStateOf(UsePlanForm()) }
 
     val last = state.habits.choiceFor(batch.snapshot.id)
-    val lastDay = usePlan?.lastDay
+    val lastDay = usePlan.lastDay
     // A big purchase from a receipt has a use plan, whose period nobody chose.
     val needsUsePeriod =
         batch.needsUsePeriod(usePlan, last, state.dailyGoals.goalAt(Clock.System.now()))
     // A plan with a last day keeps it unless a new period is chosen, so none is preselected.
-    val lastPeriod =
-        when {
-            needsUsePeriod -> null
-            usePlan == null -> last.period
-            lastDay == null -> UsePeriod.OneMeal
-            else -> null
-        }
-    val lastSuitedMeals = (if (usePlan == null) last.suitedMeals else usePlan.suitedMeals).orEmpty()
+    val lastPeriod = UsePeriod.OneMeal.takeIf { lastDay == null && !needsUsePeriod }
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
@@ -57,10 +50,7 @@ fun ChangeUsePlanDialog(batch: Batch, usePlan: UsePlan?, onDismissRequest: () ->
                     onDismissRequest()
                 },
                 shapes = ButtonDefaults.shapes(),
-                enabled =
-                    form.isComplete(
-                        mustChoosePeriod = needsUsePeriod || usePlan == null && last.period == null
-                    ),
+                enabled = form.isComplete(mustChoosePeriod = needsUsePeriod),
             ) {
                 Text(stringResource(Res.string.action_save))
             }
@@ -76,7 +66,7 @@ fun ChangeUsePlanDialog(batch: Batch, usePlan: UsePlan?, onDismissRequest: () ->
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (usePlan != null) Text(stringResource(Res.string.description_change_use_plan))
+                Text(stringResource(Res.string.description_change_use_plan))
                 if (lastDay != null)
                     Text(
                         stringResource(
@@ -86,7 +76,7 @@ fun ChangeUsePlanDialog(batch: Batch, usePlan: UsePlan?, onDismissRequest: () ->
                     )
                 UsePlanInput(
                     lastPeriod = lastPeriod,
-                    lastSuitedMeals = lastSuitedMeals,
+                    lastSuitedMeals = usePlan.suitedMeals,
                     state = state,
                     form = form,
                     onChange = { form = it },

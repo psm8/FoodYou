@@ -41,11 +41,10 @@ import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.StringResource
 
-/** [stored] is null for eaten food, which is logged and not corrected. */
-enum class CorrectionReason(val label: StringResource, val stored: StashCorrectionReason?) {
-    Eaten(Res.string.neutral_eaten, null),
-    ThrownAway(Res.string.neutral_thrown_away, StashCorrectionReason.ThrownAway),
-    WrongCount(Res.string.neutral_wrong_count, StashCorrectionReason.WrongCount),
+enum class CorrectionReason(val label: StringResource) {
+    Eaten(Res.string.neutral_eaten),
+    ThrownAway(Res.string.neutral_thrown_away),
+    WrongCount(Res.string.neutral_wrong_count),
 }
 
 /** What the user does with the open batch. */
@@ -58,8 +57,6 @@ sealed interface BatchDialogMode {
 /**
  * @property firstDate the day the batch was added. Food eaten before it would not be taken from the
  *   batch, so no earlier day can be chosen.
- * @property isAssumed whether the batch has a use plan. What was eaten of it is then logged for the
- *   meals since the last check and not for [selectedMeal].
  */
 @Immutable
 data class BatchDialogUiState(
@@ -70,7 +67,6 @@ data class BatchDialogUiState(
     val selectedMeal: Meal,
     val dateTime: LocalDateTime,
     val firstDate: LocalDate,
-    val isAssumed: Boolean,
 )
 
 class BatchDialogViewModel(
@@ -97,11 +93,10 @@ class BatchDialogViewModel(
                 stashService.observeBatches(),
                 mealPlanService.observe().filterNotNull(),
                 appProfileManager.observeAppProfileId().filterNotNull(),
-                assumedEatingService.observeUsePlans(),
-            ) { openBatch, batches, mealPlan, profileId, usePlans ->
+            ) { openBatch, batches, mealPlan, profileId ->
                 val batch = batches.find { it.id == openBatch?.batchId }
                 if (openBatch == null || batch == null) null
-                else openBatch.toUiState(batch, mealPlan, profileId, batch.id in usePlans)
+                else openBatch.toUiState(batch, mealPlan, profileId)
             }
             .stateIn(
                 scope = viewModelScope,
@@ -113,7 +108,6 @@ class BatchDialogViewModel(
         batch: Batch,
         mealPlan: MealPlan,
         profileId: ProfileId,
-        isAssumed: Boolean,
     ) =
         BatchDialogUiState(
             batch = batch,
@@ -124,7 +118,6 @@ class BatchDialogViewModel(
                 mealPlan.meals.find { it.id == mealId } ?: mealPlan.mealAt(dateTime.time),
             dateTime = dateTime,
             firstDate = batch.addedAt.toLocalDateTime(TimeZone.currentSystemDefault()).date,
-            isAssumed = isAssumed,
         )
 
     fun openToCorrect(batchId: BatchId) {
@@ -161,9 +154,14 @@ class BatchDialogViewModel(
         val gone = state.batch.goneWhenLeft(amountLeft)
         // A raise asked for no reason. This one counts only if the batch has gained food meanwhile.
         val reason = if (gone == null) CorrectionReason.WrongCount else mode.reason
-        val storedReason = reason.stored
         viewModelScope.launch {
-            if (state.isAssumed && reason != CorrectionReason.WrongCount) {
+            if (reason == CorrectionReason.WrongCount)
+                stashService.correctAmount(
+                    state.batch.id,
+                    amountLeft,
+                    StashCorrectionReason.WrongCount,
+                )
+            else
                 assumedEatingService.checkBatch(
                     id = state.batch.id,
                     left = amountLeft,
@@ -172,11 +170,6 @@ class BatchDialogViewModel(
                     at = now().toInstant(TimeZone.currentSystemDefault()),
                     isTracked = isTracked,
                 )
-            } else if (storedReason != null) {
-                stashService.correctAmount(state.batch.id, amountLeft, storedReason)
-            } else if (gone != null) {
-                logEaten(gone, isTracked, state)
-            }
         }
     }
 

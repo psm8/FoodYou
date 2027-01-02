@@ -1,6 +1,5 @@
 package io.github.psm8.kcalibi.assumedeating
 
-import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
@@ -8,7 +7,6 @@ import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import io.github.psm8.kcalibi.packaging.PackagingWeight
 import io.github.psm8.kcalibi.photologging.domain.PhotoPurpose
-import io.github.psm8.kcalibi.photologging.domain.listedFoodIds
 import io.github.psm8.kcalibi.stash.addFoods
 import io.github.psm8.kcalibi.stash.application.NewDiaryEntry
 import io.github.psm8.kcalibi.stash.domain.EntryStashes
@@ -19,7 +17,6 @@ import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -309,20 +306,6 @@ class ConfirmedPhotosTest {
         val timeZone = TimeZone.currentSystemDefault()
         val comparison = stashes().compare(home, checked.food.id, purpose, photos, timeZone)
         return comparison.copy(expected = comparison.expected.grams.roundToInt().toDouble().grams)
-    }
-
-    @Test
-    fun foodsInStashes_assumedFoodIsOfferedBeforeOlderFoodWithinTheLimit() = fixture.runPhotoTest {
-        val old = List(60) { food("Old $it", grams(100.0)) }
-        stashService.addFoods(old, stashId = null, addedAt = mondayAt8 - 1.minutes)
-        repeat(2) { addHam(100.0) }
-
-        val listed = listedFoodIds(service.foodsInStashes(), emptySet(), emptyList())
-
-        assertEquals<List<FoodSnapshotId>>(
-            listOf(ham(0.0).id) + old.take(49).map { it.id },
-            listed,
-        )
     }
 
     private fun ham(grams: Double) = food("Ham", grams(grams))

@@ -74,8 +74,8 @@ class AssumedEatingService(
     /**
      * Adds [foods] like [StashService.addFoods] and assumes them eaten. The batches, their use
      * plans and the choices to remember are stored in one write: a batch left without a plan would
-     * never count as eaten. So is what dishes take out of the stashes. A food added before is left
-     * out.
+     * get one only later, from that day on and without what the user chose. So is what dishes take
+     * out of the stashes. A food added before is left out.
      *
      * [alongside] is stored in the same write, but not when all [foods] were added before.
      */
@@ -105,19 +105,43 @@ class AssumedEatingService(
         UsePlanCommand.UseInDish(id, at, TimeZone.currentSystemDefault(), weight)
 
     /**
-     * Changes the use plan of a batch, or gives it its first one, and remembers the [choice] for
-     * the food. What the user did not choose stays as it is, in the plan and in what is remembered.
-     * A first plan takes it from what is remembered.
+     * Changes the use plan of a batch and remembers the [choice] for the food. What the user did
+     * not choose stays as it is, in the plan and in what is remembered.
      *
      * Does nothing when the batch was used up meanwhile, because no food is left to spread.
      */
     suspend fun changeUsePlan(id: BatchId, choice: ChosenPlan, at: Instant) = keepRunning {
         val batch = stashService.observeBatches().first().find { it.id == id }
-        if (batch != null) {
-            val food = batch.snapshot.id
-            val hasPlan = eventStore.load<UsePlanEvent>(usePlanStream(id)).isNotEmpty()
-            val planned = if (hasPlan) choice else choice.or(loadHabits().choiceFor(food))
-            store(setPlan(id, batch.addedAt, at, planned), remember(listOf(food to choice)))
+        if (batch != null)
+            store(
+                setPlan(id, batch.addedAt, at, choice),
+                remember(listOf(batch.snapshot.id to choice)),
+            )
+    }
+
+    /**
+     * Gives food without a use plan one that starts at [at]: what was last chosen for the food, or
+     * else a week. The week is not remembered, because the user did not choose it. Can be repeated.
+     *
+     * Each check of the user does this first. Otherwise a plan made later would not know which meal
+     * the check logged food for, and that meal would get more.
+     *
+     * Does nothing while there is no profile or meal plan, because no food is assumed then.
+     */
+    suspend fun planFoodWithoutUsePlan(at: Instant) = keepRunning {
+        if (canAssumeFood()) {
+            val habits = loadHabits()
+            val plans =
+                stashService
+                    .observeBatches()
+                    .first()
+                    .filter { eventStore.load<UsePlanEvent>(usePlanStream(it.id)).none() }
+                    .map {
+                        val choice =
+                            habits.choiceFor(it.snapshot.id).or(ChosenPlan(unplannedUsePeriod))
+                        setPlan(it.id, it.addedAt, at, choice)
+                    }
+            if (plans.isNotEmpty()) store(*plans.toTypedArray())
         }
     }
 
@@ -144,9 +168,10 @@ class AssumedEatingService(
     }
 
     /**
-     * Saves leftover checks of several foods, each checked once. All of them are stored in one
-     * write or, when that fails, none. Can be repeated: what was logged is not gone any more. A
-     * food that was used up meanwhile is left out, because its food is logged already.
+     * Saves leftover checks of several foods, each checked once. After missing use plans were
+     * stored, all of the checks are stored in one write or, when that fails, none. Can be repeated:
+     * what was logged is not gone any more. A food that was used up meanwhile is left out, because
+     * its food is logged already.
      *
      * The [newFoods] are added in the same write and are no leftovers. Dishes among them take their
      * ingredients out before the rest is compared: what is in a dish was not eaten.
@@ -159,7 +184,8 @@ class AssumedEatingService(
         at: Instant,
         isTracked: Boolean,
         newFoods: List<NewFood> = emptyList(),
-    ) =
+    ) = keepRunning {
+        planFoodWithoutUsePlan(at)
         saveChecks(at, isTracked, newFoods = newFoods) { batches, meals, now ->
             checks.flatMap { (stashId, food, left, isThrownAway) ->
                 val ofFood = batches.filter {
@@ -168,6 +194,7 @@ class AssumedEatingService(
                 checkLeftovers(ofFood, left, isThrownAway, meals, now)
             }
         }
+    }
 
     /**
      * Saves a leftover check of one batch, whatever other batches of its food there are. What is
@@ -179,20 +206,23 @@ class AssumedEatingService(
         isThrownAway: Boolean,
         at: Instant,
         isTracked: Boolean,
-    ) =
+    ) = keepRunning {
+        planFoodWithoutUsePlan(at)
         saveChecks(at, isTracked) { batches, meals, now ->
             val batch = batches.filter { it.batch.id == id }
             checkLeftovers(batch, FoodLeft.Amount(left), isThrownAway, meals, now)
         }
+    }
 
     /**
      * Saves scale photos in any order. New dishes take their ingredients out of the stash first and
      * then food eaten in a chosen meal, then the rest is compared with what is left. New food is
      * never part of that. So no photo counts for another one of the same food.
      *
-     * Everything is stored in one write, also which photos it came from and the [packagingWeights]
-     * entered with them. Photos saved before are left out, even if they mean something else now. So
-     * saving can be repeated after it was interrupted. What is gone is logged as in [checkFoods].
+     * After missing use plans were stored, everything is stored in one write, also which photos it
+     * came from and the [packagingWeights] entered with them. Photos saved before are left out,
+     * even if they mean something else now. So saving can be repeated after it was interrupted.
+     * What is gone is logged as in [checkFoods].
      */
     suspend fun savePhotos(
         photos: List<ConfirmedPhoto>,
@@ -202,7 +232,8 @@ class AssumedEatingService(
     ) = keepRunning {
         val saved = savedPhotos(photos.map { it.id })
         val unsaved = photos.filterNot { it.id in saved }
-        if (unsaved.isNotEmpty())
+        if (unsaved.isNotEmpty()) {
+            planFoodWithoutUsePlan(at)
             saveChecks(
                 at,
                 isTracked,
@@ -216,6 +247,7 @@ class AssumedEatingService(
             ) { batches, meals, now ->
                 checkPhotos(unsaved, batches, meals, now, TimeZone.currentSystemDefault())
             }
+        }
     }
 
     /** The batch that new food on the photo with this [id] becomes. */
@@ -237,16 +269,6 @@ class AssumedEatingService(
     private fun markSaved(id: FoodDiaryEntryId) =
         scalePhotoDecider.forStream(scalePhotoStream(id), MarkPhotoSaved(id))
 
-    /** The food left in any stash, assumed food first and then oldest first. */
-    suspend fun foodsInStashes(): List<FoodSnapshotId> {
-        val assumed = observeUsePlans().first().keys
-        return stashService
-            .observeBatches()
-            .first()
-            .sortedByDescending { it.id in assumed }
-            .map { it.snapshot.id }
-    }
-
     /**
      * Logs the assumed portions of settled days as diary entries, all in one write. Can be
      * repeated. The entries do not follow later changes to the food, because only the user changes
@@ -255,8 +277,7 @@ class AssumedEatingService(
      * Does nothing while there is no profile or meal plan, because no food is assumed then.
      */
     suspend fun logSettledDays(at: Instant) {
-        if (accountService.observeAssumedFoodProfile().first() == null) return
-        if (mealPlanService.observe().first() == null) return
+        if (!canAssumeFood()) return
 
         saveChecks(at, isTracked = false, changePlan = ::markSettledDaysLogged) {
             batches,
@@ -265,6 +286,10 @@ class AssumedEatingService(
             logSettledDays(batches, meals, now.date)
         }
     }
+
+    private suspend fun canAssumeFood(): Boolean =
+        accountService.observeAssumedFoodProfile().first() != null &&
+            mealPlanService.observe().first() != null
 
     private suspend fun saveChecks(
         at: Instant,
@@ -347,7 +372,9 @@ class AssumedEatingService(
             }
             .distinctUntilChanged()
 
-    /** Observes the current use plan of each batch that is assumed eaten. */
+    /**
+     * Observes the current use plans. A batch can miss one until [planFoodWithoutUsePlan] has run.
+     */
     fun observeUsePlans(): Flow<Map<BatchId, UsePlan>> =
         observeAssumedBatches().map { batches ->
             batches.associate { it.batch.id to it.usePlans.last() }

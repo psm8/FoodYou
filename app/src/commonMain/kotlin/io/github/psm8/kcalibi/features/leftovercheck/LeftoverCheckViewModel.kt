@@ -73,7 +73,6 @@ internal data class FoodToCheck(
     val id: StashFoodId,
     val expected: MeasuredFoodSnapshot,
     val isLiquid: Boolean,
-    val isAssumed: Boolean,
     val answer: CheckAnswer?,
     val cookedBefore: List<MeasuredFoodSnapshot>,
 )
@@ -102,10 +101,9 @@ internal class LeftoverCheckViewModel(
         combine(
                 stashService.observeStashes(),
                 stashService.observeBatches(),
-                assumedEatingService.observeUsePlans(),
                 chosenStashId,
                 answers,
-            ) { stashes, batches, usePlans, chosenStashId, answers ->
+            ) { stashes, batches, chosenStashId, answers ->
                 val stash = stashes.find { it.id == chosenStashId } ?: stashes.firstOrNull()
                 val left =
                     EntryStashes(stashes, batches, released = emptySet())
@@ -124,13 +122,11 @@ internal class LeftoverCheckViewModel(
                                     id = id,
                                     expected = ofFood.together(),
                                     isLiquid = ofFood.last().isLiquid,
-                                    isAssumed = ofFood.any { it.id in usePlans },
                                     answer = answers.find { it.id == id }?.answer,
                                     cookedBefore =
                                         answers.takeWhile { it.id != id }.takingIngredients(),
                                 )
-                            }
-                            .sortedByDescending { it.isAssumed },
+                            },
                     checkedCount = answers.size,
                 )
             }

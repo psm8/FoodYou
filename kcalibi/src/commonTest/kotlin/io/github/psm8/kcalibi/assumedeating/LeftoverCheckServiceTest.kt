@@ -2,6 +2,9 @@ package io.github.psm8.kcalibi.assumedeating
 
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
+import io.github.psm8.kcalibi.stash.addFoods
+import io.github.psm8.kcalibi.stash.domain.Batch
 import io.github.psm8.kcalibi.stash.domain.StashId
 import io.github.psm8.kcalibi.stash.domain.StashListCommand
 import kotlin.math.roundToInt
@@ -9,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -198,6 +202,45 @@ class LeftoverCheckServiceTest {
         assertEquals<List<FoodSnapshotId?>>(List(2) { pancakes.id }, ids)
         assertEquals(listOf(4.0), fixture.servingsLeft())
     }
+
+    @Test
+    fun batchWithoutAUsePlanChecked_getsNothingMoreForThatMeal() = assertBreakfastGetsNothingMore {
+        fixture.service.checkBatch(it.id, grams(600.0), isThrownAway = false, mondayAt8, true)
+    }
+
+    @Test
+    fun foodWithoutAUsePlanChecked_getsNothingMoreForThatMeal() = assertBreakfastGetsNothingMore {
+        val left = FoodLeft.Amount(grams(600.0))
+        fixture.service.checkFoods(listOf(check(it.snapshot, left)), mondayAt8, isTracked = true)
+    }
+
+    @Test
+    fun foodWithoutAUsePlanPhotographed_getsNothingMoreForThatMeal() =
+        assertBreakfastGetsNothingMore {
+            val left = it.snapshot.copy(quantity = grams(600.0))
+            val photo = ConfirmedPhoto.Left(FoodDiaryEntryId(), it.stashId, left)
+            fixture.service.savePhotos(listOf(photo), mondayAt8, true, emptyList())
+        }
+
+    /** [check] says that 600 g of 700 g of rice without a use plan is left. */
+    private fun assertBreakfastGetsNothingMore(check: suspend (Batch) -> Unit) =
+        fixture.runConnectedTest {
+            val rice = food("Rice", grams(700.0))
+            fixture.stashService.addFoods(listOf(rice), null, mondayAt8 - 60.days)
+
+            check(fixture.stashService.observeBatches().first().single())
+            fixture.service.planFoodWithoutUsePlan(mondayAt8 + 1.minutes)
+            testScheduler.runCurrent()
+
+            val logged = fixture.logged().single()
+            assertEquals(
+                Triple(5, breakfast.id, 100.0),
+                Triple(logged.day, logged.mealId, logged.snapshot.grams),
+            )
+            val coming = fixture.portions()
+            assertEquals(5 to dinner.id, coming.first().let { it.date.day to it.mealId })
+            assertEquals(600.0, coming.sumOf { it.food.grams }, 0.01)
+        }
 
     private suspend fun EatingFixture.add(
         choice: ChosenPlan,

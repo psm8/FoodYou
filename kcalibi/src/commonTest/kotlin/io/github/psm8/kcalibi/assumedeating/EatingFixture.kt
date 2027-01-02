@@ -71,7 +71,14 @@ internal class EatingFixture(
     }
 
     suspend fun setUp() {
+        addMeals()
+        addProfiles()
+    }
+
+    suspend fun addMeals() =
         mealPlanService.handle(MealPlanCommand.Initialize(Language.English, meals.toList()))
+
+    suspend fun addProfiles() {
         accountService.handle(AccountCommand.AddProfile(first))
         accountService.handle(AccountCommand.AddProfile(second))
     }

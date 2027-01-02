@@ -349,6 +349,19 @@ class AssumedFoodOnScreensTest {
     }
 
     @Test
+    fun bigPurchaseOfFoodWithARememberedUsePeriod_isNotAskedAbout() = runScreenTest {
+        addAssumed(salad(1500))
+        addAssumed(salad(1500))
+        dailyGoalService.setGoal(first.id, 1200.kilocalories, Clock.System.now())
+        val newest = stashService.observeBatches().first().last()
+
+        val threeDays = ChosenPlan(period = UsePeriod.Days(3))
+        assumedEatingService.changeUsePlan(newest.id, threeDays, clock.now())
+
+        assertEquals(emptySet(), unchosenUsePeriodsQuery().observe().first().keys)
+    }
+
+    @Test
     fun useOfABigPurchase_isAskedAboutForTheAmountThatIsInTheBatch() = runScreenTest {
         dailyGoalService.setGoal(first.id, 1200.kilocalories, Clock.System.now())
         addAssumed(salad(40))
@@ -387,25 +400,19 @@ class AssumedFoodOnScreensTest {
     }
 
     @Test
-    fun stashList_marksOnlyFoodWithAUsePlanInItsOwnStash() = runScreenTest {
+    fun stashList_showsFoodInItsOwnStash() = runScreenTest {
         val work = StashId()
-        stashService.addFoods(listOf(salad(100)), stashId = null, Clock.System.now())
         addAssumed(salad(300))
-
         stashService.handle(StashListCommand.Create(work, "Work"))
         addAssumed(salad(500), work)
 
         val stashes =
             StashListViewModel(stashService, assumedEatingService).stashes.first { it != null }!!
 
-        val (plain, assumedAtHome, assumedAtWork) = stashService.observeBatches().first()
+        val (atHome, atWork) = stashService.observeBatches().first()
         assertEquals(
-            listOf(listOf(plain, assumedAtHome), listOf(assumedAtWork)),
+            listOf(listOf(atHome), listOf(atWork)),
             stashes.map { it.batches },
-        )
-        assertEquals(
-            listOf(setOf(assumedAtHome.id), setOf(assumedAtWork.id)),
-            stashes.map { it.usePlans.keys },
         )
     }
 

@@ -5,7 +5,7 @@ import com.maksimowiczm.foodyou.common.event.di.eventHandler
 import com.maksimowiczm.foodyou.common.event.di.eventHandlerOf
 import io.github.psm8.kcalibi.assumedeating.AssumedEatingService
 import io.github.psm8.kcalibi.assumedeating.ForgetDeletedFoodHandler
-import io.github.psm8.kcalibi.assumedeating.LogSettledDaysOnAppLaunchHandler
+import io.github.psm8.kcalibi.assumedeating.PlanFoodAndLogSettledDaysOnAppLaunchHandler
 import io.github.psm8.kcalibi.dailygoal.DailyGoalService
 import io.github.psm8.kcalibi.packaging.PackagingWeightService
 import io.github.psm8.kcalibi.photologging.photoLogging
@@ -23,5 +23,7 @@ val kcalibiModule = module {
     factoryOf(::DailyGoalService)
     factoryOf(::PackagingWeightService)
     eventHandlerOf(::ForgetDeletedFoodHandler)
-    eventHandler { LogSettledDaysOnAppLaunchHandler(get(), applicationCoroutineScope(), get()) }
+    eventHandler {
+        PlanFoodAndLogSettledDaysOnAppLaunchHandler(get(), applicationCoroutineScope(), get())
+    }
 }

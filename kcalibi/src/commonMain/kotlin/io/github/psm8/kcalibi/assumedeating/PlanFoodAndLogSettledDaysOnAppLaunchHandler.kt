@@ -6,7 +6,6 @@ import com.maksimowiczm.foodyou.common.event.EventHandler
 import com.maksimowiczm.foodyou.common.extension.observe
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChangedBy
@@ -14,8 +13,11 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
-/** Logs settled days when the app is opened and whenever the date changes while it is running. */
-class LogSettledDaysOnAppLaunchHandler(
+/**
+ * Gives food without a use plan one and logs settled days, when the app is opened and whenever the
+ * date changes while it is running.
+ */
+class PlanFoodAndLogSettledDaysOnAppLaunchHandler(
     private val assumedEatingService: AssumedEatingService,
     private val scope: CoroutineScope,
     private val logger: Logger,
@@ -31,18 +33,25 @@ class LogSettledDaysOnAppLaunchHandler(
                 .distinctUntilChangedBy {
                     it.toLocalDateTime(TimeZone.currentSystemDefault()).date
                 }
-                .collect { logSettledDays(it) }
+                .collect { at ->
+                    tryTo("plan food without a use plan") {
+                        assumedEatingService.planFoodWithoutUsePlan(at)
+                    }
+                    tryTo("log the assumed food of settled days") {
+                        assumedEatingService.logSettledDays(at)
+                    }
+                }
         }
     }
 
-    private suspend fun logSettledDays(at: Instant) {
+    private suspend fun tryTo(job: String, run: suspend () -> Unit) {
         try {
-            assumedEatingService.logSettledDays(at)
+            run()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // The next day or start of the app logs these days too.
-            logger.e(e) { "Could not log the assumed food of settled days" }
+            // The next day or start of the app does it too.
+            logger.e(e) { "Could not $job" }
         }
     }
 }

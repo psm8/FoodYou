@@ -18,8 +18,8 @@ export const boughtFoodCounts = {
     await say('Three hundred grams, for one meal.')
     await phone.see('Lasts: One meal')
     await buy(phone, { grams: 300 })
-    await say('The stash marks it as assumed eaten.')
-    await phone.see(ASSUMED)
+    // All food in the stash does, so the list does not mark it.
+    await phone.gone(ASSUMED)
     await backToHome(phone)
     await say('Home counts it in the current meal, dinner. You logged nothing.')
     await phone.see('including 300 kcal assumed eaten')
@@ -197,6 +197,9 @@ export const planChanges = {
     await say('Nine hundred grams of rice were planned for three dinners. After the first one, make the rest last a week.')
     await phone.tap('Change how long it lasts')
     await phone.tap('A week')
+    // Dinner is still chosen.
+    await phone.scrollTo('Snacks')
+    await phone.gone('Meals: all')
     await phone.tap('Save')
     await backToHome(phone)
     await say('The six hundred grams that are left are now spread over seven dinners.')

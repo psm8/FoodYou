@@ -18,11 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.maksimowiczm.foodyou.capabilities.fooddetails.QuantityInput
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
-import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.toQuantity
 import com.maksimowiczm.foodyou.common.domain.food.type
-import com.maksimowiczm.foodyou.features.diary.DiaryDateTimePicker
-import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.shared.ui.form.rememberFormField
 import com.maksimowiczm.foodyou.shared.ui.form.validateDouble
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
@@ -30,7 +27,6 @@ import com.maksimowiczm.foodyou.shared.ui.utility.QuantityFormatter.stringResour
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.stash.domain.goneWhenLeft
-import kotlinx.datetime.LocalDateTime
 import org.jetbrains.compose.resources.stringResource
 
 /** Asks what is really left in a batch, and why when it is less. */
@@ -40,8 +36,6 @@ internal fun CorrectAmountDialog(
     reason: CorrectionReason,
     onDismissRequest: () -> Unit,
     onSelectReason: (CorrectionReason) -> Unit,
-    onSelectMeal: (MealId) -> Unit,
-    onSelectDateTime: (LocalDateTime) -> Unit,
     onSave: (FoodSnapshotQuantity) -> Unit,
 ) {
     val batch = state.batch
@@ -98,15 +92,13 @@ internal fun CorrectAmountDialog(
                 )
                 if (gone != null) {
                     ReasonPicker(selected = reason, onSelect = onSelectReason)
-                    if (reason == CorrectionReason.Eaten && state.isAssumed)
+                    if (reason == CorrectionReason.Eaten)
                         Text(
                             stringResource(
                                 Res.string.description_added_to_past_meals,
                                 gone.quantity.stringResource(),
                             )
                         )
-                    else if (reason == CorrectionReason.Eaten)
-                        EatenFood(gone, state, onSelectMeal, onSelectDateTime)
                 }
             }
         },
@@ -124,25 +116,4 @@ private fun ReasonPicker(selected: CorrectionReason, onSelect: (CorrectionReason
             )
         }
     }
-}
-
-/** What is added to the diary, and when. [food] is null while the amount cannot be used. */
-@Composable
-internal fun EatenFood(
-    food: MeasuredFoodSnapshot?,
-    state: BatchDialogUiState,
-    onSelectMeal: (MealId) -> Unit,
-    onSelectDateTime: (LocalDateTime) -> Unit,
-) {
-    if (food != null)
-        Text(stringResource(Res.string.description_added_to_diary, food.quantity.stringResource()))
-    DiaryDateTimePicker(
-        meals = state.meals,
-        selectedMeal = state.selectedMeal,
-        selectedDateTime = state.dateTime,
-        onMealChange = { onSelectMeal(it.id) },
-        onDateChange = { onSelectDateTime(LocalDateTime(it, state.dateTime.time)) },
-        onTimeChange = { onSelectDateTime(LocalDateTime(state.dateTime.date, it)) },
-        firstDate = state.firstDate,
-    )
 }

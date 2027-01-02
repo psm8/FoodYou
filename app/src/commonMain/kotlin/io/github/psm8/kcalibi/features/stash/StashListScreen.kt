@@ -41,7 +41,7 @@ import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.QuantityFormatter.stringResource
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import foodyou.app.generated.resources.*
-import io.github.psm8.kcalibi.features.assumedeating.AssumedLabel
+import io.github.psm8.kcalibi.assumedeating.UsePlan
 import io.github.psm8.kcalibi.features.assumedeating.ChangeUsePlanDialog
 import io.github.psm8.kcalibi.stash.domain.Batch
 import io.github.psm8.kcalibi.stash.domain.BatchId
@@ -60,6 +60,7 @@ fun StashListScreen(
 ) {
     val viewModel: StashListViewModel = koinViewModel()
     val stashes = viewModel.stashes.collectAsStateWithLifecycle().value
+    val usePlans by viewModel.usePlans.collectAsStateWithLifecycle()
     val batchDialogViewModel: BatchDialogViewModel = koinViewModel()
     val openBatch = batchDialogViewModel.uiState.collectAsStateWithLifecycle().value
     // The choice made on the form of a new diary entry.
@@ -81,8 +82,6 @@ fun StashListScreen(
                 reason = mode.reason,
                 onDismissRequest = batchDialogViewModel::close,
                 onSelectReason = batchDialogViewModel::selectReason,
-                onSelectMeal = batchDialogViewModel::selectMeal,
-                onSelectDateTime = batchDialogViewModel::selectDateTime,
                 onSave = { batchDialogViewModel.save(it, isTracked) },
             )
     }
@@ -91,6 +90,7 @@ fun StashListScreen(
     else
         StashListScreen(
             stashes = stashes,
+            usePlans = usePlans,
             onBack = onBack,
             onAddFood = onAddFood,
             onCheckLeftovers = onCheckLeftovers,
@@ -108,6 +108,7 @@ fun StashListScreen(
 @Composable
 private fun StashListScreen(
     stashes: List<StashUiState>,
+    usePlans: Map<BatchId, UsePlan>,
     onBack: () -> Unit,
     onAddFood: () -> Unit,
     onCheckLeftovers: () -> Unit,
@@ -180,10 +181,11 @@ private fun StashListScreen(
     var batchIdToPlan by
         rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf<BatchId?>(null) }
     val batchToPlan = stashes.flatMap { it.batches }.find { it.id == batchIdToPlan }
-    if (batchToPlan != null)
+    val usePlan = batchToPlan?.let { usePlans[it.id] }
+    if (batchToPlan != null && usePlan != null)
         ChangeUsePlanDialog(
             batch = batchToPlan,
-            usePlan = stashes.firstNotNullOfOrNull { it.usePlans[batchToPlan.id] },
+            usePlan = usePlan,
             onDismissRequest = { batchIdToPlan = null },
         )
 
@@ -244,7 +246,7 @@ private fun StashListScreen(
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
-            stashes.forEachIndexed { index, (stash, batches, usePlans) ->
+            stashes.forEachIndexed { index, (stash, batches) ->
                 item(key = stash.id.value.toString()) {
                     StashHeader(
                         stash = stash,
@@ -266,7 +268,7 @@ private fun StashListScreen(
                 items(items = batches, key = { it.id.value.toString() }) {
                     BatchListItem(
                         batch = it,
-                        isAssumed = it.id in usePlans,
+                        hasUsePlan = it.id in usePlans,
                         onEat = { onEat(it.id) },
                         onCorrectAmount = { onCorrectAmount(it.id) },
                         onChangeUsePlan = { batchIdToPlan = it.id },
@@ -282,7 +284,7 @@ private fun StashListScreen(
 @Composable
 private fun BatchListItem(
     batch: Batch,
-    isAssumed: Boolean,
+    hasUsePlan: Boolean,
     onEat: () -> Unit,
     onCorrectAmount: () -> Unit,
     onChangeUsePlan: () -> Unit,
@@ -309,14 +311,12 @@ private fun BatchListItem(
                         LocalDateFormatter.current.formatDateShort(addedOn),
                     )
                 )
-                if (isAssumed) AssumedLabel()
-                TextButton(onClick = onChangeUsePlan, shapes = ButtonDefaults.shapes()) {
-                    Text(
-                        stringResource(
-                            if (isAssumed) Res.string.action_change_use_plan
-                            else Res.string.action_set_use_plan
-                        )
-                    )
+                TextButton(
+                    onClick = onChangeUsePlan,
+                    shapes = ButtonDefaults.shapes(),
+                    enabled = hasUsePlan,
+                ) {
+                    Text(stringResource(Res.string.action_change_use_plan))
                 }
             }
         },
