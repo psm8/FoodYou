@@ -170,26 +170,28 @@ class AssumedEatingServiceTest {
     }
 
     @Test
-    fun oldRiceWithoutAChoice_isSpreadOverAWeekFromTodayWhichIsNotRemembered() = runEatingTest {
-        addOld(food("Rice", grams(700.0)))
+    fun riceWithoutAUsePlanOrChoice_isSpreadOverAWeekFromTodayWhichIsNotRemembered() =
+        runEatingTest {
+            addWithoutUsePlan(food("Rice", grams(700.0)))
 
-        service.planOldFood(mondayAt7)
+            service.planFoodWithoutUsePlan(mondayAt7)
 
-        assertEquals((5..11).associateWith { 100 }, gramsByDay())
-        assertEquals(emptyMap(), service.observeHabits().first().chosenPlans)
-    }
+            assertEquals((5..11).associateWith { 100 }, gramsByDay())
+            assertEquals(emptyMap(), service.observeHabits().first().chosenPlans)
+        }
 
     @Test
-    fun oldFoodWithOnlyMealsRemembered_lastsAWeekOfThemFromTheNextOne() = runEatingTest {
-        add(purchase(rice, ChosenPlan(suitedMeals = setOf(breakfast.id))))
-        stashService.correctAmount(onlyBatch(), grams(0.0), StashCorrectionReason.ThrownAway)
-        addOld(food("Rice", grams(600.0)))
+    fun foodWithoutAUsePlanWithOnlyMealsRemembered_lastsAWeekOfThemFromTheNextOne() =
+        runEatingTest {
+            add(purchase(rice, ChosenPlan(suitedMeals = setOf(breakfast.id))))
+            stashService.correctAmount(onlyBatch(), grams(0.0), StashCorrectionReason.ThrownAway)
+            addWithoutUsePlan(food("Rice", grams(600.0)))
 
-        service.planOldFood(mondayAt17)
+            service.planFoodWithoutUsePlan(mondayAt17)
 
-        assertEquals((6..11).associateWith { 100 }, gramsByDay())
-        assertEquals(setOf(breakfast.id), fixture.portions().map { it.mealId }.toSet())
-    }
+            assertEquals((6..11).associateWith { 100 }, gramsByDay())
+            assertEquals(setOf(breakfast.id), fixture.portions().map { it.mealId }.toSet())
+        }
 
     @Test
     fun oneMonthExtendedToThree_keepsPastDaysAndCountsLessOnComingOnes() = runEatingTest {
@@ -246,12 +248,12 @@ class AssumedEatingServiceTest {
     }
 
     @Test
-    fun oldFoodWithARememberedChoice_isSpreadLikeThatFromToday() = runEatingTest {
-        addOld(rice)
+    fun foodWithoutAUsePlanWithARememberedChoice_isSpreadLikeThatFromToday() = runEatingTest {
+        addWithoutUsePlan(rice)
         val old = onlyBatch()
         add(purchase(rice, ChosenPlan(UsePeriod.Days(3), setOf(dinner.id))))
 
-        service.planOldFood(mondayAt17)
+        service.planFoodWithoutUsePlan(mondayAt17)
 
         val plan = service.observeUsePlans().first().getValue(old)
         assertEquals(
@@ -262,41 +264,32 @@ class AssumedEatingServiceTest {
 
     @Test
     fun appStartedAgainTheNextDay_keepsAllUsePlans() = runEatingTest {
-        addOld(rice)
+        addWithoutUsePlan(rice)
         add(purchase(pasta, threeMonths))
-        service.planOldFood(mondayAt17)
+        service.planFoodWithoutUsePlan(mondayAt17)
         val before = service.observeUsePlans().first()
         assertEquals(2, before.size)
 
-        service.planOldFood(mondayAt17 + 1.days)
+        service.planFoodWithoutUsePlan(mondayAt17 + 1.days)
 
         assertEquals(before, service.observeUsePlans().first())
     }
 
     @Test
-    fun withoutAProfileOrMeals_oldFoodGetsItsUsePlanOnALaterStart() = runTest {
-        val onlyOneOfThem =
-            listOf<suspend EatingFixture.() -> Unit>({ addMeals() }, { addProfiles() })
-        onlyOneOfThem.forEachIndexed { index, addFirst ->
-            val fixture = EatingFixture(breakfast, lunch, dinner)
-            fixture.stashService.addFoods(listOf(rice), null, mondayAt17 - 60.days)
-            fixture.addFirst()
-
-            fixture.service.planOldFood(mondayAt17)
-            assertEquals(emptyMap(), fixture.service.observeUsePlans().first())
-
-            onlyOneOfThem[1 - index](fixture)
-            fixture.service.planOldFood(mondayAt17 + 1.days)
-            assertEquals(
-                listOf(LocalDate(2026, 1, 12)),
-                fixture.service.observeUsePlans().first().values.map { it.lastDay },
-            )
-        }
+    fun withoutAProfile_foodGetsItsUsePlanOnALaterStart() = runTest {
+        fixture.addMeals()
+        assertPlannedOnlyAfter { fixture.addProfiles() }
     }
 
     @Test
-    fun oldPancakesEatenUpAfterTheirServingShrank_getNoUsePlan() = runEatingTest {
-        addOld(pancakes)
+    fun withoutAMealPlan_foodGetsItsUsePlanOnALaterStart() = runTest {
+        fixture.addProfiles()
+        assertPlannedOnlyAfter { fixture.addMeals() }
+    }
+
+    @Test
+    fun pancakesWithoutAUsePlanEatenUpAfterTheirServingShrank_getNoUsePlan() = runEatingTest {
+        addWithoutUsePlan(pancakes)
         log(pancakes.copy(quantity = grams(300.0)))
         stashService.changeFood(
             pancakes.snapshot as TrackedLeafFoodSnapshot,
@@ -305,7 +298,7 @@ class AssumedEatingServiceTest {
         )
         eventStore.writes.clear()
 
-        service.planOldFood(mondayAt17)
+        service.planFoodWithoutUsePlan(mondayAt17)
 
         assertEquals(emptyList(), eventStore.writes.flatten())
     }
@@ -481,9 +474,22 @@ class AssumedEatingServiceTest {
     private suspend fun add(vararg purchases: Purchase) =
         service.addFoods(purchases.toList(), stashId = null, addedAt = mondayAt17)
 
-    /** Food from before use plans. */
-    private suspend fun addOld(food: MeasuredFoodSnapshot) =
+    private suspend fun addWithoutUsePlan(food: MeasuredFoodSnapshot) =
         stashService.addFoods(listOf(food), stashId = null, addedAt = mondayAt17 - 60.days)
+
+    private suspend fun assertPlannedOnlyAfter(addMissing: suspend () -> Unit) {
+        addWithoutUsePlan(rice)
+        service.planFoodWithoutUsePlan(mondayAt17)
+        assertEquals(emptyMap(), service.observeUsePlans().first())
+
+        addMissing()
+        service.planFoodWithoutUsePlan(mondayAt17 + 1.days)
+
+        assertEquals(
+            listOf(LocalDate(2026, 1, 12)),
+            service.observeUsePlans().first().values.map { it.lastDay },
+        )
+    }
 
     /** What is assumed on each day of January 2026 that has any. */
     private suspend fun gramsByDay(): Map<Int, Int> =

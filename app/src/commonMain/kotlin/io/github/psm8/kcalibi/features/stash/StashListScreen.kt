@@ -41,6 +41,7 @@ import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.QuantityFormatter.stringResource
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.assumedeating.UsePlan
 import io.github.psm8.kcalibi.features.assumedeating.ChangeUsePlanDialog
 import io.github.psm8.kcalibi.stash.domain.Batch
 import io.github.psm8.kcalibi.stash.domain.BatchId
@@ -59,6 +60,7 @@ fun StashListScreen(
 ) {
     val viewModel: StashListViewModel = koinViewModel()
     val stashes = viewModel.stashes.collectAsStateWithLifecycle().value
+    val usePlans by viewModel.usePlans.collectAsStateWithLifecycle()
     val batchDialogViewModel: BatchDialogViewModel = koinViewModel()
     val openBatch = batchDialogViewModel.uiState.collectAsStateWithLifecycle().value
     // The choice made on the form of a new diary entry.
@@ -88,6 +90,7 @@ fun StashListScreen(
     else
         StashListScreen(
             stashes = stashes,
+            usePlans = usePlans,
             onBack = onBack,
             onAddFood = onAddFood,
             onCheckLeftovers = onCheckLeftovers,
@@ -105,6 +108,7 @@ fun StashListScreen(
 @Composable
 private fun StashListScreen(
     stashes: List<StashUiState>,
+    usePlans: Map<BatchId, UsePlan>,
     onBack: () -> Unit,
     onAddFood: () -> Unit,
     onCheckLeftovers: () -> Unit,
@@ -177,8 +181,7 @@ private fun StashListScreen(
     var batchIdToPlan by
         rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf<BatchId?>(null) }
     val batchToPlan = stashes.flatMap { it.batches }.find { it.id == batchIdToPlan }
-    // Old food has no use plan until the start of the app has given it one.
-    val usePlan = stashes.firstNotNullOfOrNull { it.usePlans[batchIdToPlan] }
+    val usePlan = batchToPlan?.let { usePlans[it.id] }
     if (batchToPlan != null && usePlan != null)
         ChangeUsePlanDialog(
             batch = batchToPlan,
@@ -267,7 +270,8 @@ private fun StashListScreen(
                         batch = it,
                         onEat = { onEat(it.id) },
                         onCorrectAmount = { onCorrectAmount(it.id) },
-                        onChangeUsePlan = { batchIdToPlan = it.id },
+                        // Right after the app is opened a batch can still be without a use plan.
+                        onChangeUsePlan = { if (it.id in usePlans) batchIdToPlan = it.id },
                         onMove = if (stashes.size > 1) ({ batchIdToMove = it.id }) else null,
                     )
                 }

@@ -96,7 +96,7 @@ class UsePlanTest {
     }
 
     @Test
-    fun oldFood_isNotTreatedAsBoughtOnTheDayOfItsFirstPlan() {
+    fun foodWithoutAUsePlan_isNotTreatedAsBoughtOnTheDayOfItsFirstPlan() {
         val firstPlan = set("2026-03-10T12:00:00Z", UsePeriod.Days(7))
         val sameDay = set("2026-03-10T13:00:00Z", UsePeriod.Days(3))
 

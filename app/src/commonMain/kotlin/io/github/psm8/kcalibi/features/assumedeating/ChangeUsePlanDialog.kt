@@ -39,12 +39,7 @@ fun ChangeUsePlanDialog(batch: Batch, usePlan: UsePlan, onDismissRequest: () -> 
     val needsUsePeriod =
         batch.needsUsePeriod(usePlan, last, state.dailyGoals.goalAt(Clock.System.now()))
     // A plan with a last day keeps it unless a new period is chosen, so none is preselected.
-    val lastPeriod =
-        when {
-            needsUsePeriod -> null
-            lastDay == null -> UsePeriod.OneMeal
-            else -> null
-        }
+    val lastPeriod = UsePeriod.OneMeal.takeIf { lastDay == null && !needsUsePeriod }
 
     AlertDialog(
         onDismissRequest = onDismissRequest,

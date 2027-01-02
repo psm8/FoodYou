@@ -387,7 +387,7 @@ class AssumedFoodOnScreensTest {
     }
 
     @Test
-    fun stashList_showsFoodAndItsUsePlanInItsOwnStash() = runScreenTest {
+    fun stashList_showsFoodInItsOwnStash() = runScreenTest {
         val work = StashId()
         addAssumed(salad(300))
         stashService.handle(StashListCommand.Create(work, "Work"))
@@ -400,10 +400,6 @@ class AssumedFoodOnScreensTest {
         assertEquals(
             listOf(listOf(atHome), listOf(atWork)),
             stashes.map { it.batches },
-        )
-        assertEquals(
-            listOf(setOf(atHome.id), setOf(atWork.id)),
-            stashes.map { it.usePlans.keys },
         )
     }
 

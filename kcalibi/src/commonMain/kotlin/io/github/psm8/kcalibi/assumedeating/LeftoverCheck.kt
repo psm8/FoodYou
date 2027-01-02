@@ -112,7 +112,8 @@ internal fun logSettledDays(
  *
  * What is gone is spread evenly over the suited meals that ended since the last check, without the
  * skipped ones, because the user said that nothing was eaten there. When no such meal is left, it
- * was eaten in the current one. Food without a use plan always counts there.
+ * was eaten in the current one. Food without a use plan always counts there, which happens only in
+ * a check before [AssumedEatingService.planFoodWithoutUsePlan] has run.
  *
  * The portions of settled days are logged where they counted, whatever is left.
  */

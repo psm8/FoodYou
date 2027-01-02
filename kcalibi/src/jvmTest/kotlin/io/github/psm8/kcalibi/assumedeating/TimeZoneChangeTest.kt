@@ -45,7 +45,7 @@ class TimeZoneChangeTest {
         fixture.add(food("Salad", grams(300.0)), addedAt = Instant.parse("2026-01-05T16:00:00Z"))
         val clock = testClock { Instant.parse("2026-01-12T20:00:00Z") }
 
-        LogSettledDaysOnAppLaunchHandler(fixture.service, backgroundScope, Logger, clock)
+        PlanFoodAndLogSettledDaysOnAppLaunchHandler(fixture.service, backgroundScope, Logger, clock)
             .handle(AppLaunchedEvent("1.0", clock.now()))
         testScheduler.runCurrent()
         assertEquals(0, fixture.logged().size)
