@@ -1,0 +1,13 @@
+schema: matt
+created: 2027-01-02
+x-base:
+  assumed-eating:
+    Change the plan of a batch: 19d63795cb6c1fc3
+  leftover-check:
+    Tell new food from leftovers: 512ed618996b3b21
+  photo-logging:
+    Confirm several photos together: 23efa6788b42c435
+  stash:
+    Add several foods in a row: 9aef6076af586ead
+    See what is left: e1b45a659872545f
+    Log forgotten food from a correction: 82be55c538bc61b9

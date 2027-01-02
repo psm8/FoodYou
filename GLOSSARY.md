@@ -72,6 +72,10 @@ _Avoid_: Inventory, pantry, fridge
 One purchase or preparation of a food in a **Stash**, with the date it was added and the amount left.
 _Avoid_: Stash item, stash entry
 
+**Food to add**:
+Food about to become a **Batch**: the food, its amount, its **Stash** and its **Use plan**. Filled in by hand, from a **Scale photo** or from a shop receipt. Only known products on a receipt are accepted without the user.
+_Avoid_: Assumed item, draft
+
 **Dish**:
 A cooked recipe kept in a **Stash** as a **Batch** of its own, separate from its ingredients. Adding it can take them out of the **Stashes**, which logs nothing.
 _Avoid_: Leftovers, prepared meal
@@ -106,7 +110,7 @@ A change to the amount left in a **Batch** so that it matches the real food, wit
 _Avoid_: Adjustment
 
 **Correction reason**:
-Why the amount left in a **Batch** went down: eaten, thrown away, wrong count or used in a **Dish**. Eaten is stored as a diary entry that takes the food from the **Batch**, or as a **Leftover check** when the **Batch** has a **Use plan**. The others are stored with the **Stash correction**.
+Why the amount left in a **Batch** went down: eaten, thrown away, wrong count or used in a **Dish**. Eaten is stored as a **Leftover check**. The others are stored with the **Stash correction**.
 
 ### Assumed eating
 
@@ -127,7 +131,7 @@ A meal a food may be assumed for, such as breakfast for pancakes. A food without
 _Avoid_: Default meal, meal slot
 
 **Use plan**:
-The **Use period** and **Suited meals** of a **Batch**. A **Batch** without one is not assumed eaten.
+The **Use period** and **Suited meals** of a **Batch**. Every **Batch** has one.
 
 **Assumed batch**:
 A **Batch** together with its **Use plans** and **Skips**, from which its **Assumed portions** are calculated.
