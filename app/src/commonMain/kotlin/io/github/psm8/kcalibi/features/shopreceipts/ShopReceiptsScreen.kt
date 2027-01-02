@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
@@ -162,6 +162,9 @@ fun ShopReceiptsScreen(
                 onDisconnect = viewModel::disconnect,
                 onTickOffered = viewModel::tickOffered,
                 onAddTicked = viewModel::addTicked,
+                onAskBeforeAdding = viewModel::setAskBeforeAdding,
+                onTickLine = viewModel::tickLine,
+                onConfirm = viewModel::confirm,
                 onNotMine = viewModel::markNotMine,
                 onMine = viewModel::takeBack,
                 onMatch = { matchedLineId = it },
@@ -257,6 +260,9 @@ private fun ShopReceiptsScreen(
     onDisconnect: () -> Unit,
     onTickOffered: (ReceiptId, Boolean) -> Unit,
     onAddTicked: () -> Unit,
+    onAskBeforeAdding: (Boolean) -> Unit,
+    onTickLine: (ReceiptLineId, Boolean) -> Unit,
+    onConfirm: (ReadableReceipt) -> Unit,
     onNotMine: (ReceiptLineId) -> Unit,
     onMine: (ReceiptLineId) -> Unit,
     onMatch: (ReceiptLineId) -> Unit,
@@ -280,6 +286,7 @@ private fun ShopReceiptsScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item { ConnectionCard(state, onLogin, onCheck, onDisconnect) }
+            item { AskBeforeAddingCard(state.asksBeforeAdding, onAskBeforeAdding) }
             if (state.receipts.offered.isNotEmpty())
                 item { OfferedReceiptsCard(state.receipts, onTickOffered, onAddTicked) }
             if (state.missing > 0)
@@ -298,10 +305,23 @@ private fun ShopReceiptsScreen(
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
-            itemsIndexed(state.receipts.readable, key = { _, it -> it.id.toString() }) {
-                index,
-                receipt ->
-                ReceiptCard(receipt, isNewest = index == 0, onNotMine, onMine, onMatch)
+            items(state.receipts.readable, key = { it.id.toString() }) { receipt ->
+                if (receipt.isUnconfirmed)
+                    return@items ConfirmReceiptCard(
+                        receipt,
+                        onTickLine,
+                        onConfirm = { onConfirm(receipt) },
+                        onNotMine,
+                        onMine,
+                        onMatch,
+                    )
+                ReceiptCard(
+                    receipt,
+                    isOpenAtFirst = receipt.id == state.receipts.opened,
+                    onNotMine,
+                    onMine,
+                    onMatch,
+                )
             }
         }
     }
@@ -421,19 +441,19 @@ private fun DisconnectDialog(onDismissRequest: () -> Unit, onDisconnect: () -> U
 }
 
 /**
- * Shows the lines of the newest receipt and of those with a line that waits for the user at once,
- * and those of the others when tapped.
+ * Shows the lines at once when [isOpenAtFirst] or when one waits for the user, otherwise when
+ * tapped.
  */
 @Composable
 private fun ReceiptCard(
     readableReceipt: ReadableReceipt,
-    isNewest: Boolean,
+    isOpenAtFirst: Boolean,
     onNotMine: (ReceiptLineId) -> Unit,
     onMine: (ReceiptLineId) -> Unit,
     onMatch: (ReceiptLineId) -> Unit,
 ) {
     val (id, receipt, lines, unmatched) = readableReceipt
-    var isOpen by rememberSaveable { mutableStateOf(isNewest || unmatched > 0) }
+    var isOpen by rememberSaveable { mutableStateOf(isOpenAtFirst || unmatched > 0) }
 
     Card {
         Column {
@@ -450,11 +470,7 @@ private fun ReceiptCard(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     lines.forEach { Line(it, onNotMine, onMine, onMatch) }
-                    if (receipt.deposits.grosze != 0L)
-                        NameAndPrice(
-                            name = stringResource(Res.string.neutral_bottle_deposits),
-                            price = receipt.deposits,
-                        )
+                    Deposits(receipt)
                 }
             }
         }
@@ -519,7 +535,7 @@ internal fun ShopAndDate(shop: Shop, receipt: Receipt) {
 }
 
 @Composable
-private fun Line(
+internal fun Line(
     state: LineUiState,
     onNotMine: (ReceiptLineId) -> Unit,
     onMine: (ReceiptLineId) -> Unit,
@@ -570,6 +586,16 @@ private fun Line(
             }
         }
     }
+}
+
+/** So that the lines add up to the total. */
+@Composable
+internal fun Deposits(receipt: Receipt) {
+    if (receipt.deposits.grosze != 0L)
+        NameAndPrice(
+            name = stringResource(Res.string.neutral_bottle_deposits),
+            price = receipt.deposits,
+        )
 }
 
 /** Asks on the receipt, because the food was added without the user. */

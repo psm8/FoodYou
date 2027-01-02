@@ -27,6 +27,7 @@ enum class Shop {
  * @property content exactly what the shop sent, so that a corrected reader can read it again.
  * @property connectedAt since when the shop was connected. When it is null, the food is never added
  *   by itself.
+ * @property needsConfirmation whether the user wanted to be asked about new receipts when it came.
  */
 @Serializable
 @SerialName("kcalibi.receipt-downloaded")
@@ -34,6 +35,7 @@ data class ReceiptDownloadedEvent(
     val receiptId: ReceiptId,
     val content: String,
     @Serializable(with = InstantComponentSerializer::class) val connectedAt: Instant? = null,
+    val needsConfirmation: Boolean = false,
 ) : ReceiptEvent {
     /** Debug builds log every event, and the [content] is personal. */
     override fun toString() = "ReceiptDownloadedEvent(shop=${receiptId.shop})"
@@ -81,12 +83,15 @@ sealed interface ReceiptOffer {
  * @property isNew whether it was bought after the shop was connected, so that its food is added by
  *   itself.
  * @property offer null when the user was not asked about it.
+ * @property needsConfirmation whether the user confirms the lines of a new one before they are
+ *   added. The answer to an offer is enough for the others.
  */
 data class StoredReceipt(
     val id: ReceiptId,
     val receipt: Receipt?,
     val isNew: Boolean,
     val offer: ReceiptOffer? = null,
+    val needsConfirmation: Boolean = false,
 ) {
     internal val isAdded: Boolean
         get() = isNew || offer is ReceiptOffer.Chosen
@@ -99,7 +104,12 @@ data class StoredReceipt(
 
 internal sealed interface ReceiptCommand {
     /** Stores each receipt once. */
-    class Store(val id: ReceiptId, val content: String, val connectedAt: Instant?) : ReceiptCommand
+    class Store(
+        val id: ReceiptId,
+        val content: String,
+        val connectedAt: Instant?,
+        val needsConfirmation: Boolean,
+    ) : ReceiptCommand
 
     /** Leaves out receipts that were offered before. */
     data class Offer(val receiptIds: List<ReceiptId>, val isCountedAsToday: Boolean) :
@@ -117,7 +127,15 @@ private fun ReceiptOffers.decide(command: ReceiptCommand): List<ReceiptEvent> =
     when (command) {
         is ReceiptCommand.Store ->
             if (command.id in this) emptyList()
-            else listOf(ReceiptDownloadedEvent(command.id, command.content, command.connectedAt))
+            else
+                listOf(
+                    ReceiptDownloadedEvent(
+                        command.id,
+                        command.content,
+                        command.connectedAt,
+                        command.needsConfirmation,
+                    )
+                )
 
         is ReceiptCommand.Offer -> {
             val new = command.receiptIds.filter { this[it] == null }
@@ -168,7 +186,7 @@ private fun ReceiptDownloadedEvent.read(offer: ReceiptOffer?): StoredReceipt {
         connectedAt != null &&
             receipt != null &&
             receipt.date.toInstant(SHOP_TIME_ZONE) > connectedAt
-    return StoredReceipt(receiptId, receipt, isNew, offer)
+    return StoredReceipt(receiptId, receipt, isNew, offer, isNew && needsConfirmation)
 }
 
 /**

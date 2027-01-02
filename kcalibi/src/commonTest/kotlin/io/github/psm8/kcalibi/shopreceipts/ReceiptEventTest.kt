@@ -14,12 +14,18 @@ class ReceiptEventTest {
 
     @Test
     fun store_sameReceiptTwice_keepsTheFirst() {
-        val stored = decide(ReceiptCommand.Store(milk, "Milk", connectedAt = null))
+        val stored =
+            decide(
+                ReceiptCommand.Store(milk, "Milk", connectedAt = null, needsConfirmation = false)
+            )
 
         assertEquals(listOf<ReceiptEvent>(ReceiptDownloadedEvent(milk, "Milk")), stored)
         assertEquals(
             emptyList(),
-            decide(ReceiptCommand.Store(milk, "Bread", connectedAt = null), stored),
+            decide(
+                ReceiptCommand.Store(milk, "Bread", connectedAt = null, needsConfirmation = false),
+                stored,
+            ),
         )
     }
 

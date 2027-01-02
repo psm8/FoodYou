@@ -36,7 +36,7 @@ data class ReceiptLinesDecidedEvent(
     override fun toString() = "ReceiptLinesDecidedEvent(lines=${lines.size})"
 }
 
-/** The user said what a product is. Its unmatched lines are decided right after. */
+/** The user said what a product is. Its lines that wait for the user are decided right after. */
 @Serializable
 @SerialName("kcalibi.product-matched")
 data class ProductMatchedEvent(val product: ShopProduct, val match: ProductMatch) :
@@ -54,6 +54,21 @@ data class ProductMatchedEvent(val product: ShopProduct, val match: ProductMatch
 data class ReceiptLineCorrectedEvent(val line: ReceiptLineId, val food: MeasuredFoodSnapshot) :
     ReceiptFoodEvent {
     override fun toString() = "ReceiptLineCorrectedEvent"
+}
+
+/**
+ * The user confirmed lines, which are added or not mine since, unless what the product is changed
+ * meanwhile. Later lines of the products start the same way. Stored in one write with the batches
+ * of those that were added.
+ */
+@Serializable
+@SerialName("kcalibi.receipt-lines-confirmed")
+data class ReceiptLinesConfirmedEvent(
+    val receiptId: ReceiptId,
+    val lines: List<DecidedLine>,
+    @Serializable(with = InstantComponentSerializer::class) val confirmedAt: Instant,
+) : ReceiptFoodEvent {
+    override fun toString() = "ReceiptLinesConfirmedEvent(lines=${lines.size})"
 }
 
 /**

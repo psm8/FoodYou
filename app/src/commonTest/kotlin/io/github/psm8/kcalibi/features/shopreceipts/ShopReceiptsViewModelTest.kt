@@ -309,15 +309,42 @@ class ShopReceiptsViewModelTest {
         val _ = line("2") { it is LineOutcome.BoughtBeforeConnecting }
     }
 
+    @Test
+    fun setAskBeforeAdding_turnsTheSwitchOn() = runTest {
+        viewModel.setAskBeforeAdding(true)
+        val asking =
+            withContext(Dispatchers.Default) {
+                withTimeoutOrNull(5.seconds) { state { it.asksBeforeAdding } }
+            }
+        assertNotNull(asking, "The setting stays off")
+    }
+
+    @Test
+    fun confirm_addsTheTickedLinesAndMarksTheOthersAsNotMine() = runTest {
+        storeYoghurt("1", needsConfirmation = true)
+        storeYoghurt("2", needsConfirmation = true)
+        viewModel.checkForReceipts()
+        val _ = line("1") { it is LineOutcome.Unconfirmed }
+        val unticked = line("2") { it is LineOutcome.Unconfirmed }
+
+        viewModel.tickLine(unticked.id, false)
+        for (receipt in viewModel.uiState.value!!.receipts.readable) viewModel.confirm(receipt)
+
+        val _ = line("1") { it is LineOutcome.Added }
+        val _ = line("2") { it is LineOutcome.NotMine }
+    }
+
     private suspend fun storeYoghurt(
         receiptNumber: String,
         connectedAt: Instant = Instant.parse("2026-01-01T00:00:00Z"),
+        needsConfirmation: Boolean = false,
     ) =
         storeLine(
             receiptNumber,
             name = "Yoghurt",
             barcode = ownYoghurt.barcode?.value,
             connectedAt = connectedAt,
+            needsConfirmation = needsConfirmation,
         )
 
     private suspend fun storeLine(
@@ -326,6 +353,7 @@ class ShopReceiptsViewModelTest {
         barcode: String?,
         amount: Int = 1,
         connectedAt: Instant = Instant.parse("2026-01-01T00:00:00Z"),
+        needsConfirmation: Boolean = false,
     ) {
         val receipt =
             ReceiptDownloadedEvent(
@@ -334,6 +362,7 @@ class ShopReceiptsViewModelTest {
                     [{"name": "$name", "ean": "${barcode.orEmpty()}", "quantity": $amount,
                     "total_price_without_discount": 5.0}]}""",
                 connectedAt,
+                needsConfirmation,
             )
         eventStore.publishAll(mapOf("ShopReceipts" to listOf(receipt)))
     }

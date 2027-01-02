@@ -26,6 +26,25 @@ class ReceiptFoodTest {
     }
 
     @Test
+    fun confirm_worksOnlyOnUnconfirmedLines() {
+        val unconfirmed = LineOutcome.Unconfirmed(pack)
+        val outcomes = arrayOf(0 to unconfirmed, 1 to LineOutcome.NotMine(pack), 2 to unconfirmed)
+        val before = listOf(decided("1", *outcomes))
+        fun confirm(vararg numbers: Int) =
+            before.handle(
+                ReceiptFoodCommand.Confirm(
+                    ReceiptId(Shop.Biedronka, "1"),
+                    numbers.map { DecidedLine(it, yoghurt, added) },
+                    at,
+                )
+            )
+
+        val confirmed = confirm(0, 1, 3).single() as ReceiptLinesConfirmedEvent
+        assertEquals(listOf(0), confirmed.lines.map { it.number })
+        assertEquals(emptyList(), confirm(1, 3))
+    }
+
+    @Test
     fun sameMatchAgain_storesNothing() {
         val notFood = ReceiptFoodCommand.Match(yoghurt, ProductMatch.NotFood)
 

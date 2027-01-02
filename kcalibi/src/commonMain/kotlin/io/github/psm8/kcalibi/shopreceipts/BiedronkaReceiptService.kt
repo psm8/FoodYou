@@ -42,6 +42,7 @@ class BiedronkaReceiptService
 internal constructor(
     private val connectionService: BiedronkaConnectionService,
     private val connectionRepository: BiedronkaConnectionRepository,
+    private val settingsRepository: ReceiptSettingsRepository,
     private val downloader: BiedronkaReceiptDownloader,
     private val eventStore: EventStore,
     eventNotifier: EventNotifier,
@@ -62,6 +63,8 @@ internal constructor(
     /** Read again each time, so an update of the app can read more of them. */
     fun observeReceipts(): Flow<List<StoredReceipt>> =
         eventStore.observe<ReceiptEvent>(RECEIPTS_STREAM).map { it.toStoredReceipts() }
+
+    fun observeAskBeforeAdding(): Flow<Boolean> = settingsRepository.observeAskBeforeAdding()
 
     /** @param redirect where the shop's page sent the user after [login]. */
     suspend fun connect(login: BiedronkaLogin, redirect: String): Result<Unit, BiedronkaError> =
@@ -97,6 +100,11 @@ internal constructor(
             // After a failure they stay offered.
             logFailure { handle(ReceiptCommand.Choose(chosen, notChosen, clock.now())) }
         }
+    }
+
+    /** Only for new receipts that arrive later, so turning it off adds none that came before. */
+    fun setAskBeforeAdding(isOn: Boolean) {
+        val _ = scope.launch { logFailure { settingsRepository.setAskBeforeAdding(isOn) } }
     }
 
     private fun start(isDue: (BiedronkaConnection) -> Boolean) {
@@ -154,6 +162,7 @@ internal constructor(
                                 ReceiptId(Shop.Biedronka, id),
                                 content,
                                 connectedAt,
+                                needsConfirmation = observeAskBeforeAdding().first(),
                             )
                         )
                     },

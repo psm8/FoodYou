@@ -392,6 +392,24 @@
         <item quantity="many">Dodaj %1$d paragonów</item>
         <item quantity="other">Dodaj %1$d paragonu</item>
     </plurals>
+    <string name="headline_ask_before_adding">Pytaj przed dodaniem</string>
+    <string name="description_ask_before_adding">Gdy to jest włączone, potwierdzasz jedzenie z każdego nowego paragonu, zanim zacznie się liczyć. Paragony, które już na Ciebie czekają, zostaną po wyłączeniu.</string>
+    <string name="question_add_food_from_receipt">Dodać jedzenie z tego paragonu?</string>
+    <string name="description_add_food_from_receipt">Odznacz, co nie jest Twoje. Następnym razem też zostanie pominięte, dopóki nie zdecydujesz inaczej.</string>
+    <string name="action_add_no_products">Nie dodawaj żadnego</string>
+    <plurals name="action_add_products">
+        <item quantity="one">Dodaj %1$d produkt</item>
+        <item quantity="few">Dodaj %1$d produkty</item>
+        <item quantity="many">Dodaj %1$d produktów</item>
+        <item quantity="other">Dodaj %1$d produktu</item>
+    </plurals>
+    <plurals name="neutral_unconfirmed_receipts">
+        <item quantity="one">%1$d paragon czeka na Twoje potwierdzenie</item>
+        <item quantity="few">%1$d paragony czekają na Twoje potwierdzenie</item>
+        <item quantity="many">%1$d paragonów czeka na Twoje potwierdzenie</item>
+        <item quantity="other">%1$d paragonu czeka na Twoje potwierdzenie</item>
+    </plurals>
+    <string name="neutral_line_unconfirmed">Jeszcze nie dodano: %1$s</string>
     <string name="error_biedronka_login_failed">Logowanie nie powiodło się. Spróbuj ponownie.</string>
     <string name="error_biedronka_login_expired">Biedronka wylogowała Cię z konta</string>
     <string name="error_biedronka_no_connection">Nie udało się połączyć z Biedronką</string>
@@ -434,7 +452,7 @@
     <string name="description_choose_food_for_line">Szukaj wśród wszystkich produktów, także własnych</string>
     <string name="description_create_product_for_line">Gdy nie ma go w wyszukiwarce</string>
     <string name="action_correct_values">Popraw wartości</string>
-    <string name="description_correct_values">Tworzy Twój własny produkt na podstawie %1$s i go dodaje</string>
+    <string name="description_correct_values">Tworzy Twój własny produkt na podstawie %1$s, dla tego i kolejnych paragonów</string>
     <string name="description_correct_added_values">Tworzy Twój własny produkt na podstawie %1$s. Ten paragon też go użyje, o ile nic z tego jedzenia nie ma jeszcze w dzienniku.</string>
     <string name="action_not_food">To nie jedzenie</string>
     <string name="description_not_food">Aplikacja więcej o to nie zapyta</string>

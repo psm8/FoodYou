@@ -26,12 +26,18 @@ class ReceiptEventMappingTest {
                 "type": "kcalibi.receipt-downloaded",
                 "receiptId": {"shop": "biedronka", "number": "7"},
                 "content": "{\"a\":  \"ś\\n\",\n \"b\": 1.50}",
-                "connectedAt": {"epochSeconds": 1768068000}
+                "connectedAt": {"epochSeconds": 1768068000},
+                "needsConfirmation": true
             }
             """,
-            ReceiptDownloadedEvent(id, content, Instant.parse("2026-01-10T18:00:00Z")),
+            ReceiptDownloadedEvent(
+                id,
+                content,
+                Instant.parse("2026-01-10T18:00:00Z"),
+                needsConfirmation = true,
+            ),
         )
-        // A stored receipt can be without it.
+        // A stored receipt can be without both.
         assertStored(
             """
             {
