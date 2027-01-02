@@ -275,7 +275,7 @@ class AssumedEatingServiceTest {
     }
 
     @Test
-    fun useOfABatchThatWasUsedUpMeanwhileChanged_storesNothing() = runEatingTest {
+    fun usePlanOfAUsedUpBatchChanged_storesNothing() = runEatingTest {
         add(purchase(rice, threeMonths))
         val usedUp = onlyBatch()
         stashService.correctAmount(usedUp, grams(0.0), StashCorrectionReason.ThrownAway)

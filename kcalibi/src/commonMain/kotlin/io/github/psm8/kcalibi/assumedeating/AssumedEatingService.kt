@@ -168,9 +168,10 @@ class AssumedEatingService(
     }
 
     /**
-     * Saves leftover checks of several foods, each checked once. All of them are stored in one
-     * write or, when that fails, none. Can be repeated: what was logged is not gone any more. A
-     * food that was used up meanwhile is left out, because its food is logged already.
+     * Saves leftover checks of several foods, each checked once. After missing use plans were
+     * stored, all of the checks are stored in one write or, when that fails, none. Can be repeated:
+     * what was logged is not gone any more. A food that was used up meanwhile is left out, because
+     * its food is logged already.
      *
      * The [newFoods] are added in the same write and are no leftovers. Dishes among them take their
      * ingredients out before the rest is compared: what is in a dish was not eaten.
@@ -218,9 +219,10 @@ class AssumedEatingService(
      * then food eaten in a chosen meal, then the rest is compared with what is left. New food is
      * never part of that. So no photo counts for another one of the same food.
      *
-     * Everything is stored in one write, also which photos it came from and the [packagingWeights]
-     * entered with them. Photos saved before are left out, even if they mean something else now. So
-     * saving can be repeated after it was interrupted. What is gone is logged as in [checkFoods].
+     * After missing use plans were stored, everything is stored in one write, also which photos it
+     * came from and the [packagingWeights] entered with them. Photos saved before are left out,
+     * even if they mean something else now. So saving can be repeated after it was interrupted.
+     * What is gone is logged as in [checkFoods].
      */
     suspend fun savePhotos(
         photos: List<ConfirmedPhoto>,
