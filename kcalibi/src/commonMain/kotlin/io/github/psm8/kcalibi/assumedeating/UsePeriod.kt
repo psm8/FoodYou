@@ -36,7 +36,7 @@ val defaultUsePeriod: UsePeriod = UsePeriod.OneMeal
  * For food without a use plan of which nobody has said how long it lasts. Not [defaultUsePeriod],
  * because such a batch can be large.
  */
-internal val usePeriodForFoodWithoutUsePlan: UsePeriod = UsePeriod.Days(7)
+internal val unplannedUsePeriod: UsePeriod = UsePeriod.Days(7)
 
 /** The last day when [firstDay] counts as the first one, or null for a single meal. */
 internal fun UsePeriod.lastDayFrom(firstDay: LocalDate): LocalDate? {

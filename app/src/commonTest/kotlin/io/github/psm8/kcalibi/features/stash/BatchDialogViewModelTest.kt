@@ -125,11 +125,11 @@ class BatchDialogViewModelTest {
     }
 
     @Test
-    fun save_eatenFromFoodWithAUsePlan_logsItOverPastMealsAndLeavesTheOtherBatch() = runTest {
+    fun save_eatenFromFoodForAWeekOfLunches_logsItOverPastMealsAndLeavesTheOtherBatch() = runTest {
         val viewModel = openCheese()
         viewModel.close()
-        val planned = addPlannedCheese()
-        viewModel.openToCorrect(planned)
+        val forAWeek = addCheeseForAWeekOfLunches()
+        viewModel.openToCorrect(forAWeek)
         testScheduler.runCurrent()
 
         viewModel.save(grams(220), isTracked = true)
@@ -141,10 +141,10 @@ class BatchDialogViewModelTest {
     }
 
     @Test
-    fun save_foodWithAUsePlanThrownAway_logsNothingAndSpreadsTheRestFromToday() = runTest {
+    fun save_foodForAWeekOfLunchesThrownAway_logsNothingAndSpreadsTheRestFromToday() = runTest {
         val viewModel = openCheese()
         viewModel.close()
-        viewModel.openToCorrect(addPlannedCheese())
+        viewModel.openToCorrect(addCheeseForAWeekOfLunches())
         testScheduler.runCurrent()
 
         viewModel.selectReason(CorrectionReason.ThrownAway)
@@ -157,10 +157,10 @@ class BatchDialogViewModelTest {
     }
 
     @Test
-    fun save_foodWithAUsePlanCountedWrong_staysSpreadFromThePurchase() = runTest {
+    fun save_foodForAWeekOfLunchesCountedWrong_staysSpreadFromThePurchase() = runTest {
         val viewModel = openCheese()
         viewModel.close()
-        viewModel.openToCorrect(addPlannedCheese())
+        viewModel.openToCorrect(addCheeseForAWeekOfLunches())
         testScheduler.runCurrent()
 
         viewModel.selectReason(CorrectionReason.WrongCount)
@@ -170,10 +170,10 @@ class BatchDialogViewModelTest {
     }
 
     @Test
-    fun save_foodWithAUsePlanAfterLunchHasEnded_countsThatLunchToo() = runTest {
+    fun save_foodForAWeekOfLunchesAfterLunchHasEnded_countsThatLunchToo() = runTest {
         val viewModel = openCheese()
         viewModel.close()
-        viewModel.openToCorrect(addPlannedCheese())
+        viewModel.openToCorrect(addCheeseForAWeekOfLunches())
         testScheduler.runCurrent()
 
         now = LocalDateTime(2026, 1, 9, 15, 0)
@@ -381,7 +381,7 @@ class BatchDialogViewModelTest {
     }
 
     /** 300 g for lunch, added on Monday just after the other one. */
-    private suspend fun TestScope.addPlannedCheese(): BatchId {
+    private suspend fun TestScope.addCheeseForAWeekOfLunches(): BatchId {
         val aWeekOfLunches = ChosenPlan(UsePeriod.Days(7), setOf(lunch.id))
         add(cheese(300), aWeekOfLunches, monday.instant() + 1.minutes)
         testScheduler.runCurrent()

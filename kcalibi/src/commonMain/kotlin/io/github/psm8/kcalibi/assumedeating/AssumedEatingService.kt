@@ -74,8 +74,8 @@ class AssumedEatingService(
     /**
      * Adds [foods] like [StashService.addFoods] and assumes them eaten. The batches, their use
      * plans and the choices to remember are stored in one write: a batch left without a plan would
-     * get one only when the app is opened again, from that day on and without what the user chose.
-     * So is what dishes take out of the stashes. A food added before is left out.
+     * get one only later, from that day on and without what the user chose. So is what dishes take
+     * out of the stashes. A food added before is left out.
      *
      * [alongside] is stored in the same write, but not when all [foods] were added before.
      */
@@ -135,9 +135,7 @@ class AssumedEatingService(
                     .filter { eventStore.load<UsePlanEvent>(usePlanStream(it.id)).none() }
                     .map {
                         val choice =
-                            habits
-                                .choiceFor(it.snapshot.id)
-                                .or(ChosenPlan(usePeriodForFoodWithoutUsePlan))
+                            habits.choiceFor(it.snapshot.id).or(ChosenPlan(unplannedUsePeriod))
                         setPlan(it.id, it.addedAt, at, choice)
                     }
             store(*plans.toTypedArray())

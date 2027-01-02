@@ -268,10 +268,10 @@ private fun StashListScreen(
                 items(items = batches, key = { it.id.value.toString() }) {
                     BatchListItem(
                         batch = it,
+                        hasUsePlan = it.id in usePlans,
                         onEat = { onEat(it.id) },
                         onCorrectAmount = { onCorrectAmount(it.id) },
-                        // Right after the app is opened a batch can still be without a use plan.
-                        onChangeUsePlan = { if (it.id in usePlans) batchIdToPlan = it.id },
+                        onChangeUsePlan = { batchIdToPlan = it.id },
                         onMove = if (stashes.size > 1) ({ batchIdToMove = it.id }) else null,
                     )
                 }
@@ -284,6 +284,7 @@ private fun StashListScreen(
 @Composable
 private fun BatchListItem(
     batch: Batch,
+    hasUsePlan: Boolean,
     onEat: () -> Unit,
     onCorrectAmount: () -> Unit,
     onChangeUsePlan: () -> Unit,
@@ -310,7 +311,11 @@ private fun BatchListItem(
                         LocalDateFormatter.current.formatDateShort(addedOn),
                     )
                 )
-                TextButton(onClick = onChangeUsePlan, shapes = ButtonDefaults.shapes()) {
+                TextButton(
+                    onClick = onChangeUsePlan,
+                    shapes = ButtonDefaults.shapes(),
+                    enabled = hasUsePlan,
+                ) {
                     Text(stringResource(Res.string.action_change_use_plan))
                 }
             }
