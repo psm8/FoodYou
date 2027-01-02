@@ -3,6 +3,7 @@
 package io.github.psm8.kcalibi.stash.domain
 
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantityUpdateService
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
@@ -38,14 +39,42 @@ private fun isSameFood(before: MeasuredFoodSnapshot, after: MeasuredFoodSnapshot
 }
 
 internal fun Batch.changeFood(command: BatchCommand.ChangeFood): List<BatchEvent> {
-    val quantity =
-        FoodSnapshotQuantityUpdateService.update(
-            current = snapshot.quantity,
-            servingQuantity = command.servingQuantity.takeUnless { it.isZero },
-            packageQuantity = command.packageQuantity.takeUnless { it.isZero },
-        )
-    val changed = MeasuredFoodSnapshot(command.food, quantity)
+    val changed = snapshot.changedTo(command.food, command.servingQuantity, command.packageQuantity)
     return if (changed == snapshot) emptyList() else listOf(BatchFoodChangedEvent(id, changed))
+}
+
+internal fun Batch.replaceFood(food: MeasuredFoodSnapshot): List<BatchEvent> {
+    val (snapshot, quantity) = food
+    return when {
+        isAmountCorrected ->
+            changeFood(
+                BatchCommand.ChangeFood(
+                    snapshot,
+                    quantity.servingQuantity,
+                    quantity.packageQuantity,
+                )
+            )
+        food == this.snapshot -> emptyList()
+        else -> listOf(BatchFoodChangedEvent(id, food))
+    }
+}
+
+/**
+ * The same number of packages or servings of the edited [food]. It keeps its weight when it was
+ * added by weight or the size is not known any more.
+ */
+internal fun MeasuredFoodSnapshot.changedTo(
+    food: FoodSnapshot,
+    servingQuantity: AbsoluteQuantity?,
+    packageQuantity: AbsoluteQuantity?,
+): MeasuredFoodSnapshot {
+    val changed =
+        FoodSnapshotQuantityUpdateService.update(
+            current = quantity,
+            servingQuantity = servingQuantity.takeUnless { it.isZero },
+            packageQuantity = packageQuantity.takeUnless { it.isZero },
+        )
+    return MeasuredFoodSnapshot(food, changed)
 }
 
 private val AbsoluteQuantity?.isZero: Boolean

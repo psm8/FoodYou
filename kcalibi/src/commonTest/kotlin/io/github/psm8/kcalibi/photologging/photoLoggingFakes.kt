@@ -1,13 +1,10 @@
 package io.github.psm8.kcalibi.photologging
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.emptyPreferences
 import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.Result
-import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareCrypto
 import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareEncrypted
 import com.maksimowiczm.foodyou.common.domain.crypto.encryptString
+import io.github.psm8.kcalibi.fakes.ReversingCrypto
 import io.github.psm8.kcalibi.photologging.domain.ListedFood
 import io.github.psm8.kcalibi.photologging.domain.PhotoServer
 import io.github.psm8.kcalibi.photologging.domain.PhotoServerCredentials
@@ -19,7 +16,6 @@ import io.github.psm8.kcalibi.photologging.domain.Recognition
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.updateAndGet
 
 /** Reads every photo as [recognition] and answers every update with [answer]. */
 internal class FakePhotoServer : PhotoServer {
@@ -79,21 +75,3 @@ internal val testCredentials =
         address = SoftwareEncrypted.encryptString("https://food.example", ReversingCrypto),
         key = SoftwareEncrypted.encryptString("secret", ReversingCrypto),
     )
-
-internal object ReversingCrypto : SoftwareCrypto {
-    override fun encrypt(data: ByteArray) = data.reversedArray()
-
-    override fun decrypt(data: ByteArray): ByteArray {
-        require(data.isNotEmpty()) { "Encrypted with another key" }
-        return data.reversedArray()
-    }
-}
-
-internal class InMemoryPreferences : DataStore<Preferences> {
-    override val data = MutableStateFlow(emptyPreferences())
-
-    override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences) =
-        data.updateAndGet {
-            transform(it)
-        }
-}

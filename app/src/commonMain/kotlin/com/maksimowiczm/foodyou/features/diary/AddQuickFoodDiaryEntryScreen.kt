@@ -168,9 +168,10 @@ private fun AddQuickFoodDiaryEntryScreenContent(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val requiredStr = stringResource(Res.string.neutral_required)
 
-    val nameFormField = rememberFormField {
-        constrain(requiredStr) { !it.isNullOrBlank() }
-    }
+    val nameFormField =
+        rememberFormField(defaultValue = null) {
+            constrain(requiredStr) { !it.isNullOrBlank() }
+        }
     val proteinsFormField = rememberDoubleFormField()
     val carbohydratesFormField = rememberDoubleFormField()
     val fatsFormField = rememberDoubleFormField()
@@ -535,6 +536,7 @@ private fun rememberDoubleFormField(): FormField {
     return rememberFormField(
         invalidNumber,
         valueCannotBeNegative,
+        defaultValue = null,
     ) {
         ifPresent {
             validateDouble {

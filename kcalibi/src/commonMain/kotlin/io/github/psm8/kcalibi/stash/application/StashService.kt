@@ -3,6 +3,7 @@ package io.github.psm8.kcalibi.stash.application
 import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
+import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.TrackedFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.event.EventNotifier
@@ -48,6 +49,7 @@ import io.github.psm8.kcalibi.stash.domain.needsOf
 import io.github.psm8.kcalibi.stash.domain.preview
 import io.github.psm8.kcalibi.stash.domain.stashListDecider
 import io.github.psm8.kcalibi.stash.domain.stashSourceDecider
+import io.github.psm8.kcalibi.stash.domain.toBatch
 import io.github.psm8.kcalibi.stash.domain.toChosenSource
 import io.github.psm8.kcalibi.stash.domain.toCommands
 import io.github.psm8.kcalibi.stash.domain.toStashList
@@ -87,7 +89,11 @@ class StashService(
         withContext(NonCancellable) {
             mutex.withLock {
                 if (!isReadModelChecked) refreshOpenBatches()
+                // Again after a command that failed, because its events may be stored but missing
+                // in the read model.
+                isReadModelChecked = false
                 command()
+                isReadModelChecked = true
             }
         }
 
@@ -95,10 +101,8 @@ class StashService(
      * Repairs open batches that missed later events because the app was killed before the read
      * model was updated. A new batch that never reached the read model is not found.
      */
-    private suspend fun refreshOpenBatches() {
+    private suspend fun refreshOpenBatches() =
         batchRepository.observeOpen().first().forEach { projection.refresh(batchStream(it.id)) }
-        isReadModelChecked = true
-    }
 
     /** Deleting a stash removes its batches too, the used-up ones included. */
     suspend fun handle(command: StashListCommand) {
@@ -148,6 +152,27 @@ class StashService(
                     )
                 }
             )
+        }
+    }
+
+    /**
+     * Makes the batch hold [food] as if that had been added, unless it is closed or some of it is
+     * logged. When its amount was changed since, that change stays.
+     *
+     * [alongside] gets whether the food is replaced. Its commands are stored in the same write.
+     */
+    suspend fun replaceFood(
+        id: BatchId,
+        food: MeasuredFoodSnapshot,
+        alongside: (isReplaced: Boolean) -> List<StreamCommand>,
+    ) {
+        runCommand {
+            val batch = eventStore.load<BatchEvent>(batchStream(id)).toBatch()
+            if (batch == null || batch.isClosed || batch.isLogged)
+                return@runCommand handleTogether(alongside(false))
+
+            val change = batchDecider.forStream(batchStream(id), BatchCommand.ReplaceFood(food))
+            handleTogether(listOf(change) + alongside(true))
         }
     }
 
@@ -231,14 +256,23 @@ class StashService(
     /**
      * Makes [amountLeft] what is left in the batch. For food that was eaten, create a diary entry
      * with [StashSource.FromBatch] instead: it lowers the batch, and doing both would do it twice.
+     *
+     * [alongside] gets the batch as it was before, or null when it is closed. Its commands are
+     * stored in the same write.
      */
     suspend fun correctAmount(
         id: BatchId,
         amountLeft: FoodSnapshotQuantity,
         reason: StashCorrectionReason,
+        alongside: (Batch?) -> List<StreamCommand> = { emptyList() },
     ) {
         runCommand {
-            val _ = batchHandler(batchStream(id), BatchCommand.Correct(amountLeft, reason))
+            val batch = eventStore.load<BatchEvent>(batchStream(id)).toBatch()
+            val correction = BatchCommand.Correct(amountLeft, reason)
+            handleTogether(
+                listOf(batchDecider.forStream(batchStream(id), correction)) +
+                    alongside(batch?.takeUnless { it.isClosed })
+            )
         }
     }
 

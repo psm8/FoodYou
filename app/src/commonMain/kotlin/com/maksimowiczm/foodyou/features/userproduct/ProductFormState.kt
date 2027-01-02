@@ -221,7 +221,7 @@ internal fun rememberProductFormState(
         }
     val brand = rememberFormField(product?.brand)
     val barcode =
-        rememberFormField(product?.barcode?.value) {
+        rememberFormField(defaultValue = product?.barcode?.value) {
             ifPresent { constrain(notABarcode) { it.all(Char::isDigit) } }
         }
 

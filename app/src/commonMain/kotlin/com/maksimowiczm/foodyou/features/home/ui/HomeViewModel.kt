@@ -6,6 +6,7 @@ import com.maksimowiczm.foodyou.account.application.AccountService
 import com.maksimowiczm.foodyou.app.application.AppProfileManager
 import com.maksimowiczm.foodyou.common.domain.ProfileId
 import com.maksimowiczm.foodyou.common.extension.observe
+import com.maksimowiczm.foodyou.common.extension.observeDate
 import com.maksimowiczm.foodyou.features.home.integration.HomeEntryEntity
 import com.maksimowiczm.foodyou.features.home.integration.HomeEntryPayload
 import com.maksimowiczm.foodyou.fooddiary.application.FoodDiaryService
@@ -27,10 +28,13 @@ import io.github.psm8.kcalibi.features.assumedeating.DayFood
 import io.github.psm8.kcalibi.features.assumedeating.DayFoodQuery
 import io.github.psm8.kcalibi.features.stash.stashCardUiState
 import io.github.psm8.kcalibi.photologging.domain.PhotoServerCredentialsRepository
+import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnectionRepository
+import io.github.psm8.kcalibi.shopreceipts.ReceiptFoodService
 import io.github.psm8.kcalibi.stash.application.StashService
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.WhileSubscribed
@@ -38,7 +42,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -57,6 +63,8 @@ class HomeViewModel(
     stashService: StashService,
     preferencesRepository: UserPreferencesRepository,
     photoServerCredentialsRepository: PhotoServerCredentialsRepository,
+    biedronkaConnectionRepository: BiedronkaConnectionRepository,
+    receiptFoodService: ReceiptFoodService,
     clock: Clock,
 ) : ViewModel() {
     private val profiles =
@@ -129,6 +137,15 @@ class HomeViewModel(
             ::stashCardUiState,
         )
 
+    private val addedAndUnconfirmed =
+        combine(receiptFoodService.observe(), clock.observeDate(1.minutes)) { food, today ->
+            food.addedOn(today, TimeZone.currentSystemDefault()) to food.unconfirmedReceipts
+        }
+
+    // All receipts are read for it, which would hold up the screen.
+    private val unmatchedLines =
+        receiptFoodService.unmatchedLines.flowOn(Dispatchers.Default).onStart { emit(0) }
+
     val uiState =
         combine(
                 profiles,
@@ -177,6 +194,13 @@ class HomeViewModel(
             .combine(photoServerCredentialsRepository.observe()) { state, credentials ->
                 state.copy(hasPhotoServer = credentials != null)
             }
+            .combine(biedronkaConnectionRepository.observe()) { state, connection ->
+                state.copy(shopProblem = connection?.problem)
+            }
+            .combine(addedAndUnconfirmed) { state, (added, unconfirmed) ->
+                state.copy(addedFromReceipts = added, unconfirmedReceipts = unconfirmed)
+            }
+            .combine(unmatchedLines) { state, lines -> state.copy(unmatchedLines = lines) }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5.seconds),

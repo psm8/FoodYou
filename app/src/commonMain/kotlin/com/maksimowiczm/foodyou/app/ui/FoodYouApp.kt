@@ -2,6 +2,8 @@ package com.maksimowiczm.foodyou.app.ui
 
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -19,6 +21,8 @@ import com.maksimowiczm.foodyou.common.infrastructure.network.NetworkConfig
 import com.maksimowiczm.foodyou.features.onboarding.Onboarding
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalEnergyUnit
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalNutrientsOrder
+import io.github.psm8.kcalibi.shopreceipts.BiedronkaReceiptService
+import io.github.psm8.kcalibi.shopreceipts.ReceiptFoodService
 import io.github.vinceglb.filekit.coil.addPlatformFileSupport
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.UserAgent
@@ -32,6 +36,16 @@ fun FoodYouApp(
 ) {
     val appViewModel: AppViewModel = koinViewModel()
     val networkConfig: NetworkConfig = koinInject()
+    val receiptService: BiedronkaReceiptService = koinInject()
+    val receiptFoodService: ReceiptFoodService = koinInject()
+
+    // Not an AppLaunchedEvent, because an app that is still in memory is not launched again when
+    // the user comes back from the shop.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        receiptService.downloadIfDue()
+        // For what could not be looked up before.
+        receiptFoodService.addFood()
+    }
 
     val nutrientsOrder = appViewModel.nutrientsOrder.collectAsStateWithLifecycle().value
     val energyUnit = appViewModel.energyUnit.collectAsStateWithLifecycle().value

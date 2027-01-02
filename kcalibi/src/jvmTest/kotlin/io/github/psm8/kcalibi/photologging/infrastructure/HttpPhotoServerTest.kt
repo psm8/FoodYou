@@ -6,6 +6,7 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryId
 import com.sun.net.httpserver.HttpServer
+import io.github.psm8.kcalibi.fakes.failingHttpClient
 import io.github.psm8.kcalibi.photologging.domain.ListedFood
 import io.github.psm8.kcalibi.photologging.domain.PhotoPurpose
 import io.github.psm8.kcalibi.photologging.domain.PhotoServerCredentials

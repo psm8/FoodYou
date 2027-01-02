@@ -49,6 +49,7 @@ import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Kitchen
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.PrivacyTip
+import androidx.compose.material.icons.outlined.Receipt
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VolunteerActivism
@@ -111,6 +112,7 @@ fun SettingsScreen(
     onPersonalization: () -> Unit,
     onLanguage: () -> Unit,
     onStashes: () -> Unit,
+    onShopReceipts: () -> Unit,
     onPrivacy: () -> Unit,
     onAbout: () -> Unit,
     modifier: Modifier = Modifier,
@@ -131,6 +133,7 @@ fun SettingsScreen(
         onPersonalization = onPersonalization,
         onLanguage = onLanguage,
         onStashes = onStashes,
+        onShopReceipts = onShopReceipts,
         onPrivacy = onPrivacy,
         onAbout = onAbout,
         modifier = modifier,
@@ -148,6 +151,7 @@ private fun SettingsScreen(
     onPersonalization: () -> Unit,
     onLanguage: () -> Unit,
     onStashes: () -> Unit,
+    onShopReceipts: () -> Unit,
     onPrivacy: () -> Unit,
     onAbout: () -> Unit,
     modifier: Modifier = Modifier,
@@ -224,6 +228,7 @@ private fun SettingsScreen(
                     onPersonalization = onPersonalization,
                     onLanguage = onLanguage,
                     onStashes = onStashes,
+                    onShopReceipts = onShopReceipts,
                     onPrivacy = onPrivacy,
                     onAbout = onAbout,
                 )
@@ -560,6 +565,7 @@ private fun Settings(
     onPersonalization: () -> Unit,
     onLanguage: () -> Unit,
     onStashes: () -> Unit,
+    onShopReceipts: () -> Unit,
     onPrivacy: () -> Unit,
     onAbout: () -> Unit,
     modifier: Modifier = Modifier,
@@ -571,35 +577,42 @@ private fun Settings(
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         SegmentedListItem(
             onClick = onPersonalization,
-            shapes = ListItemDefaults.segmentedShapes(index = 0, count = 5),
+            shapes = ListItemDefaults.segmentedShapes(index = 0, count = 6),
             leadingContent = { Icon(Icons.Outlined.Tune, contentDescription = null) },
             colors = colors,
             content = { Text(stringResource(Res.string.headline_personalization)) },
         )
         SegmentedListItem(
             onClick = onLanguage,
-            shapes = ListItemDefaults.segmentedShapes(index = 1, count = 5),
+            shapes = ListItemDefaults.segmentedShapes(index = 1, count = 6),
             leadingContent = { Icon(Icons.Outlined.Translate, contentDescription = null) },
             colors = colors,
             content = { Text(stringResource(Res.string.headline_language)) },
         )
         SegmentedListItem(
             onClick = onStashes,
-            shapes = ListItemDefaults.segmentedShapes(index = 2, count = 5),
+            shapes = ListItemDefaults.segmentedShapes(index = 2, count = 6),
             leadingContent = { Icon(Icons.Outlined.Kitchen, contentDescription = null) },
             colors = colors,
             content = { Text(stringResource(Res.string.headline_stashes)) },
         )
         SegmentedListItem(
+            onClick = onShopReceipts,
+            shapes = ListItemDefaults.segmentedShapes(index = 3, count = 6),
+            leadingContent = { Icon(Icons.Outlined.Receipt, contentDescription = null) },
+            colors = colors,
+            content = { Text(stringResource(Res.string.headline_shop_receipts)) },
+        )
+        SegmentedListItem(
             onClick = onPrivacy,
-            shapes = ListItemDefaults.segmentedShapes(index = 3, count = 5),
+            shapes = ListItemDefaults.segmentedShapes(index = 4, count = 6),
             leadingContent = { Icon(Icons.Outlined.PrivacyTip, contentDescription = null) },
             colors = colors,
             content = { Text(stringResource(Res.string.headline_privacy)) },
         )
         SegmentedListItem(
             onClick = onAbout,
-            shapes = ListItemDefaults.segmentedShapes(index = 4, count = 5),
+            shapes = ListItemDefaults.segmentedShapes(index = 5, count = 6),
             leadingContent = { Icon(Icons.Outlined.Info, contentDescription = null) },
             colors = colors,
             content = { Text(stringResource(Res.string.headline_about)) },
@@ -813,6 +826,7 @@ private fun SettingsScreenPreview() {
             onPersonalization = {},
             onLanguage = {},
             onStashes = {},
+            onShopReceipts = {},
             onPrivacy = {},
             onAbout = {},
         )

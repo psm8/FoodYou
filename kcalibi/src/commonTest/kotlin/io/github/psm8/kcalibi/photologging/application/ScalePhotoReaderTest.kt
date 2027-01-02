@@ -4,10 +4,10 @@ import co.touchlab.kermit.Logger
 import com.maksimowiczm.foodyou.common.Err
 import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareEncrypted
+import io.github.psm8.kcalibi.fakes.InMemoryPreferences
+import io.github.psm8.kcalibi.fakes.ReversingCrypto
 import io.github.psm8.kcalibi.photologging.FakeCredentials
 import io.github.psm8.kcalibi.photologging.FakePhotoServer
-import io.github.psm8.kcalibi.photologging.InMemoryPreferences
-import io.github.psm8.kcalibi.photologging.ReversingCrypto
 import io.github.psm8.kcalibi.photologging.domain.PhotoServerCredentials
 import io.github.psm8.kcalibi.photologging.domain.PhotoServerError
 import io.github.psm8.kcalibi.photologging.domain.PhotoUpdate

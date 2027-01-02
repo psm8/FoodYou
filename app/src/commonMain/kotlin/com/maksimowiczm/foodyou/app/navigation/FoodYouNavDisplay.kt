@@ -38,6 +38,7 @@ import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.Personalizati
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.PhotoServerDialog
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.Privacy
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.ScalePhoto
+import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.ShopReceipts
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.StashFoodSearch
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.StashList
 import com.maksimowiczm.foodyou.app.navigation.FoodYouNavHostRoute.SwissFoodCompositionAddDiaryEntry
@@ -91,11 +92,13 @@ import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.openfoodfacts.domain.OpenFoodFactsProductId
 import com.maksimowiczm.foodyou.shared.ui.saveable.jsonSaver
 import com.maksimowiczm.foodyou.swissfoodcomposition.domain.SwissFoodCompositionProductId
+import com.maksimowiczm.foodyou.userproduct.domain.UserProduct
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
 import io.github.psm8.kcalibi.features.leftovercheck.LeftoverCheckScreen
 import io.github.psm8.kcalibi.features.photologging.PhotoServerDialog
 import io.github.psm8.kcalibi.features.photologging.ScalePhotoScreen
+import io.github.psm8.kcalibi.features.shopreceipts.ShopReceiptsScreen
 import io.github.psm8.kcalibi.features.stash.AddFoodsScreen
 import io.github.psm8.kcalibi.features.stash.StashListScreen
 import kotlinx.datetime.LocalDate
@@ -107,8 +110,8 @@ import kotlinx.serialization.modules.polymorphic
 @Composable
 fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modifier) {
     val dialogStrategy = remember { DialogSceneStrategy<NavKey>() }
-    // Hands a product created while adding foods to a stash back to that screen.
-    var createdStashProductId by
+    // Hands a created product back to the screen that opened the form for it.
+    var createdProductId by
         rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf<UserProductId?>(null) }
     // Hands a recipe created for a scale photo back to that screen.
     var createdPhotoRecipeId by
@@ -157,11 +160,13 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                 entry<CreateProduct> { route ->
                     CreateProductScreen(
                         onBack = { backStack.removeLastIf<CreateProduct>() },
+                        prefilled = route.prefilled,
                         onCreate = { id ->
                             backStack.removeLastIf<CreateProduct>()
                             val mealId = route.mealId
-                            if (backStack.lastOrNull() is StashFoodSearch) {
-                                createdStashProductId = id
+                            val opener = backStack.lastOrNull()
+                            if (opener is StashFoodSearch || opener is ShopReceipts) {
+                                createdProductId = id
                             } else if (mealId != null) {
                                 backStack.add(
                                     UserProductAddDiaryEntry(
@@ -322,6 +327,7 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         onStashes = { backStack.add(StashList) },
                         onAddToStash = { backStack.add(StashFoodSearch) },
                         onScalePhoto = { backStack.add(ScalePhoto) },
+                        onShopReceipts = { backStack.add(ShopReceipts) },
                         initialQuery = it.initialQuery,
                     )
                 }
@@ -331,10 +337,19 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                         onPersonalization = { backStack.add(Personalization) },
                         onLanguage = { backStack.add(Language) },
                         onStashes = { backStack.add(StashList) },
+                        onShopReceipts = { backStack.add(ShopReceipts) },
                         onPrivacy = { backStack.add(Privacy) },
                         onAbout = { backStack.add(About) },
                         onAddProfile = { backStack.add(CreateProfile) },
                         onEditProfile = { backStack.add(EditProfile(it)) },
+                    )
+                }
+                entry<ShopReceipts> {
+                    ShopReceiptsScreen(
+                        onBack = { backStack.removeLastIf<ShopReceipts>() },
+                        onCreateProduct = { backStack.add(CreateProduct(prefilled = it)) },
+                        createdProductId = createdProductId,
+                        onCreatedProductUsed = { createdProductId = null },
                     )
                 }
                 entry<StashList> {
@@ -351,8 +366,8 @@ fun FoodYouNavDisplay(backStack: NavBackStack<NavKey>, modifier: Modifier = Modi
                     AddFoodsScreen(
                         onBack = { backStack.removeLastIf<StashFoodSearch>() },
                         onCreateProduct = { backStack.add(CreateProduct()) },
-                        createdProductId = createdStashProductId,
-                        onCreatedProductOpened = { createdStashProductId = null },
+                        createdProductId = createdProductId,
+                        onCreatedProductOpened = { createdProductId = null },
                     )
                 }
                 entry<ScalePhoto> {
@@ -681,8 +696,11 @@ sealed interface FoodYouNavHostRoute : NavKey {
     @Serializable data object Colors : FoodYouNavHostRoute
 
     @Serializable
-    data class CreateProduct(val mealId: MealId? = null, val date: LocalDate? = null) :
-        FoodYouNavHostRoute
+    data class CreateProduct(
+        val mealId: MealId? = null,
+        val date: LocalDate? = null,
+        val prefilled: UserProduct? = null,
+    ) : FoodYouNavHostRoute
 
     @Serializable data object CreateProfile : FoodYouNavHostRoute
 
@@ -719,6 +737,8 @@ sealed interface FoodYouNavHostRoute : NavKey {
     @Serializable data class Home(val initialQuery: String?) : FoodYouNavHostRoute
 
     @Serializable data object SwitchProfile : FoodYouNavHostRoute
+
+    @Serializable data object ShopReceipts : FoodYouNavHostRoute
 
     @Serializable data object StashList : FoodYouNavHostRoute
 
