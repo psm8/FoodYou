@@ -35,6 +35,7 @@ class PrivacyViewModel(
                 isOpenFoodFactsSignedIn = off.credentials != null,
                 isPhotoServerSetUp = photoServer != null,
                 isDeletingPhotos = PhotoUpdate.DeleteAll in waiting,
+                isDeletingReceipts = PhotoUpdate.DeleteLineMatches in waiting,
             )
         }
 
@@ -80,5 +81,9 @@ class PrivacyViewModel(
 
     fun deleteAllPhotos() {
         viewModelScope.launch { photoUpdates.add(listOf(PhotoUpdate.DeleteAll)) }
+    }
+
+    fun deleteReceipts() {
+        viewModelScope.launch { photoUpdates.add(listOf(PhotoUpdate.DeleteLineMatches)) }
     }
 }

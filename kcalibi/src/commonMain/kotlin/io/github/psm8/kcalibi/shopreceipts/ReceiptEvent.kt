@@ -102,6 +102,11 @@ data class StoredReceipt(
             ?: receipt.date.toInstant(TimeZone.currentSystemDefault())
 }
 
+internal fun List<StoredReceipt>.findLine(id: ReceiptLineId): Pair<StoredReceipt, ReceiptLine>? {
+    val stored = find { it.id == id.receiptId } ?: return null
+    return stored.receipt?.lines?.find { it.number == id.number }?.let { stored to it }
+}
+
 internal sealed interface ReceiptCommand {
     /** Stores each receipt once. */
     class Store(

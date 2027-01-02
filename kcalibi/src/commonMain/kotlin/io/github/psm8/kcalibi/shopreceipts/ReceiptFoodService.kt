@@ -39,6 +39,9 @@ import kotlinx.coroutines.sync.withLock
 
 private const val FOOD_STREAM = "ShopReceiptFood"
 
+/** The photo server takes no more at once. */
+private const val MAX_SUGGESTED_LINES = 50
+
 /** @property public what the public databases said, null when they were not asked. */
 private class FoundLine(
     val line: ReceiptLine,
@@ -55,6 +58,7 @@ class ReceiptFoodService
 internal constructor(
     private val finder: BarcodeFoodFinder,
     private val openFoodFactsSettings: OpenFoodFactsSettingsRepository,
+    private val nameSuggester: NameSuggester,
     private val assumedEatingService: AssumedEatingService,
     private val stashService: StashService,
     private val eventStore: EventStore,
@@ -65,6 +69,7 @@ internal constructor(
 ) {
     /** Several requests during a run lead to one more. */
     private val requests = Channel<Unit>(Channel.CONFLATED)
+    private val suggestionRequests = Channel<Unit>(Channel.CONFLATED)
     private val isLookingUp = MutableStateFlow(false)
 
     // What a line becomes depends on what the user said about the ones before.
@@ -78,7 +83,13 @@ internal constructor(
                 isLookingUp.value = true
                 logFailure { lookUpAll() }
                 isLookingUp.value = false
+                // Only now it is known which lines no barcode can match.
+                val _ = suggestionRequests.trySend(Unit)
             }
+        }
+        // Apart from the lookups, because the photo server can take half a minute to answer.
+        val _ = scope.launch {
+            for (request in suggestionRequests) logFailure { suggestNames() }
         }
     }
 
@@ -116,9 +127,9 @@ internal constructor(
      * as it is.
      */
     fun match(line: ReceiptLineId, match: ProductMatch) = inBackground {
-        val (receipt, matched) = findLine(line) ?: return@inBackground
+        val (receipt, matched) = loadReceipts().findLine(line) ?: return@inBackground
         val product = matched.productIn(receipt.id.shop)
-        withFood { store(ReceiptFoodCommand.Match(product, match)) }
+        withFood { store(ReceiptFoodCommand.Match(product, match, line, clock.now())) }
         decideOpenLinesOf(product)
         // The matched food can have been deleted, and then the barcode decides again.
         addFood()
@@ -129,11 +140,11 @@ internal constructor(
      * is corrected too, as long as nothing of it is logged and the calories are known.
      */
     fun correct(line: ReceiptLineId, id: UserProductId) = inBackground {
-        val (receipt, corrected) = findLine(line) ?: return@inBackground
+        val (receipt, corrected) = loadReceipts().findLine(line) ?: return@inBackground
         val own = finder.findOwn(id) ?: return@inBackground
         val product = corrected.productIn(receipt.id.shop)
         withFood { food ->
-            val match = ReceiptFoodCommand.Match(product, own)
+            val match = ReceiptFoodCommand.Match(product, own, line, clock.now())
             val known = food.lines[line]
             val added = known?.outcome as? LineOutcome.Added
             if (added == null || own.food.nutritionFacts.energy.value == null)
@@ -160,11 +171,6 @@ internal constructor(
                     .map { FoundLine(it, product) }
             decide(stored, found)
         }
-    }
-
-    private suspend fun findLine(line: ReceiptLineId): Pair<StoredReceipt, ReceiptLine>? {
-        val stored = loadReceipts().find { it.id == line.receiptId } ?: return null
-        return stored.receipt?.lines?.find { it.number == line.number }?.let { stored to it }
     }
 
     private fun StoredReceipt.openLines(food: ReceiptFood): List<ReceiptLine> =
@@ -238,7 +244,7 @@ internal constructor(
     fun takeBack(line: ReceiptLineId) = change { food ->
         val known = food.lines[line] ?: return@change
         if (known.outcome !is LineOutcome.NotMine) return@change
-        val (stored, takenBack) = findLine(line) ?: return@change
+        val (stored, takenBack) = loadReceipts().findLine(line) ?: return@change
         val receipt = stored.receipt ?: return@change
 
         // Without calories it would count as nothing.
@@ -337,6 +343,21 @@ internal constructor(
                 }
             }
         decide(stored, found)
+    }
+
+    /** Asks about each product once, those bought last first. A failure is asked again later. */
+    private suspend fun suggestNames() {
+        val food = observe().first()
+        val unasked =
+            loadReceipts()
+                .sortedByDescending { it.receipt?.date }
+                .flatMap(food::unaskedIn)
+                .distinctBy { (product, _) -> product }
+        unasked.chunked(MAX_SUGGESTED_LINES).forEach { asked ->
+            val suggestions = nameSuggester.suggest(asked.map { it.second }) ?: return
+            val names = asked.zip(suggestions) { (product, _), it -> SuggestedName(product, it) }
+            withFood { store(ReceiptFoodCommand.Suggest(names)) }
+        }
     }
 
     /** Stores what becomes of the [found] lines of a receipt, in one write with their food. */

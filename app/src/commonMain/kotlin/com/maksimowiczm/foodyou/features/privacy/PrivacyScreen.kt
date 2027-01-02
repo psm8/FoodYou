@@ -110,6 +110,8 @@ fun PrivacyScreen(
                     onSetUp = onPhotoServer,
                     onRemove = viewModel::removePhotoServer,
                     onDeletePhotos = viewModel::deleteAllPhotos,
+                    isDeletingReceipts = foodSearchPreferences.isDeletingReceipts,
+                    onDeleteReceipts = viewModel::deleteReceipts,
                     shape = PrivacyCardDefaults.shape(3, 4, isSetUp),
                 )
             }

@@ -277,7 +277,7 @@
     <string name="description_random_theme">A random theme will be applied each time the app is started</string>
 
     <string name="headline_terms_of_use">Terms of use</string>
-    <string name="onboarding_privacy_tip">This app is open-source. Your data stays on your device, except for requests to food databases, such as the names and barcodes you search for. If you set up a photo server, your photos and the names of your foods and recipes go to that server and to an AI provider.</string>
+    <string name="onboarding_privacy_tip">This app is open-source. Your data stays on your device, except for requests to food databases, such as the names and barcodes you search for. If you set up a photo server, your photos, the names of your foods and recipes, and products from your shop receipts go to that server and to an AI provider.</string>
 
     <string name="headline_add_profile">Add profile</string>
     <string name="headline_how_do_you_want_to_be_called">How do you want to be called?</string>
@@ -427,6 +427,7 @@
 
     <string name="headline_photo_server" description="A server that reads the food and weight from photos">Photo server</string>
     <string name="description_photo_server">Reads the food and weight from photos of food on a scale. The server keeps the photos and passes them to an AI provider.</string>
+    <string name="description_photo_server_receipts">It also suggests what the products on your shop receipts are. For products the app does not know or you match, it gets only the shop, printed name, product number or barcode, amount, price and date. If you match a product, it also gets the food, with its ID or barcode, or that it is not food, and the time. To choose from, it gets the names, brands, pack sizes and IDs or barcodes of your own products and other foods you use. All of this goes to an AI provider, and the server keeps what it gets about products you match.</string>
     <string name="description_photo_server_credentials">The address and key are encrypted and stored only on your device.</string>
     <string name="headline_server_address">Server address</string>
     <string name="neutral_server_address">Starts with https://</string>
@@ -461,6 +462,10 @@
     <string name="question_delete_all_photos">Delete all photos?</string>
     <string name="description_delete_all_photos">The photo server will delete every photo you have sent and will no longer use them to recognise your food. Your diary stays the same.</string>
     <string name="neutral_photos_not_deleted_yet">Your photos are still waiting to be deleted on the photo server. Removing the server cancels this.</string>
+    <string name="action_delete_receipts" description="Deletes what the photo server knows about shop receipts">Delete receipt data</string>
+    <string name="question_delete_receipts">Delete all receipt data?</string>
+    <string name="description_delete_receipts">The photo server will delete everything it knows about your receipts, and its suggestions may get worse. What is still waiting to be sent is dropped. The receipts and foods in the app stay. Products you match later are sent again.</string>
+    <string name="neutral_receipts_not_deleted_yet">Your receipt data is not deleted on the photo server yet. The app keeps trying. Removing the server cancels this.</string>
     <string name="neutral_assumed_eaten" description="Marks food that counts as eaten although the user has not logged it">Assumed eaten</string>
     <string name="neutral_use_period" description="%1$s is how long food lasts, such as 3 months or one meal">Lasts: %1$s</string>
     <string name="neutral_suited_meals" description="%1$s is a list of meals, or all of them">Meals: %1$s</string>
@@ -625,6 +630,14 @@
     <string name="question_what_is_product" description="%1$s is the name printed on the receipt">What is “%1$s”?</string>
     <string name="description_match_line">You are asked only once. The app remembers it for this and later receipts.</string>
     <string name="description_change_match">Another choice is used from the next receipt on. What this receipt added stays.</string>
+    <string name="headline_suggestion" description="Above what the server thinks a product on a receipt is">Suggestion</string>
+    <string name="headline_unsure_suggestion" description="Above what the server thinks a product on a receipt is, when it is not sure">Not sure</string>
+    <string name="warning_suggestion_unsure">Another product can fit too. Check that this is the right one.</string>
+    <string name="action_confirm_suggestion" description="Button that confirms what a product on a receipt is">Yes, this is it</string>
+    <string name="action_search_suggested_name" description="Button that searches for the food with the suggested name">Search for it</string>
+    <string name="neutral_suggested_name">The server knows no food that fits, so search for this name yourself.</string>
+    <string name="error_suggestion_not_loaded">Its calories could not be loaded.</string>
+    <string name="neutral_suggestion_without_size">Next you enter how much is in one piece.</string>
     <string name="action_enter_pack_size">Enter how much is in a pack</string>
     <string name="description_choose_food_for_line">Search all foods and your own products</string>
     <string name="description_create_product_for_line">For food that the search does not find</string>

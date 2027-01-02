@@ -33,9 +33,11 @@ internal fun Module.shopReceipts() {
         )
     }
     factoryOf(::BarcodeFoodFinder)
+    factoryOf(::NameSuggester)
     // Not a factory: the lock and the running lookups live in the instance.
     single {
         ReceiptFoodService(
+            get(),
             get(),
             get(),
             get(),
@@ -48,4 +50,5 @@ internal fun Module.shopReceipts() {
         )
     }
     eventHandlerOf(::AddReceiptFoodHandler)
+    eventHandlerOf(::TeachPhotoServerHandler)
 }

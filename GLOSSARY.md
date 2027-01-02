@@ -35,7 +35,7 @@ A weighed amount of a recipe. Logged as whole servings when it is close enough t
 _Avoid_: Portion size, helping
 
 **Listed food**:
-One of up to 50 foods and recipes sent with a **Scale photo**, because the photo most likely shows one of them. Taken from the **Stashes**, food with **Assumed portions** first, then favorites, then the diary.
+One of up to 50 foods and recipes sent with a **Scale photo**, because the photo most likely shows one of them. Taken from the **Stashes**, food with **Assumed portions** first, then favorites, then the diary. With **Receipt lines** up to 1000 are sent, the user's own products first.
 _Avoid_: Known food, candidate
 
 **Loose food**:
@@ -55,11 +55,11 @@ The **Scale photos** taken together, each with its food and weight. The user con
 _Avoid_: Batch, queue
 
 **Photo update**:
-What the **Photo server** has to be told about photos it keeps: which food and weight one really shows, or which ones to delete. It waits on the phone until it is delivered.
+What the **Photo server** has to be told about photos it keeps: which food and weight one really shows, or which ones to delete. Also what a **Receipt line** is, by the **Product match** of the user, or that everything about receipts is to be deleted. It waits on the phone until it is delivered.
 _Avoid_: Sync, message
 
 **Photo server**:
-The server that reads the food and the weight from a **Scale photo**. Without its address and key, which the user sets, there is no photo logging.
+The server that reads the food and the weight from a **Scale photo** and makes **Name suggestions**. Without its address and key, which the user sets, there is neither.
 _Avoid_: AI server, backend
 
 ### Stash
@@ -227,5 +227,5 @@ Said of a **Receipt line** that was bought for someone else. Its food is not in 
 _Avoid_: Excluded, skipped
 
 **Name suggestion**:
-What the server thinks an **Unmatched line** is. Nothing is added before the user confirms it.
+What the **Photo server** thinks an **Unmatched line** is: a food, only its written-out name, or not food. It can be unsure. Nothing is added before the user confirms it.
 _Avoid_: Recognition, guess

@@ -3,6 +3,7 @@ package io.github.psm8.kcalibi.photologging.infrastructure
 import com.maksimowiczm.foodyou.common.Err
 import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.Result
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.common.infrastructure.network.NetworkConfig
 import com.maksimowiczm.foodyou.common.infrastructure.room.FoodSnapshotIdConverter
@@ -14,6 +15,10 @@ import io.github.psm8.kcalibi.photologging.domain.PhotoServerError
 import io.github.psm8.kcalibi.photologging.domain.PhotoUpdate
 import io.github.psm8.kcalibi.photologging.domain.RecognisedFood
 import io.github.psm8.kcalibi.photologging.domain.Recognition
+import io.github.psm8.kcalibi.receiptmatching.NameSuggestion
+import io.github.psm8.kcalibi.receiptmatching.OPEN_FOOD_FACTS
+import io.github.psm8.kcalibi.receiptmatching.SWISS_DATABASE
+import io.github.psm8.kcalibi.receiptmatching.SentLine
 import io.ktor.client.HttpClient
 import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
@@ -98,12 +103,36 @@ internal class HttpPhotoServer(
             else Err(response.toError())
         }
 
+    override suspend fun suggest(
+        credentials: PhotoServerCredentials.Decrypted,
+        lines: List<SentLine>,
+        foods: List<ListedFood>,
+    ): Result<List<NameSuggestion>, PhotoServerError> =
+        call(credentials) {
+            val foodsById = foods.associateBy { idConverter.fromId(it.id) }
+            val body =
+                NameSuggestionRequestNetwork(
+                    lines,
+                    foodsById.map { (id, it) -> ListedFoodNetwork(id, it.name) },
+                )
+            val response =
+                client.post("${credentials.address}/name-suggestions") {
+                    authorize(credentials)
+                    setBody(TextContent(json.encodeToString(body), ContentType.Application.Json))
+                }
+            if (response.status != HttpStatusCode.OK) return@call Err(response.toError())
+            val suggestions = parseSuggestions(response.bodyAsText(), foodsById)
+            if (suggestions?.size == lines.size) Ok(suggestions)
+            else Err(PhotoServerError.ServerFailed)
+        }
+
     override suspend fun send(
         credentials: PhotoServerCredentials.Decrypted,
         update: PhotoUpdate,
     ): Result<Unit, PhotoServerError> =
         call(credentials) {
             val photos = "${credentials.address}/photos"
+            val lineMatches = "${credentials.address}/line-matches"
             val response =
                 when (update) {
                     is PhotoUpdate.Confirm ->
@@ -119,6 +148,15 @@ internal class HttpPhotoServer(
                         }
 
                     PhotoUpdate.DeleteAll -> client.delete(photos) { authorize(credentials) }
+
+                    is PhotoUpdate.RememberLineMatch ->
+                        client.post(lineMatches) {
+                            authorize(credentials)
+                            setBody(requestBody(update))
+                        }
+
+                    PhotoUpdate.DeleteLineMatches ->
+                        client.delete(lineMatches) { authorize(credentials) }
                 }
             if (response.status == HttpStatusCode.NoContent) Ok() else Err(response.toError())
         }
@@ -133,6 +171,13 @@ internal class HttpPhotoServer(
             )
         return TextContent(json.encodeToString(body), ContentType.Application.Json)
     }
+
+    // Not by its type, which the server does not know.
+    private fun requestBody(match: PhotoUpdate.RememberLineMatch) =
+        TextContent(
+            json.encodeToString(PhotoUpdate.RememberLineMatch.serializer(), match),
+            ContentType.Application.Json,
+        )
 
     /** The server only knows what happened to the food. New food is all there, so it is left. */
     private val PhotoPurpose.meaning: String
@@ -196,6 +241,40 @@ internal class HttpPhotoServer(
             HttpStatusCode.BadRequest,
             HttpStatusCode.Gone -> PhotoServerError.Refused
             else -> PhotoServerError.ServerFailed
+        }
+
+    /** Null when the app does not understand the answer. */
+    private fun parseSuggestions(
+        answer: String,
+        foodsById: Map<String, ListedFood>,
+    ): List<NameSuggestion>? =
+        try {
+            json.decodeFromString<NameSuggestionsNetwork>(answer).suggestions.map {
+                it.toSuggestion(foodsById)
+            }
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+
+    private fun NameSuggestionNetwork.toSuggestion(
+        foodsById: Map<String, ListedFood>
+    ): NameSuggestion =
+        when (answer) {
+            is SuggestedAnswerNetwork.Listed -> {
+                val food = requireNotNull(foodsById[answer.id]) { "Not among the foods sent" }
+                NameSuggestion.Food(food.id, food.plainName, unsure)
+            }
+            is SuggestedAnswerNetwork.Public ->
+                NameSuggestion.Food(answer.toFoodId(), answer.name, unsure)
+            is SuggestedAnswerNetwork.NameOnly -> NameSuggestion.NameOnly(answer.name, unsure)
+            SuggestedAnswerNetwork.NotFood -> NameSuggestion.NotFood(unsure)
+        }
+
+    private fun SuggestedAnswerNetwork.Public.toFoodId(): FoodSnapshotId.Tracked =
+        when (database) {
+            OPEN_FOOD_FACTS -> FoodSnapshotId.OpenFoodFacts(id)
+            SWISS_DATABASE -> FoodSnapshotId.SwissFoodComposition(id.toLong())
+            else -> throw IllegalArgumentException("Unknown database")
         }
 
     /** An answer the app does not understand counts as a failure of the server. */

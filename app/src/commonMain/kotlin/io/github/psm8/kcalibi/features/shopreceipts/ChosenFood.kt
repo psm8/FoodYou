@@ -16,7 +16,10 @@ import com.maksimowiczm.foodyou.userproduct.domain.UserProduct
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductBarcode
 import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import io.github.psm8.kcalibi.capabilities.foodtoadd.FoodToAdd
+import io.github.psm8.kcalibi.receiptmatching.NameSuggestion
 import io.github.psm8.kcalibi.shopreceipts.ProductMatch
+import io.github.psm8.kcalibi.shopreceipts.ReceiptLine
+import io.github.psm8.kcalibi.stash.domain.isAddable
 
 /**
  * The [food] for the [line], before the user said what one piece holds.
@@ -29,6 +32,27 @@ internal data class ChosenFood(
     val food: FoodToAdd,
     val isByBarcode: Boolean = false,
 )
+
+/**
+ * The food that the photo server suggested for a line.
+ *
+ * @property food null while it is loading, and when it cannot be used for the line.
+ */
+@Immutable
+internal data class SuggestedFood(
+    val suggestion: NameSuggestion.Food,
+    val isLoading: Boolean = false,
+    val food: FoodToAdd? = null,
+)
+
+/** Null for another [line], because the food of the line before stays until this one is loading. */
+internal fun SuggestedFood.takeIfFor(line: LineUiState?): SuggestedFood? = takeIf {
+    it.suggestion == line?.suggestion
+}
+
+/** Whether the food can be added for the [line] without asking what one piece holds. */
+internal fun FoodToAdd.isSizeKnownFor(line: ReceiptLine): Boolean =
+    line.isWeighed || (snapshot.quantity.packageQuantity != null && snapshot.quantity.isAddable)
 
 /**
  * The match for a product of which one piece is this food in this amount. Weighed goods take the

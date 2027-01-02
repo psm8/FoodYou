@@ -77,6 +77,10 @@ fun PhotoServerDialog(
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Text(
+                    text = stringResource(Res.string.description_photo_server_receipts),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Text(
                     text = stringResource(Res.string.description_photo_server_credentials),
                     style = MaterialTheme.typography.bodySmall,
                 )

@@ -27,6 +27,7 @@ import io.github.psm8.kcalibi.photologging.domain.PhotoUpdate
 import io.github.psm8.kcalibi.photologging.domain.PhotoUpdateRepository
 import io.github.psm8.kcalibi.photologging.domain.Recognition
 import io.github.psm8.kcalibi.photologging.domain.ScalePhotoStorage
+import io.github.psm8.kcalibi.receiptmatching.SentLine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -56,6 +57,12 @@ internal class FakePhotoServer(var answer: Result<Recognition, PhotoServerError>
         gate.await()
         return answer
     }
+
+    override suspend fun suggest(
+        credentials: PhotoServerCredentials.Decrypted,
+        lines: List<SentLine>,
+        foods: List<ListedFood>,
+    ) = Err(PhotoServerError.NoConnection)
 
     override suspend fun send(
         credentials: PhotoServerCredentials.Decrypted,

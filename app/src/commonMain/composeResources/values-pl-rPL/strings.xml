@@ -233,7 +233,7 @@
     <string name="headline_random_theme">Losowy motyw</string>
     <string name="description_random_theme">Przy każdym uruchomieniu aplikacji zostanie zastosowany losowy motyw</string>
     <string name="headline_terms_of_use">Warunki użytkowania</string>
-    <string name="onboarding_privacy_tip">Ta aplikacja ma otwarty kod źródłowy. Twoje dane pozostają na urządzeniu, z wyjątkiem zapytań do baz żywności, na przykład wyszukiwanych nazw i kodów kreskowych. Jeśli skonfigurujesz serwer zdjęć, Twoje zdjęcia oraz nazwy produktów i przepisów trafią na ten serwer i do dostawcy AI.</string>
+    <string name="onboarding_privacy_tip">Ta aplikacja ma otwarty kod źródłowy. Twoje dane pozostają na urządzeniu, z wyjątkiem zapytań do baz żywności, na przykład wyszukiwanych nazw i kodów kreskowych. Jeśli skonfigurujesz serwer zdjęć, Twoje zdjęcia, nazwy produktów i przepisów oraz produkty z paragonów trafią na ten serwer i do dostawcy AI.</string>
     <string name="headline_add_profile">Dodaj profil</string>
     <string name="headline_how_do_you_want_to_be_called">Jak chcesz być nazywany?</string>
     <string name="headline_profile_name">Nazwa profilu</string>
@@ -448,6 +448,14 @@
     <string name="question_what_is_product">Co to jest „%1$s”?</string>
     <string name="description_match_line">Pytamy tylko raz. Aplikacja zapamięta to dla tego i kolejnych paragonów.</string>
     <string name="description_change_match">Inny wybór obowiązuje od następnego paragonu. To, co dodał ten paragon, zostaje.</string>
+    <string name="headline_suggestion">Propozycja</string>
+    <string name="headline_unsure_suggestion">Niepewna propozycja</string>
+    <string name="warning_suggestion_unsure">Może pasować też inny produkt. Sprawdź, czy to ten.</string>
+    <string name="action_confirm_suggestion">Tak, to jest to</string>
+    <string name="action_search_suggested_name">Wyszukaj</string>
+    <string name="neutral_suggested_name">Serwer nie zna pasującego produktu, więc wyszukaj tę nazwę samodzielnie.</string>
+    <string name="error_suggestion_not_loaded">Nie udało się pobrać jego kalorii.</string>
+    <string name="neutral_suggestion_without_size">Potem podasz, ile jest w jednej sztuce.</string>
     <string name="action_enter_pack_size">Podaj, ile jest w opakowaniu</string>
     <string name="description_choose_food_for_line">Szukaj wśród wszystkich produktów, także własnych</string>
     <string name="description_create_product_for_line">Gdy nie ma go w wyszukiwarce</string>
@@ -474,4 +482,21 @@
         <item quantity="other">%1$d produktu z paragonów nie jest jeszcze liczone. Powiedz, co to jest.</item>
     </plurals>
 
+    <string name="headline_photo_server">Serwer zdjęć</string>
+    <string name="description_photo_server">Odczytuje jedzenie i wagę ze zdjęć jedzenia na wadze. Serwer przechowuje zdjęcia i przekazuje je dostawcy AI.</string>
+    <string name="description_photo_server_receipts">Podpowiada też, czym są produkty z Twoich paragonów. O produktach, których aplikacja nie zna lub które dopasujesz, dostaje tylko: sklep, nazwę z paragonu, numer produktu lub kod kreskowy, ilość, cenę i datę. Gdy dopasujesz produkt, dostaje też wybrane jedzenie z jego identyfikatorem lub kodem kreskowym albo informację, że to nie jedzenie, oraz czas wyboru. Do wyboru dostaje nazwy, marki, wielkości opakowań i identyfikatory lub kody kreskowe Twoich własnych produktów i innych, których używasz. Wszystko to trafia do dostawcy AI, a serwer przechowuje to, co dostaje o dopasowanych produktach.</string>
+    <string name="description_photo_server_credentials">Adres i klucz są zaszyfrowane i przechowywane tylko na Twoim urządzeniu.</string>
+    <string name="headline_server_address">Adres serwera</string>
+    <string name="neutral_server_address">Zaczyna się od https://</string>
+    <string name="headline_server_key">Klucz</string>
+    <string name="action_set_up_photo_server">Skonfiguruj</string>
+    <string name="action_remove_photo_server">Usuń serwer</string>
+    <string name="action_delete_all_photos">Usuń wszystkie zdjęcia</string>
+    <string name="question_delete_all_photos">Usunąć wszystkie zdjęcia?</string>
+    <string name="description_delete_all_photos">Serwer zdjęć usunie każde wysłane zdjęcie i nie będzie już rozpoznawać po nich jedzenia. Twój dziennik się nie zmieni.</string>
+    <string name="neutral_photos_not_deleted_yet">Twoje zdjęcia nadal czekają na usunięcie z serwera zdjęć. Usunięcie serwera z aplikacji to anuluje.</string>
+    <string name="action_delete_receipts">Usuń dane z paragonów</string>
+    <string name="question_delete_receipts">Usunąć wszystkie dane z paragonów?</string>
+    <string name="description_delete_receipts">Serwer zdjęć usunie wszystko, co wie o Twoich paragonach, więc jego propozycje mogą być gorsze. To, co jeszcze czeka na wysłanie, nie zostanie wysłane. Paragony i produkty w aplikacji zostaną. Produkty, które dopasujesz później, znów będą wysyłane.</string>
+    <string name="neutral_receipts_not_deleted_yet">Dane z paragonów nie są jeszcze usunięte z serwera zdjęć. Aplikacja próbuje dalej. Usunięcie serwera z aplikacji to anuluje.</string>
 </resources>

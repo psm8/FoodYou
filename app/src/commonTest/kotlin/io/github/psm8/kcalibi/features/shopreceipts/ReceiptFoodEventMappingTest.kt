@@ -11,9 +11,11 @@ import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.TrackedLeafFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
 import com.maksimowiczm.foodyou.common.domain.grams
+import io.github.psm8.kcalibi.receiptmatching.NameSuggestion
 import io.github.psm8.kcalibi.shopreceipts.Barcode
 import io.github.psm8.kcalibi.shopreceipts.DecidedLine
 import io.github.psm8.kcalibi.shopreceipts.LineOutcome
+import io.github.psm8.kcalibi.shopreceipts.NamesSuggestedEvent
 import io.github.psm8.kcalibi.shopreceipts.ProductMatch
 import io.github.psm8.kcalibi.shopreceipts.ProductMatchedEvent
 import io.github.psm8.kcalibi.shopreceipts.ReceiptFoodEvent
@@ -26,6 +28,7 @@ import io.github.psm8.kcalibi.shopreceipts.ReceiptLinesConfirmedEvent
 import io.github.psm8.kcalibi.shopreceipts.ReceiptLinesDecidedEvent
 import io.github.psm8.kcalibi.shopreceipts.Shop
 import io.github.psm8.kcalibi.shopreceipts.ShopProduct
+import io.github.psm8.kcalibi.shopreceipts.SuggestedName
 import io.github.psm8.kcalibi.stash.domain.BatchId
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -140,19 +143,74 @@ class ReceiptFoodEventMappingTest {
                 "product": {"type": "shop-number", "shop": "biedronka", "number": "1234567"},
                 "match": {"type": "food", "food": $snapshotJson, "servingQuantity": $gramsJson,
                     "packageQuantity": $gramsJson, "pieceQuantity": $gramsJson,
-                    "isByBarcode": true}}""",
+                    "isByBarcode": true},
+                "line": $lineJson, "matchedAt": {"epochSeconds": 1768068000}}""",
             ProductMatchedEvent(
                 ShopProduct.Numbered(Shop.Biedronka, "1234567"),
                 ProductMatch.Food(snapshot, grams, grams, grams, isByBarcode = true),
+                line,
+                Instant.parse("2026-01-10T18:00:00Z"),
             ),
         )
         assertStored(
             """{"type": "kcalibi.product-matched",
                 "product": {"type": "printed-name", "shop": "biedronka", "name": "Yoghurt"},
-                "match": {"type": "not-food"}}""",
+                "match": {"type": "not-food"},
+                "line": $lineJson, "matchedAt": {"epochSeconds": 1768068000}}""",
             ProductMatchedEvent(
                 ShopProduct.Named(Shop.Biedronka, "Yoghurt"),
                 ProductMatch.NotFood,
+                line,
+                Instant.parse("2026-01-10T18:00:00Z"),
+            ),
+        )
+    }
+
+    /** Stored before matches were sent to the photo server. */
+    @Test
+    fun productMatched_withoutLineAndTime_isStillRead() {
+        val product = ShopProduct.Named(Shop.Biedronka, "Yoghurt")
+        val old =
+            """{"type": "kcalibi.product-matched",
+                "product": {"type": "printed-name", "shop": "biedronka", "name": "Yoghurt"},
+                "match": {"type": "not-food"}}"""
+        val stored = entity(NamesSuggestedEvent(emptyList())).copy(payloadJson = old)
+
+        val event = DomainEventMapper.toDomainEvent(stored) as ProductMatchedEvent
+
+        assertEquals(product to ProductMatch.NotFood, event.product to event.match)
+    }
+
+    @Test
+    fun namesSuggested_keepStoredFormat() {
+        fun product(name: String) = ShopProduct.Named(Shop.Biedronka, name)
+        fun json(name: String, suggestion: String) =
+            """{"product": {"type": "printed-name", "shop": "biedronka", "name": "$name"},
+                "suggestion": {$suggestion}}"""
+        // Stored like every other ID of a food.
+        val idJson = json.encodeToString<FoodSnapshotId.Tracked>(snapshot.id)
+
+        assertStored(
+            """
+            {
+                "type": "kcalibi.names-suggested",
+                "names": [
+                    ${json("A", """"type": "food", "id": $idJson, "name": "Yoghurt",
+                        "isUnsure": true""",)},
+                    ${json("B", """"type": "name-only", "name": "Yoghurt", "isUnsure": false""")},
+                    ${json("C", """"type": "not-food", "isUnsure": false""")}
+                ]
+            }
+            """,
+            NamesSuggestedEvent(
+                listOf(
+                    SuggestedName(
+                        product("A"),
+                        NameSuggestion.Food(snapshot.id, "Yoghurt", isUnsure = true),
+                    ),
+                    SuggestedName(product("B"), NameSuggestion.NameOnly("Yoghurt", false)),
+                    SuggestedName(product("C"), NameSuggestion.NotFood(isUnsure = false)),
+                )
             ),
         )
     }
@@ -187,14 +245,16 @@ class ReceiptFoodEventMappingTest {
         )
     }
 
+    private fun entity(event: ReceiptFoodEvent) =
+        DomainEventMapper.toRoomStoredEventEntity(
+            event = event,
+            stream = "stream",
+            dbId = Uuid.random(),
+            persistedAtTimestamp = Instant.fromEpochMilliseconds(0),
+        )
+
     private fun assertStored(json: String, event: ReceiptFoodEvent) {
-        val entity =
-            DomainEventMapper.toRoomStoredEventEntity(
-                event = event,
-                stream = "stream",
-                dbId = Uuid.random(),
-                persistedAtTimestamp = Instant.fromEpochMilliseconds(0),
-            )
+        val entity = entity(event)
         assertEquals(Json.parseToJsonElement(json), Json.parseToJsonElement(entity.payloadJson))
         assertEquals(event, DomainEventMapper.toDomainEvent(entity))
         // Debug builds log every event.

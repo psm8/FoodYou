@@ -1,5 +1,6 @@
 package io.github.psm8.kcalibi.photologging
 
+import com.maksimowiczm.foodyou.common.Err
 import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.Result
 import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareEncrypted
@@ -13,11 +14,13 @@ import io.github.psm8.kcalibi.photologging.domain.PhotoServerError
 import io.github.psm8.kcalibi.photologging.domain.PhotoUpdate
 import io.github.psm8.kcalibi.photologging.domain.RecognisedFood
 import io.github.psm8.kcalibi.photologging.domain.Recognition
+import io.github.psm8.kcalibi.receiptmatching.NameSuggestion
+import io.github.psm8.kcalibi.receiptmatching.SentLine
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** Reads every photo as [recognition] and answers every update with [answer]. */
+/** Reads every photo as [recognition], and answers updates and receipt lines as it is told. */
 internal class FakePhotoServer : PhotoServer {
     val recognition =
         Recognition(
@@ -29,7 +32,15 @@ internal class FakePhotoServer : PhotoServer {
         )
     var answer: (PhotoUpdate) -> Result<Unit, PhotoServerError> = { Ok() }
 
-    /** Holds back the answers to updates until it is completed. */
+    var suggest: (List<SentLine>) -> Result<List<NameSuggestion>, PhotoServerError> = {
+        Err(PhotoServerError.NoConnection)
+    }
+
+    /** The lines of each request for suggestions, and the foods sent with the last one. */
+    val askedLines = mutableListOf<List<SentLine>>()
+    var askedFoods: List<ListedFood> = emptyList()
+
+    /** Holds back the answers to updates and lines until it is completed. */
     var gate = CompletableDeferred(Unit)
 
     /** The address and key of each photo sent. */
@@ -47,6 +58,17 @@ internal class FakePhotoServer : PhotoServer {
     ): Result<Recognition, PhotoServerError> {
         photosSentTo += credentials.address to credentials.key
         return Ok(recognition)
+    }
+
+    override suspend fun suggest(
+        credentials: PhotoServerCredentials.Decrypted,
+        lines: List<SentLine>,
+        foods: List<ListedFood>,
+    ): Result<List<NameSuggestion>, PhotoServerError> {
+        askedLines += lines
+        askedFoods = foods
+        gate.await()
+        return suggest(lines)
     }
 
     override suspend fun send(

@@ -6,6 +6,7 @@ import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.userproduct.domain.toSnapshot
 import io.github.psm8.kcalibi.features.assumedeating.UnchosenUsePeriod
+import io.github.psm8.kcalibi.receiptmatching.NameSuggestion
 import io.github.psm8.kcalibi.shopreceipts.Barcode
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnection
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaError
@@ -134,6 +135,42 @@ class ShopReceiptsUiStateTest {
             state.readable.single().lines,
         )
         assertEquals(1, state.readable.single().unmatched)
+    }
+
+    @Test
+    fun suggestion_isOnlyShownWhileTheUserHasToSayWhatTheLineIs() {
+        val id = ReceiptId(Shop.Biedronka, "1")
+        val outcomes =
+            listOf(
+                LineOutcome.NoFood,
+                LineOutcome.NoCalories(ProductMatch.Food(food.snapshot, null, null)),
+                LineOutcome.NoPackSize(ProductMatch.Food(food.snapshot, null, null)),
+                LineOutcome.Added(BatchId(), food),
+                LineOutcome.NotFood,
+            )
+        val product = ShopProduct.Public(Barcode(CODE))
+        val suggestion = NameSuggestion.NameOnly("Yoghurt", isUnsure = true)
+        val known =
+            outcomes.withIndex().associate { (number, outcome) ->
+                ReceiptLineId(id, number) to KnownLine(product, outcome, Instant.DISTANT_PAST)
+            }
+        val lines = outcomes.indices.map { line(it, CODE) }
+        val receipt = Receipt(LocalDateTime(2026, 1, 2, 9, 0), lines, Money(0), Money(0))
+
+        val state =
+            receiptsUiState(
+                listOf(StoredReceipt(id, receipt, isNew = true)),
+                ReceiptFood(known, suggestions = mapOf(product to suggestion)),
+                LineOutcome.NotLookedUp.OpenFoodFactsOff,
+                unchosenUsePeriods = emptyMap(),
+                unticked = emptySet(),
+                lineTicks = emptyMap(),
+            )
+
+        assertEquals(
+            listOf(suggestion, suggestion, null, null, null),
+            state.readable.single().lines.map { it.suggestion },
+        )
     }
 
     @Test

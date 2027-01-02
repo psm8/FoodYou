@@ -70,6 +70,7 @@ class ListedFoodTest {
                 nutritionFacts = NutritionFacts(),
             )
 
-        assertEquals(ListedFood(ham, "Ham (Farm)"), food.toListedFood())
+        assertEquals(ListedFood(ham, "Ham (Farm)", plainName = "Ham"), food.toListedFood())
+        assertEquals(ListedFood(ham, "Ham"), food.copy(brand = " ").toListedFood())
     }
 }

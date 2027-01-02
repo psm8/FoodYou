@@ -99,6 +99,12 @@ abstract class SearchDao {
     )
     abstract suspend fun findProductIdByBarcode(barcode: String): Uuid?
 
+    @Query("SELECT * FROM Search WHERE productId IS NOT NULL")
+    abstract suspend fun loadProducts(): List<SearchEntity>
+
+    @Query("SELECT recipeId FROM Search WHERE recipeId IS NOT NULL")
+    abstract suspend fun loadRecipeIds(): List<Uuid>
+
     @Query("DELETE FROM Search WHERE productId = :productId")
     abstract suspend fun deleteByProductId(productId: Uuid)
 

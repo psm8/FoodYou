@@ -5,7 +5,7 @@ import { firstStart, openSetting, openSettings } from '../steps.mjs'
 const ORIGINAL = 'Based on Food You by Mateusz Maksimowicz'
 /** The whole claims, so that a promise the app does not keep cannot replace them. */
 const DATABASES = /stays on your device, except for requests to food databases/
-const PHOTO_SERVER = /If you set up a photo server, your photos and the names of your foods and recipes go to that server and to an AI provider/
+const PHOTO_SERVER = /If you set up a photo server, your photos, the names of your foods and recipes, and products from your shop receipts go to that server and to an AI provider/
 
 const PRIVACY_POLICY = 'https://github.com/psm8/kcalibi/blob/main/docs/docs/privacy-policy.md'
 
@@ -65,7 +65,7 @@ export const privacyOnFirstStart = {
   perform: async ({ phone, say }) => {
     await say('Before you start, the app tells you where your data goes: food searches go to food databases.')
     await phone.see(DATABASES)
-    await say('Only when you set up a photo server, photos and food names go to that server and an AI provider.')
+    await say('Only when you set up a photo server, photos, food names and products from shop receipts go to that server and an AI provider.')
     await phone.see(PHOTO_SERVER)
     await say('The privacy policy has the details.')
     await phone.tapOpens('Privacy policy', PRIVACY_POLICY)
@@ -105,6 +105,6 @@ export const privacyInPolish = {
     await say('On a Polish phone the new texts are Polish too.')
     await phone.see('Zanim zaczniesz')
     await phone.see(/pozostają na urządzeniu, z wyjątkiem zapytań do baz żywności/)
-    await phone.see(/zdjęcia oraz nazwy produktów i przepisów trafią na ten serwer i do dostawcy AI/)
+    await phone.see(/zdjęcia, nazwy produktów i przepisów oraz produkty z paragonów trafią na ten serwer i do dostawcy AI/)
   },
 }

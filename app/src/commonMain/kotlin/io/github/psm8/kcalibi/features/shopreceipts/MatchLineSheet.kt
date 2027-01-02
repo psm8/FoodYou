@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import foodyou.app.generated.resources.*
+import io.github.psm8.kcalibi.receiptmatching.NameSuggestion
 import io.github.psm8.kcalibi.shopreceipts.LineOutcome
 import org.jetbrains.compose.resources.stringResource
 
@@ -31,7 +32,9 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun MatchLineSheet(
     state: LineUiState,
+    suggestedFood: SuggestedFood?,
     onDismissRequest: () -> Unit,
+    onConfirmSuggestedFood: () -> Unit,
     onEnterPackSize: () -> Unit,
     onChooseFood: () -> Unit,
     onOwnProduct: () -> Unit,
@@ -57,6 +60,16 @@ internal fun MatchLineSheet(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.bodyMedium,
             )
+            if (state.suggestion != null)
+                SuggestionCard(
+                    line = state.line,
+                    suggestion = state.suggestion,
+                    suggested = suggestedFood,
+                    onConfirmFood = onConfirmSuggestedFood,
+                    onSearch = onChooseFood,
+                    onNotFood = onNotFood,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
             if (state.outcome is LineOutcome.NoPackSize)
                 Option(
                     icon = Icons.Outlined.Scale,
@@ -93,7 +106,7 @@ internal fun MatchLineSheet(
                         ),
                     onClick = onOwnProduct,
                 )
-            if (state.outcome != LineOutcome.NotFood)
+            if (state.outcome != LineOutcome.NotFood && state.suggestion !is NameSuggestion.NotFood)
                 Option(
                     icon = Icons.Outlined.Block,
                     title = stringResource(Res.string.action_not_food),

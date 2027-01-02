@@ -29,7 +29,10 @@ import com.maksimowiczm.foodyou.features.privacy.PrivacyCardScope
 import foodyou.app.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
-/** Says where scale photos go, sets up or removes the photo server and deletes its photos. */
+/**
+ * Says where scale photos and receipt lines go, sets up or removes the photo server and deletes
+ * what it keeps.
+ */
 @Composable
 fun PhotoServerPrivacyCard(
     isSetUp: Boolean,
@@ -37,16 +40,31 @@ fun PhotoServerPrivacyCard(
     onSetUp: () -> Unit,
     onRemove: () -> Unit,
     onDeletePhotos: () -> Unit,
+    isDeletingReceipts: Boolean,
+    onDeleteReceipts: () -> Unit,
     shape: Shape,
     modifier: Modifier = Modifier,
 ) {
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
     if (showDeleteDialog)
-        DeletePhotosDialog(
+        DeleteDialog(
+            title = stringResource(Res.string.question_delete_all_photos),
+            text = stringResource(Res.string.description_delete_all_photos),
             onDismissRequest = { showDeleteDialog = false },
             onDelete = {
                 showDeleteDialog = false
                 onDeletePhotos()
+            },
+        )
+    var showDeleteReceiptsDialog by rememberSaveable { mutableStateOf(false) }
+    if (showDeleteReceiptsDialog)
+        DeleteDialog(
+            title = stringResource(Res.string.question_delete_receipts),
+            text = stringResource(Res.string.description_delete_receipts),
+            onDismissRequest = { showDeleteReceiptsDialog = false },
+            onDelete = {
+                showDeleteReceiptsDialog = false
+                onDeleteReceipts()
             },
         )
 
@@ -79,9 +97,15 @@ fun PhotoServerPrivacyCard(
     ) {
         Column {
             Text(stringResource(Res.string.description_photo_server))
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(Res.string.description_photo_server_receipts))
             if (isDeletingPhotos) {
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(Res.string.neutral_photos_not_deleted_yet))
+            }
+            if (isDeletingReceipts) {
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(Res.string.neutral_receipts_not_deleted_yet))
             }
             Spacer(Modifier.height(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -101,13 +125,23 @@ fun PhotoServerPrivacyCard(
                         onClick = { showDeleteDialog = true },
                         label = { Text(stringResource(Res.string.action_delete_all_photos)) },
                     )
+                if (isSetUp && !isDeletingReceipts)
+                    Chip(
+                        onClick = { showDeleteReceiptsDialog = true },
+                        label = { Text(stringResource(Res.string.action_delete_receipts)) },
+                    )
             }
         }
     }
 }
 
 @Composable
-private fun DeletePhotosDialog(onDismissRequest: () -> Unit, onDelete: () -> Unit) {
+private fun DeleteDialog(
+    title: String,
+    text: String,
+    onDismissRequest: () -> Unit,
+    onDelete: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = {
@@ -120,7 +154,7 @@ private fun DeletePhotosDialog(onDismissRequest: () -> Unit, onDelete: () -> Uni
                 Text(stringResource(Res.string.action_cancel))
             }
         },
-        title = { Text(stringResource(Res.string.question_delete_all_photos)) },
-        text = { Text(stringResource(Res.string.description_delete_all_photos)) },
+        title = { Text(title) },
+        text = { Text(text) },
     )
 }

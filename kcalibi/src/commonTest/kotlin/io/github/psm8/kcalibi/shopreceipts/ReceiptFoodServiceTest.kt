@@ -4,6 +4,8 @@ import co.touchlab.kermit.LogWriter
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
 import co.touchlab.kermit.StaticConfig
+import com.maksimowiczm.foodyou.common.Err
+import com.maksimowiczm.foodyou.common.Ok
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
@@ -32,6 +34,14 @@ import io.github.psm8.kcalibi.assumedeating.instant
 import io.github.psm8.kcalibi.assumedeating.kilocalories
 import io.github.psm8.kcalibi.assumedeating.meal
 import io.github.psm8.kcalibi.assumedeating.testClock
+import io.github.psm8.kcalibi.fakes.ReversingCrypto
+import io.github.psm8.kcalibi.photologging.FakeCredentials
+import io.github.psm8.kcalibi.photologging.FakePhotoServer
+import io.github.psm8.kcalibi.photologging.domain.ListedFood
+import io.github.psm8.kcalibi.photologging.domain.PhotoServerCredentials
+import io.github.psm8.kcalibi.photologging.domain.PhotoServerError
+import io.github.psm8.kcalibi.photologging.testCredentials
+import io.github.psm8.kcalibi.receiptmatching.NameSuggestion
 import io.github.psm8.kcalibi.stash.application.BatchChecksToStore
 import io.github.psm8.kcalibi.stash.application.StashProductSynchronizer
 import io.github.psm8.kcalibi.stash.domain.Batch
@@ -48,6 +58,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -56,6 +67,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -79,6 +91,11 @@ class ReceiptFoodServiceTest {
     private val databases = FakeFoodDatabases(eventStore) { answer(it) }
     private val crashes = mutableListOf<Throwable>()
     private val logged = mutableListOf<String>()
+    private val photoServer = FakePhotoServer()
+
+    /** Null while no photo server is set up. */
+    private var photoServerCredentials: PhotoServerCredentials? = null
+    private val suggestableFoods = listOf(ListedFood(FoodSnapshotId.OpenFoodFacts("1"), "Ham"))
 
     @Test
     fun twoPacks_of400g_add800gToTheFirstStashFromTheDayOfTheReceipt() = runFoodTest {
@@ -700,6 +717,21 @@ class ReceiptFoodServiceTest {
     }
 
     @Test
+    fun notMine_countsForAnOfferedReceiptThatIsChosenLater() = runFoodTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        download("1", line(YOGHURT))
+        service.markNotMine(lineId("1", 0))
+        advanceUntilIdle()
+        storeReceipt("2", line(YOGHURT), connectedAt = now)
+        offer("2", isCountedAsToday = false)
+
+        choose("2")
+        addFood()
+
+        assertIs<LineOutcome.NotMine>(outcomes("2").single())
+    }
+
+    @Test
     fun notMine_saidWhileALaterReceiptIsLookedUp_countsForItToo() = runFoodTest {
         publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
         download("1", line(YOGHURT))
@@ -1118,7 +1150,13 @@ class ReceiptFoodServiceTest {
     fun productMatchedMeanwhile_isUsedInsteadOfWhatTheLookupFound() = runFoodTest {
         publicProduct(BREAD, "Public bread", pack = "300 g")
         answer = {
-            val matched = ProductMatchedEvent(ShopProduct.Public(Barcode(BREAD)), rolls)
+            val matched =
+                ProductMatchedEvent(
+                    ShopProduct.Public(Barcode(BREAD)),
+                    rolls,
+                    lineId("1", 0),
+                    now,
+                )
             eventStore.publishAll(mapOf("ShopReceiptFood" to listOf(matched)))
             productOf(it)
         }
@@ -1645,6 +1683,169 @@ class ReceiptFoodServiceTest {
         assertEquals(mapOf("Rolls" to 500.0), stash())
     }
 
+    @Test
+    fun unmatchedLines_getASuggestionWhichAddsAndMatchesNothing() = runSuggestionTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        publicProduct(MILK, "Milk", pack = null)
+        val suggestions =
+            listOf(
+                NameSuggestion.NotFood(isUnsure = false),
+                NameSuggestion.NameOnly("Rye bread", isUnsure = false),
+            )
+        photoServer.suggest = { Ok(suggestions) }
+
+        // The size of the milk is missing, but it is known what it is.
+        download(
+            "1",
+            line("1234567", name = "Soap"),
+            line(YOGHURT),
+            line(MILK),
+            line(BREAD),
+            line("1234567", name = "Soap"),
+        )
+
+        assertEquals(listOf(listOf("Soap", "Line")), askedNames())
+        assertEquals(suggestableFoods, photoServer.askedFoods)
+        val (soap, bread) = suggestions
+        assertEquals(listOf(soap, null, null, bread, soap), suggestions("1"))
+        assertEquals(mapOf("Yoghurt" to 400.0), stash())
+        assertEquals(emptyMap(), service.observe().first().matches)
+    }
+
+    @Test
+    fun offeredReceipt_isSentOnlyOnceItIsChosen() = runSuggestionTest {
+        photoServer.suggest = { lines -> Ok(lines.map { NameSuggestion.NotFood(false) }) }
+        storeReceipt("1", line(BREAD, name = "Chosen"), connectedAt = now)
+        storeReceipt("2", line("", name = "Not chosen"), connectedAt = now)
+        offer("1", "2", isCountedAsToday = false)
+        addFood()
+        assertEquals(emptyList(), askedNames())
+
+        choose("1", "2")
+        addFood()
+
+        assertEquals(listOf(listOf("Chosen")), askedNames())
+    }
+
+    @Test
+    fun askBeforeAdding_stillCountsUnmatchedLinesAndGetsSuggestions() = runSuggestionTest {
+        val suggestion = NameSuggestion.NameOnly("Rye bread", isUnsure = false)
+        photoServer.suggest = { lines -> Ok(lines.map { suggestion }) }
+        asksBeforeAdding = true
+
+        download("1", line(BREAD))
+
+        assertEquals(1, service.unmatchedLines.first())
+        assertEquals(listOf<NameSuggestion?>(suggestion), suggestions("1"))
+    }
+
+    @Test
+    fun suggestedLines_areNotAskedAgain_butNewProductsAre() = runSuggestionTest {
+        photoServer.suggest = { lines -> Ok(lines.map { NameSuggestion.NotFood(false) }) }
+        download("1", line("", name = "Soap"))
+
+        reopenApp()
+        addFood()
+        match("1", ProductMatch.NotFood)
+        download("2", line("", name = "Soap"), line("", name = "Rolls"))
+
+        assertEquals(listOf(listOf("Soap"), listOf("Rolls")), askedNames())
+    }
+
+    @Test
+    fun manyProducts_areAskedInGroupsTheServerAccepts_newestFirst() = runSuggestionTest {
+        photoServer.suggest = { lines -> Ok(lines.map { NameSuggestion.NotFood(false) }) }
+        fun lines(from: Int, to: Int) = (from..to).map { line("", name = "P$it") }.toTypedArray()
+        storeReceipt("1", *lines(1, 60), date = "2026-01-08T17:00:00")
+
+        download("2", *lines(61, 70))
+
+        val asked = askedNames()
+        assertEquals(listOf(50, 20), asked.map { it.size })
+        assertEquals((61..70).map { "P$it" }, asked.first().take(10))
+        assertEquals(0, suggestions("1").count { it == null })
+    }
+
+    @Test
+    fun noAnswer_leavesTheLinesToTheUser_andIsAskedAgainOnlyAfterAWhile() = runSuggestionTest {
+        listOf(
+                PhotoServerError.ServerFailed,
+                PhotoServerError.DailyLimitReached,
+                PhotoServerError.Refused,
+            )
+            .forEach { error ->
+                photoServer.askedLines.clear()
+                photoServer.suggest = { Err(error) }
+                download("$error", line("", name = "$error"), line("", name = "Rolls"))
+
+                service.match(lineId("$error", 0), ProductMatch.NotFood)
+                advanceUntilIdle()
+                now += 14.minutes
+                addFood()
+                assertEquals(1, photoServer.askedLines.size, "$error")
+                assertEquals(LineOutcome.NotFood, outcomes("$error").first())
+
+                now += 1.minutes
+                addFood()
+                assertEquals(listOf("Rolls"), askedNames().last(), "$error")
+                now += 15.minutes
+            }
+    }
+
+    @Test
+    fun noConnectionOrAWrongKey_isAskedAgainTheNextTime() = runSuggestionTest {
+        listOf(PhotoServerError.NoConnection, PhotoServerError.WrongKey).forEach { error ->
+            photoServer.suggest = { Err(error) }
+            download("$error", line("", name = "$error"))
+
+            photoServer.suggest = { Ok(listOf(NameSuggestion.NotFood(false))) }
+            addFood()
+
+            assertEquals(
+                listOf<NameSuggestion?>(NameSuggestion.NotFood(false)),
+                suggestions("$error"),
+            )
+        }
+    }
+
+    @Test
+    fun withoutAPhotoServer_nothingIsSent() = runFoodTest {
+        download("1", line("", name = "Soap"))
+
+        assertEquals(emptyList(), photoServer.askedLines)
+    }
+
+    @Test
+    fun whileThePhotoServerThinks_receiptsAreAddedAndMatched() = runSuggestionTest {
+        publicProduct(YOGHURT, "Yoghurt", pack = "400 g")
+        photoServer.gate = CompletableDeferred()
+        photoServer.suggest = { lines -> Ok(lines.map { NameSuggestion.NotFood(false) }) }
+        download("1", line("", name = "Rolls"))
+
+        download("2", line(YOGHURT))
+        match("1", rolls)
+        assertEquals(mapOf("Yoghurt" to 400.0, "Rolls" to 500.0), stash())
+
+        photoServer.gate.complete(Unit)
+        advanceUntilIdle()
+        // What the user said stays, and there is nothing to suggest any more.
+        assertEquals(listOf<NameSuggestion?>(null), suggestions("1"))
+        assertEquals(mapOf("Yoghurt" to 400.0, "Rolls" to 500.0), stash())
+    }
+
+    private fun askedNames() = photoServer.askedLines.map { lines -> lines.map { it.name } }
+
+    private suspend fun suggestions(number: String): List<NameSuggestion?> {
+        val stored = stored(number)
+        val food = service.observe().first()
+        return stored.receipt!!.lines.map { food.suggestionFor(stored, it) }
+    }
+
+    private fun runSuggestionTest(block: suspend TestScope.() -> Unit): TestResult {
+        photoServerCredentials = testCredentials
+        return runFoodTest(block)
+    }
+
     /** From 1 January on, until 10 January. */
     private suspend fun TestScope.logTwoOfTenDays() {
         now = instant("2026-01-01T13:00")
@@ -1698,29 +1899,40 @@ class ReceiptFoodServiceTest {
         ReceiptFoodService(
             databases.finder,
             databases.settings,
+            NameSuggester(
+                photoServer,
+                FakeCredentials(photoServerCredentials),
+                ReversingCrypto,
+                { suggestableFoods },
+                testClock { now },
+                logger,
+            ),
             eating.service,
             eating.stashService,
             eventStore,
             InMemoryEventNotifier(),
             app,
             testClock { now },
-            Logger(
-                StaticConfig(
-                    logWriterList =
-                        listOf(
-                            object : LogWriter() {
-                                override fun log(
-                                    severity: Severity,
-                                    message: String,
-                                    tag: String,
-                                    throwable: Throwable?,
-                                ) {
-                                    logged += "$message $throwable"
-                                }
+            logger,
+        )
+
+    private val logger =
+        Logger(
+            StaticConfig(
+                logWriterList =
+                    listOf(
+                        object : LogWriter() {
+                            override fun log(
+                                severity: Severity,
+                                message: String,
+                                tag: String,
+                                throwable: Throwable?,
+                            ) {
+                                logged += "$message $throwable"
                             }
-                        )
-                )
-            ),
+                        }
+                    )
+            )
         )
 
     private fun TestScope.reopenApp() {

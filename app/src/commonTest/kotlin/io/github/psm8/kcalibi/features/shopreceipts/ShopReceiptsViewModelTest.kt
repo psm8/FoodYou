@@ -9,6 +9,8 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.lifecycle.viewModelScope
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.di.applicationCoroutineScope
+import com.maksimowiczm.foodyou.common.domain.food.AbsoluteQuantity
+import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.common.domain.food.NutritionFacts
 import com.maksimowiczm.foodyou.common.domain.food.forceWeight
 import com.maksimowiczm.foodyou.common.domain.food.toAbsoluteQuantity
@@ -24,6 +26,7 @@ import io.github.psm8.kcalibi.features.assumedeating.assumedEating
 import io.github.psm8.kcalibi.features.photologging.InMemoryPreferences
 import io.github.psm8.kcalibi.features.stash.FakeEventStore
 import io.github.psm8.kcalibi.kcalibiModule
+import io.github.psm8.kcalibi.receiptmatching.NameSuggestion
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaConnectionRepository
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaError
 import io.github.psm8.kcalibi.shopreceipts.BiedronkaReceiptService
@@ -103,6 +106,9 @@ class ShopReceiptsViewModelTest {
     /** What every food the user picks turns out to be. */
     private var chosenFood: RemoteData<FoodToAdd> = RemoteData.NotFound
 
+    private val loadedIds = mutableListOf<FoodSnapshotId.Tracked>()
+    private val ownProducts = mutableMapOf<String, FoodSnapshotId.UserProduct>()
+
     /** The screen opens when a test first uses it. */
     private val viewModel by lazy {
         ShopReceiptsViewModel(
@@ -110,9 +116,12 @@ class ShopReceiptsViewModelTest {
             koin.get<BiedronkaConnectionRepository>(),
             koin.get(),
             koin.get(),
-        ) {
-            chosenFood
-        }
+            loadFood = {
+                loadedIds += it
+                chosenFood
+            },
+            findUserProduct = ownProducts::get,
+        )
     }
 
     @BeforeTest
@@ -278,6 +287,101 @@ class ShopReceiptsViewModelTest {
     }
 
     @Test
+    fun suggestedFood_isMatchedInOneStep_orAskedForItsSize() = runTest {
+        koin.get<UserProductService>().handle(ownYoghurt.id, UserProductCommand.Create(ownYoghurt))
+        storeLine("1", name = "Rolls", barcode = null, amount = 2)
+        val suggestion = NameSuggestion.Food(yoghurt.id, "Rolls", isUnsure = false)
+        val line = line("1") { it is LineOutcome.Unmatched }.copy(suggestion = suggestion)
+        suspend fun confirmWith(size: AbsoluteQuantity?) {
+            chosenFood = RemoteData.Success(foodToAdd(yoghurt, null, size, isLiquid = false))
+            loadSuggested(suggestion)
+            viewModel.confirmSuggestedFood(line)
+        }
+
+        // Remote products can have a size of zero.
+        listOf(null, 0.grams.toAbsoluteQuantity()).forEach {
+            confirmWith(it)
+            assertNotNull(viewModel.chosenFood.value, "$it")
+            viewModel.closeChosenFood()
+        }
+
+        confirmWith(ownYoghurt.packageQuantity)
+        assertNull(viewModel.chosenFood.value)
+        val added = line("1") { it is LineOutcome.Added }.outcome as LineOutcome.Added
+        assertEquals(800.0, added.food.quantity.absoluteQuantity.forceWeight().grams)
+    }
+
+    @Test
+    fun suggestedWeighedFood_takesTheWeightOfTheReceipt() = runTest {
+        koin.get<UserProductService>().handle(ownYoghurt.id, UserProductCommand.Create(ownYoghurt))
+        storeLine("1", name = "Cheese", barcode = null, amount = 2, unit = "KG")
+
+        val suggestion = NameSuggestion.Food(yoghurt.id, "Cheese", isUnsure = false)
+        val line = line("1") { it is LineOutcome.Unmatched }.copy(suggestion = suggestion)
+        chosenFood = RemoteData.Success(foodToAdd(yoghurt, null, null, isLiquid = false))
+        loadSuggested(suggestion)
+
+        viewModel.confirmSuggestedFood(line)
+
+        val added = line("1") { it is LineOutcome.Added }.outcome as LineOutcome.Added
+        assertEquals(2000.0, added.food.quantity.absoluteQuantity.forceWeight().grams)
+        // The size of a pack is not the weight that the food starts with.
+        val match = koin.get<ReceiptFoodService>().observe().first().matches.values.single()
+        assertNull((match as ProductMatch.Food).pieceQuantity)
+    }
+
+    @Test
+    fun suggestedFoodOfTheLineBefore_isNotConfirmedForAnotherLine() = runTest {
+        storeLine("1", name = "Rolls", barcode = null)
+        val before = NameSuggestion.Food(yoghurt.id, "Yoghurt", isUnsure = false)
+        val rolls = before.copy(id = FoodSnapshotId.OpenFoodFacts("590"))
+        val line = line("1") { it is LineOutcome.Unmatched }.copy(suggestion = rolls)
+        chosenFood = RemoteData.Success(foodToAdd(yoghurt, null, null, isLiquid = false))
+
+        loadSuggested(before)
+        viewModel.confirmSuggestedFood(line)
+        assertNull(viewModel.chosenFood.value)
+
+        loadSuggested(rolls)
+        viewModel.confirmSuggestedFood(line)
+        assertNotNull(viewModel.chosenFood.value)
+    }
+
+    @Test
+    fun suggestedPublicFood_givesWayToAnOwnProductMadeLater() = runTest {
+        val suggestion =
+            NameSuggestion.Food(FoodSnapshotId.OpenFoodFacts("012345678905"), "Yoghurt", false)
+        viewModel.loadSuggestedFood(suggestion)
+        // Written the other way, as some scanners do.
+        ownProducts["0012345678905"] = FoodSnapshotId.UserProduct(ownYoghurt.id.value)
+        viewModel.loadSuggestedFood(suggestion)
+
+        assertEquals(
+            listOf(suggestion.id, FoodSnapshotId.UserProduct(ownYoghurt.id.value)),
+            loadedIds,
+        )
+    }
+
+    @Test
+    fun suggestedFood_thatCannotBeLoadedOrHasNoCalories_cannotBeConfirmed() = runTest {
+        val suggestion = NameSuggestion.Food(yoghurt.id, "Yoghurt", isUnsure = false)
+        val withoutCalories = yoghurt.copy(nutritionFacts = NutritionFacts())
+
+        listOf(
+                RemoteData.NotFound,
+                RemoteData.Success(foodToAdd(withoutCalories, null, null, isLiquid = false)),
+            )
+            .forEach {
+                chosenFood = it
+                viewModel.loadSuggestedFood(suggestion)
+                assertEquals(
+                    SuggestedFood(suggestion, isLoading = false, food = null),
+                    viewModel.suggestedFood.first { food -> food?.isLoading == false },
+                )
+            }
+    }
+
+    @Test
     fun checkForReceipts_alsoLooksUpTheLines() = runTest {
         // The lookup from opening the screen has read all receipts before it adds the first.
         storeYoghurt("1")
@@ -287,6 +391,11 @@ class ShopReceiptsViewModelTest {
         viewModel.checkForReceipts()
 
         val _ = line("2") { it is LineOutcome.Added }
+    }
+
+    private suspend fun loadSuggested(suggestion: NameSuggestion.Food) {
+        viewModel.loadSuggestedFood(suggestion)
+        val _ = viewModel.suggestedFood.first { it?.isLoading == false }
     }
 
     @Test
@@ -352,6 +461,7 @@ class ShopReceiptsViewModelTest {
         name: String,
         barcode: String?,
         amount: Int = 1,
+        unit: String = "SZT",
         connectedAt: Instant = Instant.parse("2026-01-01T00:00:00Z"),
         needsConfirmation: Boolean = false,
     ) {
@@ -360,7 +470,7 @@ class ShopReceiptsViewModelTest {
                 ReceiptId(Shop.Biedronka, receiptNumber),
                 """{"date": "2026-01-10T17:00:00", "total_price": 5.0, "items":
                     [{"name": "$name", "ean": "${barcode.orEmpty()}", "quantity": $amount,
-                    "total_price_without_discount": 5.0}]}""",
+                    "measure_unit": "$unit", "total_price_without_discount": 5.0}]}""",
                 connectedAt,
                 needsConfirmation,
             )

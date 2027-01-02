@@ -3,6 +3,7 @@ package io.github.psm8.kcalibi.features.shopreceipts
 import co.touchlab.kermit.Logger
 import com.maksimowiczm.foodyou.account.application.AccountService
 import com.maksimowiczm.foodyou.app.TestOpenFoodFactsSettingsRepository
+import com.maksimowiczm.foodyou.common.Err
 import com.maksimowiczm.foodyou.common.RemoteData
 import com.maksimowiczm.foodyou.common.domain.crypto.SoftwareCrypto
 import com.maksimowiczm.foodyou.common.domain.food.FoodName
@@ -33,10 +34,16 @@ import com.maksimowiczm.foodyou.userproduct.domain.UserProductId
 import com.maksimowiczm.foodyou.userrecipe.application.UserRecipeService
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeCompositionRepository
 import com.maksimowiczm.foodyou.userrecipe.domain.UserRecipeId
+import io.github.psm8.kcalibi.features.photologging.FakeCredentialsRepository
+import io.github.psm8.kcalibi.features.photologging.FakePhotoServer
 import io.github.psm8.kcalibi.features.photologging.ReversingCrypto
 import io.github.psm8.kcalibi.features.stash.FakeBatchRepository
 import io.github.psm8.kcalibi.features.stash.FakeEventStore
 import io.github.psm8.kcalibi.features.stash.NoReferences
+import io.github.psm8.kcalibi.photologging.domain.PhotoServer
+import io.github.psm8.kcalibi.photologging.domain.PhotoServerCredentialsRepository
+import io.github.psm8.kcalibi.photologging.domain.PhotoServerError
+import io.github.psm8.kcalibi.shopreceipts.FoodsToSuggest
 import io.github.psm8.kcalibi.shopreceipts.OwnProductBarcodes
 import io.github.psm8.kcalibi.stash.domain.BatchRepository
 import kotlinx.coroutines.flow.flowOf
@@ -73,6 +80,10 @@ internal fun receiptFoodFakes(eventStore: FakeEventStore) = module {
         TestOpenFoodFactsSettingsRepository(OpenFoodFactsSettings(remoteEnabled = false))
     }
     single { OpenFoodFactsService(NoOpenFoodFacts, get(), get(), get(), get()) }
+    single { FoodsToSuggest { emptyList() } }
+    // Without credentials it is never asked.
+    single<PhotoServer> { FakePhotoServer(Err(PhotoServerError.NotSetUp)) }
+    single<PhotoServerCredentialsRepository> { FakeCredentialsRepository() }
     single {
         val userProductService = get<UserProductService>()
         OwnProductBarcodes { barcode ->

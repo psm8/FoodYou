@@ -46,7 +46,7 @@ class ReceiptFoodTest {
 
     @Test
     fun sameMatchAgain_storesNothing() {
-        val notFood = ReceiptFoodCommand.Match(yoghurt, ProductMatch.NotFood)
+        val notFood = ReceiptFoodCommand.Match(yoghurt, ProductMatch.NotFood, line(0), at)
 
         val stored = emptyList<ReceiptFoodEvent>().handle(notFood)
 

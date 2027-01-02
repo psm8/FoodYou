@@ -1,4 +1,4 @@
-*Effective date: 30.12.2026*
+*Effective date: 01.01.2027*
 
 This Privacy Policy applies to the Kcalibi app (the "Application"). The
 [Kcalibi project](https://github.com/psm8/kcalibi) (the "Project") is responsible for it. The
@@ -10,7 +10,8 @@ What you enter in the Application is stored on your device. The Application send
 Project. It sends data only:
 
 - to food databases, as described under [Third-Party Services](#third-party-services)
-- to a photo server, if you set one up, as described under [Photos of Food](#photos-of-food)
+- to a photo server, if you set one up, as described under [Photos of Food](#photos-of-food) and
+  [Products on Receipts](#products-on-receipts)
 
 If backups are turned on in the settings of your device, they can include the data of the Application.
 
@@ -53,6 +54,26 @@ the server also drops everything still waiting to be sent to it, including delet
 The Application contacts the server also when you enter its address and key, to check them. Each request
 names the Application and its version, and the server sees the IP address of your device.
 
+## Products on Receipts
+
+If you set up a photo server, it also suggests what the products on your shop receipts are. Without one,
+nothing described here is sent.
+
+For products the Application does not know, it sends the server only the shop, the printed name, the
+product number or barcode, the amount, the price and the date. With them it sends the names, brands, pack
+sizes and identifiers of up to 1000 foods: your own products and the foods and recipes from your stashes,
+your favorites and your diary. The identifier of a food can be its barcode. It does this by itself when a
+receipt arrives, when the Application is opened or comes back to the screen, when you open the receipts,
+when you choose earlier receipts to add and after you match a product.
+
+When you say what a product is, or that it is not food, the Application sends that choice and its time with
+the same data about the product. For a food that is its name, brand, pack size and identifier. The server keeps the choices to suggest better. It passes what it gets to
+an artificial intelligence (AI) provider.
+
+You can ask the server to delete everything it stored about your receipts in the privacy settings of the
+Application. Choices that were still waiting to be sent are dropped then. Products you match later are sent
+again.
+
 ## Third-Party Services
 
 The Application searches the food databases below only if you allow it. You can change this at any
@@ -89,7 +110,7 @@ process available on your device or through the application marketplace.
 
 The Application does not knowingly collect any personal information from children under the age of
 13\. The Project collects no data from children or adults. Photos of food are sent only to a
-photo server that you set up yourself.
+photo server that you set up yourself, and so are products on receipts.
 
 ## Your Consent
 
@@ -111,6 +132,10 @@ issue of the Project. Issues are public, so leave out personal data:
 
 This section lists notable updates to this Privacy Policy to help you track what has changed over
 time.
+
+### 01.01.2027
+
+- Added what is sent to the photo server about products on receipts, and how to delete it.
 
 ### 30.12.2026
 
