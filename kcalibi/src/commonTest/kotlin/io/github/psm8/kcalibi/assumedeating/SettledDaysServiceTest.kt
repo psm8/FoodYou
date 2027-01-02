@@ -2,6 +2,7 @@ package io.github.psm8.kcalibi.assumedeating
 
 import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotId
 import com.maksimowiczm.foodyou.fooddiary.domain.FoodDiaryEntryCommand
+import io.github.psm8.kcalibi.stash.addFoods
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -152,6 +153,24 @@ class SettledDaysServiceTest {
 
         assertEquals(halved, fixture.diaryService.observe(id).first()?.snapshot?.quantity)
         assertEquals((5..17).toList(), fixture.logged().map { it.day })
+    }
+
+    @Test
+    fun planningOfAnotherBatchFailed_stillLogsTheOneWithAUsePlan() = fixture.runConnectedTest {
+        fixture.add(salad, addedAt = mondayAt12)
+        fixture.stashService.addFoods(listOf(meat), stashId = null, addedAt = mondayAt12)
+
+        fixture.service.logSettledDays(mondayAt12 + 8.days)
+        testScheduler.runCurrent()
+
+        assertEquals(
+            listOf(5 to salad.quantity),
+            fixture.logged().map { it.day to it.snapshot.quantity },
+        )
+        assertEquals(
+            listOf(meat.id),
+            fixture.stashService.observeBatches().first().map { it.snapshot.id },
+        )
     }
 
     @Test
