@@ -2,6 +2,7 @@ package io.github.psm8.kcalibi.assumedeating
 
 import co.touchlab.kermit.Logger
 import com.maksimowiczm.foodyou.analytics.domain.AppLaunchedEvent
+import io.github.psm8.kcalibi.stash.addFoods
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.days
@@ -54,6 +55,15 @@ class LogSettledDaysOnAppLaunchHandlerTest {
         testScheduler.runCurrent()
 
         assertEquals(1, fixture.logged().size)
+    }
+
+    @Test
+    fun appOpenedWithFoodFromBeforeUsePlans_assumesItFromThatDay() = fixture.runConnectedTest {
+        fixture.stashService.addFoods(listOf(food("Rice", grams(700.0))), null, mondayAt12)
+
+        launchApp()
+
+        assertEquals((12..18).toList(), fixture.portions().map { it.date.day })
     }
 
     private suspend fun TestScope.launchApp() {

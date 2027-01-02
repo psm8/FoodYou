@@ -484,7 +484,6 @@
     </plurals>
     <string name="action_other_number_of_days" description="Lets the user type how many days food lasts">Other</string>
     <string name="headline_number_of_days">Number of days</string>
-    <string name="action_set_use_plan">Set how long it lasts</string>
     <string name="action_change_use_plan">Change how long it lasts</string>
     <string name="description_change_use_plan">Past days stay as they are. Only what has not been counted yet is spread over the coming meals.</string>
     <string name="neutral_lasts_until" description="%1$s is a date">Lasts until %1$s</string>

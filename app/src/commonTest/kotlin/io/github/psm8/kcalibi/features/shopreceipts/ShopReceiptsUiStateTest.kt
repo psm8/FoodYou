@@ -5,6 +5,7 @@ import com.maksimowiczm.foodyou.common.domain.food.FoodSnapshotQuantity
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
 import com.maksimowiczm.foodyou.common.domain.grams
 import com.maksimowiczm.foodyou.userproduct.domain.toSnapshot
+import io.github.psm8.kcalibi.assumedeating.UsePlan
 import io.github.psm8.kcalibi.features.assumedeating.UnchosenUsePeriod
 import io.github.psm8.kcalibi.receiptmatching.NameSuggestion
 import io.github.psm8.kcalibi.shopreceipts.Barcode
@@ -104,7 +105,14 @@ class ShopReceiptsUiStateTest {
         val lines = listOf(line(4, CODE), line(5, CODE), line(6, barcode = null))
         val receipt = Receipt(LocalDateTime(2026, 1, 2, 9, 0), lines, Money(0), Money(0))
         val batch = Batch(added.batchId, StashId(), food, addedAt = Instant.DISTANT_PAST)
-        val unchosen = UnchosenUsePeriod(batch, usePlan = null)
+        val oneMeal =
+            UsePlan(
+                start = LocalDateTime(2026, 1, 2, 9, 0),
+                lastDay = null,
+                suitedMeals = emptySet(),
+                isDayOfPurchase = true,
+            )
+        val unchosen = UnchosenUsePeriod(batch, oneMeal)
 
         val state =
             receiptsUiState(

@@ -4,8 +4,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import com.maksimowiczm.foodyou.common.domain.food.MeasuredFoodSnapshot
+import com.maksimowiczm.foodyou.features.diary.DiaryDateTimePicker
 import com.maksimowiczm.foodyou.mealplan.domain.MealId
 import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
+import com.maksimowiczm.foodyou.shared.ui.utility.QuantityFormatter.stringResource
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import foodyou.app.generated.resources.*
 import io.github.psm8.kcalibi.stash.domain.hasLessThan
@@ -41,5 +43,26 @@ internal fun EatDialog(
                 )
             EatenFood(eaten, state, onSelectMeal, onSelectDateTime)
         },
+    )
+}
+
+/** What is added to the diary, and when. [food] is null while the amount cannot be used. */
+@Composable
+private fun EatenFood(
+    food: MeasuredFoodSnapshot?,
+    state: BatchDialogUiState,
+    onSelectMeal: (MealId) -> Unit,
+    onSelectDateTime: (LocalDateTime) -> Unit,
+) {
+    if (food != null)
+        Text(stringResource(Res.string.description_added_to_diary, food.quantity.stringResource()))
+    DiaryDateTimePicker(
+        meals = state.meals,
+        selectedMeal = state.selectedMeal,
+        selectedDateTime = state.dateTime,
+        onMealChange = { onSelectMeal(it.id) },
+        onDateChange = { onSelectDateTime(LocalDateTime(it, state.dateTime.time)) },
+        onTimeChange = { onSelectDateTime(LocalDateTime(state.dateTime.date, it)) },
+        firstDate = state.firstDate,
     )
 }

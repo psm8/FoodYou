@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 
 /** A big purchase that counts in one meal, because the user has not chosen its use period. */
-data class UnchosenUsePeriod(val batch: Batch, val usePlan: UsePlan?)
+data class UnchosenUsePeriod(val batch: Batch, val usePlan: UsePlan)
 
 /**
  * Finds the purchases that were added without the user, who still has to say how long they last.
@@ -37,14 +37,15 @@ class UnchosenUsePeriodsQuery(
             dailyGoalService.observeAssumedFoodGoals(accountService),
         ) { batches, usePlans, habits, goals ->
             batches
-                .filter {
-                    it.needsUsePeriod(
-                        usePlans[it.id],
-                        remembered = habits.choiceFor(it.snapshot.id),
+                .mapNotNull { batch -> usePlans[batch.id]?.let { UnchosenUsePeriod(batch, it) } }
+                .filter { (batch, usePlan) ->
+                    batch.needsUsePeriod(
+                        usePlan,
+                        remembered = habits.choiceFor(batch.snapshot.id),
                         dailyGoal = goals.goalAt(clock.now()),
                     )
                 }
-                .associate { it.id to UnchosenUsePeriod(it, usePlans[it.id]) }
+                .associateBy { it.batch.id }
         }
 }
 

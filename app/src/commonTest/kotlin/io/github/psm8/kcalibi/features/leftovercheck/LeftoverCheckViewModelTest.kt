@@ -83,9 +83,9 @@ class LeftoverCheckViewModelTest {
     @AfterTest fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun foods_assumedOnesFirstAndBatchesOfOneFoodTogether() = runCheckTest {
-        app.stashService.addFoods(listOf(food("Rice", 100)), home, monday)
-        app.stashService.addFoods(listOf(food("Rice", 50)), work, monday)
+    fun foods_batchesOfOneFoodInTheStash_areTogether() = runCheckTest {
+        add(food("Rice", 100))
+        add(food("Rice", 50), work)
         add(food("Ham", 200))
         add(food("Cheese", 300))
         add(food("Ham", 300))
@@ -94,10 +94,9 @@ class LeftoverCheckViewModelTest {
 
         assertEquals(home, state.stashId)
         assertEquals(
-            listOf(food("Ham", 500), food("Cheese", 300), food("Rice", 100)),
+            listOf(food("Rice", 100), food("Ham", 500), food("Cheese", 300)),
             state.foods.map { it.expected },
         )
-        assertEquals(listOf(true, true, false), state.foods.map { it.isAssumed })
     }
 
     @Test
@@ -333,10 +332,10 @@ class LeftoverCheckViewModelTest {
             now = { monday + 2.days },
         )
 
-    private suspend fun add(food: MeasuredFoodSnapshot) =
+    private suspend fun add(food: MeasuredFoodSnapshot, stashId: StashId = home) =
         app.assumedEatingService.addFoods(
             listOf(Purchase(food, ChosenPlan(), ChosenPlan())),
-            home,
+            stashId,
             monday,
         )
 

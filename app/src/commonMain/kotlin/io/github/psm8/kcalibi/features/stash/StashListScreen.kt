@@ -41,7 +41,6 @@ import com.maksimowiczm.foodyou.shared.ui.utility.LocalFoodNameSelector
 import com.maksimowiczm.foodyou.shared.ui.utility.QuantityFormatter.stringResource
 import com.maksimowiczm.foodyou.shared.ui.utility.headline
 import foodyou.app.generated.resources.*
-import io.github.psm8.kcalibi.features.assumedeating.AssumedLabel
 import io.github.psm8.kcalibi.features.assumedeating.ChangeUsePlanDialog
 import io.github.psm8.kcalibi.stash.domain.Batch
 import io.github.psm8.kcalibi.stash.domain.BatchId
@@ -81,8 +80,6 @@ fun StashListScreen(
                 reason = mode.reason,
                 onDismissRequest = batchDialogViewModel::close,
                 onSelectReason = batchDialogViewModel::selectReason,
-                onSelectMeal = batchDialogViewModel::selectMeal,
-                onSelectDateTime = batchDialogViewModel::selectDateTime,
                 onSave = { batchDialogViewModel.save(it, isTracked) },
             )
     }
@@ -180,10 +177,12 @@ private fun StashListScreen(
     var batchIdToPlan by
         rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf<BatchId?>(null) }
     val batchToPlan = stashes.flatMap { it.batches }.find { it.id == batchIdToPlan }
-    if (batchToPlan != null)
+    // Old food has no use plan until the start of the app has given it one.
+    val usePlan = stashes.firstNotNullOfOrNull { it.usePlans[batchIdToPlan] }
+    if (batchToPlan != null && usePlan != null)
         ChangeUsePlanDialog(
             batch = batchToPlan,
-            usePlan = stashes.firstNotNullOfOrNull { it.usePlans[batchToPlan.id] },
+            usePlan = usePlan,
             onDismissRequest = { batchIdToPlan = null },
         )
 
@@ -244,7 +243,7 @@ private fun StashListScreen(
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
-            stashes.forEachIndexed { index, (stash, batches, usePlans) ->
+            stashes.forEachIndexed { index, (stash, batches) ->
                 item(key = stash.id.value.toString()) {
                     StashHeader(
                         stash = stash,
@@ -266,7 +265,6 @@ private fun StashListScreen(
                 items(items = batches, key = { it.id.value.toString() }) {
                     BatchListItem(
                         batch = it,
-                        isAssumed = it.id in usePlans,
                         onEat = { onEat(it.id) },
                         onCorrectAmount = { onCorrectAmount(it.id) },
                         onChangeUsePlan = { batchIdToPlan = it.id },
@@ -282,7 +280,6 @@ private fun StashListScreen(
 @Composable
 private fun BatchListItem(
     batch: Batch,
-    isAssumed: Boolean,
     onEat: () -> Unit,
     onCorrectAmount: () -> Unit,
     onChangeUsePlan: () -> Unit,
@@ -309,14 +306,8 @@ private fun BatchListItem(
                         LocalDateFormatter.current.formatDateShort(addedOn),
                     )
                 )
-                if (isAssumed) AssumedLabel()
                 TextButton(onClick = onChangeUsePlan, shapes = ButtonDefaults.shapes()) {
-                    Text(
-                        stringResource(
-                            if (isAssumed) Res.string.action_change_use_plan
-                            else Res.string.action_set_use_plan
-                        )
-                    )
+                    Text(stringResource(Res.string.action_change_use_plan))
                 }
             }
         },

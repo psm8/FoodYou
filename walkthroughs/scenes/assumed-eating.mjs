@@ -18,8 +18,6 @@ export const boughtFoodCounts = {
     await say('Three hundred grams, for one meal.')
     await phone.see('Lasts: One meal')
     await buy(phone, { grams: 300 })
-    await say('The stash marks it as assumed eaten.')
-    await phone.see(ASSUMED)
     await backToHome(phone)
     await say('Home counts it in the current meal, dinner. You logged nothing.')
     await phone.see('including 300 kcal assumed eaten')

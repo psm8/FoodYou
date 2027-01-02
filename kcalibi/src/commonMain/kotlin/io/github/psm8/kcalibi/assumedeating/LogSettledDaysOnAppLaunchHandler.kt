@@ -14,7 +14,10 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
-/** Logs settled days when the app is opened and whenever the date changes while it is running. */
+/**
+ * Gives old food its use plans and logs settled days, when the app is opened and whenever the date
+ * changes while it is running.
+ */
 class LogSettledDaysOnAppLaunchHandler(
     private val assumedEatingService: AssumedEatingService,
     private val scope: CoroutineScope,
@@ -31,18 +34,19 @@ class LogSettledDaysOnAppLaunchHandler(
                 .distinctUntilChangedBy {
                     it.toLocalDateTime(TimeZone.currentSystemDefault()).date
                 }
-                .collect { logSettledDays(it) }
+                .collect { planAndLog(it) }
         }
     }
 
-    private suspend fun logSettledDays(at: Instant) {
+    private suspend fun planAndLog(at: Instant) {
         try {
+            assumedEatingService.planOldFood(at)
             assumedEatingService.logSettledDays(at)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // The next day or start of the app logs these days too.
-            logger.e(e) { "Could not log the assumed food of settled days" }
+            // The next day or start of the app does it too.
+            logger.e(e) { "Could not plan old food or log the assumed food of settled days" }
         }
     }
 }

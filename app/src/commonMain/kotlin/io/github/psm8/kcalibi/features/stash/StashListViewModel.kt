@@ -22,7 +22,6 @@ import kotlinx.coroutines.launch
 data class StashUiState(
     val stash: Stash,
     val batches: List<Batch>,
-    /** Batches without one are not assumed eaten. */
     val usePlans: Map<BatchId, UsePlan>,
 )
 

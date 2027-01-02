@@ -387,24 +387,22 @@ class AssumedFoodOnScreensTest {
     }
 
     @Test
-    fun stashList_marksOnlyFoodWithAUsePlanInItsOwnStash() = runScreenTest {
+    fun stashList_showsFoodAndItsUsePlanInItsOwnStash() = runScreenTest {
         val work = StashId()
-        stashService.addFoods(listOf(salad(100)), stashId = null, Clock.System.now())
         addAssumed(salad(300))
-
         stashService.handle(StashListCommand.Create(work, "Work"))
         addAssumed(salad(500), work)
 
         val stashes =
             StashListViewModel(stashService, assumedEatingService).stashes.first { it != null }!!
 
-        val (plain, assumedAtHome, assumedAtWork) = stashService.observeBatches().first()
+        val (atHome, atWork) = stashService.observeBatches().first()
         assertEquals(
-            listOf(listOf(plain, assumedAtHome), listOf(assumedAtWork)),
+            listOf(listOf(atHome), listOf(atWork)),
             stashes.map { it.batches },
         )
         assertEquals(
-            listOf(setOf(assumedAtHome.id), setOf(assumedAtWork.id)),
+            listOf(setOf(atHome.id), setOf(atWork.id)),
             stashes.map { it.usePlans.keys },
         )
     }
